@@ -125,25 +125,79 @@ def _attacks_right(club, home_club, away_club, minute, fallback_home):
     return first_half if fallback_home else not first_half
 
 
-def build_spatial_snapshot(match, team_a, team_b, ball_to, minute, through_ball=False):
-    """Build a serializable pitch state from the current role-based match state.
+def _squad_instruction(squad):
+    return str(getattr(squad, "tactical_instruction", "balanced") or "balanced")
 
-    Player positions are role anchors for now; the ball is anchored to the
-    current role-based possession target. Later phases will make both dynamic.
+
+def _defensive_profile(squad):
+    profile = getattr(squad, "_manager_defensive_profile", {}) or {}
+    return profile if isinstance(profile, dict) else {}
+
+
+def build_spatial_snapshot(
+    match, team_a, team_b, ball_to, minute, through_ball=False,
+    previous_snapshot=None,
+):
+    """Advance a lightweight spatial state without influencing match outcomes.
+
+    The role anchor is the tactical destination. Players move toward it over
+    successive match actions; the carrier advances, teammates make support
+    runs, and the defending side's closest outfield players press the ball.
     """
+    previous_snapshot = previous_snapshot or {}
     home_club = str(match.stats.home.name)
     away_club = str(match.stats.away.name)
-    teams = []
-    direction_by_club = {}
+    previous_teams = {
+        team.get("club"): team
+        for team in previous_snapshot.get("teams", [])
+    }
+    possession_club = _squad_club(team_a)
+    role = str(getattr(ball_to, "value", ball_to) or "").upper()
 
+    possession_direction = _attacks_right(
+        possession_club, home_club, away_club, minute, fallback_home=True
+    )
+    if role in ROLE_COORDINATES:
+        ball_target = role_coordinates(role, "midfield")
+        if not possession_direction:
+            ball_target = mirror_point(ball_target)
+        if through_ball:
+            ball_target = (
+                clamp(ball_target[0] + (5.0 if possession_direction else -5.0)),
+                ball_target[1],
+            )
+    else:
+        ball_target = (50.0, 50.0)
+
+    previous_ball = previous_snapshot.get("ball")
+    if previous_ball:
+        ball_point = move_towards(
+            (previous_ball["x"], previous_ball["y"]), ball_target, 15.0
+        )
+    else:
+        ball_point = ball_target
+
+    teams = []
     for index, squad in enumerate((team_a, team_b)):
         club = _squad_club(squad)
         attacks_right = _attacks_right(
             club, home_club, away_club, minute, fallback_home=(index == 0)
         )
-        direction_by_club[club] = attacks_right
+        direction = 1.0 if attacks_right else -1.0
+        in_possession = club == possession_club
+        instruction = _squad_instruction(squad)
+        profile = _defensive_profile(squad)
+        pressing = float(profile.get("pressing", 0.15))
+        line_risk = float(profile.get("line_risk", 0.0))
+        previous_team = previous_teams.get(club, {})
+        previous_players = {
+            str(player.get("id")): player
+            for player in previous_team.get("players", [])
+        }
+
         players = []
         seen = set()
+        player_entries = []
         for group in ("goalkeeper", "defence", "midfield", "attack"):
             for player in getattr(squad, group, []):
                 player_id = getattr(player, "id", None)
@@ -154,41 +208,94 @@ def build_spatial_snapshot(match, team_a, team_b, ball_to, minute, through_ball=
                 if identity in seen:
                     continue
                 seen.add(identity)
-                role = getattr(player, "match_position", "") or getattr(player, "position", "")
-                role = str(getattr(role, "value", role))
-                point = role_coordinates(role, group)
+                player_role = getattr(player, "match_position", "") or getattr(player, "position", "")
+                player_role = str(getattr(player_role, "value", player_role)).upper()
+                anchor = role_coordinates(player_role, group)
                 if not attacks_right:
-                    point = mirror_point(point)
-                players.append({
+                    anchor = mirror_point(anchor)
+                previous_player = previous_players.get(identity)
+                previous_point = (
+                    (previous_player["x"], previous_player["y"])
+                    if previous_player else anchor
+                )
+                player_entries.append({
+                    "player": player,
                     "id": identity,
                     "name": getattr(player, "full_name", "Player"),
-                    "position": role,
+                    "position": player_role,
                     "group": group,
-                    "x": point[0],
-                    "y": point[1],
+                    "anchor": anchor,
+                    "previous": previous_point,
+                    "had_previous": previous_player is not None,
                 })
+
+        carrier = next(
+            (
+                entry for entry in player_entries
+                if in_possession and entry["position"] == role
+            ),
+            None,
+        )
+        press_candidates = [
+            entry for entry in player_entries
+            if not in_possession and entry["group"] != "goalkeeper"
+        ]
+        pressers = set()
+        if press_candidates:
+            press_candidates.sort(
+                key=lambda entry: distance(entry["previous"], ball_point)
+            )
+            pressers = {entry["id"] for entry in press_candidates[:2]}
+
+        for entry in player_entries:
+            anchor = entry["anchor"]
+            previous_point = entry["previous"]
+            movement = "hold_shape"
+
+            if not entry["had_previous"]:
+                current_point = anchor
+                movement = "starting_position"
+            elif in_possession and carrier and entry["id"] == carrier["id"]:
+                target = (100.0 if attacks_right else 0.0, previous_point[1])
+                current_point = move_towards(previous_point, target, 2.5)
+                movement = "carry"
+            elif in_possession and entry["group"] in ("attack", "midfield"):
+                forward_push = 4.0 if instruction == "attacking" else (
+                    3.0 if instruction in ("creative", "central_play") else 1.5
+                )
+                target = (clamp(anchor[0] + direction * forward_push), anchor[1])
+                current_point = move_towards(previous_point, target, 1.8)
+                movement = "support_run"
+            elif not in_possession and entry["id"] in pressers:
+                press_step = max(0.8, min(3.2, 0.8 + (pressing * 3.0)))
+                current_point = move_towards(previous_point, ball_point, press_step)
+                movement = "press"
+            elif not in_possession and entry["group"] == "defence":
+                target = (
+                    clamp(anchor[0] + direction * line_risk * 4.0),
+                    anchor[1],
+                )
+                current_point = move_towards(previous_point, target, 1.0)
+                movement = "defensive_line"
+            else:
+                current_point = move_towards(previous_point, anchor, 0.7)
+
+            players.append({
+                "id": entry["id"],
+                "name": entry["name"],
+                "position": entry["position"],
+                "group": entry["group"],
+                "x": current_point[0],
+                "y": current_point[1],
+                "movement": movement,
+            })
+
         teams.append({
             "club": club,
             "attacks_right": attacks_right,
+            "tactical_instruction": instruction,
             "players": players,
         })
-
-    role = str(getattr(ball_to, "value", ball_to) or "").upper()
-    if role in ROLE_COORDINATES:
-        ball_point = role_coordinates(role, "midfield")
-        possession_club = _squad_club(team_a)
-        if not direction_by_club.get(possession_club, True):
-            ball_point = mirror_point(ball_point)
-        if through_ball:
-            ball_point = (
-                min(100.0, ball_point[0] + 5.0)
-                if direction_by_club.get(possession_club, True)
-                else max(0.0, ball_point[0] - 5.0),
-                ball_point[1],
-            )
-    else:
-        ball_point = (50.0, 50.0)
-        possession_club = _squad_club(team_a)
 
     return {
         "minute": round(float(minute), 1),
