@@ -39,7 +39,7 @@ class ShortlistPlayers:
                 for role, positions in POSITION_GROUPS.items():
                     role_players = [p for p in squad if p.position in positions or
                                     p.alt_position.filter(title__in=positions).exists()]
-                    quality = [p for p in role_players if ratings.get(p.id, 0) >= floor and p.age < 31]
+                    quality = [p for p in role_players if (ratings.get(p.id) or 0) >= floor and p.age < 31]
                     ageing = any(p.age >= 31 and p.squad_status in ("Star", "Important") for p in role_players)
                     if len(quality) < 2 or ageing:
                         needs.append((role, positions, ageing))
@@ -53,7 +53,7 @@ class ShortlistPlayers:
                     ).distinct().exclude(id__in=existing | squad_ids).exclude(club=club)
                     ranked = []
                     for player in candidates:
-                        rating = ratings.get(player.id, 0)
+                        rating = ratings.get(player.id) or 0
                         if rating < floor or rating > ceiling or player.age > 34:
                             continue
                         score = rating + (0.18 if player.age <= 23 else 0)
