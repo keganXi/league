@@ -387,12 +387,12 @@ def _snapshot_player(snapshot, player):
 
 
 def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=False):
-    """Choose an available teammate role using actual space on the latest pitch.
+    """Choose a role and retain the exact spatially selected teammate ID.
 
-    The existing role-weighted decision remains the preference; spatial space,
-    forward progress and distance decide which available role is the better
-    target. The match engine still resolves the receiver from that role.
+    The next recursive match-engine call consumes that ID so it does not pick
+    another player at random from the same role bucket.
     """
+    timeline.__dict__.pop("_spatial_pending_receiver_id", None)
     snapshots = getattr(timeline, "spatial_snapshots", []) or []
     if not snapshots:
         return preferred_role
@@ -676,10 +676,12 @@ def resolve_spatial_interception(timeline, passer_id, receiver_id):
         return None
     defending.sort(key=lambda item: (item[0], -item[1]))
     lane_distance, skill, player, team = defending[0]
+    # Player attributes are usually on a 0..10 scale, but tolerate 0..100 data.
+    skill_rating = skill / 10.0 if skill <= 10.0 else skill / 100.0
     # A close defender must still win the technical contest; interception skill
     # increases the chance, while the path distance remains the main factor.
     import random
-    chance = max(0.08, min(0.72, 0.18 + (skill / 100.0) * 0.48 + (2.4 - lane_distance) * 0.08))
+    chance = max(0.08, min(0.72, 0.18 + (skill_rating * 0.48) + (2.4 - lane_distance) * 0.08))
     if random.random() > chance:
         return None
     return {
