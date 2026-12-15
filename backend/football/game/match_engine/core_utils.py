@@ -436,9 +436,11 @@ def through_ball_outcome(
     position: PositionChoices,
     minute: float,
     through_ball_by: PlayerMatchStats,
+    target_player_id: str = None,
 ):
     player_a = search_by_position(
-        players_a, position, exclude=through_ball_by.full_name
+        players_a, position, exclude=through_ball_by.full_name,
+        target_player_id=target_player_id,
     )  # get player_a by position.
     positioning_a = round(
         random.uniform(player_a.positioning - 0.4, player_a.positioning), 1
