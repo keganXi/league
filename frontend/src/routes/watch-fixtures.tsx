@@ -1,103 +1,166 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
-// zustand 
+// zustand
 import useStore from "../store/store";
 
-// api 
+// api
 import { fetchGwFixtures } from "../api/clubs";
-
-// assets
-import MatchStadium from "../assets/images/match-stadium.jpg"
-import ManCity from "../assets/images/man-city.png"
-import ManUtd from "../assets/images/man-utd.png"
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
 
 // utils
-import { baseScreenStyle, mediaUrl } from "../utils/utils";
+import { baseScreenStyle, mediaUrl, LeagueChoices } from "../utils/utils";
 import { Fixture } from "../store/fixture";
 
-
+const WATCHABLE_LEAGUES = [
+    LeagueChoices.PREMIER_LEAGUE,
+    LeagueChoices.CHAMPIONSHIP,
+    LeagueChoices.LA_LIGA,
+];
 
 const WatchFixtures: React.FC = () => {
-    const [ fixtureState, setFixtureState ] = useState<Fixture>();
-    const [ paginateState, setPaginateState ] = useState<number>(0);
+    const [fixtureState, setFixtureState] = useState<Fixture>();
+    const [paginateState, setPaginateState] = useState<number>(0);
+    const [leagueState, setLeagueState] = useState<string>(LeagueChoices.PREMIER_LEAGUE);
+    const [loadingState, setLoadingState] = useState<boolean>(true);
     const store = useStore();
-    const seasonDate = `${store.fixture.at(0)?.start}/${store.fixture.at(0)?.end}`;
-
 
     useEffect(() => {
-        fetchGwFixtures().then(data => {
-            store.loadFixture(data);
-        });
+        let active = true;
 
-        setFixtureState(store.fixture.at(0));
-    }, []);
+        setLoadingState(true);
+        setFixtureState(undefined);
+        setPaginateState(0);
+        store.loadFixture([]);
 
+        fetchGwFixtures(leagueState)
+            .then((data) => {
+                if (!active) return;
 
-    const onPaginateFixtures = (paginate: "NEXT" | "PREV" = "NEXT") => {
-        if(paginate === "PREV") {
-            setPaginateState(paginateState === 1? paginateState : paginateState-1);
-            setFixtureState(store.fixture.at(paginateState));
-        }else{
-            setPaginateState(paginateState === 9? paginateState : paginateState+1);
-            setFixtureState(store.fixture.at(paginateState));
-        }
-    }
+                const fixtures: Fixture[] = Array.isArray(data) ? data : [];
+                store.loadFixture(fixtures);
+                setFixtureState(fixtures[0]);
+            })
+            .catch((error) => {
+                console.error("Unable to load league fixtures:", error);
+                if (active) store.loadFixture([]);
+            })
+            .finally(() => {
+                if (active) setLoadingState(false);
+            });
 
+        return () => {
+            active = false;
+        };
+    }, [leagueState]);
 
-    return(
+    const onPaginateFixtures = (direction: "NEXT" | "PREV") => {
+        const fixtures = store.fixture;
+        if (fixtures.length === 0) return;
+
+        const nextIndex = direction === "PREV"
+            ? Math.max(0, paginateState - 1)
+            : Math.min(fixtures.length - 1, paginateState + 1);
+
+        setPaginateState(nextIndex);
+        setFixtureState(fixtures[nextIndex]);
+    };
+
+    const seasonDate = fixtureState
+        ? `${fixtureState.start}/${fixtureState.end}`
+        : "";
+
+    return (
         <div>
             <div className={baseScreenStyle}>
-
-                <div className="mt-[9%] space-y-16">
-                    <div className="text-center font-semibold text-g-lg space-y-6">
-                        <h1>{fixtureState?.league}</h1>
-                        <h1>{seasonDate}</h1>
-                        <h1>GW {fixtureState?.gw}</h1>
-                    </div>
-                    
-                    <div className="flex space-x-16 text-[55px] font-semibold w">
-                        <div className="pt-10">
-                            <h1>H</h1>
-                        </div>
-
-                        <div>
-                            <img src={mediaUrl.concat(fixtureState?.home_image || "")} className="h-[160px] w-[125px]" />
-                        </div>
-
-                        <div className="pt-10">
-                            <span>v</span>
-                        </div>
-
-                        <div>
-                            <img src={mediaUrl.concat(fixtureState?.away_image || "")} className="h-[160px] w-[125px]" />
-                        </div>
-
-                        <div className="pt-10">
-                            <h1>A</h1>
-                        </div>
+                <div className="mt-[5%] space-y-10">
+                    <div className="flex justify-center items-center space-x-4">
+                        <label htmlFor="watch-league" className="text-lg font-semibold">
+                            Competition
+                        </label>
+                        <select
+                            id="watch-league"
+                            value={leagueState}
+                            onChange={(event) => setLeagueState(event.target.value)}
+                            className="bg-g-black text-white rounded-lg px-4 py-3 border border-white/20 focus:outline-none focus:ring-2 focus:ring-white"
+                        >
+                            {WATCHABLE_LEAGUES.map((league) => (
+                                <option key={league} value={league}>{league}</option>
+                            ))}
+                        </select>
                     </div>
 
-                    <div className="flex justify-center space-x-8">
-                        <button className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-white hover:text-g-black duration-200" onClick={() => onPaginateFixtures("PREV")}>Prev</button>
+                    {loadingState ? (
+                        <div className="text-center text-lg">Loading fixtures...</div>
+                    ) : fixtureState ? (
+                        <>
+                            <div className="text-center font-semibold text-g-lg space-y-4">
+                                <h1>{fixtureState.league}</h1>
+                                <h1>{seasonDate}</h1>
+                                <h1>GW {fixtureState.gw}</h1>
+                                <p className="text-sm font-normal">
+                                    Match {paginateState + 1} of {store.fixture.length}
+                                </p>
+                            </div>
 
-                        <Link to={`/watch-fixtures/${fixtureState?.watch_token.token}`}>
-                            <button className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-red-700 duration-200">Watch</button>
-                        </Link>
+                            <div className="flex justify-center items-center space-x-10 text-[55px] font-semibold">
+                                <div className="pt-10"><h1>H</h1></div>
+                                <div>
+                                    <img
+                                        src={mediaUrl.concat(fixtureState.home_image || "")}
+                                        alt={fixtureState.home}
+                                        className="h-[160px] w-[125px] object-contain"
+                                    />
+                                </div>
+                                <div className="pt-10"><span>v</span></div>
+                                <div>
+                                    <img
+                                        src={mediaUrl.concat(fixtureState.away_image || "")}
+                                        alt={fixtureState.away}
+                                        className="h-[160px] w-[125px] object-contain"
+                                    />
+                                </div>
+                                <div className="pt-10"><h1>A</h1></div>
+                            </div>
 
-                        <button className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-white hover:text-g-black duration-200" onClick={() => onPaginateFixtures()}>Next</button>
-                    </div>
+                            <div className="flex justify-center space-x-8">
+                                <button
+                                    className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-white hover:text-g-black duration-200 disabled:opacity-40"
+                                    onClick={() => onPaginateFixtures("PREV")}
+                                    disabled={paginateState === 0}
+                                >
+                                    Prev
+                                </button>
+
+                                <Link to={`/watch-fixtures/${fixtureState.watch_token.token}`}>
+                                    <button className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-red-700 duration-200">
+                                        Watch
+                                    </button>
+                                </Link>
+
+                                <button
+                                    className="py-3 px-6 bg-g-black rounded-lg text-lg hover:bg-white hover:text-g-black duration-200 disabled:opacity-40"
+                                    onClick={() => onPaginateFixtures("NEXT")}
+                                    disabled={paginateState >= store.fixture.length - 1}
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="text-center space-y-3">
+                            <h1 className="text-xl font-semibold">{leagueState}</h1>
+                            <p>No unplayed fixtures are currently available for this competition.</p>
+                        </div>
+                    )}
                 </div>
             </div>
 
-            {/* Stadium Background */}
             <StadiumBackground />
         </div>
-    )
-}
-
+    );
+};
 
 export default WatchFixtures;
