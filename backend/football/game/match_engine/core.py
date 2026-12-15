@@ -320,6 +320,17 @@ def match_engine(
     BALL_TO = ball_to
     TIMELINE = timeline
 
+    # Capture both starting XIs before the first simulated action. Match stats
+    # contain the final post-substitution squad, so the tactical board must
+    # have a true kickoff snapshot to rewind to.
+    for squad in (team_a, team_b):
+        if not squad.__dict__.get("_manager_kickoff_snapshot_recorded"):
+            manager = getattr(squad, "manager", {}) or {}
+            ManagerDecisionEngine._record_tactical_snapshot(
+                TIMELINE, squad, manager, 0.0
+            )
+            squad.__dict__["_manager_kickoff_snapshot_recorded"] = True
+
     MINUTE += 0.1
 
     if MINUTE == 45:  # half time.
