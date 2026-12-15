@@ -196,7 +196,7 @@ const Team: React.FC<TimelineTypes> = (props) => {
 
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
-    const [ idState, setIDState ] = useState<number>(3);
+    const [ idState, setIDState ] = useState<number>(4);
     const timelineNav: Array<TimelineNavTypes> = [
         {
             id: 1,
