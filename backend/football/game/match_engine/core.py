@@ -18,6 +18,7 @@ from game.match_engine.core_utils import (
 )
 from game.match_engine.player_utils import PlayerAttributes
 from game.match_engine.manager_decisions import ManagerDecisionEngine
+from game.match_engine.spatial import build_spatial_snapshot
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
@@ -330,6 +331,14 @@ def match_engine(
                 TIMELINE, squad, manager, 0.0
             )
             squad.__dict__["_manager_kickoff_snapshot_recorded"] = True
+
+    # Capture the current role-based pitch state before resolving this action.
+    # The snapshot is observational only and does not affect match outcomes.
+    TIMELINE.spatial_snapshots.append(
+        build_spatial_snapshot(
+            TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL
+        )
+    )
 
     MINUTE += 0.1
 
