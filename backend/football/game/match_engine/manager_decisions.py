@@ -107,13 +107,25 @@ class ManagerDecisionEngine:
 
     @classmethod
     def _tactical_snapshot(cls, squad, manager):
+        # Only players in these four groups are on the pitch. The bench is
+        # deliberately excluded. De-duplicate by database ID because tactical
+        # group transitions can otherwise leave the same player referenced
+        # from more than one group in a snapshot.
         groups = ("goalkeeper", "defence", "midfield", "attack")
         players = []
+        seen = set()
         for group in groups:
             for player in getattr(squad, group, []):
+                player_id = getattr(player, "id", None)
+                identity = str(player_id) if player_id is not None else str(
+                    getattr(player, "full_name", id(player))
+                )
+                if identity in seen:
+                    continue
+                seen.add(identity)
                 x, y = cls._role_coordinates(getattr(player, "match_position", ""), group)
                 players.append({
-                    "id": str(getattr(player, "id", getattr(player, "full_name", ""))),
+                    "id": identity,
                     "name": getattr(player, "full_name", "Player"),
                     "position": str(getattr(player, "match_position", "")),
                     "group": group,
@@ -127,6 +139,7 @@ class ManagerDecisionEngine:
             "formation": str(squad.__dict__.get("_manager_formation") or manager.get("formation", "")),
             "instruction": str(squad.__dict__.get("tactical_instruction", "balanced")),
             "defensive_shape": str(profile.get("label", "Balanced defensive block")),
+            "player_count": len(players),
             "players": players,
         }
 
