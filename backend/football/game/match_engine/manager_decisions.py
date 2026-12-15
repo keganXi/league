@@ -1,4 +1,5 @@
 from game.schema.match_schema import Match, Squad, Timeline
+from game.match_engine.spatial import role_coordinates
 
 
 class ManagerDecisionEngine:
@@ -88,22 +89,8 @@ class ManagerDecisionEngine:
 
     @staticmethod
     def _role_coordinates(position, group):
-        """Normalized pitch coordinates, with the home side attacking left to right."""
-        role = str(position or "").upper()
-        lanes = {
-            "GK": (5, 50),
-            "LB": (20, 18), "LWB": (28, 18), "LCB": (20, 38),
-            "CB": (20, 50), "RCB": (20, 62), "RWB": (28, 82), "RB": (20, 82),
-            "LCDM": (43, 38), "CDM": (43, 50), "RCDM": (43, 62),
-            "LM": (52, 15), "LW": (72, 15), "LCM": (50, 38),
-            "CM": (50, 50), "CAM": (63, 50), "RCM": (50, 62),
-            "RM": (52, 85), "RW": (72, 85),
-            "LS": (78, 38), "ST": (82, 50), "RS": (78, 62),
-        }
-        if role in lanes:
-            return lanes[role]
-        fallback = {"defence": (22, 50), "midfield": (50, 50), "attack": (78, 50), "goalkeeper": (5, 50)}
-        return fallback.get(group, (50, 50))
+        """Compatibility wrapper around the shared normalized pitch model."""
+        return role_coordinates(position, group)
 
     @classmethod
     def _tactical_snapshot(cls, squad, manager):
