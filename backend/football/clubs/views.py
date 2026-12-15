@@ -838,6 +838,16 @@ class PlayMatchAPI(APIView):
             fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
             fixture_qs.save()
 
+            # Run scouting only after the watched fixture has also been saved
+            # as played. The other fixtures in this gameweek were completed
+            # above, so this is the first point where the whole gameweek is done.
+            completed_gameweek = not self.model_class.objects.filter(
+                end=fixture_qs.end, gw=fixture_qs.gw, played=False
+            ).exists()
+            if completed_gameweek and fixture_qs.gw > 0 and fixture_qs.gw % 5 == 0:
+                from players.shortlist import ShortlistPlayers
+                ShortlistPlayers().run(gameweek=fixture_qs.gw)
+
             # home scorers
             [
                 Player.objects.get(
@@ -1163,15 +1173,6 @@ class PlayMatchAPI(APIView):
                 for item in away_goalkeeper
             ]
 
-            # Scout every five completed gameweeks. The simulation plays the
-            # remaining fixtures in a gameweek together, so this is the
-            # deterministic equivalent of a five-matchweek scouting cycle.
-            completed_gameweek = not self.model_class.objects.filter(
-                end=fixture_qs.end, gw=fixture_qs.gw, played=False
-            ).exists()
-            if completed_gameweek and fixture_qs.gw > 0 and fixture_qs.gw % 5 == 0:
-                from players.shortlist import ShortlistPlayers
-                ShortlistPlayers().run(gameweek=fixture_qs.gw)
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
