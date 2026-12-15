@@ -303,7 +303,7 @@ class ManagerDecisionEngine:
         )
 
     @staticmethod
-    def _formation_event(match, manager, minute, instruction, title, description):
+    def _formation_event(match, manager, minute, title, description):
         match.timeline.append(
             Timeline(
                 min=round(minute, 1),
@@ -314,7 +314,7 @@ class ManagerDecisionEngine:
                     "club": manager.get("club", ""),
                     "reason_type": "tactical",
                     "event_type": "FORMATION_CHANGE",
-                    "instruction": instruction,
+                    "instruction": "attacking",
                     "title": title,
                     "description": description,
                 },
@@ -323,84 +323,56 @@ class ManagerDecisionEngine:
 
     @classmethod
     def _apply_formation(cls, squad, match, manager, instruction, awareness, minute):
-        """Apply a reversible 4-2-3-1 shift to 4-3-3 or 4-4-2 starting shapes."""
+        """Move the existing XI between engine groups for a real 4-3-3/4-2-3-1 shift.
+
+        This first structural change is deliberately limited to teams that started
+        in a 4-3-3; it never invents players or changes the defensive four.
+        """
         active = cls._players(squad)
         current_shape = squad.__dict__.get("_manager_formation")
-        starting_shape = str(manager.get("formation", ""))
 
         if (
             instruction == "attacking"
-            and starting_shape in ("433", "442")
+            and str(manager.get("formation", "")) == "433"
             and not current_shape
             and awareness >= 6.0
         ):
             attack = list(squad.attack)
             midfield = list(squad.midfield)
+            wide = {
+                str(getattr(player, "match_position", "")).upper(): player
+                for player in attack
+                if str(getattr(player, "match_position", "")).upper() in ("LW", "RW")
+            }
+            strikers = [
+                player for player in attack
+                if str(getattr(player, "match_position", "")).upper() in ("ST", "LS", "RS")
+            ]
+            if len(wide) != 2 or not strikers or len(midfield) != 3 or len(squad.defence) != 4:
+                return
 
-            if starting_shape == "433":
-                wide = {
-                    str(getattr(player, "match_position", "")).upper(): player
-                    for player in attack
-                    if str(getattr(player, "match_position", "")).upper() in ("LW", "RW")
-                }
-                strikers = [
-                    player for player in attack
-                    if str(getattr(player, "match_position", "")).upper() in ("ST", "LS", "RS")
-                ]
-                if len(wide) != 2 or not strikers or len(midfield) != 3 or len(squad.defence) != 4:
-                    return
-
-                creator = max(
-                    midfield,
-                    key=lambda player: (
-                        float(getattr(player, "vision", 0.0)) * 0.4
-                        + float(getattr(player, "passing", 0.0)) * 0.4
-                        + float(getattr(player, "positioning", 0.0)) * 0.2
-                    ),
-                )
-                pivots = [player for player in midfield if player is not creator]
-                left_winger, right_winger = wide["LW"], wide["RW"]
-                striker = max(
-                    strikers,
-                    key=lambda player: float(getattr(player, "shooting", 0.0))
-                    + float(getattr(player, "finishing", 0.0))
-                    + float(getattr(player, "positioning", 0.0)),
-                )
-            else:
-                wide = {
-                    str(getattr(player, "match_position", "")).upper(): player
-                    for player in midfield
-                    if str(getattr(player, "match_position", "")).upper() in ("LM", "RM")
-                }
-                central = [
-                    player for player in midfield
-                    if str(getattr(player, "match_position", "")).upper()
-                    not in ("LM", "RM")
-                ]
-                if len(wide) != 2 or len(central) != 2 or len(attack) != 2 or len(squad.defence) != 4:
-                    return
-
-                # Keep the more natural finisher up front; the other striker
-                # becomes the advanced creator behind them.
-                striker = max(
-                    attack,
-                    key=lambda player: float(getattr(player, "shooting", 0.0))
-                    + float(getattr(player, "finishing", 0.0))
-                    + float(getattr(player, "positioning", 0.0)),
-                )
-                creator = next(player for player in attack if player is not striker)
-                pivots = central
-                left_winger, right_winger = wide["LM"], wide["RM"]
-
-            # Snapshot every outfield player's original group and role so the
-            # manager can restore the shape later. Replacements inherit this
-            # metadata in Sub._make_substitution.
+            # Keep a reversible record on each player. Substitutes inherit it
+            # from the player they replace (see Sub._make_substitution).
             for group_name in ("attack", "midfield", "defence"):
                 for player in getattr(squad, group_name):
                     player.__dict__["manager_base_group"] = group_name
                     player.__dict__["manager_base_position"] = player.match_position
-            squad.__dict__["_manager_base_formation"] = starting_shape
 
+            striker = max(
+                strikers,
+                key=lambda player: float(getattr(player, "shooting", 0.0))
+                + float(getattr(player, "finishing", 0.0))
+                + float(getattr(player, "positioning", 0.0)),
+            )
+            creator = max(
+                midfield,
+                key=lambda player: (
+                    float(getattr(player, "vision", 0.0)) * 0.4
+                    + float(getattr(player, "passing", 0.0)) * 0.4
+                    + float(getattr(player, "positioning", 0.0)) * 0.2
+                ),
+            )
+            pivots = [player for player in midfield if player is not creator]
             pivots.sort(
                 key=lambda player: (
                     float(getattr(player, "interceptions", 0.0)) * 0.35
@@ -410,6 +382,9 @@ class ManagerDecisionEngine:
                 ),
                 reverse=True,
             )
+            left_winger = wide["LW"]
+            right_winger = wide["RW"]
+
             creator.match_position = "CAM"
             pivots[0].match_position = "LCDM"
             pivots[1].match_position = "RCDM"
@@ -421,17 +396,16 @@ class ManagerDecisionEngine:
             ]
             squad.__dict__["_manager_formation"] = "4231"
 
-            old_label = "4-3-3" if starting_shape == "433" else "4-4-2"
             description = (
                 f"{manager.get('full_name', 'The manager')} changes the shape "
-                f"from {old_label} to 4-2-3-1. The wide players move into midfield, "
-                f"{creator.full_name} takes the number 10 role, and "
+                "from 4-3-3 to 4-2-3-1. The two wingers drop into wide midfield, "
+                f"{creator.full_name} moves into the number 10 role, and "
                 f"{pivots[0].full_name} and {pivots[1].full_name} form a double pivot. "
                 "The change adds central support behind the striker while keeping "
                 "the existing back four in place."
             )
             cls._formation_event(
-                match, manager, minute, "attacking", "Switching to 4-2-3-1", description
+                match, manager, minute, "Switching to 4-2-3-1", description
             )
             return
 
@@ -448,22 +422,19 @@ class ManagerDecisionEngine:
                 squad.attack[:] = restored["attack"]
                 squad.midfield[:] = restored["midfield"]
                 squad.defence[:] = restored["defence"]
-                original_shape = squad.__dict__.pop("_manager_base_formation", "433")
                 squad.__dict__.pop("_manager_formation", None)
                 for player in active:
                     player.__dict__.pop("manager_base_group", None)
                     player.__dict__.pop("manager_base_position", None)
 
-                original_label = "4-4-2" if original_shape == "442" else "4-3-3"
                 description = (
                     f"{manager.get('full_name', 'The manager')} restores the "
-                    f"side's original {original_label} shape while protecting the lead. "
-                    "The wide players return to their starting roles and the midfield "
-                    "returns to its original structure."
+                    "side's original 4-3-3 shape while protecting the lead. "
+                    "The wide players return to the front line and the midfield "
+                    "returns to its starting roles."
                 )
                 cls._formation_event(
-                    match, manager, minute, "protect_lead",
-                    f"Restoring the {original_label}", description
+                    match, manager, minute, "Restoring the 4-3-3", description
                 )
 
     @classmethod
