@@ -43,7 +43,11 @@ class Sub:
             idx for idx, item in enumerate(players)
             if item.full_name == player_off.full_name
         )
-        player_on.__dict__.update({"match_position": players[off_idx].match_position})
+        player_on.__dict__.update({
+            "match_position": players[off_idx].match_position,
+            "manager_pressing_bonus": getattr(players[off_idx], "manager_pressing_bonus", 0.0),
+            "manager_line_risk": getattr(players[off_idx], "manager_line_risk", 0.0),
+        })
         players[off_idx] = player_on
 
         bench_idx = next(
