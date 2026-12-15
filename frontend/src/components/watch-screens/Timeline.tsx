@@ -9,6 +9,7 @@ import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../s
 // components
 import Commentary from "../watch-screens/Commentary";
 import Stats from "../watch-screens/Stats";
+import TacticalReplay from "../watch-screens/TacticalReplay";
 
 
 
@@ -32,7 +33,7 @@ interface TeamTypes {
 
 interface TimelineNavTypes {
     id: number,
-    title: "Commentary" | "Stats",
+    title: "Commentary" | "Stats" | "Tactics",
     screen: JSX.Element
 }
 
@@ -194,7 +195,7 @@ const Team: React.FC<TimelineTypes> = (props) => {
 
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
-    const [ idState, setIDState ] = useState<number>(1);
+    const [ idState, setIDState ] = useState<number>(3);
     const timelineNav: Array<TimelineNavTypes> = [
         {
             id: 1,
@@ -205,6 +206,11 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
             id: 2,
             title: "Stats",
             screen: <Stats stats={props.match?.stats}/>
+        },
+        {
+            id: 3,
+            title: "Tactics",
+            screen: <TacticalReplay match={props.match} minute={props.minute}/>
         },
     ];
 
@@ -223,9 +229,17 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
                 {/* timeline navigation */}
                 <div className="justify-center flex text-sm space-x-2">
-                    {props.minute === 94? 
-                        (timelineNav.map((item) => <button className="py-2 px-4 bg-g-black rounded-full hover:bg-white hover:text-g-black duration-200" key={item.id} onClick={() => setIDState(item.id)}>{item.title}</button>)) : ""
-                    }
+                    {timelineNav
+                        .filter(item => item.id !== 2 || props.minute === 94)
+                        .map(item => (
+                            <button
+                                className={`py-2 px-4 rounded-full duration-200 ${idState === item.id ? "bg-white text-g-black" : "bg-g-black hover:bg-white hover:text-g-black"}`}
+                                key={item.id}
+                                onClick={() => setIDState(item.id)}
+                            >
+                                {item.title}
+                            </button>
+                        ))}
                 </div>
 
 
