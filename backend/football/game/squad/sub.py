@@ -121,11 +121,16 @@ class Sub:
             attributes = role_groups["GK"] if role == "GK" else role_groups["CM"]
         return sum(float(getattr(player, attribute, 0.0)) for attribute in attributes) / len(attributes)
 
-    def _replacement_score(cls, player, role):
+    def _replacement_score(cls, player, role, manager=None, match_importance=0.5):
         role_fit = cls._role_attribute_score(player, role)
         form = float(getattr(player, "form_stat", 6.5))
         stamina = float(getattr(player, "stamina", 5.0))
-        return (role_fit * 0.65) + (form * 0.25) + (stamina * 0.10)
+        development = max(0.0, min(10.0, float((manager or {}).get("player_development", 5.0))))
+        importance = max(0.0, min(1.0, float(match_importance)))
+        age = int(getattr(player, "player_age", 99) or 99)
+        youth_factor = 1.0 if age <= 18 else 0.75 if age <= 20 else 0.4 if age <= 22 else 0.0
+        development_bonus = (development / 10.0) * (1.0 - importance) * youth_factor * 0.9
+        return (role_fit * 0.65) + (form * 0.25) + (stamina * 0.10) + development_bonus
 
     def _stamina(cls, players: List[PlayerMatchStats]):
         available_pitch, available_bench = cls._available_players(players)
@@ -149,9 +154,12 @@ class Sub:
         if not compatible_bench:
             return
 
+        match_importance = float(manager.get("fixture_importance", 0.5))
         player_on = max(
             compatible_bench,
-            key=lambda player: cls._replacement_score(player, player_off.match_position),
+            key=lambda player: cls._replacement_score(
+                player, player_off.match_position, manager, match_importance
+            ),
         )
         manager_name = manager.get("full_name", "The manager")
         description = (
@@ -159,6 +167,11 @@ class Sub:
             f"stamina has dropped to {player_off.stamina:.1f}. "
             f"{player_on.full_name} comes on to replace them."
         )
+        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0:
+            description += (
+                f" The manager also sees this as a useful opportunity to give "
+                f"the {player_on.player_age}-year-old prospect valuable minutes."
+            )
         cls._make_substitution(
             players, player_off, player_on, "fatigue", description
         )
@@ -186,9 +199,14 @@ class Sub:
                 continue
             replacements = cls._compatible_replacements(player_off, available_bench)
             for player_on in replacements:
+                match_importance = float(manager.get("fixture_importance", 0.5))
                 improvement = (
-                    cls._replacement_score(player_on, player_off.match_position)
-                    - cls._replacement_score(player_off, player_off.match_position)
+                    cls._replacement_score(
+                        player_on, player_off.match_position, manager, match_importance
+                    )
+                    - cls._replacement_score(
+                        player_off, player_off.match_position, manager, match_importance
+                    )
                 )
                 minimum_improvement = 0.35 - (min(tactical_awareness, 10.0) * 0.025)
                 if improvement >= minimum_improvement:
@@ -210,6 +228,11 @@ class Sub:
             f"with form and fitness also considered. This gives "
             f"{manager.get('club', 'the team')} a stronger option for the role."
         )
+        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
+            description += (
+                f" The manager is also using the opportunity to give the "
+                f"{player_on.player_age}-year-old prospect valuable first-team minutes."
+            )
         cls._make_substitution(
             players, player_off, player_on, "tactical", description
         )
