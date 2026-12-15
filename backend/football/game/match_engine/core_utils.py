@@ -45,8 +45,17 @@ def search_player(name: str, players: list[PlayerMatchStats]):
 
 
 def search_by_position(
-    players: list[PlayerMatchStats], position: PositionChoices, exclude: str = ""
+    players: list[PlayerMatchStats], position: PositionChoices, exclude: str = "",
+    target_player_id: str = None,
 ):
+    if target_player_id is not None:
+        targeted = next(
+            (player for player in players if str(getattr(player, "id", "")) == str(target_player_id)),
+            None,
+        )
+        if targeted is not None and targeted.full_name != exclude:
+            return targeted
+
     result: list[PlayerMatchStats] = []
     for player in players:
         if exclude != player.full_name:
