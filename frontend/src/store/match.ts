@@ -117,6 +117,7 @@ export interface SpatialPlayerSnapshot {
 export interface SpatialTeamSnapshot {
     club: string,
     attacks_right: boolean,
+    tactical_instruction?: string,
     players: Array<SpatialPlayerSnapshot>
 }
 
