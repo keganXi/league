@@ -149,6 +149,8 @@ class PlayerSeasonStats(SeasonTimeStamp):
     passes = models.IntegerField(default=0)
     passes_complete = models.IntegerField(default=0)
     chance_creation = models.IntegerField(default=0)
+    yellow_cards = models.PositiveSmallIntegerField(default=0)
+    red_cards = models.PositiveSmallIntegerField(default=0)
 
     def __str__(self):
         return f"apps: {self.apps} | goals: {self.goals} | assists: {self.assists}"
