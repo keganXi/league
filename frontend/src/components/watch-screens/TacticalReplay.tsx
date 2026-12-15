@@ -145,11 +145,14 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         }
                     }
                     const x = team.isHome ? shapedX : 100 - shapedX;
+                    const substitutionJustHappened = latestSubstitution
+                        && replayMinute - latestSubstitution.min <= 0.5
+                        && latestSubstitution.manager_event?.player_on === player.name;
                     return (
                         <div
                             key={team.club + player.id}
                             title={player.name + " · " + player.position}
-                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-white ${team.isHome ? "bg-emerald-700" : "bg-sky-700"}`}
+                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-white ${team.isHome ? "bg-emerald-700" : "bg-sky-700"} ${substitutionJustHappened ? "ring-4 ring-emerald-300 scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
                                 top: `calc(${player.y}% - 10px)`,
