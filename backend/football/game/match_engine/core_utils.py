@@ -445,7 +445,7 @@ def through_ball_outcome(
 
     commentary = Commentary(player_a, player_b)
 
-    spatial_modifier = spatial_action_modifier(timeline, through_ball_by, player_b, "through")
+    spatial_modifier = spatial_action_modifier(timeline, player_a, player_b, "through")
     if (
         attribute_overall(positioning_a + spatial_modifier, speed_a + spatial_modifier) > positioning_b
     ):  # player_b beaten by player_a.
