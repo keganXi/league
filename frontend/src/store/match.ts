@@ -111,7 +111,7 @@ export interface SpatialPlayerSnapshot {
     group: string,
     x: number,
     y: number,
-    movement: "starting_position" | "carry" | "support_run" | "press" | "defensive_line" | "hold_shape"
+    movement: "starting_position" | "carry" | "support_run" | "press" | "mark" | "defensive_line" | "hold_shape"
 }
 
 export interface SpatialTeamSnapshot {
