@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 // icons
 import Timer from "../../assets/icons/timer.svg";
 
 // zustand
-import { Match, Squad, Timeline as TimelineType, PlayerMatchStats } from "../../store/match";
+import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../store/match";
 
 // components
 import Commentary from "../watch-screens/Commentary";
@@ -22,6 +22,12 @@ interface TimelineTypes {
 }
 
 
+interface TeamTypes {
+    navigation: {
+        lineup: boolean,
+        bench: boolean,
+    },
+}
 
 
 
@@ -58,120 +64,133 @@ const staminaBar = (stamina: number, positionAlign: string, minute: number = 0):
 
 
 
-const Bench: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_change_label?: string })[] }> = (props) => {
+const Bench: React.FC<TimelineTypes> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
+
     return(
         <div className="space-y-4">
-            {
-                props.players.map((item) => (
+            { 
+                props.squad?.subs.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
-                    {item.match_change_label && <span className="ml-2 text-[10px] font-semibold text-amber-300">{item.match_change_label}</span>}
                     <span className={`absolute ${positionAlign}`}>{item.position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
                     </span>
+
                     <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
                 </p>
                 ))
             }
         </div>
     );
-};
+}
 
-const Lineup: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_change_label?: string })[] }> = (props) => {
+
+
+const Lineup: React.FC<TimelineTypes> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
+
     return(
         <div className="space-y-4">
-            {
-                props.players.map((item) => (
+
+            { 
+                props.squad?.goalkeeper.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
-                    {item.match_change_label && <span className="ml-2 text-[10px] font-semibold text-emerald-300">{item.match_change_label}</span>}
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
                     </span>
+
                     <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>
-                ))
+                </p>))
+            }
+            
+            { 
+                props.squad?.defence.map((item) => (
+                <p key={item.id}>
+                    <span>{item.full_name}</span>
+                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
+                    <span className={`absolute ${formAlign}`}>
+                    {props.minute == 94? item.form_stat : 6.0}
+                    </span>
+
+                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
+                </p>))
+            }
+
+            { 
+                props.squad?.midfield.map((item) => (
+                <p key={item.id}>
+                    <span>{item.full_name}</span>
+                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
+                    <span className={`absolute ${formAlign}`}>
+                    {props.minute == 94? item.form_stat : 6.0}
+                    </span>
+
+                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
+                </p>))
+            }
+
+            { 
+                props.squad?.attack.map((item) => (
+                <div key={item.id}>
+                    <span>{item.full_name}</span>
+                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
+                    <span className={`absolute ${formAlign}`}>
+                    {props.minute == 94? item.form_stat : 6.0}
+                    </span>
+
+                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
+                </div>))
             }
         </div>
     );
-};
+}
+
+
 
 const Team: React.FC<TimelineTypes> = (props) => {
-    // The match API returns the final match-day squad. Rewind substitutions
-    // after the displayed minute so the side lists reflect the selected time.
-    const currentOnPitch = [
-        ...(props.squad?.goalkeeper || []),
-        ...(props.squad?.defence || []),
-        ...(props.squad?.midfield || []),
-        ...(props.squad?.attack || [])
-    ];
-    const roster = [...currentOnPitch, ...(props.squad?.subs || [])];
-    const activeNames = new Set(currentOnPitch.map(player => player.full_name));
-    const displayedMinute = props.minute ?? 0;
-    const changes = [...(props.squad?.sub_changes || [])]
-        .sort((a, b) => b.minute - a.minute);
-
-    changes.forEach(change => {
-        if (change.minute > displayedMinute) {
-            activeNames.delete(change.on);
-            activeNames.add(change.off);
-        }
+    const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
+        lineup: true,
+        bench: false,
     });
 
-    const activePlayers = roster.filter(player => activeNames.has(player.full_name));
-    const activeIds = new Set(activePlayers.map(player => player.id));
-    const benchPlayers = roster.filter(player => !activeIds.has(player.id));
+    const buttonStyle = "rounded-full bg-g-black w-[100px] py-2 hover:bg-white hover:text-g-black duration-200 text-sm";
 
-    const substitutionLabels = new Map<string, string>();
-    changes
-        .filter(change => change.minute <= displayedMinute)
-        .forEach(change => {
-            substitutionLabels.set(change.on, `${Math.round(change.minute)}' SUB`);
-            substitutionLabels.set(change.off, `${Math.round(change.minute)}' OFF`);
-        });
+    const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
+    const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
 
-    const lineupPlayers = activePlayers.map(player => ({
-        ...player,
-        match_change_label: substitutionLabels.get(player.full_name)
-    }));
-    const displayedBenchPlayers = benchPlayers.map(player => ({
-        ...player,
-        match_change_label: substitutionLabels.get(player.full_name)
-    }));
+    const navigation = (navigation: TeamTypes["navigation"]) => {
+        setNavigationState(navigation);
+    }
 
-    return (
-        <div className="h-[400px] overflow-y-auto px-2 space-y-4">
-            <section>
-                <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-g-dark-blue/95 py-2">
-                    <h3 className="text-sm font-semibold">Lineup</h3>
-                    <span className="text-xs text-gray-400">{lineupPlayers.length} players</span>
+    return(
+        <div className="space-y-3">
+            <div className="flex">
+                <div className="w-full">
+                    <button className={`${buttonStyle} ${onLineupStyle}`} onClick={() => 
+                        navigation({lineup: true, bench: false })
+                        }>Lineup</button>
                 </div>
-                {lineupPlayers.length
-                    ? <Lineup players={lineupPlayers} isHome={props.isHome} minute={props.minute}/>
-                    : <p className="text-xs text-gray-400">No lineup available.</p>
-                }
-            </section>
-            <section className="border-t border-white/10 pt-3">
-                <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-g-dark-blue/95 py-2">
-                    <h3 className="text-sm font-semibold">Bench</h3>
-                    <span className="text-xs text-gray-400">{displayedBenchPlayers.length} players</span>
+
+                <div className="w-full">
+                    <button className={`${buttonStyle} ${onBenchStyle}`} onClick={() => 
+                        navigation({lineup: false, bench: true})
+                        }>Bench</button>
                 </div>
-                {displayedBenchPlayers.length
-                    ? <Bench players={displayedBenchPlayers} isHome={props.isHome} minute={props.minute}/>
-                    : <p className="text-xs text-gray-400">No substitutes available.</p>
-                }
-            </section>
+            </div>
+
+            { navigationState["lineup"]? <Lineup squad={props.squad} isHome={props.isHome} minute={props.minute}/> : <Bench squad={props.squad} isHome={props.isHome} minute={props.minute}/> }  
+
         </div>
     );
-};
+}
 
 
 
