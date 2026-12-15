@@ -13,13 +13,15 @@ export interface ShortlistedPlayer {
   age: number;
   value: number;
   transfer_status: string;
-  club: string;
+  club: string | null;
+  club_name: string | null;
   image: string;
 }
 
 export interface ClubShortlist {
   id: number;
   club: number;
+  club_name: string;
   players: ShortlistedPlayer[];
 }
 
