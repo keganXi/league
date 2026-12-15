@@ -16,7 +16,7 @@ const Commentary: React.FC<{timeline: Array<Timeline | undefined> | undefined}> 
             <div className="px-6 space-y-5 text-timeline">
                 { props.timeline?.map(
                     (item, idx) => item?.manager_event ? (
-                        <div key={idx} className="bg-g-dark-blue border border-emerald-500/40 rounded-xl overflow-hidden">
+                        <div key={idx} className={`bg-g-dark-blue border rounded-xl overflow-hidden ${item.manager_event.reason_type === "tactical" ? "border-violet-400/50" : "border-amber-400/50"}`}>
                             <div className="flex items-center">
                                 {item.manager_event.manager_image ? (
                                     <img
@@ -26,9 +26,9 @@ const Commentary: React.FC<{timeline: Array<Timeline | undefined> | undefined}> 
                                     />
                                 ) : null}
                                 <div className="p-4 space-y-1">
-                                    <div className="flex items-center space-x-3 text-xs text-emerald-300 font-semibold">
+                                    <div className={`flex items-center space-x-3 text-xs font-semibold ${item.manager_event.reason_type === "tactical" ? "text-violet-300" : "text-amber-300"}`}>
                                         <span>{item.min}'</span>
-                                        <span>MANAGER INFLUENCE</span>
+                                        <span>{item.manager_event.reason_type === "tactical" ? "TACTICAL CHANGE" : "FATIGUE SUBSTITUTION"}</span>
                                     </div>
                                     <p className="font-semibold">{item.manager_event.manager_name} · {item.manager_event.club}</p>
                                     <p className="text-sm">{item.manager_event.description}</p>
