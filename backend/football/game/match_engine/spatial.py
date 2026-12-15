@@ -565,6 +565,7 @@ def spatial_action_modifier(timeline, attacker, defender, action):
 
 
 ROLE_BUCKETS = {
+    "GK": "GK",
     "LS": "ST", "RS": "ST", "ST": "ST",
     "LM": "LW", "LW": "LW",
     "RM": "RW", "RW": "RW",
