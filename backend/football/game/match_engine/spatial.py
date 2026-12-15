@@ -136,7 +136,8 @@ def _defensive_profile(squad):
 
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
-    previous_snapshot=None,
+    previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
+    pass_type=None, interception=None,
 ):
     """Advance a lightweight spatial state without influencing match outcomes.
 
@@ -317,6 +318,7 @@ def build_spatial_snapshot(
                 "x": current_point[0],
                 "y": current_point[1],
                 "movement": movement,
+                "interceptions": float(getattr(entry["player"], "interceptions", 0.0) or 0.0),
             })
 
         teams.append({
@@ -326,12 +328,40 @@ def build_spatial_snapshot(
             "players": players,
         })
 
+    ball_path = None
+    if pass_from_player_id and target_player_id and previous_snapshot:
+        previous_players = [
+            (team, player)
+            for team in previous_snapshot.get("teams", [])
+            for player in team.get("players", [])
+        ]
+        passer_entry = next((player for team, player in previous_players if str(player.get("id")) == str(pass_from_player_id)), None)
+        receiver_entry = next((player for team, player in previous_players if str(player.get("id")) == str(target_player_id)), None)
+        if passer_entry and receiver_entry:
+            end_point = (
+                (interception["x"], interception["y"])
+                if interception else (receiver_entry["x"], receiver_entry["y"])
+            )
+            start_point = (passer_entry["x"], passer_entry["y"])
+            ball_point = end_point
+            ball_path = {
+                "start": {"x": start_point[0], "y": start_point[1]},
+                "end": {"x": end_point[0], "y": end_point[1]},
+                "receiver_id": str(target_player_id),
+                "passer_id": str(pass_from_player_id),
+                "pass_type": pass_type or "pass",
+                "intercepted": bool(interception),
+                "interceptor_id": interception.get("id") if interception else None,
+                "interceptor_name": interception.get("name") if interception else None,
+            }
+
     return {
         "minute": round(float(minute), 1),
         "possession_club": possession_club,
         "ball_to": role or None,
         "ball": {"x": ball_point[0], "y": ball_point[1]},
-        "ball_position_type": "role_anchor",
+        "ball_position_type": "pass_path" if ball_path else "role_anchor",
+        "ball_path": ball_path,
         "through_ball": bool(through_ball),
         "teams": teams,
     }
@@ -525,3 +555,132 @@ def spatial_action_modifier(timeline, attacker, defender, action):
         return max(-1.0, min(0.5, -lane_penalty - pressure_penalty))
 
     return 0.0
+
+
+ROLE_BUCKETS = {
+    "LS": "ST", "RS": "ST", "ST": "ST",
+    "LM": "LW", "LW": "LW",
+    "RM": "RW", "RW": "RW",
+    "LAM": "CAM", "RAM": "CAM", "CAM": "CAM",
+    "LCM": "CM", "RCM": "CM", "CM": "CM",
+    "LCDM": "CDM", "RCDM": "CDM", "CDM": "CDM",
+    "RWB": "RB", "RB": "RB",
+    "LWB": "LB", "LB": "LB",
+    "LCB": "CB", "RCB": "CB", "CB": "CB",
+}
+
+
+def spatial_receiver_id(squad, passer, preferred_role, timeline, through_ball=False):
+    """Return the unique, spatially best teammate selected for the next action."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return None
+
+    preferred_bucket = spatial_receiver_role(
+        squad, passer, preferred_role, timeline, through_ball=through_ball
+    )
+    preferred_bucket = str(getattr(preferred_bucket, "value", preferred_bucket)).upper()
+    snapshot = snapshots[-1]
+    passer_match = _snapshot_player(snapshot, passer)
+    if not passer_match:
+        return None
+    passer_position, passing_team = passer_match
+    passer_point = (passer_position["x"], passer_position["y"])
+    direction = 1.0 if passing_team.get("attacks_right", True) else -1.0
+    opposition = [
+        (player["x"], player["y"])
+        for team in snapshot.get("teams", [])
+        if team.get("club") != passing_team.get("club")
+        for player in team.get("players", [])
+    ]
+
+    candidates = []
+    for group in ("attack", "midfield", "defence"):
+        for player in getattr(squad, group, []):
+            role = getattr(player, "match_position", "") or getattr(player, "position", "")
+            role_value = str(getattr(role, "value", role)).upper()
+            if ROLE_BUCKETS.get(role_value) != preferred_bucket:
+                continue
+            match = _snapshot_player(snapshot, player)
+            if not match:
+                continue
+            position, _ = match
+            point = (position["x"], position["y"])
+            nearest_opponent = min(
+                (distance(point, opponent) for opponent in opposition),
+                default=25.0,
+            )
+            forward_progress = (point[0] - passer_point[0]) * direction
+            separation = distance(passer_point, point)
+            score = (
+                min(nearest_opponent, 20.0) * 0.45
+                + max(-10.0, min(15.0, forward_progress)) * (0.55 if through_ball else 0.2)
+                - separation * (0.12 if through_ball else 0.08)
+            )
+            candidates.append((score, str(getattr(player, "id", ""))))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: item[0])[1]
+
+
+def resolve_spatial_interception(timeline, passer_id, receiver_id):
+    """Return a defender who wins the ball on the actual passer-to-receiver segment."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots or not passer_id or not receiver_id:
+        return None
+    snapshot = snapshots[-1]
+    passer = receiver = None
+    defending = []
+    for team in snapshot.get("teams", []):
+        for player in team.get("players", []):
+            if str(player.get("id")) == str(passer_id):
+                passer = (player, team)
+            elif str(player.get("id")) == str(receiver_id):
+                receiver = (player, team)
+    if not passer or not receiver or passer[1].get("club") == receiver[1].get("club"):
+        return None
+
+    start = (passer[0]["x"], passer[0]["y"])
+    end = (receiver[0]["x"], receiver[0]["y"])
+    segment_length_sq = max(1.0, distance(start, end) ** 2)
+    for team in snapshot.get("teams", []):
+        if team.get("club") == passer[1].get("club"):
+            continue
+        for player in team.get("players", []):
+            point = (player["x"], player["y"])
+            progress = (
+                (point[0] - start[0]) * (end[0] - start[0])
+                + (point[1] - start[1]) * (end[1] - start[1])
+            ) / segment_length_sq
+            progress = max(0.0, min(1.0, progress))
+            closest = (
+                start[0] + (end[0] - start[0]) * progress,
+                start[1] + (end[1] - start[1]) * progress,
+            )
+            lane_distance = distance(point, closest)
+            if lane_distance <= 2.4 and 0.08 <= progress <= 0.92:
+                defending.append((
+                    lane_distance,
+                    float(player.get("interceptions", 0.0)),
+                    player,
+                    team,
+                ))
+    if not defending:
+        return None
+    defending.sort(key=lambda item: (item[0], -item[1]))
+    lane_distance, skill, player, team = defending[0]
+    # A close defender must still win the technical contest; interception skill
+    # increases the chance, while the path distance remains the main factor.
+    import random
+    chance = max(0.08, min(0.72, 0.18 + (skill / 100.0) * 0.48 + (2.4 - lane_distance) * 0.08))
+    if random.random() > chance:
+        return None
+    return {
+        "id": str(player.get("id")),
+        "name": player.get("name", "Defender"),
+        "position": ROLE_BUCKETS.get(str(player.get("position", "")).upper(), "CB"),
+        "club": team.get("club"),
+        "x": player["x"],
+        "y": player["y"],
+        "lane_distance": lane_distance,
+    }
