@@ -41,6 +41,7 @@ const SkyNews: React.FC = () => {
             </div>
             <div className="w-full p-6 space-y-3 overflow-y-auto">
                 <header className="text-[19px] font-semibold">{item.title}</header>
+                {item.news_type === "TRANSFERS" && <span className="inline-block rounded-full bg-emerald-900/60 px-3 py-1 text-[10px] font-semibold tracking-wider text-emerald-300">TRANSFER WATCH</span>}
                 <section>
                   <p className="text-sm">{item.content}</p>
                 </section>
