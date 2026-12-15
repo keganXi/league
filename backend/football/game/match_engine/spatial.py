@@ -637,7 +637,7 @@ def resolve_spatial_interception(timeline, passer_id, receiver_id):
                 passer = (player, team)
             elif str(player.get("id")) == str(receiver_id):
                 receiver = (player, team)
-    if not passer or not receiver or passer[1].get("club") == receiver[1].get("club"):
+    if not passer or not receiver or passer[1].get("club") != receiver[1].get("club"):
         return None
 
     start = (passer[0]["x"], passer[0]["y"])
