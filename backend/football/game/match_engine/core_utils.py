@@ -212,23 +212,6 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices], instr
         return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction, strength))[0]
 
 
-def foul_tackle():  # TODO (not proper implementation)
-    """
-    NOTE:
-        - Check if player was fouled on a tackle.
-
-    return
-        None - if no foul was committed.
-        string - foul was comitted e.g. `WARNING`, `YELLOW` or `RED`.
-    """
-    tackle = random.choices(["CONTACT", "NO CONTACT"], weights=[40, 60])[0]
-    if tackle == "CONTACT":
-        card = random.choices(["WARNING", "YELLOW", "RED"], weights=[70, 20, 10])[0]
-        return card
-
-    return None
-
-
 
 def _apply_pass_instruction(weights, instruction, strength=1.0):
     positions = [
