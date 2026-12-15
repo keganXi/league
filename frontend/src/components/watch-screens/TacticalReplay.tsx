@@ -47,8 +47,11 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     const snapshots = useMemo(() => {
         const storedSnapshots = match?.tactical_snapshots || [];
         const eventSnapshots = (match?.timeline || [])
-            .map(item => item.manager_event?.tactical_snapshot)
-            .filter((item): item is TacticalSnapshot => Boolean(item));
+            .filter(item => Boolean(item.manager_event?.tactical_snapshot))
+            .map(item => ({
+                ...item.manager_event!.tactical_snapshot!,
+                minute: item.manager_event!.tactical_snapshot!.minute ?? item.min
+            }));
         const values: TacticalSnapshot[] = storedSnapshots.length ? storedSnapshots : eventSnapshots;
         return values.sort((a, b) => (a.minute || 0) - (b.minute || 0));
     }, [match]);
@@ -69,7 +72,10 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 const [x, y] = roleCoordinates(player.match_position, group);
                 return { id: String(player.id), name: player.full_name, position: player.match_position, group, x, y };
             });
-            const rawPlayers = current?.players || fallbackPlayers;
+            // Never use the final post-match squad as a live fallback: it
+            // already contains players who entered later as substitutes.
+            // The backend records a kickoff snapshot at minute 0 for both teams.
+            const rawPlayers = current?.players || (snapshots.length ? [] : fallbackPlayers);
             const uniquePlayers = Array.from(
                 new Map(rawPlayers.map(player => [String(player.id || player.name), player])).values()
             ).slice(0, 11);
@@ -92,6 +98,9 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         .filter(item => item.manager_event && item.min <= replayMinute)
         .sort((a, b) => b.min - a.min);
     const latestChange = currentChanges[0]?.manager_event;
+    const latestSubstitution = currentChanges.find(
+        item => item.manager_event?.event_type === "SUBSTITUTION"
+    );
 
     return (
         <div className="px-3 space-y-3 text-white">
@@ -172,7 +181,18 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 })}
             </div>
 
-            {latestChange && (
+            {latestSubstitution && (
+                <div className="rounded-md border border-emerald-400/50 bg-emerald-950/40 p-2 text-xs">
+                    <p className="font-semibold text-emerald-200">
+                        Substitution · {latestSubstitution.min.toFixed(0)}'
+                    </p>
+                    <p className="text-gray-100 mt-1">
+                        {latestSubstitution.manager_event?.description}
+                    </p>
+                </div>
+            )}
+
+            {latestChange && latestChange.event_type !== "SUBSTITUTION" && (
                 <div className="rounded-md border border-violet-400/40 bg-violet-950/30 p-2 text-xs">
                     <p className="font-semibold text-violet-200">{latestChange.title} · {currentChanges[0].min}'</p>
                     <p className="text-gray-200 mt-1">{latestChange.description}</p>
