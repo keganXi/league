@@ -306,3 +306,92 @@ def build_spatial_snapshot(
         "through_ball": bool(through_ball),
         "teams": teams,
     }
+
+
+def _snapshot_player(snapshot, player):
+    """Find a player's last recorded spatial position."""
+    if not snapshot:
+        return None
+    player_id = getattr(player, "id", None)
+    player_name = getattr(player, "full_name", None)
+    player_club = str(getattr(player, "club", ""))
+    for team in snapshot.get("teams", []):
+        if team.get("club") != player_club:
+            continue
+        for entry in team.get("players", []):
+            if (
+                (player_id is not None and str(entry.get("id")) == str(player_id))
+                or (player_name and entry.get("name") == player_name)
+            ):
+                return entry, team
+    return None
+
+
+def spatial_action_modifier(timeline, attacker, defender, action):
+    """Return a small attribute-scale adjustment from the latest pitch state.
+
+    Positive values favour the attacker; negative values favour the defender.
+    The modifier is intentionally bounded so player attributes remain primary.
+    """
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return 0.0
+
+    attacker_match = _snapshot_player(snapshots[-1], attacker)
+    defender_match = _snapshot_player(snapshots[-1], defender)
+    if not attacker_match or not defender_match:
+        return 0.0
+
+    attacker_position, attacking_team = attacker_match
+    defender_position, defending_team = defender_match
+    attacker_point = (attacker_position["x"], attacker_position["y"])
+    defender_point = (defender_position["x"], defender_position["y"])
+    separation = distance(attacker_point, defender_point)
+    direction = 1.0 if attacking_team.get("attacks_right", True) else -1.0
+
+    if action == "dribble":
+        # A close defender can engage the ball; a defender left several metres
+        # away gives the carrier a little more room to beat them.
+        return max(-0.8, min(0.4, (separation - 5.0) * 0.12))
+
+    if action in ("pass", "cross", "through"):
+        # Approximate the forward passing corridor and count defenders close
+        # to its centre line. This makes compact defensive shapes matter.
+        target = (
+            max(0.0, min(100.0, attacker_point[0] + direction * 20.0)),
+            attacker_point[1],
+        )
+        lane_blockers = 0
+        for team in snapshots[-1].get("teams", []):
+            if team.get("club") == attacking_team.get("club"):
+                continue
+            for opponent in team.get("players", []):
+                point = (opponent["x"], opponent["y"])
+                progress = (
+                    (point[0] - attacker_point[0]) * direction
+                ) / 20.0
+                if 0.08 <= progress <= 1.0 and abs(point[1] - attacker_point[1]) <= 7.0:
+                    lane_blockers += 1
+        lane_penalty = min(1.0, lane_blockers * 0.25)
+        pressure_penalty = 0.35 if separation < 5.0 else 0.0
+
+        if action == "through":
+            # Reward a through ball when the defensive line leaves space behind
+            # it; a high line compresses that space.
+            defenders = [
+                player for player in snapshots[-1].get("teams", [])
+                if player.get("club") == defending_team.get("club")
+                for player in player.get("players", [])
+                if player.get("group") == "defence"
+            ]
+            line_x = (
+                min((p["x"] for p in defenders), default=attacker_point[0])
+                if direction > 0
+                else max((p["x"] for p in defenders), default=attacker_point[0])
+            )
+            space_behind = max(0.0, (100.0 - line_x) if direction > 0 else line_x)
+            return max(-1.0, min(0.8, (space_behind - 12.0) * 0.025 - lane_penalty - pressure_penalty))
+
+        return max(-1.0, min(0.5, -lane_penalty - pressure_penalty))
+
+    return 0.0
