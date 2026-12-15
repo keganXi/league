@@ -101,6 +101,7 @@ def _apply_instruction_weights(weights, instruction, strength=1.0):
         "creative": [0.92, 1.08, 1.65, 1.0, 1.05],
         "protect_lead": [0.72, 1.3, 0.62, 0.82, 0.72],
         "wide_play": [0.95, 1.0, 0.9, 1.12, 1.7],
+        "central_play": [0.95, 1.0, 1.55, 1.05, 0.55],
     }.get(instruction, [1.0, 1.0, 1.0, 1.0, 1.0])
     return [max(0.1, weight * (1.0 + ((multiplier - 1.0) * strength))) for weight, multiplier in zip(weights, multipliers)]
 
@@ -231,6 +232,7 @@ def _apply_pass_instruction(weights, instruction, strength=1.0):
         "creative": {PositionChoices.ST: 1.2, PositionChoices.LW: 1.2, PositionChoices.RW: 1.2, PositionChoices.CAM: 1.35},
         "protect_lead": {PositionChoices.CM: 1.25, PositionChoices.CDM: 1.35, PositionChoices.CB: 1.2, PositionChoices.GK: 1.1},
         "wide_play": {PositionChoices.LW: 1.5, PositionChoices.RW: 1.5, PositionChoices.LB: 1.2, PositionChoices.RB: 1.2},
+        "central_play": {PositionChoices.CAM: 1.5, PositionChoices.CM: 1.25, PositionChoices.ST: 1.15, PositionChoices.LW: 0.8, PositionChoices.RW: 0.8},
     }.get(instruction, {})
     adjusted = list(weights)
     for position, multiplier in targets.items():
@@ -276,7 +278,7 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
 
     elif position in [PositionChoices.LW, PositionChoices.RW]:
         WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.CM]:
         WEIGHTS = [8, 12, 12, 18, 20, 10, 5, 5, 5, 5]
