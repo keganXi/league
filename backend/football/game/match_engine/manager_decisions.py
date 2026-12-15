@@ -260,7 +260,7 @@ class ManagerDecisionEngine:
             explanation = (
                 "The opposition is circulating the ball too comfortably, so the manager "
                 "asks the team to press passing options more aggressively. The extra pressure "
-                "can disrupt possession but carries a greater physical cost."
+                "can disrupt possession, but committing defenders higher leaves space to play through if the press is bypassed."
             )
         else:
             pressing, line, label = 0.15, 0.0, "Balanced defensive block"
