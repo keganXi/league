@@ -62,19 +62,27 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             const fallbackPlayers = [
                 ...(squad?.goalkeeper || []), ...(squad?.defence || []),
                 ...(squad?.midfield || []), ...(squad?.attack || [])
-            ].map(player => {
+            ].filter(player => !player.sub).map(player => {
                 const group = player.position === "GK" ? "goalkeeper" :
                     ["LB", "RB", "CB", "LCB", "RCB", "LWB", "RWB"].includes(player.match_position) ? "defence" :
                     ["ST", "LS", "RS", "LW", "RW"].includes(player.match_position) ? "attack" : "midfield";
                 const [x, y] = roleCoordinates(player.match_position, group);
                 return { id: String(player.id), name: player.full_name, position: player.match_position, group, x, y };
             });
+            const rawPlayers = current?.players || fallbackPlayers;
+            const uniquePlayers = Array.from(
+                new Map(rawPlayers.map(player => [String(player.id || player.name), player])).values()
+            ).slice(0, 11);
             return {
                 club,
                 isHome: index === 0,
-                snapshot: current || {
-                    minute: 0, club, manager_name: "", formation: "", instruction: "balanced",
-                    defensive_shape: "Balanced defensive block", players: fallbackPlayers
+                snapshot: {
+                    ...(current || {
+                        minute: 0, club, manager_name: "", formation: "", instruction: "balanced",
+                        defensive_shape: "Balanced defensive block"
+                    }),
+                    players: uniquePlayers,
+                    player_count: uniquePlayers.length
                 }
             };
         });
@@ -155,6 +163,9 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <div key={team.club} className="rounded-md bg-g-dark-blue p-2">
                         <p className="font-semibold truncate">{team.club}</p>
                         <p className="text-gray-300">Formation: {formationLabel}</p>
+                        <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-amber-300"}>
+                            {team.snapshot.player_count}/11 players
+                        </p>
                         <p className="text-gray-300 truncate">{team.snapshot.defensive_shape}</p>
                     </div>
                     );
