@@ -86,6 +86,57 @@ class ManagerDecisionEngine:
             for player in group
         ]
 
+    @staticmethod
+    def _role_coordinates(position, group):
+        """Normalized pitch coordinates, with the home side attacking left to right."""
+        role = str(position or "").upper()
+        lanes = {
+            "GK": (5, 50),
+            "LB": (20, 18), "LWB": (28, 18), "LCB": (20, 38),
+            "CB": (20, 50), "RCB": (20, 62), "RWB": (28, 82), "RB": (20, 82),
+            "LCDM": (43, 38), "CDM": (43, 50), "RCDM": (43, 62),
+            "LM": (52, 15), "LW": (72, 15), "LCM": (50, 38),
+            "CM": (50, 50), "CAM": (63, 50), "RCM": (50, 62),
+            "RM": (52, 85), "RW": (72, 85),
+            "LS": (78, 38), "ST": (82, 50), "RS": (78, 62),
+        }
+        if role in lanes:
+            return lanes[role]
+        fallback = {"defence": (22, 50), "midfield": (50, 50), "attack": (78, 50), "goalkeeper": (5, 50)}
+        return fallback.get(group, (50, 50))
+
+    @classmethod
+    def _tactical_snapshot(cls, squad, manager):
+        groups = ("goalkeeper", "defence", "midfield", "attack")
+        players = []
+        for group in groups:
+            for player in getattr(squad, group, []):
+                x, y = cls._role_coordinates(getattr(player, "match_position", ""), group)
+                players.append({
+                    "id": str(getattr(player, "id", getattr(player, "full_name", ""))),
+                    "name": getattr(player, "full_name", "Player"),
+                    "position": str(getattr(player, "match_position", "")),
+                    "group": group,
+                    "x": x,
+                    "y": y,
+                })
+        profile = squad.__dict__.get("_manager_defensive_profile", {}) or {}
+        return {
+            "club": str(manager.get("club", "")),
+            "manager_name": manager.get("full_name", "The manager"),
+            "formation": str(squad.__dict__.get("_manager_formation") or manager.get("formation", "")),
+            "instruction": str(squad.__dict__.get("tactical_instruction", "balanced")),
+            "defensive_shape": str(profile.get("label", "Balanced defensive block")),
+            "players": players,
+        }
+
+    @classmethod
+    def _record_tactical_snapshot(cls, match, squad, manager, minute):
+        snapshots = match.__dict__.setdefault("tactical_snapshots", [])
+        snapshot = cls._tactical_snapshot(squad, manager)
+        snapshots.append({"minute": round(minute, 1), **snapshot})
+        return snapshot
+
     @classmethod
     def _struggling_player(cls, squad):
         players = cls._players(squad)
@@ -285,6 +336,7 @@ class ManagerDecisionEngine:
             return
 
         description = explanation
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
         match.timeline.append(
             Timeline(
                 min=round(minute, 1),
@@ -298,12 +350,14 @@ class ManagerDecisionEngine:
                     "instruction": label.lower().replace(" ", "_"),
                     "title": label,
                     "description": description,
+                    "tactical_snapshot": tactical_snapshot,
                 },
             )
         )
 
     @staticmethod
-    def _formation_event(match, manager, minute, instruction, title, description):
+    def _formation_event(match, manager, squad, minute, instruction, title, description):
+        tactical_snapshot = ManagerDecisionEngine._record_tactical_snapshot(match, squad, manager, minute)
         match.timeline.append(
             Timeline(
                 min=round(minute, 1),
@@ -317,6 +371,7 @@ class ManagerDecisionEngine:
                     "instruction": instruction,
                     "title": title,
                     "description": description,
+                    "tactical_snapshot": tactical_snapshot,
                 },
             )
         )
@@ -426,7 +481,7 @@ class ManagerDecisionEngine:
                 "the existing back four in place."
             )
             cls._formation_event(
-                match, manager, minute, "attacking", "Switching to 4-2-3-1", description
+                match, manager, squad, minute, "attacking", "Switching to 4-2-3-1", description
             )
             return
 
@@ -457,7 +512,7 @@ class ManagerDecisionEngine:
                     "returns to its original structure."
                 )
                 cls._formation_event(
-                    match, manager, minute, "protect_lead",
+                    match, manager, squad, minute, "protect_lead",
                     f"Restoring the {original_label}", description
                 )
 
@@ -471,6 +526,10 @@ class ManagerDecisionEngine:
             return
 
         squad.__dict__["_manager_last_review_minute"] = minute
+        snapshot_key = f"_manager_initial_snapshot_{manager.get('club', '')}"
+        if not squad.__dict__.get(snapshot_key):
+            cls._record_tactical_snapshot(match, squad, manager, 0.0)
+            squad.__dict__[snapshot_key] = True
         awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
         influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
@@ -506,6 +565,7 @@ class ManagerDecisionEngine:
                 "so the manager will need to consider a change."
             )
 
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
         match.timeline.append(
             Timeline(
                 min=round(minute, 1),
@@ -519,6 +579,7 @@ class ManagerDecisionEngine:
                     "instruction": instruction,
                     "title": title,
                     "description": description,
+                    "tactical_snapshot": tactical_snapshot,
                 },
             )
         )
