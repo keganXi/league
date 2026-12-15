@@ -270,6 +270,7 @@ class Player(models.Model):
     traits = models.ManyToManyField(to=PlayerTrait, blank=True)
     form = models.ManyToManyField(to=PlayerForm, blank=True)
     value = models.IntegerField()
+    suspended_matches = models.PositiveSmallIntegerField(default=0)
     transfer_status = models.CharField(
         max_length=50, choices=TransferStatusChoices.choices
     )
