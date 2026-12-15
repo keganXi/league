@@ -64,7 +64,11 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     }, [replayIndex, snapshots.length]);
 
     const snapshot: SpatialSnapshot | undefined = snapshots[replayIndex];
-    const teams = snapshot?.teams || [];
+    const teams = [...(snapshot?.teams || [])].sort((a, b) => {
+        if (a.club === match?.stats.home.name) return -1;
+        if (b.club === match?.stats.home.name) return 1;
+        return 0;
+    });
 
     if (!snapshots.length) {
         return (
