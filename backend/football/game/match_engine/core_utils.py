@@ -4,6 +4,7 @@ from typing import List
 from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
+from game.match_engine.discipline import adjudicate_missed_tackle
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -784,12 +785,9 @@ def dribble_decision(
             )
         )
 
-        # fouled = foul_tackle()
-        # if fouled != None:
-        #     timeline.timeline.append({
-        #         "min": round(minute, 1),
-        #         "commentary": f"Foul committed on {player_a.full_name} ({fouled} {'CARD ' if fouled != 'WARNING' else ''}for {player_b.full_name})."
-        #     })
+        # The dribbler has beaten the challenge: adjudicate whether the
+        # defender's failed tackle also made illegal contact.
+        adjudicate_missed_tackle(player_b, player_a, timeline, minute)
         return True
 
     else:
