@@ -167,7 +167,10 @@ class Sub:
             [cls.squad.defence, cls.squad.midfield, cls.squad.attack],
             weights=[20, 35, 45],
         )[0]
+        substitutions_before = len(cls.squad.sub_changes)
         cls._stamina(sub_position)
+        if len(cls.squad.sub_changes) == substitutions_before:
+            cls._tactical(sub_position)
 
     def review_lineup_midfielders(cls):
         return [*cls.squad.midfield]
