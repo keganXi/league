@@ -285,5 +285,54 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertGreater(in_lane, out_of_lane)
         self.assertGreater(in_lane, 0.0)
 
+
+    def test_defenders_mark_nearby_attackers_when_not_the_pressing_players(self):
+        home_striker = SimpleNamespace(
+            id=1, full_name="Striker", match_position="ST", club="Home FC"
+        )
+        away_defenders = [
+            SimpleNamespace(
+                id=player_id, full_name="Defender {}".format(player_id),
+                match_position="CB", club="Away FC"
+            )
+            for player_id in (2, 3, 4)
+        ]
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[home_striker],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=away_defenders, midfield=[], attack=[],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            )
+        )
+        previous = {
+            "ball": {"x": 82.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "1", "name": "Striker", "group": "attack", "x": 82.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Defender 2", "group": "defence", "x": 80.0, "y": 50.0},
+                    {"id": "3", "name": "Defender 3", "group": "defence", "x": 80.0, "y": 55.0},
+                    {"id": "4", "name": "Defender 4", "group": "defence", "x": 80.0, "y": 45.0},
+                ]},
+            ],
+        }
+
+        snapshot = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=previous
+        )
+        away_players = snapshot["teams"][1]["players"]
+        marker = next(player for player in away_players if player["id"] == "4")
+
+        self.assertEqual(marker["movement"], "mark")
+        self.assertLess(marker["y"], 45.0)
+
 if __name__ == "__main__":
     unittest.main()
