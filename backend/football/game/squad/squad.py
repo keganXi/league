@@ -197,7 +197,9 @@ def _development_selection_score(player, manager, match_importance, opponent_str
     age = int(getattr(player, "player_age", 99) or 99)
     youth_factor = 1.0 if age <= 18 else 0.75 if age <= 20 else 0.4 if age <= 22 else 0.0
     development_bonus = (development / 10.0) * (1.0 - importance) * youth_factor * 0.9
-    return base + development_bonus
+    form = float(getattr(player, "form_stat", 6.5))
+    stamina = float(getattr(player, "stamina", 5.0))
+    return base + (form * 0.06) + (stamina * 0.05) + development_bonus
 
 
 def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
