@@ -357,10 +357,6 @@ def spatial_action_modifier(timeline, attacker, defender, action):
     if action in ("pass", "cross", "through"):
         # Approximate the forward passing corridor and count defenders close
         # to its centre line. This makes compact defensive shapes matter.
-        target = (
-            max(0.0, min(100.0, attacker_point[0] + direction * 20.0)),
-            attacker_point[1],
-        )
         lane_blockers = 0
         for team in snapshots[-1].get("teams", []):
             if team.get("club") == attacking_team.get("club"):
