@@ -385,9 +385,9 @@ def spatial_action_modifier(timeline, attacker, defender, action):
                 if player.get("group") == "defence"
             ]
             line_x = (
-                min((p["x"] for p in defenders), default=attacker_point[0])
+                max((p["x"] for p in defenders), default=attacker_point[0])
                 if direction > 0
-                else max((p["x"] for p in defenders), default=attacker_point[0])
+                else min((p["x"] for p in defenders), default=attacker_point[0])
             )
             space_behind = max(0.0, (100.0 - line_x) if direction > 0 else line_x)
             return max(-1.0, min(0.8, (space_behind - 12.0) * 0.025 - lane_penalty - pressure_penalty))
