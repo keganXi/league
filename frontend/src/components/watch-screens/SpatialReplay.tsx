@@ -11,6 +11,7 @@ const movementLabels: Record<string, string> = {
     carry: "Ball carry",
     support_run: "Support run",
     press: "Pressing",
+    mark: "Marking an opponent",
     defensive_line: "Defensive line",
     hold_shape: "Holding shape"
 };
@@ -19,6 +20,7 @@ const movementColours: Record<string, string> = {
     carry: "ring-2 ring-amber-300",
     support_run: "ring-2 ring-emerald-300",
     press: "ring-2 ring-rose-300",
+    mark: "ring-2 ring-violet-300",
     defensive_line: "ring-2 ring-sky-300",
     hold_shape: "",
     starting_position: ""
@@ -148,6 +150,7 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <span className="text-amber-200">Amber: carry</span>
                 <span className="text-emerald-200">Green: support</span>
                 <span className="text-rose-200">Red: press</span>
+                <span className="text-violet-200">Violet: marking</span>
                 <span className="text-sky-200">Blue: defensive line</span>
             </div>
 
