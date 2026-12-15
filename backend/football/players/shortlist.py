@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from clubs.models import Club
 from news.models import News
 from players.models import Player, Shortlist
@@ -10,7 +11,7 @@ POSITION_GROUPS = {
     "CM": ("CM", "LCM", "RCM"), "CAM": ("CAM", "LAM", "RAM"),
     "LW": ("LW", "LM"), "RW": ("RW", "RM"), "ST": ("ST", "LS", "RS"),
 }
-BANDS = ((4.5, 7.8, 8.0), (4.0, 7.4, 7.85), (3.5, 7.0, 7.7), (0, 6.7, 7.45))
+BANDS = ((4.5, 7.8, 8.6), (4.0, 7.4, 7.95), (3.5, 7.0, 7.7), (0, 6.7, 7.45))
 
 
 class ShortlistPlayers:
@@ -47,9 +48,9 @@ class ShortlistPlayers:
                 existing = set(shortlist.players.values_list("id", flat=True))
                 squad_ids = {p.id for p in squad}
                 for role, positions, ageing in needs:
-                    candidates = Player.objects.filter(position__in=positions).exclude(
-                        id__in=existing | squad_ids
-                    ).exclude(club=club)
+                    candidates = Player.objects.filter(
+                        Q(position__in=positions) | Q(alt_position__title__in=positions)
+                    ).distinct().exclude(id__in=existing | squad_ids).exclude(club=club)
                     ranked = []
                     for player in candidates:
                         rating = ratings.get(player.id, 0)
