@@ -7,14 +7,103 @@ class ManagerDecisionEngine:
     REVIEW_INTERVAL = 10.0
 
     @staticmethod
-    def _score_difference(squad, match):
+    def _name(value):
+        return str(getattr(value, "value", value))
+
+    @classmethod
+    def _club_stats(cls, squad, match):
         manager = getattr(squad, "manager", {}) or {}
-        club = str(manager.get("club", ""))
-        if club == str(match.stats.home.name):
+        club = cls._name(manager.get("club", ""))
+        for stats in (match.stats.home, match.stats.away):
+            if cls._name(stats.name) == club:
+                return stats
+        return None
+
+    @classmethod
+    def _score_difference(cls, squad, match):
+        stats = cls._club_stats(squad, match)
+        if stats is None:
+            return 0
+        if stats is match.stats.home:
             return match.scoreboard.home_score - match.scoreboard.away_score
-        if club == str(match.stats.away.name):
-            return match.scoreboard.away_score - match.scoreboard.home_score
-        return 0
+        return match.scoreboard.away_score - match.scoreboard.home_score
+
+    @staticmethod
+    def _stat_snapshot(stats):
+        if stats is None:
+            return {}
+        return {
+            "passes": int(stats.passes.total),
+            "completed_passes": int(stats.passes.completion),
+            "crosses": int(stats.crosses.total),
+            "completed_crosses": int(stats.crosses.completion),
+            "chances": int(stats.chance_creation.total),
+            "completed_chances": int(stats.chance_creation.completion),
+            "shots": int(stats.shots),
+        }
+
+    @staticmethod
+    def _delta(current, previous):
+        return max(0, int(current) - int(previous))
+
+    @classmethod
+    def _recent_performance(cls, squad, opponent, match):
+        own_stats = cls._club_stats(squad, match)
+        opponent_stats = cls._club_stats(opponent, match)
+        current = {
+            "own": cls._stat_snapshot(own_stats),
+            "opponent": cls._stat_snapshot(opponent_stats),
+        }
+        previous = squad.__dict__.get("_manager_match_snapshot")
+        squad.__dict__["_manager_match_snapshot"] = current
+        if not previous:
+            return None
+
+        own = {
+            key: cls._delta(value, previous.get("own", {}).get(key, value))
+            for key, value in current["own"].items()
+        }
+        opposition = {
+            key: cls._delta(value, previous.get("opponent", {}).get(key, value))
+            for key, value in current["opponent"].items()
+        }
+        pass_rate = own["completed_passes"] / own["passes"] if own["passes"] else 1.0
+        cross_rate = own["completed_crosses"] / own["crosses"] if own["crosses"] else 1.0
+        chance_rate = own["completed_chances"] / own["chances"] if own["chances"] else 1.0
+        return {
+            "own": own,
+            "opponent": opposition,
+            "pass_rate": pass_rate,
+            "cross_rate": cross_rate,
+            "chance_rate": chance_rate,
+        }
+
+    @staticmethod
+    def _players(squad):
+        return [
+            player
+            for group in (squad.attack, squad.midfield, squad.defence, squad.goalkeeper)
+            for player in group
+        ]
+
+    @classmethod
+    def _struggling_player(cls, squad):
+        players = cls._players(squad)
+        if not players:
+            return None
+        candidates = [
+            player for player in players
+            if float(getattr(player, "minutes_played", 0.0)) >= 20
+        ]
+        if not candidates:
+            return None
+        return min(
+            candidates,
+            key=lambda player: (
+                float(getattr(player, "form_stat", 6.5)) * 0.65
+                + float(getattr(player, "stamina", 5.0)) * 0.35
+            ),
+        )
 
     @classmethod
     def _adjust_midfield_role(cls, squad, match, manager, instruction, awareness, minute):
@@ -50,7 +139,7 @@ class ManagerDecisionEngine:
             squad.__dict__.pop("_manager_role_change", None)
             return
 
-        if instruction not in ("attacking", "creative") or awareness < 5.0 or current_change:
+        if instruction not in ("attacking", "creative", "central_play") or awareness < 5.0 or current_change:
             return
 
         candidates = [
@@ -98,6 +187,60 @@ class ManagerDecisionEngine:
         )
 
     @classmethod
+    def _choose_instruction(cls, score_difference, minute, game_management, awareness, performance):
+        attacking_minute = 62.0 - (game_management * 0.8)
+        protecting_minute = 76.0 - (game_management * 0.6)
+
+        if score_difference < 0 and minute >= attacking_minute:
+            return "attacking", "Pushing for a goal", (
+                "The manager asks the team to take more attacking risks and find quicker routes into the final third."
+            )
+        if score_difference > 0 and minute >= protecting_minute:
+            return "protect_lead", "Protecting the lead", (
+                "The manager asks the team to keep the ball more carefully and reduce unnecessary attacking risks."
+            )
+
+        if performance:
+            own = performance["own"]
+            opposition = performance["opponent"]
+            if own["crosses"] >= 3 and performance["cross_rate"] < 0.35 and awareness >= 5.0:
+                return "central_play", "Switching play inside", (
+                    "The manager sees the wide deliveries breaking down and asks the team to work the ball through central areas instead."
+                )
+            if (
+                own["passes"] >= 5
+                and performance["pass_rate"] < 0.55
+                and opposition["chances"] >= own["chances"] + 1
+                and awareness >= 6.0
+            ):
+                return "protect_lead", "Regaining control", (
+                    "The manager sees the team losing the ball too cheaply and asks them to keep possession more safely while they regain control."
+                )
+            if (
+                own["chances"] >= 2
+                and own["shots"] == 0
+                and score_difference <= 0
+                and awareness >= 5.0
+            ):
+                return "attacking", "Turning pressure into shots", (
+                    "The team is creating openings without testing the goalkeeper, so the manager asks players to attack the box more decisively."
+                )
+            if (
+                opposition["shots"] >= own["shots"] + 2
+                and score_difference == 0
+                and awareness >= 6.0
+            ):
+                return "protect_lead", "Shoring up the midfield", (
+                    "The opposition is getting too many attempts away, so the manager asks the team to become more compact and protect the space in front of the defence."
+                )
+
+        if minute >= 55 and awareness >= 4.0:
+            return "creative", "Looking for more creativity", (
+                "The manager asks the team to be more ambitious with forward passing and look for runners between the lines."
+            )
+        return "balanced", "", ""
+
+    @classmethod
     def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
         manager = getattr(squad, "manager", {}) or {}
         if not manager:
@@ -109,40 +252,33 @@ class ManagerDecisionEngine:
         squad.__dict__["_manager_last_review_minute"] = minute
         awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
-        score_difference = cls._score_difference(squad, match)
-        attacking_minute = 62.0 - (game_management * 0.8)
-        protecting_minute = 76.0 - (game_management * 0.6)
-
-        if score_difference < 0 and minute >= attacking_minute:
-            instruction, title = "attacking", "Pushing for a goal"
-            description = (
-                f"{manager.get('full_name', 'The manager')} asks the team to take "
-                "more attacking risks and look for quicker routes into the final third."
-            )
-        elif score_difference > 0 and minute >= protecting_minute:
-            instruction, title = "protect_lead", "Protecting the lead"
-            description = (
-                f"{manager.get('full_name', 'The manager')} asks the team to keep "
-                "the ball more carefully and reduce unnecessary attacking risks."
-            )
-        elif minute >= 55 and awareness >= 4.0:
-            instruction, title = "creative", "Looking for more creativity"
-            description = (
-                f"{manager.get('full_name', 'The manager')} asks the team to be more "
-                "ambitious with forward passing and look for runners between the lines."
-            )
-        else:
-            instruction, title, description = "balanced", "", ""
-
         influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+        score_difference = cls._score_difference(squad, match)
+        performance = cls._recent_performance(squad, opponent, match)
+        instruction, title, description = cls._choose_instruction(
+            score_difference, minute, game_management, awareness, performance
+        )
+
         squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         current = squad.__dict__.get("tactical_instruction", "balanced")
         if instruction == current:
             return
+
         squad.__dict__["tactical_instruction"] = instruction
         cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
         if not title:
             return
+
+        struggling = cls._struggling_player(squad)
+        if struggling and (
+            float(getattr(struggling, "form_stat", 6.5)) < 5.5
+            or float(getattr(struggling, "stamina", 5.0)) < 3.0
+        ):
+            description += (
+                f" {struggling.full_name} is also showing signs of struggling "
+                f"(form {struggling.form_stat:.1f}, stamina {struggling.stamina:.1f}), "
+                "so the manager will need to consider a change."
+            )
 
         match.timeline.append(
             Timeline(
