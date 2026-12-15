@@ -334,5 +334,57 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(marker["movement"], "mark")
         self.assertGreater(marker["y"], 45.0)
 
+
+    def test_spatial_receiver_role_records_the_exact_selected_player(self):
+        from game.match_engine.spatial import spatial_receiver_role, consume_spatial_receiver_id
+
+        passer = SimpleNamespace(id=1, full_name="Passer", club="Home FC")
+        striker = SimpleNamespace(id=2, full_name="Striker", club="Home FC", match_position="ST")
+        winger = SimpleNamespace(id=3, full_name="Winger", club="Home FC", match_position="RW")
+        squad = SimpleNamespace(attack=[striker, winger], midfield=[], defence=[])
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Passer", "x": 45.0, "y": 50.0},
+                    {"id": "2", "name": "Striker", "x": 72.0, "y": 50.0},
+                    {"id": "3", "name": "Winger", "x": 65.0, "y": 82.0},
+                ]},
+                {"club": "Away FC", "players": []},
+            ]
+        }])
+
+        role = spatial_receiver_role(squad, passer, "ST", timeline)
+        receiver_id = consume_spatial_receiver_id(timeline)
+
+        self.assertEqual(role, "RW")
+        self.assertEqual(receiver_id, "3")
+        self.assertIsNone(consume_spatial_receiver_id(timeline))
+
+    def test_spatial_interception_uses_the_actual_receiver_path(self):
+        from unittest.mock import patch
+        from game.match_engine.spatial import resolve_spatial_interception
+
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "1", "name": "Passer", "x": 20.0, "y": 20.0},
+                    {"id": "2", "name": "Receiver", "x": 80.0, "y": 80.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "3", "name": "Interceptor", "position": "CB",
+                     "x": 50.0, "y": 50.0, "interceptions": 95.0},
+                    {"id": "4", "name": "Irrelevant", "position": "CB",
+                     "x": 50.0, "y": 20.0, "interceptions": 95.0},
+                ]},
+            ]
+        }])
+
+        with patch("random.random", return_value=0.0):
+            interception = resolve_spatial_interception(timeline, "1", "2")
+
+        self.assertIsNotNone(interception)
+        self.assertEqual(interception["id"], "3")
+        self.assertEqual(interception["position"], "CB")
+
 if __name__ == "__main__":
     unittest.main()
