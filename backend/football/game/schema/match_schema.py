@@ -146,6 +146,7 @@ class Match(BaseModel):
     scoreboard: Scoreboard
     stats: HomeAndAway
     tactical_snapshots: List[dict] = Field(default_factory=list)
+    spatial_snapshots: List[dict] = Field(default_factory=list)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
