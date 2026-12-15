@@ -18,7 +18,10 @@ from game.match_engine.core_utils import (
 )
 from game.match_engine.player_utils import PlayerAttributes
 from game.match_engine.manager_decisions import ManagerDecisionEngine
-from game.match_engine.spatial import build_spatial_snapshot, spatial_receiver_role
+from game.match_engine.spatial import (
+    build_spatial_snapshot, spatial_receiver_role, spatial_receiver_id,
+    resolve_spatial_interception,
+)
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
@@ -281,6 +284,9 @@ def match_engine(
     timeline: Match = {},
     through_ball: bool = False,
     through_ball_by: PlayerMatchStats = {},
+    target_player_id: str = None,
+    pass_from_player_id: str = None,
+    pass_type: str = None,
 ):
 
     ############################ TEAM LINEUP ###########################
@@ -320,6 +326,28 @@ def match_engine(
     MINUTE = round(minute, 1)
     BALL_TO = ball_to
     TIMELINE = timeline
+    TARGET_PLAYER_ID = target_player_id
+    PASS_FROM_PLAYER_ID = pass_from_player_id
+    PASS_TYPE = pass_type
+    PASS_INTERCEPTION = None
+
+    if PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
+        PASS_INTERCEPTION = resolve_spatial_interception(
+            TIMELINE, PASS_FROM_PLAYER_ID, TARGET_PLAYER_ID
+        )
+        if PASS_INTERCEPTION:
+            team_a, team_b = team_b, team_a
+            att_a, att_b = team_a.attack, team_b.attack
+            mid_a, mid_b = team_a.midfield, team_b.midfield
+            def_a, def_b = team_a.defence, team_b.defence
+            gk_a, gk_b = team_a.goalkeeper[0], team_b.goalkeeper[0]
+            BALL_TO = getattr(
+                PositionChoices, PASS_INTERCEPTION["position"], PositionChoices.CB
+            )
+            TARGET_PLAYER_ID = PASS_INTERCEPTION["id"]
+            PASS_FROM_PLAYER_ID = None
+            PASS_TYPE = None
+            THROUGH_BALL = False
 
     # Capture both starting XIs before the first simulated action. Match stats
     # contain the final post-substitution squad, so the tactical board must
@@ -342,6 +370,10 @@ def match_engine(
         build_spatial_snapshot(
             TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
             previous_snapshot=previous_spatial_snapshot,
+            pass_from_player_id=PASS_FROM_PLAYER_ID,
+            target_player_id=target_player_id,
+            pass_type=pass_type,
+            interception=PASS_INTERCEPTION,
         )
     )
 
@@ -376,7 +408,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
 
-            player_a = search_by_position(att_a, BALL_TO)  # get player_a by position.
+            player_a = search_by_position(att_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = search_by_position(
                 def_b, PositionChoices.CB
             )  # get player_b by position.
@@ -402,6 +434,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(random.choice([PositionChoices.LW, PositionChoices.RW]), getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(random.choice([PositionChoices.LW, PositionChoices.RW]), getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -422,6 +457,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -462,6 +500,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -538,6 +579,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -558,6 +602,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -598,6 +645,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -674,6 +724,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -694,6 +747,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -734,6 +790,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -799,6 +858,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -818,6 +880,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -858,6 +923,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -912,6 +980,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -932,6 +1003,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -972,6 +1046,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -1052,6 +1129,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                         timeline=TIMELINE,
                     )
                 else:
@@ -1072,6 +1152,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="through",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -1112,6 +1195,9 @@ def match_engine(
                         team_b,
                         minute=MINUTE,
                         ball_to=spatial_receiver_role(team_a, player_a, through_to(), TIMELINE, through_ball=True),
+                        target_player_id=spatial_receiver_id(team_a, player_a, through_to(), TIMELINE, through_ball=true),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="cross",
                         timeline=TIMELINE,
                         through_ball=True,
                         through_ball_by=player_a,
@@ -1143,6 +1229,9 @@ def match_engine(
                     team_b,
                     minute=MINUTE,
                     ball_to=spatial_receiver_role(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE),
+                        target_player_id=spatial_receiver_id(team_a, player_a, pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0)), TIMELINE, through_ball=false),
+                        pass_from_player_id=str(player_a.id),
+                        pass_type="pass",
                     timeline=TIMELINE,
                 )
             else:
