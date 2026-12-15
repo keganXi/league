@@ -65,6 +65,15 @@ def search_by_position(
     return random.choice(result)
 
 
+def defensive_tactical_score(player, positioning, interceptions):
+    """Apply the defending team's press and line-height trade-offs to a duel."""
+    pressing = float(getattr(player, "manager_pressing_bonus", 0.0))
+    line_risk = float(getattr(player, "manager_line_risk", 0.0))
+    adjusted_positioning = max(0.0, min(10.0, positioning - (line_risk * 0.5)))
+    adjusted_interceptions = max(0.0, min(10.0, interceptions + pressing))
+    return attribute_overall(adjusted_positioning, adjusted_interceptions)
+
+
 def attribute_overall(min: float, max: float):
     overall = round(random.uniform(min, max), 1)
     if overall > 9.5:
@@ -757,7 +766,11 @@ def dribble_decision(
     dribbling_a = round(random.uniform(player_a.dribbling - 0.4, player_a.dribbling), 1)
     speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
 
-    tackling_b = attribute_overall(player_b.tackling - 0.4, player_b.tackling)
+    pressing_bonus = float(getattr(player_b, "manager_pressing_bonus", 0.0))
+    tackling_b = attribute_overall(
+        max(0.0, player_b.tackling - 0.4 + pressing_bonus),
+        max(0.0, player_b.tackling + pressing_bonus),
+    )
 
     commentary = Commentary(player_a, player_b)
 
