@@ -334,9 +334,14 @@ def match_engine(
 
     # Capture the current role-based pitch state before resolving this action.
     # The snapshot is observational only and does not affect match outcomes.
+    previous_spatial_snapshot = (
+        TIMELINE.spatial_snapshots[-1]
+        if TIMELINE.spatial_snapshots else None
+    )
     TIMELINE.spatial_snapshots.append(
         build_spatial_snapshot(
-            TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL
+            TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
+            previous_snapshot=previous_spatial_snapshot,
         )
     )
 
