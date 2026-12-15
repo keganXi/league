@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 // icons
 import Timer from "../../assets/icons/timer.svg";
@@ -22,12 +22,6 @@ interface TimelineTypes {
 }
 
 
-interface TeamTypes {
-    navigation: {
-        lineup: boolean,
-        bench: boolean,
-    },
-}
 
 
 
@@ -111,29 +105,15 @@ const Lineup: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_ch
 };
 
 const Team: React.FC<TimelineTypes> = (props) => {
-    const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
-        lineup: true,
-        bench: false,
-    });
-
-    const buttonStyle = "rounded-full bg-g-black w-[100px] py-2 hover:bg-white hover:text-g-black duration-200 text-sm";
-    const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
-    const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
-
-    // The squad returned by the match API is the final match-day squad:
-    // substitutes have already been swapped into the active position groups.
-    // Rewind only substitutions that occur after the currently displayed minute
-    // to reconstruct who was actually on the pitch at that point in the match.
+    // The match API returns the final match-day squad. Rewind substitutions
+    // after the displayed minute so the side lists reflect the selected time.
     const currentOnPitch = [
         ...(props.squad?.goalkeeper || []),
         ...(props.squad?.defence || []),
         ...(props.squad?.midfield || []),
         ...(props.squad?.attack || [])
     ];
-    const roster = [
-        ...currentOnPitch,
-        ...(props.squad?.subs || [])
-    ];
+    const roster = [...currentOnPitch, ...(props.squad?.subs || [])];
     const activeNames = new Set(currentOnPitch.map(player => player.full_name));
     const displayedMinute = props.minute ?? 0;
     const changes = [...(props.squad?.sub_changes || [])]
@@ -167,26 +147,28 @@ const Team: React.FC<TimelineTypes> = (props) => {
         match_change_label: substitutionLabels.get(player.full_name)
     }));
 
-    const navigation = (navigation: TeamTypes["navigation"]) => setNavigationState(navigation);
-
-    return(
-        <div className="space-y-3">
-            <div className="flex">
-                <div className="w-full">
-                    <button className={`${buttonStyle} ${onLineupStyle}`} onClick={() =>
-                        navigation({lineup: true, bench: false})
-                    }>Lineup</button>
+    return (
+        <div className="h-[400px] overflow-y-auto px-2 space-y-4">
+            <section>
+                <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-g-dark-blue/95 py-2">
+                    <h3 className="text-sm font-semibold">Lineup</h3>
+                    <span className="text-xs text-gray-400">{lineupPlayers.length} players</span>
                 </div>
-                <div className="w-full">
-                    <button className={`${buttonStyle} ${onBenchStyle}`} onClick={() =>
-                        navigation({lineup: false, bench: true})
-                    }>Bench</button>
+                {lineupPlayers.length
+                    ? <Lineup players={lineupPlayers} isHome={props.isHome} minute={props.minute}/>
+                    : <p className="text-xs text-gray-400">No lineup available.</p>
+                }
+            </section>
+            <section className="border-t border-white/10 pt-3">
+                <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-g-dark-blue/95 py-2">
+                    <h3 className="text-sm font-semibold">Bench</h3>
+                    <span className="text-xs text-gray-400">{displayedBenchPlayers.length} players</span>
                 </div>
-            </div>
-            {navigationState["lineup"]
-                ? <Lineup players={lineupPlayers} isHome={props.isHome} minute={props.minute}/>
-                : <Bench players={displayedBenchPlayers} isHome={props.isHome} minute={props.minute}/>
-            }
+                {displayedBenchPlayers.length
+                    ? <Bench players={displayedBenchPlayers} isHome={props.isHome} minute={props.minute}/>
+                    : <p className="text-xs text-gray-400">No substitutes available.</p>
+                }
+            </section>
         </div>
     );
 };
