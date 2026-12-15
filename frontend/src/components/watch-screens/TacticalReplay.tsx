@@ -33,26 +33,23 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     }, [minute]);
 
     useEffect(() => {
+        if (replayMinute >= 94) setIsPlaying(false);
+    }, [replayMinute]);
+
+    useEffect(() => {
         if (!isPlaying || minute < 94) return;
         const timer = window.setInterval(() => {
-            setReplayMinute(current => {
-                if (current >= 94) {
-                    setIsPlaying(false);
-                    return 94;
-                }
-                return Math.min(94, current + 1);
-            });
+            setReplayMinute(current => Math.min(94, current + 1));
         }, 650);
         return () => window.clearInterval(timer);
     }, [isPlaying, minute]);
 
     const snapshots = useMemo(() => {
-        const values: TacticalSnapshot[] = [
-            ...(match?.tactical_snapshots || []),
-            ...(match?.timeline || [])
-                .map(item => item.manager_event?.tactical_snapshot)
-                .filter((item): item is TacticalSnapshot => Boolean(item))
-        ];
+        const storedSnapshots = match?.tactical_snapshots || [];
+        const eventSnapshots = (match?.timeline || [])
+            .map(item => item.manager_event?.tactical_snapshot)
+            .filter((item): item is TacticalSnapshot => Boolean(item));
+        const values: TacticalSnapshot[] = storedSnapshots.length ? storedSnapshots : eventSnapshots;
         return values.sort((a, b) => (a.minute || 0) - (b.minute || 0));
     }, [match]);
 
@@ -121,7 +118,16 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     style={{ right: "2%", top: "39%", width: "5%", height: "22%" }} />
 
                 {teams.flatMap(team => team.snapshot.players.map(player => {
-                    const x = team.isHome ? player.x : 100 - player.x;
+                    let shapedX = player.x;
+                    const defensiveShape = team.snapshot.defensive_shape.toLowerCase();
+                    if (player.group !== "goalkeeper") {
+                        if (defensiveShape.includes("high press") || defensiveShape.includes("aggressive pressing")) {
+                            shapedX = Math.min(92, shapedX + (defensiveShape.includes("high press") ? 8 : 4));
+                        } else if (defensiveShape.includes("low block")) {
+                            shapedX = Math.max(10, shapedX - 8);
+                        }
+                    }
+                    const x = team.isHome ? shapedX : 100 - shapedX;
                     return (
                         <div
                             key={team.club + player.id}
@@ -142,13 +148,17 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-                {teams.map(team => (
+                {teams.map(team => {
+                    const formation = team.snapshot.formation;
+                    const formationLabel = ({ "433": "4-3-3", "442": "4-4-2", "4231": "4-2-3-1" } as Record<string, string>)[formation] || formation || "—";
+                    return (
                     <div key={team.club} className="rounded-md bg-g-dark-blue p-2">
                         <p className="font-semibold truncate">{team.club}</p>
-                        <p className="text-gray-300">Formation: {team.snapshot.formation || "—"}</p>
+                        <p className="text-gray-300">Formation: {formationLabel}</p>
                         <p className="text-gray-300 truncate">{team.snapshot.defensive_shape}</p>
                     </div>
-                ))}
+                    );
+                })}
             </div>
 
             {latestChange && (
