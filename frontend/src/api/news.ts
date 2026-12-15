@@ -16,6 +16,7 @@ export interface ShortlistedPlayer {
   club: string | null;
   club_name: string | null;
   image: string;
+  overall: number;
 }
 
 export interface ClubShortlist {
