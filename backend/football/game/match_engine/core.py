@@ -17,6 +17,7 @@ from game.match_engine.core_utils import (
     through_to,
 )
 from game.match_engine.player_utils import PlayerAttributes
+from game.match_engine.manager_decisions import ManagerDecisionEngine
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
@@ -324,6 +325,9 @@ def match_engine(
     if MINUTE == 45:  # half time.
         return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
 
+    ManagerDecisionEngine.review(team_a, team_b, TIMELINE, MINUTE)
+    ManagerDecisionEngine.review(team_b, team_a, TIMELINE, MINUTE)
+
     if MINUTE > 45:
         Sub(team_a, timeline, MINUTE).rest()
         Sub(team_b, timeline, MINUTE).rest()
@@ -355,7 +359,7 @@ def match_engine(
             print(
                 f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
             )
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -372,9 +376,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(
-                            random.choice([PositionChoices.LW, PositionChoices.RW])
-                        ),
+                        ball_to=pass_to(random.choice([PositionChoices.LW, PositionChoices.RW]), getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -475,7 +477,7 @@ def match_engine(
             player_b = search_by_position(
                 def_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -510,7 +512,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(BALL_TO),
+                        ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -611,7 +613,7 @@ def match_engine(
             player_b = search_by_position(
                 mid_b, PositionChoices.CDM
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -646,7 +648,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(BALL_TO),
+                        ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -740,7 +742,7 @@ def match_engine(
 
             player_a = search_by_position(mid_a, BALL_TO)  # get player_a by position.
             player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -771,7 +773,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(BALL_TO),
+                        ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -849,7 +851,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -884,7 +886,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(BALL_TO),
+                        ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -968,7 +970,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits)
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
 
             if THROUGH_BALL and player_a.match_position in [
                 PositionChoices.LWB,
@@ -1024,7 +1026,7 @@ def match_engine(
                         team_a,
                         team_b,
                         minute=MINUTE,
-                        ball_to=pass_to(BALL_TO),
+                        ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                         timeline=TIMELINE,
                     )
                 else:
@@ -1103,7 +1105,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(BALL_TO, player_a.traits)
+            decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"))
             MINUTE += 0.1
 
             # reduce stamina
@@ -1115,7 +1117,7 @@ def match_engine(
                     team_a,
                     team_b,
                     minute=MINUTE,
-                    ball_to=pass_to(BALL_TO),
+                    ball_to=pass_to(BALL_TO, getattr(team_a, "tactical_instruction", "balanced")),
                     timeline=TIMELINE,
                 )
             else:
