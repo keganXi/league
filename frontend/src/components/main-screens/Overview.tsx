@@ -291,7 +291,7 @@ const Transfers: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {shortlists.map((shortlist) => (
           <section key={shortlist.id} className="rounded-xl bg-zinc-900 p-5 space-y-4">
-            <h3 className="font-semibold">{shortlist.club}</h3>
+            <h3 className="font-semibold">{shortlist.club_name}</h3>
             {shortlist.players.length === 0 ? (
               <p className="text-sm text-stone-500">No players shortlisted.</p>
             ) : (
@@ -301,7 +301,7 @@ const Transfers: React.FC = () => {
                     <img src={mediaUrl.concat(player.image || "")} alt={player.full_name} className="h-14 w-11 rounded-md object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="font-medium truncate">{player.full_name}</p>
-                      <p className="text-xs text-stone-400">{player.position} · {player.age} years · {player.club || "Free agent"}</p>
+                      <p className="text-xs text-stone-400">{player.position} · {player.age} years · {player.overall?.toFixed(1)} OVR · {player.club_name || "Free agent"}</p>
                     </div>
                     <span className="text-xs text-emerald-400">{player.transfer_status}</span>
                   </article>
