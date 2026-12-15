@@ -361,8 +361,8 @@ def match_engine(
             )
             squad.__dict__["_manager_kickoff_snapshot_recorded"] = True
 
-    # Capture the current role-based pitch state before resolving this action.
-    # The snapshot is observational only and does not affect match outcomes.
+    # Capture the current pitch state before resolving this action. Receiver
+    # identity and the recorded spatial path now feed pass resolution.
     previous_spatial_snapshot = (
         TIMELINE.spatial_snapshots[-1]
         if TIMELINE.spatial_snapshots else None
