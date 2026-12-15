@@ -453,12 +453,19 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 + through_bonus
                 - separation * (0.12 if through_ball else 0.08)
             )
-            candidates.append((score, bucket))
+            candidates.append((score, bucket, str(getattr(player, "id", ""))))
 
     if not candidates:
+        timeline.__dict__.pop("_spatial_pending_receiver_id", None)
         return preferred_role
     candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    timeline.__dict__["_spatial_pending_receiver_id"] = candidates[0][2]
     return candidates[0][1]
+
+
+def consume_spatial_receiver_id(timeline):
+    """Consume the unique receiver selected by the immediately preceding role choice."""
+    return timeline.__dict__.pop("_spatial_pending_receiver_id", None)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):
