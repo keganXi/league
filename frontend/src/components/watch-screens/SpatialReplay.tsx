@@ -109,7 +109,7 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <div
                         key={team.club + player.id}
                         title={player.name + " · " + player.position + " · " + (movementLabels[player.movement] || player.movement)}
-                        className={`absolute z-10 flex items-center justify-center rounded-full border border-white shadow-md text-[8px] font-bold text-white ${teamIndex === 0 ? "bg-emerald-700" : "bg-sky-700"} ${movementColours[player.movement] || ""}`}
+                        className={`absolute z-10 flex items-center justify-center rounded-full border border-white shadow-md text-[8px] font-bold text-white ${team.club === match?.stats.home.name ? "bg-emerald-700" : "bg-sky-700"} ${movementColours[player.movement] || ""}`}
                         style={{
                             left: `calc(${player.x}% - 11px)`,
                             top: `calc(${player.y}% - 11px)`,
@@ -138,8 +138,8 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </div>
 
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-300">
-                <span><span className="inline-block h-2 w-2 rounded-full bg-emerald-500 mr-1" />{teams[0]?.club || "Home"}</span>
-                <span><span className="inline-block h-2 w-2 rounded-full bg-sky-500 mr-1" />{teams[1]?.club || "Away"}</span>
+                <span><span className="inline-block h-2 w-2 rounded-full bg-emerald-500 mr-1" />{match?.stats.home.name || "Home"}</span>
+                <span><span className="inline-block h-2 w-2 rounded-full bg-sky-500 mr-1" />{match?.stats.away.name || "Away"}</span>
                 <span><span className="inline-block h-2 w-2 rounded-full bg-white mr-1" />Ball</span>
                 <span className="text-amber-200">Amber: carry</span>
                 <span className="text-emerald-200">Green: support</span>
