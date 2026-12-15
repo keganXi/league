@@ -31,6 +31,42 @@ from utilities.utils import season_year, start_season_year, watch_token
 # Create your views here.
 
 
+def manager_match_profile(manager, club_name, match_importance=0.5):
+    if manager is None:
+        return {}
+
+    def rating(attribute):
+        value = getattr(manager, attribute, None)
+        return round(value.overall(), 1) if value else 5.0
+
+    return {
+        "full_name": manager.full_name,
+        "image": manager.image.url if manager.image else "",
+        "club": club_name,
+        "formation": manager.formation,
+        "game_management": rating("game_management"),
+        "tactical_awareness": rating("tactical_awareness"),
+        "influence": rating("influence"),
+        "player_development": rating("player_development"),
+        "fixture_importance": match_importance,
+    }
+
+
+def fixture_importance(fixture):
+    """Estimate selection pressure from competition and season timing."""
+    if fixture.league == LeagueChoices.FRIENDLY:
+        return 0.1
+    if fixture.league == LeagueChoices.UCL:
+        return 0.8
+    max_gameweeks = 46 if fixture.league == LeagueChoices.CHAMPIONSHIP else 38
+    progress = min(1.0, max(0.0, float(fixture.gw) / max_gameweeks))
+    if progress >= 0.8:
+        return 0.9
+    if progress >= 0.6:
+        return 0.7
+    return 0.45
+
+
 class LeagueTableAPI(APIView):
     model_class = Club
     serializer_class = LeagueTableSerializer
@@ -187,7 +223,8 @@ class GWFixturesAPI(APIView):
     serializer_class = SeasonFixtureSerializer
 
     def get(self, request, format=None):
-        qs = self.model_class.objects.gw_fixtures()
+        league = request.GET.get("league")
+        qs = self.model_class.objects.gw_fixtures(league=league)
         serializer = self.serializer_class(qs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -409,7 +446,12 @@ class FixtureLineupAPI(APIView):
                         for item in home_players
                     ],
                     str(home_manager.formation),
-                )
+                    manager=manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
+                    match_importance=fixture_importance(season_fixture),
+                    opponent_strength=season_fixture.away.influence,
+                    team_strength=season_fixture.home.influence,
+                ),
+                "manager": manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
             }
 
             away_squad = {
@@ -419,7 +461,12 @@ class FixtureLineupAPI(APIView):
                         for item in away_players
                     ],
                     str(away_manager.formation),
-                )
+                    manager=manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
+                    match_importance=fixture_importance(season_fixture),
+                    opponent_strength=season_fixture.home.influence,
+                    team_strength=season_fixture.away.influence,
+                ),
+                "manager": manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
             }
 
             data = pre_match(home_squad, away_squad)
@@ -467,8 +514,13 @@ class PlayMatchAPI(APIView):
                                 for x_item in home_players
                             ],
                             str(home_manager.formation),
+                            manager=manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
+                            match_importance=fixture_importance(item),
+                            opponent_strength=item.away.influence,
+                            team_strength=item.home.influence,
                         ),
                         "formation": str(home_manager.formation),
+                        "manager": manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
                     }
 
                     away_squad = {
@@ -478,8 +530,13 @@ class PlayMatchAPI(APIView):
                                 for x_item in away_players
                             ],
                             str(away_manager.formation),
+                            manager=manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
+                            match_importance=fixture_importance(item),
+                            opponent_strength=item.home.influence,
+                            team_strength=item.away.influence,
                         ),
                         "formation": str(away_manager.formation),
+                        "manager": manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
                     }
 
                     pre_match_stats = pre_match(

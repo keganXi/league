@@ -1,0 +1,599 @@
+from game.schema.match_schema import Match, Squad, Timeline
+
+
+class ManagerDecisionEngine:
+    """Reviews match state and applies manager instructions to a squad."""
+
+    REVIEW_INTERVAL = 10.0
+
+    @staticmethod
+    def _name(value):
+        return str(getattr(value, "value", value))
+
+    @classmethod
+    def _club_stats(cls, squad, match):
+        manager = getattr(squad, "manager", {}) or {}
+        club = cls._name(manager.get("club", ""))
+        for stats in (match.stats.home, match.stats.away):
+            if cls._name(stats.name) == club:
+                return stats
+        return None
+
+    @classmethod
+    def _score_difference(cls, squad, match):
+        stats = cls._club_stats(squad, match)
+        if stats is None:
+            return 0
+        if cls._name(stats.name) == cls._name(match.stats.home.name):
+            return match.scoreboard.home_score - match.scoreboard.away_score
+        return match.scoreboard.away_score - match.scoreboard.home_score
+
+    @staticmethod
+    def _stat_snapshot(stats):
+        if stats is None:
+            return {}
+        return {
+            "passes": int(stats.passes.total),
+            "completed_passes": int(stats.passes.completion),
+            "crosses": int(stats.crosses.total),
+            "completed_crosses": int(stats.crosses.completion),
+            "chances": int(stats.chance_creation.total),
+            "completed_chances": int(stats.chance_creation.completion),
+            "shots": int(stats.shots),
+        }
+
+    @staticmethod
+    def _delta(current, previous):
+        return max(0, int(current) - int(previous))
+
+    @classmethod
+    def _recent_performance(cls, squad, opponent, match):
+        own_stats = cls._club_stats(squad, match)
+        opponent_stats = cls._club_stats(opponent, match)
+        current = {
+            "own": cls._stat_snapshot(own_stats),
+            "opponent": cls._stat_snapshot(opponent_stats),
+        }
+        previous = squad.__dict__.get("_manager_match_snapshot")
+        squad.__dict__["_manager_match_snapshot"] = current
+        if not previous:
+            return None
+
+        own = {
+            key: cls._delta(value, previous.get("own", {}).get(key, value))
+            for key, value in current["own"].items()
+        }
+        opposition = {
+            key: cls._delta(value, previous.get("opponent", {}).get(key, value))
+            for key, value in current["opponent"].items()
+        }
+        pass_rate = own["completed_passes"] / own["passes"] if own["passes"] else 1.0
+        cross_rate = own["completed_crosses"] / own["crosses"] if own["crosses"] else 1.0
+        chance_rate = own["completed_chances"] / own["chances"] if own["chances"] else 1.0
+        return {
+            "own": own,
+            "opponent": opposition,
+            "pass_rate": pass_rate,
+            "cross_rate": cross_rate,
+            "chance_rate": chance_rate,
+        }
+
+    @staticmethod
+    def _players(squad):
+        return [
+            player
+            for group in (squad.attack, squad.midfield, squad.defence, squad.goalkeeper)
+            for player in group
+        ]
+
+    @staticmethod
+    def _role_coordinates(position, group):
+        """Normalized pitch coordinates, with the home side attacking left to right."""
+        role = str(position or "").upper()
+        lanes = {
+            "GK": (5, 50),
+            "LB": (20, 18), "LWB": (28, 18), "LCB": (20, 38),
+            "CB": (20, 50), "RCB": (20, 62), "RWB": (28, 82), "RB": (20, 82),
+            "LCDM": (43, 38), "CDM": (43, 50), "RCDM": (43, 62),
+            "LM": (52, 15), "LW": (72, 15), "LCM": (50, 38),
+            "CM": (50, 50), "CAM": (63, 50), "RCM": (50, 62),
+            "RM": (52, 85), "RW": (72, 85),
+            "LS": (78, 38), "ST": (82, 50), "RS": (78, 62),
+        }
+        if role in lanes:
+            return lanes[role]
+        fallback = {"defence": (22, 50), "midfield": (50, 50), "attack": (78, 50), "goalkeeper": (5, 50)}
+        return fallback.get(group, (50, 50))
+
+    @classmethod
+    def _tactical_snapshot(cls, squad, manager):
+        # Only players in these four groups are on the pitch. The bench is
+        # deliberately excluded. De-duplicate by database ID because tactical
+        # group transitions can otherwise leave the same player referenced
+        # from more than one group in a snapshot.
+        groups = ("goalkeeper", "defence", "midfield", "attack")
+        players = []
+        seen = set()
+        for group in groups:
+            for player in getattr(squad, group, []):
+                player_id = getattr(player, "id", None)
+                identity = str(player_id) if player_id is not None else str(
+                    getattr(player, "full_name", id(player))
+                )
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                x, y = cls._role_coordinates(getattr(player, "match_position", ""), group)
+                players.append({
+                    "id": identity,
+                    "name": getattr(player, "full_name", "Player"),
+                    "position": str(getattr(player, "match_position", "")),
+                    "group": group,
+                    "x": x,
+                    "y": y,
+                })
+        profile = squad.__dict__.get("_manager_defensive_profile", {}) or {}
+        return {
+            "club": str(manager.get("club", "")),
+            "manager_name": manager.get("full_name", "The manager"),
+            "formation": str(squad.__dict__.get("_manager_formation") or manager.get("formation", "")),
+            "instruction": str(squad.__dict__.get("tactical_instruction", "balanced")),
+            "defensive_shape": str(profile.get("label", "Balanced defensive block")),
+            "player_count": len(players),
+            "players": players,
+        }
+
+    @classmethod
+    def _record_tactical_snapshot(cls, match, squad, manager, minute):
+        snapshots = match.tactical_snapshots
+        snapshot = cls._tactical_snapshot(squad, manager)
+        snapshot["minute"] = round(minute, 1)
+        snapshots.append(snapshot)
+        return snapshot
+
+    @classmethod
+    def _struggling_player(cls, squad):
+        players = cls._players(squad)
+        if not players:
+            return None
+        return min(
+            players,
+            key=lambda player: (
+                float(getattr(player, "form_stat", 6.5)) * 0.65
+                + float(getattr(player, "stamina", 5.0)) * 0.35
+            ),
+        )
+
+    @classmethod
+    def _adjust_midfield_role(cls, squad, match, manager, instruction, awareness, minute):
+        current_change = squad.__dict__.get("_manager_role_change")
+        if instruction == "protect_lead" and current_change:
+            player = next(
+                (item for item in squad.midfield if item.full_name == current_change["player"]),
+                None,
+            )
+            if player:
+                player.match_position = current_change["from_position"]
+                description = (
+                    f"{manager.get('full_name', 'The manager')} restores "
+                    f"{player.full_name} from the advanced role to "
+                    f"{current_change['from_position']} to help protect the midfield."
+                )
+                tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
+                match.timeline.append(
+                    Timeline(
+                        min=round(minute, 1),
+                        commentary=description,
+                        manager_event={
+                            "manager_name": manager.get("full_name", "The manager"),
+                            "manager_image": manager.get("image", ""),
+                            "club": manager.get("club", ""),
+                            "reason_type": "tactical",
+                            "event_type": "POSITION_CHANGE",
+                            "instruction": instruction,
+                            "title": "Midfield role restored",
+                            "description": description,
+                            "tactical_snapshot": tactical_snapshot,
+                        },
+                    )
+                )
+            squad.__dict__.pop("_manager_role_change", None)
+            return
+
+        if instruction not in ("attacking", "creative", "central_play") or awareness < 5.0 or current_change:
+            return
+
+        candidates = [
+            player for player in squad.midfield
+            if str(getattr(player, "match_position", "")).upper() in ("CM", "LCM", "RCM")
+        ]
+        if not candidates:
+            return
+
+        player = max(
+            candidates,
+            key=lambda item: (
+                float(getattr(item, "vision", 0.0)) * 0.4
+                + float(getattr(item, "passing", 0.0)) * 0.4
+                + float(getattr(item, "positioning", 0.0)) * 0.2
+            ),
+        )
+        old_position = player.match_position
+        player.match_position = "CAM"
+        squad.__dict__["_manager_role_change"] = {
+            "player": player.full_name,
+            "from_position": old_position,
+        }
+        description = (
+            f"{manager.get('full_name', 'The manager')} moves {player.full_name} "
+            f"from {old_position} into a more advanced CAM role. Their vision "
+            f"({player.vision:.1f}) and passing ({player.passing:.1f}) make them "
+            "the team's best option to create chances between the lines."
+        )
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "POSITION_CHANGE",
+                    "instruction": instruction,
+                    "title": "Midfield role change",
+                    "description": description,
+                    "tactical_snapshot": tactical_snapshot,
+                },
+            )
+        )
+
+    @classmethod
+    def _choose_instruction(cls, score_difference, minute, game_management, awareness, performance):
+        attacking_minute = 62.0 - (game_management * 0.8)
+        protecting_minute = 76.0 - (game_management * 0.6)
+
+        if score_difference < 0 and minute >= attacking_minute:
+            return "attacking", "Pushing for a goal", (
+                "The manager asks the team to take more attacking risks and find quicker routes into the final third."
+            )
+        if score_difference > 0 and minute >= protecting_minute:
+            return "protect_lead", "Protecting the lead", (
+                "The manager asks the team to keep the ball more carefully and reduce unnecessary attacking risks."
+            )
+
+        if performance:
+            own = performance["own"]
+            opposition = performance["opponent"]
+            if own["crosses"] >= 3 and performance["cross_rate"] < 0.35 and awareness >= 5.0:
+                return "central_play", "Switching play inside", (
+                    "The manager sees the wide deliveries breaking down and asks the team to work the ball through central areas instead."
+                )
+            if (
+                own["passes"] >= 5
+                and performance["pass_rate"] < 0.55
+                and opposition["chances"] >= own["chances"] + 1
+                and awareness >= 6.0
+            ):
+                return "protect_lead", "Regaining control", (
+                    "The manager sees the team losing the ball too cheaply and asks them to keep possession more safely while they regain control."
+                )
+            if (
+                own["chances"] >= 2
+                and own["shots"] == 0
+                and score_difference <= 0
+                and awareness >= 5.0
+            ):
+                return "attacking", "Turning pressure into shots", (
+                    "The team is creating openings without testing the goalkeeper, so the manager asks players to attack the box more decisively."
+                )
+            if (
+                opposition["shots"] >= own["shots"] + 2
+                and score_difference == 0
+                and awareness >= 6.0
+            ):
+                return "protect_lead", "Shoring up the midfield", (
+                    "The opposition is getting too many attempts away, so the manager asks the team to become more compact and protect the space in front of the defence."
+                )
+
+        if minute >= 55 and awareness >= 4.0:
+            return "creative", "Looking for more creativity", (
+                "The manager asks the team to be more ambitious with forward passing and look for runners between the lines."
+            )
+        return "balanced", "", ""
+
+
+    @classmethod
+    def _apply_defensive_setup(cls, squad, match, manager, score_difference, minute, performance, strength):
+        """Set a pressing/block profile and expose its trade-offs to defensive duels."""
+        if score_difference < 0 and minute >= 55:
+            pressing, line, label = 0.75, 0.65, "High press and high line"
+            explanation = (
+                "The side is chasing the game, so the manager pushes the press higher "
+                "and squeezes the pitch. This can force hurried passes, but leaves more "
+                "space behind the defence for through balls."
+            )
+        elif score_difference > 0 and minute >= 65:
+            pressing, line, label = -0.25, -0.55, "Compact low block"
+            explanation = (
+                "The side is protecting its lead, so the manager drops the defensive line "
+                "and reduces the press. This protects space behind the defence, but gives "
+                "the opposition more time to build attacks."
+            )
+        elif performance and (
+            performance["opponent"]["passes"] >= 6
+            and performance["opponent"]["completed_passes"] >= 5
+        ):
+            pressing, line, label = 0.55, 0.15, "More aggressive pressing"
+            explanation = (
+                "The opposition is circulating the ball too comfortably, so the manager "
+                "asks the team to press passing options more aggressively. The extra pressure "
+                "can disrupt possession, but committing defenders higher leaves space to play through if the press is bypassed."
+            )
+        else:
+            pressing, line, label = 0.15, 0.0, "Balanced defensive block"
+            explanation = (
+                "The manager keeps a balanced defensive block, preserving the team's shape "
+                "without committing too many players forward."
+            )
+
+        profile = {
+            "pressing": round(pressing * strength, 2),
+            "line_risk": round(line, 2),
+            "label": label,
+        }
+        previous = squad.__dict__.get("_manager_defensive_profile")
+        squad.__dict__["_manager_defensive_profile"] = profile
+
+        for player in cls._players(squad):
+            player.__dict__["manager_pressing_bonus"] = profile["pressing"]
+            player.__dict__["manager_line_risk"] = profile["line_risk"]
+
+        if previous and previous.get("label") == label:
+            return
+
+        description = explanation
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "DEFENSIVE_SHAPE",
+                    "instruction": label.lower().replace(" ", "_"),
+                    "title": label,
+                    "description": description,
+                    "tactical_snapshot": tactical_snapshot,
+                },
+            )
+        )
+
+    @staticmethod
+    def _formation_event(match, manager, squad, minute, instruction, title, description):
+        tactical_snapshot = ManagerDecisionEngine._record_tactical_snapshot(match, squad, manager, minute)
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "FORMATION_CHANGE",
+                    "instruction": instruction,
+                    "title": title,
+                    "description": description,
+                    "tactical_snapshot": tactical_snapshot,
+                },
+            )
+        )
+
+    @classmethod
+    def _apply_formation(cls, squad, match, manager, instruction, awareness, minute):
+        """Apply a reversible 4-2-3-1 shift to 4-3-3 or 4-4-2 starting shapes."""
+        active = cls._players(squad)
+        current_shape = squad.__dict__.get("_manager_formation")
+        starting_shape = str(manager.get("formation", ""))
+
+        if (
+            instruction == "attacking"
+            and starting_shape in ("433", "442")
+            and not current_shape
+            and awareness >= 6.0
+        ):
+            attack = list(squad.attack)
+            midfield = list(squad.midfield)
+
+            if starting_shape == "433":
+                wide = {
+                    str(getattr(player, "match_position", "")).upper(): player
+                    for player in attack
+                    if str(getattr(player, "match_position", "")).upper() in ("LW", "RW")
+                }
+                strikers = [
+                    player for player in attack
+                    if str(getattr(player, "match_position", "")).upper() in ("ST", "LS", "RS")
+                ]
+                if len(wide) != 2 or not strikers or len(midfield) != 3 or len(squad.defence) != 4:
+                    return
+
+                creator = max(
+                    midfield,
+                    key=lambda player: (
+                        float(getattr(player, "vision", 0.0)) * 0.4
+                        + float(getattr(player, "passing", 0.0)) * 0.4
+                        + float(getattr(player, "positioning", 0.0)) * 0.2
+                    ),
+                )
+                pivots = [player for player in midfield if player is not creator]
+                left_winger, right_winger = wide["LW"], wide["RW"]
+                striker = max(
+                    strikers,
+                    key=lambda player: float(getattr(player, "shooting", 0.0))
+                    + float(getattr(player, "finishing", 0.0))
+                    + float(getattr(player, "positioning", 0.0)),
+                )
+            else:
+                wide = {
+                    str(getattr(player, "match_position", "")).upper(): player
+                    for player in midfield
+                    if str(getattr(player, "match_position", "")).upper() in ("LM", "RM")
+                }
+                central = [
+                    player for player in midfield
+                    if str(getattr(player, "match_position", "")).upper()
+                    not in ("LM", "RM")
+                ]
+                if len(wide) != 2 or len(central) != 2 or len(attack) != 2 or len(squad.defence) != 4:
+                    return
+
+                striker = max(
+                    attack,
+                    key=lambda player: float(getattr(player, "shooting", 0.0))
+                    + float(getattr(player, "finishing", 0.0))
+                    + float(getattr(player, "positioning", 0.0)),
+                )
+                creator = next(player for player in attack if player is not striker)
+                pivots = central
+                left_winger, right_winger = wide["LM"], wide["RM"]
+
+            for group_name in ("attack", "midfield", "defence"):
+                for player in getattr(squad, group_name):
+                    player.__dict__["manager_base_group"] = group_name
+                    player.__dict__["manager_base_position"] = player.match_position
+            squad.__dict__["_manager_base_formation"] = starting_shape
+
+            pivots.sort(
+                key=lambda player: (
+                    float(getattr(player, "interceptions", 0.0)) * 0.35
+                    + float(getattr(player, "tackling", 0.0)) * 0.30
+                    + float(getattr(player, "positioning", 0.0)) * 0.20
+                    + float(getattr(player, "passing", 0.0)) * 0.15
+                ),
+                reverse=True,
+            )
+            creator.match_position = "CAM"
+            pivots[0].match_position = "LCDM"
+            pivots[1].match_position = "RCDM"
+            left_winger.match_position = "LM"
+            right_winger.match_position = "RM"
+            squad.attack[:] = [striker]
+            squad.midfield[:] = [
+                pivots[0], creator, pivots[1], left_winger, right_winger
+            ]
+            squad.__dict__["_manager_formation"] = "4231"
+
+            old_label = "4-3-3" if starting_shape == "433" else "4-4-2"
+            description = (
+                f"{manager.get('full_name', 'The manager')} changes the shape "
+                f"from {old_label} to 4-2-3-1. The wide players move into midfield, "
+                f"{creator.full_name} takes the number 10 role, and "
+                f"{pivots[0].full_name} and {pivots[1].full_name} form a double pivot. "
+                "The change adds central support behind the striker while keeping "
+                "the existing back four in place."
+            )
+            cls._formation_event(
+                match, manager, squad, minute, "attacking", "Switching to 4-2-3-1", description
+            )
+            return
+
+        if instruction == "protect_lead" and current_shape == "4231":
+            restored = {"attack": [], "midfield": [], "defence": []}
+            for player in active:
+                group = player.__dict__.get("manager_base_group")
+                position = player.__dict__.get("manager_base_position")
+                if group in restored:
+                    player.match_position = position
+                    restored[group].append(player)
+
+            if all(restored.values()):
+                squad.attack[:] = restored["attack"]
+                squad.midfield[:] = restored["midfield"]
+                squad.defence[:] = restored["defence"]
+                original_shape = squad.__dict__.pop("_manager_base_formation", "433")
+                squad.__dict__.pop("_manager_formation", None)
+                for player in active:
+                    player.__dict__.pop("manager_base_group", None)
+                    player.__dict__.pop("manager_base_position", None)
+
+                original_label = "4-4-2" if original_shape == "442" else "4-3-3"
+                description = (
+                    f"{manager.get('full_name', 'The manager')} restores the "
+                    f"side's original {original_label} shape while protecting the lead. "
+                    "The wide players return to their starting roles and the midfield "
+                    "returns to its original structure."
+                )
+                cls._formation_event(
+                    match, manager, squad, minute, "protect_lead",
+                    f"Restoring the {original_label}", description
+                )
+
+    @classmethod
+    def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
+        manager = getattr(squad, "manager", {}) or {}
+        if not manager:
+            return
+        last_review = float(squad.__dict__.get("_manager_last_review_minute", 0.0))
+        if minute < 35 or minute - last_review < cls.REVIEW_INTERVAL:
+            return
+
+        squad.__dict__["_manager_last_review_minute"] = minute
+        awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+        game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+        influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+        score_difference = cls._score_difference(squad, match)
+        performance = cls._recent_performance(squad, opponent, match)
+        instruction, title, description = cls._choose_instruction(
+            score_difference, minute, game_management, awareness, performance
+        )
+
+        squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
+        cls._apply_formation(squad, match, manager, instruction, awareness, minute)
+        cls._apply_defensive_setup(
+            squad, match, manager, score_difference, minute, performance,
+            squad.__dict__["tactical_strength"],
+        )
+        current = squad.__dict__.get("tactical_instruction", "balanced")
+        if instruction == current:
+            return
+
+        squad.__dict__["tactical_instruction"] = instruction
+        cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
+        if not title:
+            return
+
+        struggling = cls._struggling_player(squad)
+        if struggling and (
+            float(getattr(struggling, "form_stat", 6.5)) < 5.5
+            or float(getattr(struggling, "stamina", 5.0)) < 3.0
+        ):
+            description += (
+                f" {struggling.full_name} is also showing signs of struggling "
+                f"(form {struggling.form_stat:.1f}, stamina {struggling.stamina:.1f}), "
+                "so the manager will need to consider a change."
+            )
+
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "TACTICAL_INSTRUCTION",
+                    "instruction": instruction,
+                    "title": title,
+                    "description": description,
+                    "tactical_snapshot": tactical_snapshot,
+                },
+            )
+        )

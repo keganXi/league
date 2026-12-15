@@ -137,13 +137,173 @@ def fill_alt_position(
                     players.append(item)
 
 
-def squad(players: list[PlayerMatchStats], formation: str = "343"):
+
+def _player_key(player):
+    return getattr(player, "player_id", None) or getattr(player, "full_name", None) or str(id(player))
+
+
+def _role_positions(role):
+    role = str(getattr(role, "value", role)).upper()
+    return {
+        "RCB": {PositionChoices.CB}, "LCB": {PositionChoices.CB},
+        "CB": {PositionChoices.CB}, "LB": {PositionChoices.LB, PositionChoices.LWB},
+        "RB": {PositionChoices.RB, PositionChoices.RWB},
+        "LWB": {PositionChoices.LWB, PositionChoices.LB},
+        "RWB": {PositionChoices.RWB, PositionChoices.RB},
+        "LCM": {PositionChoices.CM, PositionChoices.CAM},
+        "RCM": {PositionChoices.CM, PositionChoices.CDM},
+        "CM": {PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM},
+        "CAM": {PositionChoices.CAM, PositionChoices.CM},
+        "LCDM": {PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
+        "RCDM": {PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
+        "LAM": {PositionChoices.CAM, PositionChoices.LW, PositionChoices.LM},
+        "RAM": {PositionChoices.CAM, PositionChoices.RW, PositionChoices.RM},
+        "LM": {PositionChoices.LM, PositionChoices.LW, PositionChoices.CM},
+        "RM": {PositionChoices.RM, PositionChoices.RW, PositionChoices.CM},
+        "LW": {PositionChoices.LW, PositionChoices.LM, PositionChoices.CAM},
+        "RW": {PositionChoices.RW, PositionChoices.RM, PositionChoices.CAM},
+        "ST": {PositionChoices.ST, PositionChoices.LW, PositionChoices.RW, PositionChoices.CAM},
+        "LS": {PositionChoices.ST, PositionChoices.LW, PositionChoices.CAM},
+        "RS": {PositionChoices.ST, PositionChoices.RW, PositionChoices.CAM},
+        "GK": {PositionChoices.GK},
+    }.get(role, {PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM})
+
+
+def _fits_role(player, role):
+    eligible = _role_positions(role)
+    positions = {player.position, *getattr(player, "alt_position", [])}
+    return bool(positions.intersection(eligible))
+
+
+def _development_selection_score(player, manager, match_importance, opponent_strength, team_strength):
+    base = overall(
+        position=player.position, shooting=player.shooting, finishing=player.finishing,
+        positioning=player.positioning, dribbling=player.dribbling, vision=player.vision,
+        crossing=player.crossing, speed=player.speed, physicality=player.physicality,
+        passing=player.passing, interceptions=player.interceptions,
+        tackling=player.tackling, gk=player.gk,
+    )
+    if base is None:
+        # Wing-back positions are not covered by the legacy overall helper.
+        base = sum((
+            float(player.tackling), float(player.positioning), float(player.crossing),
+            float(player.interceptions), float(player.passing), float(player.speed),
+        )) / 6.0
+    development = max(0.0, min(10.0, float((manager or {}).get("player_development", 5.0))))
+    importance = max(0.0, min(1.0, float(match_importance)))
+    if float(opponent_strength) > float(team_strength) + 0.5:
+        importance = min(1.0, importance + 0.15)
+
+    age = int(getattr(player, "player_age", 99) or 99)
+    youth_factor = 1.0 if age <= 18 else 0.75 if age <= 20 else 0.4 if age <= 22 else 0.0
+    development_bonus = (development / 10.0) * (1.0 - importance) * youth_factor * 0.9
+    form = float(getattr(player, "form_stat", 6.5))
+    stamina = float(getattr(player, "stamina", 5.0))
+    return base + (form * 0.06) + (stamina * 0.05) + development_bonus
+
+
+def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
+                           manager, match_importance, opponent_strength, team_strength):
+    """Guarantee that every selected player occupies exactly one matchday slot."""
+    roster_by_key = {}
+    for player in roster:
+        roster_by_key.setdefault(_player_key(player), player)
+    candidates = list(roster_by_key.values())
+    used = set()
+
+    def best_candidate(role, allow_out_of_position=False):
+        available = [
+            player for player in candidates
+            if _player_key(player) not in used
+            and player.position != PositionChoices.GK
+            and (allow_out_of_position or _fits_role(player, role))
+        ]
+        if not available and not allow_out_of_position:
+            return best_candidate(role, allow_out_of_position=True)
+        if not available:
+            return None
+        return max(
+            available,
+            key=lambda player: _development_selection_score(
+                player, manager, match_importance, opponent_strength, team_strength
+            ),
+        )
+
+    goalkeeper = []
+    preferred_keeper = next(
+        (player for player in gk_xi.get("players", [])
+         if player.position == PositionChoices.GK and _player_key(player) not in used),
+        None,
+    )
+    if preferred_keeper is None:
+        keepers = [p for p in candidates if p.position == PositionChoices.GK]
+        preferred_keeper = next((p for p in keepers if _player_key(p) not in used), None)
+    if preferred_keeper is not None:
+        goalkeeper = [preferred_keeper]
+        used.add(_player_key(preferred_keeper))
+
+    for group in (def_xi, mid_xi, att_xi):
+        for slot in group:
+            role = slot["match_position"]
+            selected = next(
+                (player for player in slot.get("players", [])
+                 if _player_key(player) not in used),
+                None,
+            )
+            if selected is None:
+                selected = best_candidate(role)
+            slot["players"] = [selected] if selected is not None else []
+            if selected is not None:
+                used.add(_player_key(selected))
+
+    unique_subs = []
+    sub_keys = set()
+    for player in subs:
+        key = _player_key(player)
+        if key not in used and key not in sub_keys:
+            unique_subs.append(player)
+            sub_keys.add(key)
+            if len(unique_subs) == 9:
+                break
+    if len(unique_subs) < 9:
+        remaining = sorted(
+            candidates,
+            key=lambda item: _development_selection_score(
+                item, manager, match_importance, opponent_strength, team_strength
+            ),
+            reverse=True,
+        )
+        for player in remaining:
+            key = _player_key(player)
+            if key in used or key in sub_keys:
+                continue
+            unique_subs.append(player)
+            sub_keys.add(key)
+            if len(unique_subs) == 9:
+                break
+
+    return {
+        "att_xi": att_xi,
+        "mid_xi": mid_xi,
+        "def_xi": def_xi,
+        "gk_xi": {"match_position": PositionChoices.GK, "players": goalkeeper},
+        "subs": unique_subs,
+    }
+
+
+def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None, match_importance=0.5, opponent_strength=5.0, team_strength=5.0):
     cm_xi = []
     cam_xi = []
     cdm_xi = []
     lb_xi, rb_xi, cb_xi, lwb_xi, rwb_xi = [], [], [], [], []
     gk_xi = []
     st_xi, lw_xi, rw_xi = [], [], []
+
+    # Remove duplicate roster entries before assigning positional pools.
+    unique_players = {}
+    for player in players:
+        unique_players.setdefault(_player_key(player), player)
+    players = list(unique_players.values())
 
     # add players to a list representing their positions
     for x in players:
@@ -186,6 +346,17 @@ def squad(players: list[PlayerMatchStats], formation: str = "343"):
     _merge_sort(cdm_xi)
     _merge_sort(lw_xi)
     _merge_sort(rw_xi)
+
+    # Development-minded managers may favour a promising youngster when the
+    # ability gap is small and the fixture is not especially high stakes.
+    for pool in (gk_xi, cb_xi, rb_xi, lb_xi, lwb_xi, rwb_xi, cm_xi, cam_xi,
+                 st_xi, cdm_xi, lw_xi, rw_xi):
+        pool.sort(
+            key=lambda player: _development_selection_score(
+                player, manager, match_importance, opponent_strength, team_strength
+            ),
+            reverse=True,
+        )
 
     # benched players.
 
@@ -455,10 +626,8 @@ def squad(players: list[PlayerMatchStats], formation: str = "343"):
             random.shuffle(options)
             subs += options[:total]
 
-    return {
-        "att_xi": att_xi,
-        "mid_xi": mid_xi,
-        "def_xi": def_xi,
-        "gk_xi": {"match_position": PositionChoices.GK, "players": [gk_xi[0]]},
-        "subs": subs,
-    }
+    return _finalize_unique_squad(
+        att_xi, mid_xi, def_xi,
+        {"match_position": PositionChoices.GK, "players": gk_xi[:1]},
+        subs, players, manager, match_importance, opponent_strength, team_strength,
+    )

@@ -104,12 +104,46 @@ export interface HomeAndAway {
 
 
 
+export interface TacticalPlayerSnapshot {
+    id: string,
+    name: string,
+    position: string,
+    group: string,
+    x: number,
+    y: number
+}
+
+export interface TacticalSnapshot {
+    minute?: number,
+    club: string,
+    manager_name: string,
+    formation: string,
+    instruction: string,
+    defensive_shape: string,
+    players: Array<TacticalPlayerSnapshot>
+}
+
+export interface ManagerEvent {
+    manager_name: string,
+    manager_image: string,
+    club: string,
+    title: string,
+    description: string,
+    reason_type: "fatigue" | "tactical",
+    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION" | "POSITION_CHANGE" | "DEFENSIVE_SHAPE" | "FORMATION_CHANGE",
+    player_on?: string,
+    player_off?: string,
+    instruction?: "attacking" | "creative" | "protect_lead" | "central_play" | "wide_play" | "balanced" | "high_press_and_high_line" | "compact_low_block" | "more_aggressive_pressing" | "balanced_defensive_block"
+    tactical_snapshot?: TacticalSnapshot
+}
+
 export interface Timeline {
     commentary: string ,
     min: number,
     home_score: number,
     away_score: number,
-    player: PlayerMatchStats
+    player: PlayerMatchStats,
+    manager_event?: ManagerEvent
 }
 
 
@@ -125,5 +159,6 @@ export interface Match {
     timeline: Array<Timeline>,
     scoreboard: Scoreboard,
     stats: HomeAndAway,
+    tactical_snapshots?: Array<TacticalSnapshot>
 }
 

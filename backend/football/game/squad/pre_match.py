@@ -61,7 +61,8 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
                     "defence": player_match_stats(home_def),
                     "goalkeeper": player_match_stats([home_gk]),
                     "subs": player_match_stats(home_subs, sub=True),
-                    "sub_changes": []
+                    "sub_changes": [],
+                    "manager": home.get("manager", {}),
                 },
                 "passes": {
                     "total": 0,
@@ -87,7 +88,8 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
                     "defence": player_match_stats(away_def),
                     "goalkeeper": player_match_stats([away_gk]),
                     "subs": player_match_stats(away_subs, sub=True),
-                    "sub_changes": []
+                    "sub_changes": [],
+                    "manager": away.get("manager", {}),
                 },
                 "passes": {
                     "total": 0,

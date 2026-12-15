@@ -135,7 +135,7 @@ const Watch: React.FC = () => {
                         alert(commentary)
                     }
 
-                    if (commentary.includes("GOAL!!!") || commentary.includes("EXQUISITE") || commentary.includes("SENSATIONAL") || commentary.includes("get's away") || commentary.includes("fails to get") || commentary.includes("dribbles") || commentary.includes("shot away") || commentary.includes("Quick") || commentary.includes("Wonderful") || commentary.includes("ball through") || commentary.includes("Sub") || commentary.includes("SAVED") || commentary.includes("CUT BACK") || commentary.includes("EARLY CROSS")){
+                    if (currentTimeline?.manager_event || commentary.includes("GOAL!!!") || commentary.includes("EXQUISITE") || commentary.includes("SENSATIONAL") || commentary.includes("get's away") || commentary.includes("fails to get") || commentary.includes("dribbles") || commentary.includes("shot away") || commentary.includes("Quick") || commentary.includes("Wonderful") || commentary.includes("ball through") || commentary.includes("Sub") || commentary.includes("SAVED") || commentary.includes("CUT BACK") || commentary.includes("EARLY CROSS")){
 
                         // const commentator = new BritishCommentator();
                         // commentator.speak(commentary); // commentator

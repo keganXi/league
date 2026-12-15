@@ -25,8 +25,16 @@ class SeasonFixtureQuerySet(models.QuerySet):
         return None
 
 
-    def gw_fixtures(self):
-        return self.exclude(league="Friendly").filter(played=False, watch_token__expired=False).annotate(
+    def gw_fixtures(self, league=None):
+        fixtures = self.exclude(league="Friendly").filter(
+            played=False,
+            watch_token__expired=False,
+        )
+
+        if league:
+            fixtures = fixtures.filter(league=league)
+
+        return fixtures.annotate(
             home_image=F("home__image"),
-            away_image=F("away__image")
+            away_image=F("away__image"),
         ).order_by("gw")[:10]
