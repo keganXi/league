@@ -183,6 +183,12 @@ def _development_selection_score(player, manager, match_importance, opponent_str
         passing=player.passing, interceptions=player.interceptions,
         tackling=player.tackling, gk=player.gk,
     )
+    if base is None:
+        # Wing-back positions are not covered by the legacy overall helper.
+        base = sum((
+            float(player.tackling), float(player.positioning), float(player.crossing),
+            float(player.interceptions), float(player.passing), float(player.speed),
+        )) / 6.0
     development = max(0.0, min(10.0, float((manager or {}).get("player_development", 5.0))))
     importance = max(0.0, min(1.0, float(match_importance)))
     if float(opponent_strength) > float(team_strength) + 0.5:
