@@ -111,6 +111,34 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="absolute left-[2%] top-[36%] h-[28%] w-[5%] border border-white/70 pointer-events-none" />
                 <div className="absolute right-[2%] top-[36%] h-[28%] w-[5%] border border-white/70 pointer-events-none" />
 
+                {snapshot?.ball_path && (
+                    <svg
+                        className="absolute inset-0 z-[5] h-full w-full pointer-events-none"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                    >
+                        <line
+                            x1={snapshot.ball_path.start.x}
+                            y1={snapshot.ball_path.start.y}
+                            x2={snapshot.ball_path.end.x}
+                            y2={snapshot.ball_path.end.y}
+                            stroke={snapshot.ball_path.intercepted ? "#fb7185" : "#f8fafc"}
+                            strokeWidth="0.8"
+                            strokeDasharray={snapshot.ball_path.pass_type === "through" ? "2 1.2" : "none"}
+                            vectorEffect="non-scaling-stroke"
+                        />
+                        <circle
+                            cx={snapshot.ball_path.end.x}
+                            cy={snapshot.ball_path.end.y}
+                            r="1.2"
+                            fill={snapshot.ball_path.intercepted ? "#fb7185" : "#f8fafc"}
+                            stroke="#0f172a"
+                            strokeWidth="0.35"
+                            vectorEffect="non-scaling-stroke"
+                        />
+                    </svg>
+                )}
+
                 {teams.flatMap(team => team.players.map(player => (
                     <div
                         key={team.club + player.id}
@@ -152,6 +180,8 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <span className="text-rose-200">Red: press</span>
                 <span className="text-violet-200">Violet: marking</span>
                 <span className="text-sky-200">Blue: defensive line</span>
+                <span className="text-gray-100">White: pass path</span>
+                <span className="text-rose-200">Red path: interception</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
@@ -166,7 +196,7 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </div>
 
             <div className="rounded-md bg-g-dark-blue/80 p-2 text-xs">
-                <p className="font-semibold">{snapshot?.through_ball ? "Through ball in progress" : `Ball target: ${snapshot?.ball_to || "Open play"}`}</p>
+                <p className="font-semibold">{snapshot?.ball_path?.intercepted ? `Intercepted by ${snapshot.ball_path.interceptor_name || "a defender"}` : snapshot?.ball_path ? `${snapshot.ball_path.pass_type} to receiver` : snapshot?.through_ball ? "Through ball in progress" : `Ball target: ${snapshot?.ball_to || "Open play"}`}</p>
                 <p className="mt-1 text-gray-300">
                     {snapshot?.possession_club || "Possession unknown"} · {snapshot?.minute.toFixed(1)}'
                 </p>
