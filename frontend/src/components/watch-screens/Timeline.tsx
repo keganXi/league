@@ -138,7 +138,7 @@ const Lineup: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props
     );
 };
 
-const Team: React.FC<TimelineTypes & { match?: Match }> = (props) => {
+const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props) => {
     const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
         lineup: true,
         bench: false,
@@ -148,7 +148,7 @@ const Team: React.FC<TimelineTypes & { match?: Match }> = (props) => {
     const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
     const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
     const allPlayers = getTeamPlayers(props.squad);
-    const snapshot = getSnapshotAtMinute(props.match, props.squad?.name, props.minute || 0);
+    const snapshot = getSnapshotAtMinute(props.match, props.club, props.minute || 0);
     const playersById = new Map(allPlayers.map(player => [String(player.id), player]));
     const activePlayers = snapshot
         ? snapshot.players.map(snapshotPlayer => {
@@ -215,7 +215,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* home team */}
             <div className="w-1/2 text-left">
-                <Team squad={props.match?.stats.home.squad} match={props.match} isHome={true} minute={props.minute}/>
+                <Team squad={props.match?.stats.home.squad} match={props.match} club={props.match?.stats.home.name} isHome={true} minute={props.minute}/>
             </div>
             
 
@@ -254,7 +254,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* away team */}
             <div className="w-1/2 text-right">
-                <Team squad={props.match?.stats.away.squad} match={props.match} isHome={false} minute={props.minute}/>
+                <Team squad={props.match?.stats.away.squad} match={props.match} club={props.match?.stats.away.name} isHome={false} minute={props.minute}/>
             </div>
 
         </div>
