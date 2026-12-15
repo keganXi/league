@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Timer from "../../assets/icons/timer.svg";
 
 // zustand
-import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../store/match";
+import { Match, Squad, Timeline as TimelineType, PlayerMatchStats, TacticalSnapshot } from "../../store/match";
 
 // components
 import Commentary from "../watch-screens/Commentary";
@@ -64,134 +64,129 @@ const staminaBar = (stamina: number, positionAlign: string, minute: number = 0):
 
 
 
-const Bench: React.FC<TimelineTypes> = (props) => {
+const getTeamPlayers = (squad?: Squad): PlayerMatchStats[] => {
+    if (!squad) return [];
+    const allPlayers = [
+        ...(squad.goalkeeper || []),
+        ...(squad.defence || []),
+        ...(squad.midfield || []),
+        ...(squad.attack || []),
+        ...(squad.subs || [])
+    ];
+    return Array.from(new Map(allPlayers.map(player => [String(player.id), player])).values());
+};
+
+const getSnapshotAtMinute = (
+    match: Match | undefined,
+    club: string | undefined,
+    minute: number
+): TacticalSnapshot | undefined => {
+    if (!match || !club) return undefined;
+    const snapshots = [
+        ...(match.tactical_snapshots || []),
+        ...(match.timeline || [])
+            .filter(item => Boolean(item.manager_event?.tactical_snapshot))
+            .map(item => ({
+                ...item.manager_event!.tactical_snapshot!,
+                minute: item.manager_event!.tactical_snapshot!.minute ?? item.min
+            }))
+    ].filter(snapshot => snapshot.club === club && (snapshot.minute ?? 0) <= minute);
+    return snapshots.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0)).at(-1);
+};
+
+const Bench: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
-
     return(
         <div className="space-y-4">
-            { 
-                props.squad?.subs.map((item) => (
+            {
+                props.players.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
                     <span className={`absolute ${positionAlign}`}>{item.position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
                     </span>
-
                     <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
                 </p>
                 ))
             }
         </div>
     );
-}
+};
 
-
-
-const Lineup: React.FC<TimelineTypes> = (props) => {
+const Lineup: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
-
     return(
         <div className="space-y-4">
-
-            { 
-                props.squad?.goalkeeper.map((item) => (
+            {
+                props.players.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
                     </span>
-
                     <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-            
-            { 
-                props.squad?.defence.map((item) => (
-                <p key={item.id}>
-                    <span>{item.full_name}</span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-
-            { 
-                props.squad?.midfield.map((item) => (
-                <p key={item.id}>
-                    <span>{item.full_name}</span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-
-            { 
-                props.squad?.attack.map((item) => (
-                <div key={item.id}>
-                    <span>{item.full_name}</span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </div>))
+                </p>
+                ))
             }
         </div>
     );
-}
+};
 
-
-
-const Team: React.FC<TimelineTypes> = (props) => {
+const Team: React.FC<TimelineTypes & { match?: Match }> = (props) => {
     const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
         lineup: true,
         bench: false,
     });
 
     const buttonStyle = "rounded-full bg-g-black w-[100px] py-2 hover:bg-white hover:text-g-black duration-200 text-sm";
-
     const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
     const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
+    const allPlayers = getTeamPlayers(props.squad);
+    const snapshot = getSnapshotAtMinute(props.match, props.squad?.name, props.minute || 0);
+    const playersById = new Map(allPlayers.map(player => [String(player.id), player]));
+    const activePlayers = snapshot
+        ? snapshot.players.map(snapshotPlayer => {
+            const player = playersById.get(String(snapshotPlayer.id));
+            return player ? { ...player, match_position: snapshotPlayer.position } : undefined;
+        }).filter((player): player is PlayerMatchStats => Boolean(player))
+        : [
+            ...(props.squad?.goalkeeper || []),
+            ...(props.squad?.defence || []),
+            ...(props.squad?.midfield || []),
+            ...(props.squad?.attack || [])
+        ].filter(player => !player.sub);
+    const activeIds = new Set(activePlayers.map(player => String(player.id)));
+    const benchPlayers = allPlayers.filter(player => !activeIds.has(String(player.id)));
 
-    const navigation = (navigation: TeamTypes["navigation"]) => {
-        setNavigationState(navigation);
-    }
+    const navigation = (navigation: TeamTypes["navigation"]) => setNavigationState(navigation);
 
     return(
         <div className="space-y-3">
             <div className="flex">
                 <div className="w-full">
-                    <button className={`${buttonStyle} ${onLineupStyle}`} onClick={() => 
-                        navigation({lineup: true, bench: false })
-                        }>Lineup</button>
+                    <button className={`${buttonStyle} ${onLineupStyle}`} onClick={() =>
+                        navigation({lineup: true, bench: false})
+                    }>Lineup</button>
                 </div>
-
                 <div className="w-full">
-                    <button className={`${buttonStyle} ${onBenchStyle}`} onClick={() => 
+                    <button className={`${buttonStyle} ${onBenchStyle}`} onClick={() =>
                         navigation({lineup: false, bench: true})
-                        }>Bench</button>
+                    }>Bench</button>
                 </div>
             </div>
-
-            { navigationState["lineup"]? <Lineup squad={props.squad} isHome={props.isHome} minute={props.minute}/> : <Bench squad={props.squad} isHome={props.isHome} minute={props.minute}/> }  
-
+            {navigationState["lineup"]
+                ? <Lineup players={activePlayers} isHome={props.isHome} minute={props.minute}/>
+                : <Bench players={benchPlayers} isHome={props.isHome} minute={props.minute}/>
+            }
         </div>
     );
-}
-
+};
 
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
@@ -220,7 +215,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* home team */}
             <div className="w-1/2 text-left">
-                <Team squad={props.match?.stats.home.squad} isHome={true} minute={props.minute}/>
+                <Team squad={props.match?.stats.home.squad} match={props.match} isHome={true} minute={props.minute}/>
             </div>
             
 
@@ -259,7 +254,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* away team */}
             <div className="w-1/2 text-right">
-                <Team squad={props.match?.stats.away.squad} isHome={false} minute={props.minute}/>
+                <Team squad={props.match?.stats.away.squad} match={props.match} isHome={false} minute={props.minute}/>
             </div>
 
         </div>
