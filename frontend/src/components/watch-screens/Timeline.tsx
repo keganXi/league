@@ -94,7 +94,7 @@ const getSnapshotAtMinute = (
     return snapshots.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0)).at(-1);
 };
 
-const Bench: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props) => {
+const Bench: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_change_label?: string })[] }> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
@@ -104,6 +104,7 @@ const Bench: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props)
                 props.players.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
+                    {item.match_change_label && <span className="ml-2 text-[10px] font-semibold text-amber-300">{item.match_change_label}</span>}
                     <span className={`absolute ${positionAlign}`}>{item.position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -116,7 +117,7 @@ const Bench: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props)
     );
 };
 
-const Lineup: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props) => {
+const Lineup: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_change_label?: string })[] }> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
@@ -126,6 +127,7 @@ const Lineup: React.FC<TimelineTypes & { players: PlayerMatchStats[] }> = (props
                 props.players.map((item) => (
                 <p key={item.id}>
                     <span>{item.full_name}</span>
+                    {item.match_change_label && <span className="ml-2 text-[10px] font-semibold text-emerald-300">{item.match_change_label}</span>}
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -162,7 +164,25 @@ const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props)
             ...(props.squad?.attack || [])
         ].filter(player => !player.sub);
     const activeIds = new Set(activePlayers.map(player => String(player.id)));
-    const benchPlayers = allPlayers.filter(player => !activeIds.has(String(player.id)));
+    const substitutionLabels = new Map<string, string>();
+    (props.match?.timeline || [])
+        .filter(item => item.min <= (props.minute || 0) && item.manager_event?.event_type === "SUBSTITUTION")
+        .sort((a, b) => a.min - b.min)
+        .forEach(item => {
+            const event = item.manager_event;
+            if (event?.player_on) substitutionLabels.set(event.player_on, `${Math.round(item.min)}' SUB`);
+            if (event?.player_off) substitutionLabels.set(event.player_off, `${Math.round(item.min)}' OFF`);
+        });
+    const lineupPlayers = activePlayers.map(player => ({
+        ...player,
+        match_change_label: substitutionLabels.get(player.full_name)
+    }));
+    const benchPlayers = allPlayers
+        .filter(player => !activeIds.has(String(player.id)))
+        .map(player => ({
+            ...player,
+            match_change_label: substitutionLabels.get(player.full_name)
+        }));
 
     const navigation = (navigation: TeamTypes["navigation"]) => setNavigationState(navigation);
 
@@ -181,7 +201,7 @@ const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props)
                 </div>
             </div>
             {navigationState["lineup"]
-                ? <Lineup players={activePlayers} isHome={props.isHome} minute={props.minute}/>
+                ? <Lineup players={lineupPlayers} isHome={props.isHome} minute={props.minute}/>
                 : <Bench players={benchPlayers} isHome={props.isHome} minute={props.minute}/>
             }
         </div>
