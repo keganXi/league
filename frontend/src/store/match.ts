@@ -111,8 +111,8 @@ export interface ManagerEvent {
     title: string,
     description: string,
     reason_type: "fatigue" | "tactical",
-    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION" | "POSITION_CHANGE",
-    instruction?: "attacking" | "creative" | "protect_lead" | "wide_play" | "balanced"
+    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION" | "POSITION_CHANGE" | "DEFENSIVE_SHAPE",
+    instruction?: "attacking" | "creative" | "protect_lead" | "central_play" | "wide_play" | "balanced" | "high_press_and_high_line" | "compact_low_block" | "more_aggressive_pressing" | "balanced_defensive_block"
 }
 
 export interface Timeline {
