@@ -147,7 +147,8 @@ class ManagerDecisionEngine:
     def _record_tactical_snapshot(cls, match, squad, manager, minute):
         snapshots = match.tactical_snapshots
         snapshot = cls._tactical_snapshot(squad, manager)
-        snapshots.append({"minute": round(minute, 1), **snapshot})
+        snapshot["minute"] = round(minute, 1)
+        snapshots.append(snapshot)
         return snapshot
 
     @classmethod
@@ -543,10 +544,6 @@ class ManagerDecisionEngine:
             return
 
         squad.__dict__["_manager_last_review_minute"] = minute
-        snapshot_key = f"_manager_initial_snapshot_{manager.get('club', '')}"
-        if not squad.__dict__.get(snapshot_key):
-            cls._record_tactical_snapshot(match, squad, manager, 0.0)
-            squad.__dict__[snapshot_key] = True
         awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
         influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
