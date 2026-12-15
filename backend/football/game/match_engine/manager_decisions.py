@@ -132,7 +132,7 @@ class ManagerDecisionEngine:
 
     @classmethod
     def _record_tactical_snapshot(cls, match, squad, manager, minute):
-        snapshots = match.__dict__.setdefault("tactical_snapshots", [])
+        snapshots = match.tactical_snapshots
         snapshot = cls._tactical_snapshot(squad, manager)
         snapshots.append({"minute": round(minute, 1), **snapshot})
         return snapshot
