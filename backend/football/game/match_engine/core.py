@@ -394,7 +394,8 @@ def match_engine(
         if BALL_TO == PositionChoices.ST:
             if THROUGH_BALL:  # if through true check if striker positioning.
                 outcome = through_ball_outcome(
-                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by,
+                    target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
                     return match_engine(
@@ -520,7 +521,8 @@ def match_engine(
         elif BALL_TO in [PositionChoices.LW, PositionChoices.RW]:
             if THROUGH_BALL:  # if through true check if LW/RW positioning.
                 outcome = through_ball_outcome(
-                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by,
+                    target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
                     return match_engine(
@@ -670,7 +672,8 @@ def match_engine(
         ]:
             if THROUGH_BALL:  # if through true check if CAM/CM positioning.
                 outcome = through_ball_outcome(
-                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by,
+                    target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
                     return match_engine(
@@ -810,7 +813,8 @@ def match_engine(
         elif BALL_TO == PositionChoices.CDM:
             if THROUGH_BALL:  # if through true check if CAM/CM positioning.
                 outcome = through_ball_outcome(
-                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by,
+                    target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
                     return match_engine(
@@ -1080,7 +1084,8 @@ def match_engine(
                 PositionChoices.RWB,
             ]:  # if through true check if LWB/RWB positioning.
                 outcome = through_ball_outcome(
-                    def_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                    def_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by,
+                    target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
                     return match_engine(
