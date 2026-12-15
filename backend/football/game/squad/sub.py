@@ -80,6 +80,8 @@ class Sub:
                     "club": club_name,
                     "reason_type": reason_type,
                     "event_type": "SUBSTITUTION",
+                    "player_on": player_on.full_name,
+                    "player_off": player_off.full_name,
                     "tactical_snapshot": tactical_snapshot,
                     "title": (
                         "Tactical substitution"
