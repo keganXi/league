@@ -328,6 +328,7 @@ class Player(models.Model):
             "full_name": self.full_name,
             "image": self.image.url,
             "age": self.dob(),
+            "player_age": self.age,
             "height": self.height,
             "strong_foot": self.strong_foot,
             "morale": self.morale,
