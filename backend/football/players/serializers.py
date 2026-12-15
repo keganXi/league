@@ -74,6 +74,7 @@ class PlayerTableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Player
         fields = [
+            "id",
             "club",
             "image",
             "full_name",
