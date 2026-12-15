@@ -1,0 +1,152 @@
+from enum import Enum
+from typing import Any, List, Optional, Union
+
+# models
+from clubs.models import ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
+from players.models import PositionChoices
+from pydantic import BaseModel, ConfigDict
+
+# schema
+from game.schema.player_schema import Player
+
+from .utils import _init_context_var
+
+# Create schema below
+
+
+class PlayerAction(Enum):
+    DRIBBLE = "DRIBBLE"
+    SHOOT = "SHOOT"
+    PASS = "PASS"
+    THROUGH = "THROUGH"
+    CROSSING = "CROSSING"
+
+
+class Scoreboard(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    home_score: int
+    away_score: int
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class PlayerMatchStats(Player):
+    model_config = ConfigDict(extra="allow")
+    match_position: str = ""
+    form_stat: float = 6.5
+    saves_stat: int = 0
+    shots_stat: int = 0
+    dribbles_stat: int = 0
+    dribble_completion: int = 0
+    interceptions_stat: int = 0
+    tackles_stat: int = 0
+    goals_stat: int = 0
+    assists_stat: int = 0
+    crosses_stat: int = 0
+    cross_completion: int = 0
+    passes_stat: int = 0
+    pass_completion: int = 0
+    chance_creation: int = 0
+    chance_creation_completion: int = 0
+    sub: bool = False
+    minutes_played: float = 0.0
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class TotalAndCompletion(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    total: int
+    completion: int
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class SubChanges(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    on: str
+    off: str
+    minute: float
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class Squad(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    attack: List[PlayerMatchStats]
+    midfield: List[PlayerMatchStats]
+    defence: List[PlayerMatchStats]
+    goalkeeper: List[PlayerMatchStats]
+    subs: List[PlayerMatchStats]
+    sub_changes: List[SubChanges] or List
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class Stats(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    name: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices]
+    squad: Squad
+    passes: TotalAndCompletion
+    crosses: TotalAndCompletion
+    chance_creation: TotalAndCompletion
+    shots: int
+    assists: List
+    scorers: List
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class HomeAndAway(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    home: Stats
+    away: Stats
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class Timeline(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    commentary: str
+    player: PlayerMatchStats = {}
+    home_score: Optional[int] = 0
+    away_score: Optional[int] = 0
+    min: float
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )
+
+
+class Match(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    timeline: List[Timeline]
+    scoreboard: Scoreboard
+    stats: HomeAndAway
+
+    # def __init__(__pydantic_self__, **data: Any) -> None:
+    #     __pydantic_self__.__pydantic_validator__.validate_python(
+    #         data, self_instance=__pydantic_self__, context=_init_context_var.get()
+    #     )

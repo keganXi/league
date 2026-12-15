@@ -1,0 +1,659 @@
+import statistics
+import random
+
+from clubs.models import Club, LeagueChoices, SeasonTimeStamp
+from django.db import models
+from django.db.models import Case, F, Q, When
+from django.db.models.functions import Round
+from utilities.utils import season_year
+
+# querysets.
+from players.model_querysets.queryset import (
+    PlayerQuerySet,
+    PlayerTraitQuerySet,
+    PositionQuerySet,
+)
+
+# Create your models here.
+
+
+class FootChoices(models.TextChoices):
+    RIGHT = "Right"
+    LEFT = "Left"
+
+
+class PositionChoices(models.TextChoices):
+    ST = "ST"
+    LS = "LS"
+    RS = "RS"
+    LW = "LW"
+    RW = "RW"
+    LM = "LM"
+    RM = "RM"
+    CAM = "CAM"
+    CM = "CM"
+    RCM = "RCM"
+    LCM = "LCM"
+    CDM = "CDM"
+    LAM = "LAM"
+    RAM = "RAM"
+    RCDM = "RCDM"
+    LCDM = "LCDM"
+    CB = "CB"
+    RCB = "RCB"
+    LCB = "LCB"
+    RB = "RB"
+    RWB = "RWB"
+    LWB = "LWB"
+    LB = "LB"
+    GK = "GK"
+
+
+class SquadStatusChoices(models.TextChoices):
+    STAR = "Star"
+    IMPORTANT = "Important"
+    SQUAD = "Squad"
+    ROTATIONAL = "Rotational"
+    SPORADIC = "Sporadic"
+
+
+class TraitChoices(models.TextChoices):
+    CREATIVE_MACHINE = "Creative Machine"
+    GOAL_MACHINE = "Goal Machine"
+    DRIBBLER = "Dribbler"
+
+
+class TransferStatusChoices(models.TextChoices):
+    NOT_FOR_SALE = "Not For Sale"
+    TRANSFER_LISTED = "Transfer Listed"
+    LOAN_LISTED = "Loan Listed"
+    FREE_AGENT = "Free Agent"
+
+
+class MoraleChoices(models.TextChoices):
+    GOOD = "Good"
+    CONTENT = "Content"
+    VERY_HAPPY = "Very Happy"
+    UNHAPPY = "Unhappy"
+    EXPLORING_OPTIONS = "Exploring Options"
+
+
+class PremierLeagueAwardChoices(models.TextChoices):
+    PTOM = "Premier League PTOM"
+    POTS = "Premier League Player Of The Season"
+    YPOTS = "Premier League Young Player Of The Season"
+    GOLDEN_BOOT = "Premier League Golden Boot"
+    GOLDEN_GLOVE = "Premier League Golden Glove"
+
+
+class TransferStatus(models.TextChoices):
+    LOAN = "Loan"
+    PERMANENT = "Permanent"
+
+
+class AttributeRating(models.Model):
+    rating = models.FloatField(default=0.0)
+    improved = models.FloatField(default=0.0)
+
+    def __str__(self):
+        return f"{self.rating} | +{self.improved}"
+
+    def overall(self):
+        return self.rating + self.improved
+
+
+class PlayerTrait(models.Model):
+    title = models.CharField(max_length=20, choices=TraitChoices.choices)
+
+    def __str__(self):
+        return f"{self.title}"
+
+    objects = PlayerTraitQuerySet.as_manager()
+
+
+class PlayerForm(SeasonTimeStamp):
+    form = models.FloatField(default=0.0)
+    gw = models.IntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.form} | gw {self.gw}"
+
+
+class PlayerAwards(SeasonTimeStamp):
+    title = models.CharField(max_length=100, choices=PremierLeagueAwardChoices.choices)
+
+    def __str__(self):
+        return f"{self.title}"
+
+
+class Position(models.Model):
+    title = models.CharField(max_length=10, choices=PositionChoices.choices)
+
+    def __str__(self):
+        return f"{self.title}"
+
+    objects = PositionQuerySet.as_manager()
+
+
+class PlayerSeasonStats(SeasonTimeStamp):
+    goals = models.IntegerField(default=0)
+    assists = models.IntegerField(default=0)
+    apps = models.IntegerField(default=0)
+    shots = models.IntegerField(default=0)
+    tackles = models.IntegerField(default=0)
+    tackles_complete = models.IntegerField(default=0)
+    dribbles = models.IntegerField(default=0)
+    dribbles_complete = models.IntegerField(default=0)
+    interceptions = models.IntegerField(default=0)
+    interceptions_complete = models.IntegerField(default=0)
+    passes = models.IntegerField(default=0)
+    passes_complete = models.IntegerField(default=0)
+    chance_creation = models.IntegerField(default=0)
+
+    def __str__(self):
+        return f"apps: {self.apps} | goals: {self.goals} | assists: {self.assists}"
+
+
+class Player(models.Model):
+    slug = models.SlugField(null=True)
+    full_name = models.CharField(max_length=100)
+    image = models.ImageField(upload_to="upload/players/", default=None)
+    age = models.IntegerField()
+    height = models.IntegerField()
+    strong_foot = models.CharField(max_length=10, choices=FootChoices.choices)
+    morale = models.CharField(max_length=20, choices=MoraleChoices.choices)
+    club = models.ForeignKey(
+        to=Club, on_delete=models.CASCADE, null=True, related_name="player_club"
+    )
+    awards = models.ManyToManyField(to=PlayerAwards, blank=True)
+    position = models.CharField(max_length=5, choices=PositionChoices.choices)
+    alt_position = models.ManyToManyField(to=Position, blank=True)
+    xg = models.FloatField(default=0.0)
+    career_stats = models.ManyToManyField(to=PlayerSeasonStats, blank=True)
+    squad_status = models.CharField(max_length=20, choices=SquadStatusChoices.choices)
+    gk = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_gk",
+    )
+    passing = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_passing",
+    )
+    control = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_control",
+    )
+    vision = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_vision",
+    )
+    positioning = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_positioning",
+    )
+    dribbling = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_dribbling",
+    )
+    shooting = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_shooting",
+    )
+    finishing = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_finishing",
+    )
+    heading = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_heading",
+    )
+    interceptions = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_interceptions",
+    )
+    tackling = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_tackling",
+    )
+    speed = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_speed",
+    )
+    fitness = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_fitness",
+    )
+    stamina = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_stamina",
+    )
+    crossing = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_crossing",
+    )
+    physicality = models.ForeignKey(
+        to=AttributeRating,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="player_physicality",
+    )
+    traits = models.ManyToManyField(to=PlayerTrait, blank=True)
+    form = models.ManyToManyField(to=PlayerForm, blank=True)
+    value = models.IntegerField()
+    transfer_status = models.CharField(
+        max_length=50, choices=TransferStatusChoices.choices
+    )
+
+    objects = PlayerQuerySet.as_manager()
+
+    def __str__(self):
+        return f"{self.full_name}"
+
+    def _mip(self):
+        # Manager Impact On Player (MIP)
+        manager_ovr = self.club.manager_club.first().manager_overall()
+        weights = [0, 0.1, 0.2, 0.3]
+        probabilities = [1, 1, 1, 1]
+        if manager_ovr >= 9.0:
+            probabilities = [0.5, 1.5, 2.5, 5.5]
+        elif manager_ovr >= 8.8:
+            probabilities = [0.5, 2.5, 4, 3]
+        elif manager_ovr >= 8.4:
+            probabilities = [1.5, 5.5, 2, 1]
+        elif manager_ovr >= 8.0:
+            probabilities = [4, 4.5, 1, 0.5]
+        elif manager_ovr >= 7.6:
+            probabilities = [5, 4, 0.5, 0.5]
+        elif manager_ovr >= 7.2:
+            probabilities = [6, 3, 0.5, 0.5]
+        elif manager_ovr >= 6.8:
+            probabilities = [7, 2, 0.5, 0.5]
+        elif manager_ovr >= 6.4:
+            probabilities = [7.5, 1.5, 0.5, 0.5]
+        else:
+            probabilities = [8, 1, 0.5 ,0.5]
+
+        return random.choices(weights, weights=probabilities, k=1)[0]
+
+    def _form_impact(self):
+        if len(self.form.all()) == 0:
+            return 0.0
+        # get the player's average form over 5 games.
+        avg_form = statistics.mean([item.form for item in self.form.all().order_by("-gw")[:5]])
+        equalizer = 0.0
+        if avg_form >= 8.8:
+            equalizer = 0.2
+        elif avg_form >= 8.5:
+            equalizer = 0.1
+        elif avg_form <= 6.5: # Decrease
+            equalizer = -0.2
+        elif avg_form <= 6.0:
+            equalizer = -0.3
+
+        return equalizer + self._mip()
+
+    def as_dict(self):
+        impact = self._form_impact()
+        return {
+            "full_name": self.full_name,
+            "image": self.image.url,
+            "age": self.dob(),
+            "height": self.height,
+            "strong_foot": self.strong_foot,
+            "morale": self.morale,
+            "club": self.club.name,
+            "awards": [item.title for item in self.awards.all()],
+            "position": self.position,
+            "alt_position": [item.title for item in self.alt_position.all()],
+            "xg": self.xg,
+            "squad_status": self.squad_status,
+            "gk": self.gk.overall(),
+            "control": self.control.overall() + impact,
+            "passing": self.passing.overall() + impact,
+            "vision": self.vision.overall() + impact,
+            "positioning": self.positioning.overall() + impact,
+            "dribbling": self.dribbling.overall() + impact,
+            "shooting": self.shooting.overall() + impact,
+            "finishing": self.finishing.overall() + impact,
+            "heading": self.heading.overall() + impact,
+            "interceptions": self.interceptions.overall() + impact,
+            "tackling": self.tackling.overall() + impact,
+            "speed": self.speed.overall() + impact,
+            "crossing": self.crossing.overall() + impact,
+            "physicality": self.physicality.overall() + impact,
+            "fitness": self.fitness.overall() + impact,
+            "stamina": self.stamina.overall() + impact,
+            "traits": [item.title for item in self.traits.all()],
+            "form": [item.form for item in self.form.all()],
+            "value": self.value,
+            "transfer_status": self.transfer_status,
+        }
+
+    def save(self, *args, **kwargs):
+        self.slug = f"{self.full_name}".replace(" ", "-").lower()
+        super(Player, self).save(*args, **kwargs)
+
+    def update_career_goals(self):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.goals = career_stats.goals + 1
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], goals=1
+            )
+
+    def update_career_assists(self):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.assists = career_stats.assists + 1
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], assists=1
+            )
+
+    def update_shots(self, shots):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.shots = career_stats.shots + shots
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], shots=1
+            )
+
+    def update_dribbles(self, dribbles):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.dribbles = career_stats.dribbles + dribbles
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], dribbles=1
+            )
+
+    def update_dribbles_complete(self, dribbles_complete):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.dribbles_complete = career_stats.dribbles_complete + dribbles_complete
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], dribbles_complete=1
+            )
+
+    def update_career_apps(self):
+        if self.career_stats.filter(start=season_year()["start"]).exists():
+            career_stats = self.career_stats.filter(
+                start=season_year()["start"]
+            ).first()
+            career_stats.apps = career_stats.apps + 1
+            career_stats.save()
+        else:
+            self.career_stats.create(
+                start=season_year()["start"], end=season_year()["end"], apps=1
+            )
+
+    def update_stamina(self, stamina):
+        self.stamina.rating = float(stamina)
+        self.stamina.save()
+
+    def recover_stamina(self):
+        recovery_stamina = float(self.stamina.rating) + 3.5
+
+        if recovery_stamina >= 10:
+            self.stamina.rating = 10
+            self.stamina.save()
+        else:
+            self.stamina.rating = recovery_stamina
+            self.stamina.save()
+
+    def overall(self):
+        return self.overall()
+
+    def dob(self):
+        return season_year()["start"] - self.age
+
+    def update_attributes(self, rating):
+        if self.position in [PositionChoices.LW, PositionChoices.RW]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.crossing.improved = self.crossing.improved + rating
+            self.crossing.save()
+
+            self.dribbling.improved = self.dribbling.improved + rating
+            self.dribbling.save()
+
+        elif self.position in [PositionChoices.ST]:
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.finishing.improved = self.finishing.improved + rating
+            self.finishing.save()
+
+            self.shooting.improved = self.shooting.improved + rating
+            self.shooting.save()
+
+        elif self.position in [PositionChoices.CAM]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.vision.improved = self.vision.improved + rating
+            self.vision.save()
+
+            self.crossing.improved = self.crossing.improved + rating
+            self.crossing.save()
+
+            self.dribbling.improved = self.dribbling.improved + rating
+            self.dribbling.save()
+
+        elif self.position in [PositionChoices.CM]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.vision.improved = self.vision.improved + rating
+            self.vision.save()
+
+            self.interceptions.improved = self.interceptions.improved + rating
+            self.interceptions.save()
+
+        elif self.position in [PositionChoices.CDM]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.tackling.improved = self.tackling.improved + rating
+            self.tackling.save()
+
+            self.interceptions.improved = self.interceptions.improved + rating
+            self.interceptions.save()
+
+            self.physicality.improved = self.physicality.improved + rating
+            self.physicality.save()
+
+        elif self.position in [PositionChoices.CB]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.tackling.improved = self.tackling.improved + rating
+            self.tackling.save()
+
+            self.interceptions.improved = self.interceptions.improved + rating
+            self.interceptions.save()
+
+            self.physicality.improved = self.physicality.improved + rating
+            self.physicality.save()
+
+        elif self.position in [PositionChoices.RB, PositionChoices.LB]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.tackling.improved = self.tackling.improved + rating
+            self.tackling.save()
+
+            self.interceptions.improved = self.interceptions.improved + rating
+            self.interceptions.save()
+
+            self.crossing.improved = self.crossing.improved + rating
+            self.crossing.save()
+
+            self.dribbling.improved = self.dribbling.improved + rating
+            self.dribbling.save()
+
+        elif self.position in [PositionChoices.GK]:
+            self.passing.improved = self.passing.improved + rating
+            self.passing.save()
+
+            self.positioning.improved = self.positioning.improved + rating
+            self.positioning.save()
+
+            self.gk.improved = self.gk.improved + rating
+            self.gk.save()
+
+    def average_season(self):
+        self.update_attributes(0.1)
+
+    def good_season(self):
+        self.update_attributes(0.1)
+
+    def very_good_season(self):
+        self.update_attributes(0.2)
+
+    def excellent_season(self):
+        if self.club.league == LeagueChoices.PREMIER_LEAGUE:
+            self.update_attributes(0.3)
+        else:
+            self.update_attributes(0.2)
+
+    def world_class_season(self):
+        if self.club.league == LeagueChoices.PREMIER_LEAGUE:
+            self.update_attributes(0.4)
+        else:
+            self.update_attributes(0.2)
+
+    def update_goalscorers(self, rating):
+        finishing_overall = self.finishing.rating + self.finishing.improved
+        if finishing_overall + rating > 9.4 and finishing_overall < 94:
+            self.finishing.improved = self.finishing.improved + 0.1
+            self.finishing.save()
+
+        elif finishing_overall + rating < 9.4:
+            self.finishing.improved = self.finishing.improved + rating
+            self.finishing.save()
+
+        shooting_overall = self.shooting.rating + self.shooting.improved
+        if shooting_overall + rating > 9.4 and shooting_overall < 94:
+            self.shooting.improved = self.shooting.improved + 0.1
+            self.shooting.save()
+
+        elif shooting_overall + rating < 9.4:
+            self.shooting.improved = self.shooting.improved + rating
+            self.shooting.save()
+
+        if self.position in [PositionChoices.ST]:
+            positioning_overall = self.positioning.rating + self.positioning.improved
+
+            if positioning_overall + rating > 9.4 and positioning_overall < 94:
+                self.positioning.improved = self.positioning.improved + 0.1
+                self.positioning.save()
+
+            elif positioning_overall + rating < 9.4:
+                self.positioning.improved = self.positioning.improved + rating
+                self.positioning.save()
+
+
+class Transfer(SeasonTimeStamp):
+    slug = models.SlugField(null=True)
+    player = models.ForeignKey(
+        to=Player, on_delete=models.CASCADE, related_name="transfer_player", default=""
+    )
+    club_in = models.ForeignKey(
+        to=Club, on_delete=models.CASCADE, related_name="transfer_club_in", default=""
+    )
+    club_out = models.ForeignKey(
+        to=Club, on_delete=models.CASCADE, related_name="transfer_club_out", default=""
+    )
+    cost = models.IntegerField()
+    status = models.CharField(
+        max_length=100, choices=TransferStatus.choices, default=TransferStatus.PERMANENT
+    )
+
+    def __str__(self):
+        return f"{self.status} | {self.player.name} - IN {self.club_in.name}, OUT {self.club_out.name} - {self.cost}"
+
+    def save(self, *args, **kwargs):
+        self.slug = f"transfer {self.player.name} {self.status}".replace(
+            " ", "-"
+        ).lower()
+        super(Transfer, self).save(*args, **kwargs)
+
+
+class Shortlist(models.Model):
+    slug = models.SlugField(null=True)
+    club = models.ForeignKey(
+        to=Club, on_delete=models.CASCADE, related_name="shortlist_club", default=""
+    )
+    players = models.ManyToManyField(to=Player)
+
+    def save(self, *args, **kwargs):
+        self.slug = f"{self.club.name} shortlist".replace(" ", "-").lower()
+        super(Shortlist, self).save(*args, **kwargs)

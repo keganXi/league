@@ -1,0 +1,1136 @@
+import random
+from typing import List
+
+# models
+from players.models import PositionChoices
+
+from game.match_engine.core_utils import (
+    crossing_decision,
+    dribble_decision,
+    pass_decision,
+    pass_to,
+    player_decision,
+    search_by_position,
+    shoot,
+    through_ball_outcome,
+    through_decision,
+    through_to,
+)
+from game.match_engine.player_utils import PlayerAttributes
+
+# schema
+from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
+from game.squad.sub import Sub
+
+
+
+class MatchEngine:
+    home_or_away: bool = True # True indicates that the home team has the ball
+    team_a: Squad
+    team_b: Squad
+    ball_to: PositionChoices
+    minute: float = round(0.0, 1)
+    fulltime: int = 92
+    timeline: Match
+    through_ball: bool = False
+    through_ball_by: PlayerMatchStats
+    positions: list
+    position_weights: list  # 10 weights (=100).
+    decision: str
+    # TEAM A
+    att_a: list[PlayerMatchStats]
+    mid_a: list[PlayerMatchStats]
+    def_a: list[PlayerMatchStats]
+    gk_a: PlayerMatchStats
+    player_a: PlayerMatchStats
+    # TEAM B
+    att_b: list[PlayerMatchStats]
+    mid_b: list[PlayerMatchStats]
+    def_b: list[PlayerMatchStats]
+    gk_b: PlayerMatchStats
+    player_b: PlayerMatchStats
+
+    def __init__(self, team_a: Squad, team_b: Squad, timeline: Match = {}):
+        self.team_a = team_a
+        self.team_b = team_b
+        self.timeline = timeline
+        self.positions = [
+            PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,
+            PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,
+            PositionChoices.RB, PositionChoices.LB, PositionChoices.CB, PositionChoices.GK]
+        self.position_weights = [2, 5, 5, 11, 10, 12, 15, 15, 16, 9]  # 10 weights (=100).
+
+    def _50_50_shot(self):
+        # shot blocked 50/50.
+        shot_blocked = random.choice([True, False])
+        if shot_blocked:
+            self.timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(MINUTE, 1),
+                        "commentary": f"{self.player_a.full_name} shot blocked!",
+                        "player": self.player_a,
+                    }
+                )
+            )
+
+        else:
+            shoot(self.player_a, self.gk_b, self.timeline, self.minute)
+
+        self._change_possession()
+
+
+    def _action(self, ball_to_a: list[PositionChoices], ball_to_b: list[PositionChoices]):
+        if self.decision == "SHOOT":
+            if self.ball_to == PositionChoices.ST:
+                shoot(self.player_a, self.gk_b, self.timeline, self.minute)
+                self._change_possession()
+                return
+
+            self._50_50_shot()
+
+        elif self.decision == "PASS":
+            outcome = pass_decision(self.player_a, self.player_b, self.timeline, self.minute)
+            if outcome:
+                self.ball_to = pass_to(
+                    random.choice(ball_to_a)
+                )
+            self.ball_to = random.choice(ball_to_b)
+            self._change_possession()
+
+        elif self.decision == "THROUGH":
+            self.player_b = search_by_position(self.def_b, PositionChoices.CB)
+            outcome = through_decision(self.player_a, self.player_b, self.timeline, self.minute)
+            if outcome:
+                self.ball_to = through_to()
+                self.through_ball = True
+                self.through_ball_by = self.player_a
+                return
+            self.ball_to = random.choice(ball_to_b)
+            self._change_possession()
+
+        elif self.decision == "DRIBBLE":
+            outcome = dribble_decision(self.player_a, self.player_b, self.timeline, self.minute)
+            if  outcome:
+                self.ball_to = random.choice(ball_to_a)
+                return
+            self.ball_to = random.choice(ball_to_b)
+            self._change_possession()
+
+        elif self.decision == "CROSSING":
+            outcome = crossing_decision(self.player_a, self.player_b, self.timeline, self.minute)
+            if outcome:
+                self.ball_to = through_to()
+                self.through_ball = True
+                self.through_ball_by = self.player_a
+                return
+            self.ball_to = random.choice(ball_to_b)
+            self._change_possession()
+
+    def _change_possession(self):
+        self.team_b, self.team_a = self.team_a, self.team_b
+        self.att_a = self.team_a.attack
+        self.mid_a = self.team_a.midfield
+        self.def_a = self.team_a.defence
+        self.gk_a = self.team_a.goalkeeper[0]
+        # TEAM B
+        self.att_b = self.team_b.attack
+        self.mid_b = self.team_b.midfield
+        self.def_b = self.team_b.defence
+        self.gk_b = self.team_b.goalkeeper[0]
+
+    def _through_ball_check(self, players_a):
+        if self.through_ball:  # if through true check positioning.
+            outcome = through_ball_outcome(
+                players_a, self.def_b, self.gk_b, self.timeline, self.ball_to, self.minute, self.through_ball_by
+            )
+            if not outcome: # ball was intercepted
+                # team swap
+                self._change_possession()
+
+    def _player_action(self, options_a, options_b, position_b):
+        self.player_a = search_by_position(options_a, self.ball_to)  # get player_a by position.
+        self.player_b = search_by_position(
+            options_b, position_b
+        )
+        self.decision = player_decision(player_a.match_position, player_a.traits)
+        # reduce stamina
+        PlayerAttributes(self.player_a).match_stamina()
+
+    def _in_possession(self):
+        if self.ball_to == PositionChoices.ST:
+            self._through_ball_check(self.att_a)
+            if self.through_ball: # if True then ignore below.
+                return
+
+            self._player_action(self.att_a, self.def_b, PositionChoices.CB)
+            self._action(
+                [PositionChoices.LW, PositionChoices.RW],
+                [PositionChoices.CB, PositionChoices.LB, PositionChoices.RB]
+            )
+
+        elif self.ball_to in [PositionChoices.LW, PositionChoices.RW]:
+            self._through_ball_check(self.att_a)
+            if not self.through_ball:
+                return
+            player_b_position = (
+                PositionChoices.RB
+                if self.ball_to == PositionChoices.LW
+                else PositionChoices.LB
+            )
+            self._player_action(self.att_a, self.def_b, player_b_position)
+            self._action(
+                [PositionChoices.LW, PositionChoices.RW, PositionChoices.ST, PositionChoices.CAM],
+                [player_b_position]
+            )
+
+        elif self.ball_to in [PositionChoices.CAM, PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
+            self._through_ball_check(self.mid_a)
+            if not self.through_ball:
+                return
+            player_b_position = search_by_position(
+                self.mid_b, PositionChoices.CDM
+            )  # get player_b by position.
+            self._player_action(self.mid_a, self.def_b, player_b_position)
+            self._action(
+                [PositionChoices.ST, self.ball_to, PositionChoices.LW, PositionChoices.RW],
+                [PositionChoices.CDM, PositionChoices.CB, PositionChoices.LCM,  PositionChoices.RCM, PositionChoices.CM]
+            )
+
+        elif self.ball_to == PositionChoices.CDM:
+            self._through_ball_check(self.mid_a)
+            if not self.through_ball:
+                return
+            self._player_action(self.mid_a, self.mid_b, self.ball_to)
+            self._action(
+                [PositionChoices.ST, PositionChoices.CAM, PositionChoices.LW, PositionChoices.RW],
+                [self.ball_to, PositionChoices.CB]
+            )
+
+        elif self.ball_to == PositionChoices.CB:
+            self._player_action(self.def_a, self.att_b, PositionChoices.ST)
+            self._action(
+                [PositionChoices.CDM, self.ball_to],
+                [PositionChoices.CDM]
+            )
+
+        elif self.ball_to in [PositionChoices.RB, PositionChoices.LB]:
+            player_b_position = (
+                PositionChoices.RW
+                if self.ball_to == PositionChoices.LB
+                else PositionChoices.LW
+            )
+            self._player_action(self.def_a, self.att_b, player_b_position)
+
+            player_a = search_by_position(self.def_a, self.ball_to)
+
+            if self.through_ball and player_a.match_position in [
+                PositionChoices.LWB,
+                PositionChoices.RWB,
+            ]:  # if through true check if LWB/RWB positioning.:  # if through true check positioning.
+                outcome = through_ball_outcome(
+                    self.def_a, self.def_b, self.gk_b, self.timeline, self.ball_to, self.minute, self.through_ball_by
+                )
+                if not outcome: # ball was intercepted
+                    # team swap
+                    self.team_b, self.team_a = self.team_a, self.team_b
+                    self._change_possession()
+
+
+            self._action(
+                [PositionChoices.CDM, self.ball_to],
+                [PositionChoices.CDM]
+            )
+
+        elif self.ball_to == PositionChoices.GK:
+            self._player_action(self.gk_a, self.att_b, PositionChoices.ST)
+
+        else:  # self.ball_to is empty.
+            self.ball_to = random.choices(self.positions, weights=self.position_weights)[0]
+            self._in_possession()
+
+    def play(self):
+        while self.minute <= self.fulltime:
+            # IN-GAME STATE
+            self.minute += 0.1
+
+            if self.minute == 45: # HALFTIME
+                self._change_possession()
+
+            if self.minute > 45: # SUBS
+                Sub(self.team_a, self.timeline, self.minute).rest()
+                Sub(self.team_b, self.timeline, self.minute).rest()
+
+            self._in_possession()
+            self.minute += 0.1
+
+
+
+
+
+
+
+
+def match_engine(
+    team_a: Squad,
+    team_b: Squad,
+    ball_to: PositionChoices = {},
+    minute: float = 0.0,
+    timeline: Match = {},
+    through_ball: bool = False,
+    through_ball_by: PlayerMatchStats = {},
+):
+
+    ############################ TEAM LINEUP ###########################
+
+    # TEAM A
+    att_a = team_a.attack
+    mid_a = team_a.midfield
+    def_a = team_a.defence
+    gk_a = team_a.goalkeeper[0]
+
+    # TEAM B
+    att_b = team_b.attack
+    mid_b = team_b.midfield
+    def_b = team_b.defence
+    gk_b = team_b.goalkeeper[0]
+
+    ####################################################################
+
+    POSITIONS = [
+        PositionChoices.ST,
+        PositionChoices.LW,
+        PositionChoices.RW,
+        PositionChoices.CM,
+        PositionChoices.CAM,
+        PositionChoices.CDM,
+        PositionChoices.RB,
+        PositionChoices.LB,
+        PositionChoices.CB,
+        PositionChoices.GK,
+    ]  # 10 positions.
+
+    POSITION_WEIGHTS = [2, 5, 5, 11, 10, 12, 15, 15, 16, 9]  # 10 weights (=100).
+
+    THROUGH_BALL = through_ball
+
+    FULL_TIME = 92
+    MINUTE = round(minute, 1)
+    BALL_TO = ball_to
+    TIMELINE = timeline
+
+    MINUTE += 0.1
+
+    if MINUTE == 45:  # half time.
+        return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
+
+    if MINUTE > 45:
+        Sub(team_a, timeline, MINUTE).rest()
+        Sub(team_b, timeline, MINUTE).rest()
+
+    if minute < FULL_TIME:
+        if BALL_TO == PositionChoices.ST:
+            if THROUGH_BALL:  # if through true check if striker positioning.
+                outcome = through_ball_outcome(
+                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                )
+                if outcome:
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            player_a = search_by_position(att_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(
+                def_b, PositionChoices.CB
+            )  # get player_b by position.
+            # position = player_a.match_position if player_a.match_position else BALL_TO
+            print(
+                f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
+            )
+            decision = player_decision(player_a.match_position, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                outcome = shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(
+                            random.choice([PositionChoices.LW, PositionChoices.RW])
+                        ),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.RB,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                player_b = search_by_position(def_b, PositionChoices.CB)
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CB,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CB,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO in [PositionChoices.LW, PositionChoices.RW]:
+            if THROUGH_BALL:  # if through true check if LW/RW positioning.
+                outcome = through_ball_outcome(
+                    att_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                )
+                if outcome:
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            player_b_position = (
+                PositionChoices.RB
+                if BALL_TO == PositionChoices.LW
+                else PositionChoices.LB
+            )
+            player_a = search_by_position(att_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(
+                def_b, player_b_position
+            )  # get player_b by position.
+            decision = player_decision(player_a.match_position, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                # shot blocked 50/50.
+                shot_blocked = random.choice([True, False])
+                if shot_blocked:
+                    TIMELINE.timeline.append(
+                        Timeline(
+                            **{
+                                "min": round(MINUTE, 1),
+                                "commentary": f"{player_a.full_name} shot blocked!",
+                                "player": player_a,
+                            }
+                        )
+                    )
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    shoot(player_a, gk_b, TIMELINE, MINUTE)
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(BALL_TO),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                player_b = search_by_position(def_b, PositionChoices.CB)
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO in [
+            PositionChoices.CAM,
+            PositionChoices.CM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
+        ]:
+            if THROUGH_BALL:  # if through true check if CAM/CM positioning.
+                outcome = through_ball_outcome(
+                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                )
+                if outcome:
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            player_a = search_by_position(mid_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(
+                mid_b, PositionChoices.CDM
+            )  # get player_b by position.
+            decision = player_decision(player_a.match_position, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                # shot blocked 50/50.
+                shot_blocked = random.choice([True, False])
+                if shot_blocked:
+                    TIMELINE.timeline.append(
+                        Timeline(
+                            **{
+                                "min": round(MINUTE, 1),
+                                "commentary": f"{player_a.full_name} shot blocked!",
+                                "player": player_a,
+                            }
+                        )
+                    )
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    shoot(player_a, gk_b, TIMELINE, MINUTE)
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(BALL_TO),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                player_b = search_by_position(def_b, PositionChoices.CB)
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.ST,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CDM,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CB,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO == PositionChoices.CDM:
+            if THROUGH_BALL:  # if through true check if CAM/CM positioning.
+                outcome = through_ball_outcome(
+                    mid_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                )
+                if outcome:
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            player_a = search_by_position(mid_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
+            decision = player_decision(player_a.match_position, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                # shot blocked 50/50.
+                shot_blocked = random.choice([True, False])
+                if shot_blocked:
+                    TIMELINE.timeline.append(
+                        Timeline(
+                            **{
+                                "min": round(MINUTE, 1),
+                                "commentary": f"{player_a.full_name} shot blocked!",
+                                "player": player_a,
+                            }
+                        )
+                    )
+                    match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
+                else:
+                    shoot(player_a, gk_b, TIMELINE, MINUTE)
+                    match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(BALL_TO),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CAM,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CB,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO == PositionChoices.CB:
+            player_a = search_by_position(def_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(
+                att_b, PositionChoices.ST
+            )  # get player_b by position.
+            decision = player_decision(player_a.match_position, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                # shot blocked 50/50.
+                shot_blocked = random.choice([True, False])
+                if shot_blocked:
+                    TIMELINE.timeline.append(
+                        Timeline(
+                            **{
+                                "min": round(MINUTE, 1),
+                                "commentary": f"{player_a.full_name} shot blocked!",
+                                "player": player_a,
+                            }
+                        )
+                    )
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    shoot(player_a, gk_b, TIMELINE, MINUTE)
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(BALL_TO),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.ST,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                player_b = search_by_position(def_b, BALL_TO)
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CDM,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.ST,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=PositionChoices.CB,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO in [PositionChoices.LB, PositionChoices.RB]:
+            player_b_position = (
+                PositionChoices.RW
+                if BALL_TO == PositionChoices.LB
+                else PositionChoices.LW
+            )
+            player_a = search_by_position(def_a, BALL_TO)  # get player_a by position.
+            player_b = search_by_position(
+                att_b, player_b_position
+            )  # get player_b by position.
+            decision = player_decision(player_a.match_position, player_a.traits)
+
+            if THROUGH_BALL and player_a.match_position in [
+                PositionChoices.LWB,
+                PositionChoices.RWB,
+            ]:  # if through true check if LWB/RWB positioning.
+                outcome = through_ball_outcome(
+                    def_a, def_b, gk_b, TIMELINE, BALL_TO, MINUTE, through_ball_by
+                )
+                if outcome:
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            if decision == "SHOOT":
+                # shot blocked 50/50.
+                shot_blocked = random.choice([True, False])
+                if shot_blocked:
+                    TIMELINE.timeline.append(
+                        Timeline(
+                            **{
+                                "min": round(MINUTE, 1),
+                                "commentary": f"{player_a.full_name} shot blocked!",
+                                "player": player_a,
+                            }
+                        )
+                    )
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+                else:
+                    shoot(player_a, gk_b, TIMELINE, MINUTE)
+                    return match_engine(
+                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                    )
+
+            elif decision == "PASS":
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=pass_to(BALL_TO),
+                        timeline=TIMELINE,
+                    )
+                else:
+                    match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "THROUGH":
+                player_b = search_by_position(def_b, PositionChoices.CB)
+                outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "DRIBBLE":
+                outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=BALL_TO,
+                        timeline=TIMELINE,
+                    )
+                else:
+                    match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+            elif decision == "CROSSING":
+                outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
+                if outcome:
+                    return match_engine(
+                        team_a,
+                        team_b,
+                        minute=MINUTE,
+                        ball_to=through_to(),
+                        timeline=TIMELINE,
+                        through_ball=True,
+                        through_ball_by=player_a,
+                    )
+                else:
+                    return match_engine(
+                        team_b,
+                        team_a,
+                        minute=MINUTE,
+                        ball_to=player_b_position,
+                        timeline=TIMELINE,
+                    )
+
+        elif BALL_TO == PositionChoices.GK:
+            player_a = gk_a  # get player_a by position.
+            player_b = search_by_position(
+                att_b, PositionChoices.ST
+            )  # get player_b by position.
+            decision = player_decision(BALL_TO, player_a.traits)
+            MINUTE += 0.1
+
+            # reduce stamina
+            PlayerAttributes(player_a).match_stamina()
+
+            outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+            if outcome:
+                return match_engine(
+                    team_a,
+                    team_b,
+                    minute=MINUTE,
+                    ball_to=pass_to(BALL_TO),
+                    timeline=TIMELINE,
+                )
+            else:
+                return match_engine(
+                    team_b,
+                    team_a,
+                    minute=MINUTE,
+                    ball_to=PositionChoices.ST,
+                    timeline=TIMELINE,
+                )
+
+        else:  # BALL_TO empty.
+            BALL_TO = random.choices(POSITIONS, weights=POSITION_WEIGHTS)[0]
+            return match_engine(
+                team_a, team_b, minute=MINUTE, ball_to=BALL_TO, timeline=TIMELINE
+            )
+
+    return TIMELINE

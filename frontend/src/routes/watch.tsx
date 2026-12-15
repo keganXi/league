@@ -1,0 +1,233 @@
+import React, { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+
+// zustand
+import useStore from "../store/store";
+import { Fixture } from "../store/fixture";
+import { Match, Timeline as TimelineType } from "../store/match";
+
+// components
+import StadiumBackground from "../components/StadiumBackground";
+
+// screens
+import Timeline from "../components/watch-screens/Timeline";
+
+// api
+import { fetchFixture, playMatch, preMatch } from "../api/clubs";
+import { potmAward } from "../api/player";
+
+// utils
+import { baseScreenStyle, mediaUrl, matchAudio } from "../utils/utils";
+
+// storage
+import { setWatchToken, getWatchToken } from "../storage/utils";
+import { Link } from "react-router-dom";
+
+
+
+class BritishCommentator {
+    speak(commentary: string): void {
+        const synth = window.speechSynthesis;
+        const voice = new SpeechSynthesisUtterance(commentary);
+
+        // Set the voice
+        voice.lang = 'en-GB'; // British English
+
+        // Optionally, you can specify the voiceURI to ensure it's a British voice
+        // voice.voiceURI = 'Microsoft David Desktop - English (United Kingdom)';
+
+        synth.speak(voice);
+    }
+}
+
+
+
+type scoreboardType = {
+    homeScore: number | 0,
+    awayScore: number | 0
+}
+
+
+const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardType}> = ({ club, scoreboard }) => {
+    const logoDim: string = "h-[105px] w-[115px]"; // team logo dimensions.
+    const scoreboardDim: string = "w-full flex space-x-8";
+    const teamNameDim: string = "pt-8 w-full";
+
+    return(
+        <div className="flex space-x-8 text-[30px] font-semibold">
+            <div className={`${scoreboardDim} text-right`}>
+                <div className={teamNameDim}>
+                    <h1>{ club?.home || ""}</h1>
+                </div>
+
+                <div>
+                    <img src={mediaUrl.concat(club?.home_image || "")} className="h-[115px] w-[125px]" />
+                </div>
+            </div>
+
+            <div className="flex space-x-6 pt-3 text-[55px]">
+                <h1>{scoreboard.homeScore}</h1>
+                <h1>-</h1>
+                <h1>{scoreboard.awayScore}</h1>
+            </div>
+
+            <div className={`${scoreboardDim} text-left`}>
+                <div>
+                    <img src={mediaUrl.concat(club?.away_image || "")} className="h-[115px] w-[125px]" />
+                </div>
+
+                <div className={teamNameDim}>
+                    <h1>{ club?.away || ""}</h1>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+const Watch: React.FC = () => {
+    const [ playState, setPlayState ] = useState<boolean>(false)
+    const [ minuteState, setMinuteState] = useState<number>(0);
+    const [ timelineState, setTimelineState ] = useState<Array<TimelineType | undefined>>();
+    const [ scoreboardState, setScoreboardState ] = useState<scoreboardType>(
+        {
+            homeScore: 0,
+            awayScore: 0
+        }
+    );
+    const fullTime = 94;
+    const params = useParams(); // router
+    const store = useStore(); // zustand store
+
+
+
+    useEffect(() => {
+        const watchToken = params.watchToken;
+        fetchFixture(watchToken || "").then(data => {
+            store.loadFixture([data]);
+        });
+        preMatch(watchToken || "").then(data => {
+            if (watchToken === getWatchToken() || "") {
+                const getPreMatch = JSON.parse(localStorage.getItem("PRE_MATCH") || "");
+                store.loadMatch([getPreMatch]);
+            }else{
+                store.loadMatch([data]); // load match data
+                localStorage.setItem("PRE_MATCH", JSON.stringify(data));
+                setWatchToken(watchToken || "")
+            }
+        })
+    }, []);
+
+
+
+    useEffect(() => {
+        if(playState === true) {
+            while (minuteState < fullTime) {
+                setTimeout(() => {
+                    setMinuteState(state => parseFloat(Math.fround(state+0.1).toFixed(1)));
+                    const currentTimeline = store.match.at(0)?.timeline.find(
+                        item => parseFloat(Math.fround(item.min).toFixed(1)) === minuteState);
+                    console.log(currentTimeline)
+                    const commentary = currentTimeline?.commentary || "";
+                    // console.log(commentary)
+
+                    if(commentary.includes("GOAL") || commentary.includes("beautifuly")) {
+                        alert(commentary)
+                    }
+
+                    if (commentary.includes("GOAL!!!") || commentary.includes("EXQUISITE") || commentary.includes("SENSATIONAL") || commentary.includes("get's away") || commentary.includes("fails to get") || commentary.includes("dribbles") || commentary.includes("shot away") || commentary.includes("Quick") || commentary.includes("Wonderful") || commentary.includes("ball through") || commentary.includes("Sub") || commentary.includes("SAVED") || commentary.includes("CUT BACK") || commentary.includes("EARLY CROSS")){
+
+                        // const commentator = new BritishCommentator();
+                        // commentator.speak(commentary); // commentator
+
+                        setTimelineState([currentTimeline || undefined, ...timelineState || []]);
+
+                        const awayScore = currentTimeline?.away_score || 0;
+                        const homeScore = currentTimeline?.home_score || 0;
+
+                        const currentHomeScore = (
+                            scoreboardState.homeScore >= homeScore? scoreboardState.homeScore : scoreboardState.homeScore+1);
+                        const currentAwayScore = (
+                            scoreboardState.awayScore >= awayScore? scoreboardState.awayScore : scoreboardState.awayScore+1);
+
+                        setScoreboardState({
+                            homeScore: currentHomeScore,
+                            awayScore: currentAwayScore
+                        })
+
+                        // play goal sound when goal is scored
+                        if (commentary.includes("GOAL!!!")){
+                            matchAudio("GOAL");
+                        }
+                    }
+
+                }, 60);
+                break;
+            }
+        }
+    }, [playState, minuteState, scoreboardState])
+
+
+
+    const onPlay: Function = () => {
+        playMatch(store.match.at(0), params.watchToken).then(data => {
+            store.loadMatch([data]);
+            setPlayState(true);
+            // play stadium audio
+            matchAudio("DEFAULT");
+        });
+      const gw = store.fixture.at(0)?.gw.toString() || "";
+      console.log(gw)
+      potmAward(gw);
+
+    }
+
+
+    const liveIndicator = playState && minuteState < 94? "text-red-600 border-red-600" : "text-white border-white";
+    const liveIndicatorBall = playState && minuteState < 94? "bg-red-600" : "bg-white";
+
+
+    return(
+        <div>
+            <div className={`absolute z-20 italic right-[568px] top-[47px] text-center text-sm rounded-md py-0.5 h-fit w-[55px] border-2 font-semibold ${liveIndicator}`}>
+                <div className="justify-center flex space-x-1">
+                    <span>Live</span>
+                    <span className={`h-[5px] w-[5px] rounded-full mt-2 ${liveIndicatorBall}`}></span>
+                </div>
+            </div>
+
+
+            <div className={baseScreenStyle}>
+
+
+                <div className="w-g-full mt-[3%] space-y-6">
+
+                    <h1 className="text-center text-g-lg font-semibold">{ store.fixture.at(0)?.league}</h1>
+
+                    {/* Scoreboard */}
+                    <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
+
+                    <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
+
+                    <div className="text-center pt-6">
+                        {minuteState === 0?
+                         <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Play</button> : null}
+
+                        {minuteState === 94?
+                         <Link to="/">
+                             <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Done</button>
+                         </Link> : null}
+
+                    </div>
+
+                </div>
+            </div>
+
+            {/* Stadium Background */}
+            <StadiumBackground />
+        </div>
+    );
+}
+
+
+export default Watch;

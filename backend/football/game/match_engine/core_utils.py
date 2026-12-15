@@ -1,0 +1,764 @@
+import random
+from typing import List
+
+from game.match_engine.commentary import Commentary
+from game.match_engine.goal_target import GoalTarget
+from game.match_engine.match_form import MatchForm
+
+# schema
+from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
+
+# models
+from game.schema.player_schema import PositionChoices, TraitChoices
+
+
+def find_position(position: PositionChoices):
+    if position == PositionChoices.ST:
+        return [PositionChoices.LS, PositionChoices.RS, PositionChoices.ST]
+    elif position == PositionChoices.LW:
+        return [PositionChoices.LM, PositionChoices.LW]
+    elif position == PositionChoices.RW:
+        return [PositionChoices.RM, PositionChoices.RW]
+    elif position == PositionChoices.CAM:
+        return [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]
+    elif position == PositionChoices.CM:
+        return [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]
+    elif position == PositionChoices.CDM:
+        return [PositionChoices.RCDM, PositionChoices.LCDM, PositionChoices.CDM]
+    elif position == PositionChoices.RB:
+        return [PositionChoices.RB, PositionChoices.RWB]
+    elif position == PositionChoices.LB:
+        return [PositionChoices.LB, PositionChoices.LWB]
+    elif position == PositionChoices.CB:
+        return [PositionChoices.RCB, PositionChoices.LCB, PositionChoices.CB]
+    elif position == PositionChoices.GK:
+        return [PositionChoices.GK]
+
+
+def search_player(name: str, players: list[PlayerMatchStats]):
+    result: PlayerMatchStats
+    for player in players:
+        if name in player.full_name:
+            result = player
+    return result
+
+
+def search_by_position(
+    players: list[PlayerMatchStats], position: PositionChoices, exclude: str = ""
+):
+    result: list[PlayerMatchStats] = []
+    for player in players:
+        if exclude != player.full_name:
+            if player.match_position in find_position(position):
+                result.append(player)
+
+    print(f"\n\n\n\nPRE-PLAYER: {result}\n\n\n\n")
+    if len(result) == 0:
+        for player in players:
+            if exclude != player.full_name:
+                result.append(player)
+
+    print(f"\n\n\n\nPLAYER: {result}\n\n\n\n")
+    if len(result) == 0:
+        result = players
+
+    return random.choice(result)
+
+
+def attribute_overall(min: float, max: float):
+    overall = round(random.uniform(min, max), 1)
+    if overall > 9.5:
+        return 10.0
+    elif overall > 9.2:
+        return round(random.uniform(9.5, 10.0), 1)
+    elif overall > 8.8:
+        return round(random.uniform(9.0, 10.0), 1)
+    elif overall > 8.5:
+        return round(random.uniform(8.5, 10.0), 1)
+    elif overall > 8.2:
+        return round(random.uniform(8.0, 10.0), 1)
+    elif overall > 7.9:
+        return round(random.uniform(7.5, 10.0), 1)
+    elif overall > 7.5:
+        return round(random.uniform(7.0, 10.0), 1)
+    elif overall > 7.2:
+        return round(random.uniform(6.5, 10.0), 1)
+    elif overall > 6.9:
+        return round(random.uniform(6.0, 10.0), 1)
+    elif overall > 6.4:
+        return round(random.uniform(5.5, 10.0), 1)
+    elif overall > 6.0:
+        return round(random.uniform(5.0, 10.0), 1)
+    else:
+        return round(random.uniform(4.0, 10.0), 1)
+
+
+def player_decision(position: PositionChoices, traits: List[TraitChoices]):
+    """
+    NOTE:
+        player_decision(), chooses between a weighted list of decisions based on
+        player's position (player traits also influences decision making)
+
+    @returns
+        - SHOOT
+        - PASS
+        - THROUGH
+        - DRIBBLE
+        - CROSSING
+    """
+
+    DECISIONS = ["SHOOT", "PASS", "THROUGH", "DRIBBLE", "CROSSING"]
+
+    if position in [PositionChoices.ST, PositionChoices.RS, PositionChoices.LS]:
+        WEIGHTS = [
+            10 if TraitChoices.GOAL_MACHINE in traits else 7,
+            66,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 4,
+            18,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [
+        PositionChoices.LW,
+        PositionChoices.RW,
+        PositionChoices.LM,
+        PositionChoices.RM,
+    ]:
+        WEIGHTS = [
+            12 if TraitChoices.GOAL_MACHINE in traits else 6,
+            64,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 4,
+            23,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.RWB, PositionChoices.LWB]:
+        WEIGHTS = [
+            12 if TraitChoices.GOAL_MACHINE in traits else 4.5,
+            64,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 6,
+            19,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
+        WEIGHTS = [
+            12 if TraitChoices.GOAL_MACHINE in traits else 5,
+            69,
+            14 if TraitChoices.CREATIVE_MACHINE in traits else 8,
+            16,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
+        WEIGHTS = [
+            12 if TraitChoices.GOAL_MACHINE in traits else 3.5,  # shoot
+            80,  # pass
+            14 if TraitChoices.CREATIVE_MACHINE in traits else 6.5,  # through
+            14.5,  # dribble
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
+        ]  # crossing
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
+        WEIGHTS = [
+            2,
+            84,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
+            10,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
+        WEIGHTS = [1, 95, 1, 2, 1]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.LB, PositionChoices.RB]:
+        WEIGHTS = [
+            2,
+            76,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 2,
+            15,
+            12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
+        ]
+        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+
+
+def foul_tackle():  # TODO (not proper implementation)
+    """
+    NOTE:
+        - Check if player was fouled on a tackle.
+
+    return
+        None - if no foul was committed.
+        string - foul was comitted e.g. `WARNING`, `YELLOW` or `RED`.
+    """
+    tackle = random.choices(["CONTACT", "NO CONTACT"], weights=[40, 60])[0]
+    if tackle == "CONTACT":
+        card = random.choices(["WARNING", "YELLOW", "RED"], weights=[70, 20, 10])[0]
+        return card
+
+    return None
+
+
+def pass_to(position: PositionChoices):
+    """
+    NOTE:
+        pass_to(), chooses between a weighted list of positions to pass to
+        based on player's position.
+
+    @returns
+        - PositionChoices.ST
+        - PositionChoices.LW
+        - PositionChoices.RW
+        - PositionChoices.CM
+        - PositionChoices.CAM
+        - PositionChoices.CDM
+        - PositionChoices.RB
+        - PositionChoices.LB
+        - PositionChoices.CB
+        - PositionChoices.GK
+    """
+    POSITIONS = [
+        PositionChoices.ST,
+        PositionChoices.LW,
+        PositionChoices.RW,
+        PositionChoices.CM,
+        PositionChoices.CAM,
+        PositionChoices.CDM,
+        PositionChoices.RB,
+        PositionChoices.LB,
+        PositionChoices.CB,
+        PositionChoices.GK,
+    ]
+
+    if position == PositionChoices.ST:
+        WEIGHTS = [20, 20, 20, 10, 10, 5, 5, 5, 3, 2]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.LW, PositionChoices.RW]:
+        WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.CAM, PositionChoices.CM]:
+        WEIGHTS = [8, 12, 12, 18, 20, 10, 5, 5, 5, 5]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position == PositionChoices.CDM:
+        WEIGHTS = [5, 5, 5, 15, 12, 15, 10, 10, 15, 8]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position == PositionChoices.CB:
+        WEIGHTS = [3, 5, 5, 8, 8, 12, 15, 15, 15, 14]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position in [PositionChoices.LB, PositionChoices.RB]:
+        WEIGHTS = [4, 17, 17, 13, 13, 14, 5, 5, 13, 3]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+    elif position == PositionChoices.GK:
+        WEIGHTS = [3, 5, 5, 5, 5, 12, 13, 13, 34, 0]
+        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+
+def through_to():
+    """
+    NOTE:
+        through_to(), chooses between a weighted list of positions to give
+        a through ball to.
+
+    @returns
+        - PositionChoices.ST
+        - PositionChoices.LW
+        - PositionChoices.RW
+        - PositionChoices.CM
+        - PositionChoices.CAM
+        - PositionChoices.CDM
+    """
+    POSITIONS = [
+        PositionChoices.ST,
+        PositionChoices.LW,
+        PositionChoices.RW,
+        PositionChoices.CM,
+        PositionChoices.CAM,
+        PositionChoices.CDM,
+    ]
+    WEIGHTS = [28, 24, 24, 10, 14, 5]
+    return random.choices(POSITIONS, weights=WEIGHTS)[0]
+
+
+def shoot(
+    player_a: PlayerMatchStats,
+    gk_b: PlayerMatchStats,
+    timeline: Match,
+    minute: float,
+):
+    """
+    NOTE:
+        ...description,
+    """
+    # update team shots taken.
+    if player_a.club == timeline.stats.home.name:
+        timeline.stats.home.__dict__.update({"shots": timeline.stats.home.shots + 1})
+    else:
+        timeline.stats.away.__dict__.update({"shots": timeline.stats.away.shots + 1})
+
+    # update player shots taken.
+    player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
+
+    commentary = Commentary(player_a, gk_b)
+
+    # timeline.timeline.append(Timeline.__dict__.update({
+    #     "min": round(minute, 1),
+    #     "commentary": commentary.shoot_text(),
+    #     "player": player_a,
+    # }))
+
+    shooting_a = attribute_overall(player_a.shooting - 0.4, player_a.shooting)
+
+    positioning_b = round(random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1)
+    goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
+
+    match_form = MatchForm(player_a=player_a, player_b=gk_b)
+
+    goal_target = GoalTarget(
+        shooting_a, attribute_overall(positioning_b, goalkeeping_b)
+    )
+
+    if goal_target.target():
+        match_form.scored()
+
+        # update player goals.
+        player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
+
+        if player_a.club == timeline.stats.home.name:
+            score = timeline.scoreboard.home_score + 1
+            timeline.scoreboard.__dict__.update({"home_score": score})
+            timeline.stats.home.scorers.append(player_a.full_name)
+
+        else:
+            score = timeline.scoreboard.away_score + 1
+            timeline.scoreboard.__dict__.update({"away_score": score})
+            timeline.stats.away.scorers.append(player_a.full_name)
+
+        goal = commentary.goal_text(assist_by=None, is_assist=False)
+        print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": goal,
+                    "player": player_a,
+                    "home_score": timeline.scoreboard.home_score,
+                    "away_score": timeline.scoreboard.away_score,
+                }
+            )
+        )
+
+    else:
+        match_form.saved()
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": f"SAVED! from {gk_b.full_name}.",
+                    "player": gk_b,
+                }
+            )
+        )
+
+
+def through_ball_outcome(
+    players_a: PlayerMatchStats,
+    def_b: PlayerMatchStats,
+    gk_b: PlayerMatchStats,
+    timeline: Match,
+    position: PositionChoices,
+    minute: float,
+    through_ball_by: PlayerMatchStats,
+):
+    player_a = search_by_position(
+        players_a, position, exclude=through_ball_by.full_name
+    )  # get player_a by position.
+    positioning_a = round(
+        random.uniform(player_a.positioning - 0.4, player_a.positioning), 1
+    )
+    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+
+    player_b = search_by_position(
+        def_b, PositionChoices.CB
+    )  # get player_b by position.
+    positioning_b = attribute_overall(player_b.positioning - 0.4, player_b.positioning)
+
+    match_form = MatchForm(player_a=player_a, player_b=gk_b)
+
+    commentary = Commentary(player_a, player_b)
+
+    if (
+        attribute_overall(positioning_a, speed_a) > positioning_b
+    ):  # player_b beaten by player_a.
+        if player_a.club == timeline.stats.home.name:  # shots taken
+            shots = timeline.stats.home.shots + 1
+            timeline.stats.home.__dict__.update({"shots": shots})
+        else:
+            shots = timeline.stats.away.shots + 1
+            timeline.stats.away.__dict__.update({"shots": shots})
+
+        # update player shots taken.
+        player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
+
+        on_target = random.choices([True, False], weights=[65, 35])[0]
+        if not on_target:
+            timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(minute, 1),
+                        "commentary": f"{player_a.full_name} could'nt put it away!!!",
+                        "player": player_a,
+                    }
+                )
+            )
+            return False
+
+        # player_b position & gk
+        positioning_b = round(
+            random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1
+        )
+        goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
+
+        # player_a finishing
+        finishing_a = attribute_overall(player_a.finishing - 0.4, player_a.finishing)
+
+        minute += 1
+        goal_target = GoalTarget(
+            finishing_a, attribute_overall(positioning_b, goalkeeping_b)
+        )
+        if goal_target.target():
+            match_form.assist(through_ball_by)
+            match_form.scored()
+
+            # update player goals.
+            player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
+
+            if player_a.club == timeline.stats.home.name:  # scoreboard
+                score = timeline.scoreboard.home_score + 1
+                timeline.scoreboard.__dict__.update({"home_score": score})
+                timeline.stats.home.scorers.append(player_a.full_name)
+                timeline.stats.home.assists.append(through_ball_by.full_name)
+            else:
+                score = timeline.scoreboard.away_score + 1
+                timeline.scoreboard.__dict__.update({"away_score": score})
+                timeline.stats.away.scorers.append(player_a.full_name)
+                timeline.stats.away.assists.append(through_ball_by.full_name)
+
+            timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(minute, 1),
+                        "commentary": commentary.goal_text(
+                            assist_by=through_ball_by, is_assist=True
+                        ),
+                        "player": player_a,
+                        "home_score": timeline.scoreboard.home_score,
+                        "away_score": timeline.scoreboard.away_score,
+                    }
+                )
+            )
+            return True
+
+        else:
+            # match_form.saved()
+            timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(minute, 1),
+                        "commentary": f"SAVED! from {gk_b.full_name}.",
+                        "player": gk_b,
+                    }
+                )
+            )
+            return False
+
+    else:
+        MatchForm(player_a=player_a, player_b=player_b).intercepted()
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.intercept_text(),
+                    "player": player_b,
+                }
+            )
+        )
+        return False
+
+
+def pass_decision(
+    player_a: PlayerMatchStats,
+    player_b: PlayerMatchStats,
+    timeline: Match,
+    minute: float,
+):
+    pass_a = attribute_overall(player_a.passing - 0.4, player_a.passing)
+
+    positioning_b = round(
+        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+    )
+    intercept_b = round(
+        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+    )
+
+    commentary = Commentary(player_a, player_b)
+
+    if player_a.club == timeline.stats.home.name:  # passes
+        passes = timeline.stats.home.passes.total + 1
+        timeline.stats.home.passes.__dict__.update({"total": passes})
+    else:
+        passes = timeline.stats.away.passes.total + 1
+        timeline.stats.away.passes.__dict__.update({"total": passes})
+
+    match_form = MatchForm(player_a=player_a, player_b=player_b)
+
+    if pass_a > attribute_overall(
+        positioning_b, intercept_b
+    ):  # player_b beaten by a pass from player_a.
+        match_form.passed()
+        if player_a.club == timeline.stats.home.name:  # passes completion
+            pass_completion = timeline.stats.home.passes.completion + 1
+            timeline.stats.home.passes.__dict__.update({"completion": pass_completion})
+        else:
+            pass_completion = timeline.stats.away.passes.completion + 1
+            timeline.stats.away.passes.__dict__.update({"completion": pass_completion})
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.pass_text(),
+                    "player": player_a,
+                }
+            )
+        )
+        return True
+
+    else:  # player_a pass intercepted by player b.
+        match_form.intercepted()
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.intercept_text(),
+                    "player": player_b,
+                }
+            )
+        )
+        return False
+
+
+def crossing_decision(
+    player_a: PlayerMatchStats,
+    player_b: PlayerMatchStats,
+    timeline: Match,
+    minute: float,
+):
+    crossing_a = attribute_overall(player_a.crossing - 0.4, player_a.crossing)
+
+    positioning_b = round(
+        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+    )
+    intercept_b = round(
+        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+    )
+
+    commentary = Commentary(player_a, player_b)
+
+    match_form = MatchForm(player_a, player_b)  # initialize match form
+
+    if player_a.club == timeline.stats.home.name:  # crosses
+        crosses = timeline.stats.home.crosses.total + 1
+        timeline.stats.home.crosses.__dict__.update({"total": crosses})
+    else:
+        crosses = timeline.stats.away.crosses.total + 1
+        timeline.stats.away.crosses.__dict__.update({"total": crosses})
+
+    if crossing_a > attribute_overall(
+        positioning_b, intercept_b
+    ):  # player_b beaten by cross from player_a
+        match_form.key_pass()  # successfully key pass, increase form (player a)
+
+        if player_a.club == timeline.stats.home.name:  # crosses completion
+            cross_completion = timeline.stats.home.crosses.completion + 1
+            timeline.stats.home.crosses.__dict__.update(
+                {"completion": cross_completion}
+            )
+        else:
+            cross_completion = timeline.stats.away.crosses.completion + 1
+            timeline.stats.away.crosses.__dict__.update(
+                {"completion": cross_completion}
+            )
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.cross_text(),
+                    "player": player_a,
+                }
+            )
+        )
+        return True
+
+    else:  # player_a cross intercepted by player b.
+        match_form.intercepted()  # successfully interception of key pass, increase form (player b)
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": f"Cross blocked by {player_b.full_name}!",
+                    "player": player_b,
+                }
+            )
+        )
+        return False
+
+
+def through_decision(
+    player_a: PlayerMatchStats, player_b: Player, timeline: Match, minute: float
+):
+    pass_a = round(random.uniform(player_a.passing - 0.4, player_a.passing), 1)
+    vision_a = round(random.uniform(player_a.vision - 0.4, player_a.vision), 1)
+
+    positioning_b = round(
+        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+    )
+    intercept_b = round(
+        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+    )
+
+    commentary = Commentary(player_a, player_b)
+
+    match_form = MatchForm(player_a, player_b)  # initialize match form
+
+    if player_a.club == timeline.stats.home.name:  # passes
+        chances_created = timeline.stats.home.chance_creation.total + 1
+        timeline.stats.home.chance_creation.__dict__.update({"total": chances_created})
+
+        passes = timeline.stats.home.passes.total + 1
+        timeline.stats.home.passes.__dict__.update({"total": passes})
+
+    else:
+        chances_created = timeline.stats.away.chance_creation.total + 1
+        timeline.stats.away.chance_creation.__dict__.update({"total": chances_created})
+
+        passes = timeline.stats.away.passes.total + 1
+        timeline.stats.away.passes.__dict__.update({"total": passes})
+
+    if attribute_overall(pass_a, vision_a) > attribute_overall(
+        positioning_b, intercept_b
+    ):  # player_b beaten by through ball
+        match_form.key_pass()  # successfully key pass, increase form (player a)
+
+        if player_a.club == timeline.stats.home.name:  # passes
+            chances_created_completion = (
+                timeline.stats.home.chance_creation.completion + 1
+            )
+            timeline.stats.home.chance_creation.__dict__.update(
+                {"completion": chances_created_completion}
+            )
+
+            pass_completion = timeline.stats.home.passes.completion + 1
+            timeline.stats.home.passes.__dict__.update({"completion": pass_completion})
+
+        else:
+            chances_created_completion = (
+                timeline.stats.away.chance_creation.completion + 1
+            )
+            timeline.stats.away.chance_creation.__dict__.update(
+                {"completion": chances_created_completion}
+            )
+
+            pass_completion = timeline.stats.away.passes.completion + 1
+            timeline.stats.away.passes.__dict__.update({"completion": pass_completion})
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.through_text(),
+                    "player": player_a,
+                }
+            )
+        )
+        return True
+
+    else:
+        match_form.intercepted()  # successfully interception of key pass, increase form (player b)
+
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.intercept_text(),
+                    "player": player_b,
+                }
+            )
+        )
+        return False
+
+
+def dribble_decision(
+    player_a: PlayerMatchStats, player_b: Player, timeline: Match, minute: float
+):
+    player_a.__dict__.update(
+        {"dribbles_stat": player_a.dribbles_stat+1}
+    ) # update dribble stat
+    dribbling_a = round(random.uniform(player_a.dribbling - 0.4, player_a.dribbling), 1)
+    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+
+    tackling_b = attribute_overall(player_b.tackling - 0.4, player_b.tackling)
+
+    commentary = Commentary(player_a, player_b)
+
+    match_form = MatchForm(player_a=player_a, player_b=player_b)
+    if attribute_overall(dribbling_a, speed_a) > tackling_b:
+        player_a.__dict__.update(
+            {"dribble_completion": player_a.dribble_completion+1}
+        ) # update dribble stat
+        match_form.dribbling()
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.dribble_text(),
+                    "player": player_a,
+                }
+            )
+        )
+
+        # fouled = foul_tackle()
+        # if fouled != None:
+        #     timeline.timeline.append({
+        #         "min": round(minute, 1),
+        #         "commentary": f"Foul committed on {player_a.full_name} ({fouled} {'CARD ' if fouled != 'WARNING' else ''}for {player_b.full_name})."
+        #     })
+        return True
+
+    else:
+        match_form.tackling()
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": commentary.tackle_text(),
+                    "player": player_b,
+                }
+            )
+        )
+        return False

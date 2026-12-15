@@ -1,0 +1,73 @@
+export interface Form {
+  form: number;
+}
+
+export interface Player {
+  id: number;
+  slug: string;
+  image: string;
+  full_name: string;
+  club: string;
+  age: number;
+  dob: number;
+  height: number;
+  strong_foot: string;
+  morale: string;
+  position: string;
+  xg: number;
+  shots: number;
+  shot_conversion: number;
+  dribbles: number;
+  dribbles_complete: number;
+  dribble_completion_perc: number;
+  goals: number;
+  assists: number;
+  apps: number;
+  squad_status: string;
+
+  gk_improved: number;
+  control_improved: number;
+  passing_improved: number;
+  vision_improved: number;
+  positioning_improved: number;
+  dribbling_improved: number;
+  shooting_improved: number;
+  finishing_improved: number;
+  heading_improved: number;
+  interceptions_improved: number;
+  tackling_improved: number;
+  speed_improved: number;
+  crossing_improved: number;
+  physicality_improved: number;
+  stamina_improved: number;
+  fitness_improved: number;
+
+  gk_overall: number;
+  control_overall: number;
+  passing_overall: number;
+  vision_overall: number;
+  positioning_overall: number;
+  dribbling_overall: number;
+  shooting_overall: number;
+  finishing_overall: number;
+  heading_overall: number;
+  interceptions_overall: number;
+  tackling_overall: number;
+  speed_overall: number;
+  crossing_overall: number;
+  physicality_overall: number;
+  stamina_overall: number;
+  fitness_overall: number;
+  value: number;
+  transfer_status: string;
+  awards: [];
+  form: Array<Form>;
+  potm_awards: number
+  form_rating: number;
+  overall: number;
+}
+
+export interface PlayerPopUpStats {
+  open: boolean;
+  player?: Player;
+}

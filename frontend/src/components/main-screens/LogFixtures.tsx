@@ -1,0 +1,523 @@
+import React, { useEffect, useState } from "react";
+
+// api
+import { fetchAllFixtures, fetchTable } from "../../api/clubs";
+import { fetchPlayerTable } from "../../api/player";
+
+// zustand
+import useStore from "../../store/store";
+import { Fixture } from "../../store/fixture";
+import { Table } from "../../store/table";
+import { Player } from "../../store/player";
+
+// components
+import { SelectPlayerStats } from "../Select";
+
+// utils
+import {
+  LeagueChoices,
+  LeagueChoicesList,
+  mediaUrl,
+  serverUrl,
+} from "../../utils/utils";
+
+const FixtureList: React.FC<Fixture> = (props) => {
+  return (
+    <div className="justify-center flex">
+      <div className="space-x-8 text-md w-[500px] flex">
+        <div>
+          <span>H</span>
+        </div>
+
+        <div className="w-full text-left">
+          <span>{props.home}</span>
+        </div>
+
+        {props.played ? (
+          <div className="flex space-x-2.5 text-sm">
+            <span>{props.home_score}</span>
+            <span>|</span>
+            <span>{props.away_score}</span>
+          </div>
+        ) : (
+          <div>
+            <span>v</span>
+          </div>
+        )}
+
+        <div className="w-full text-right">
+          <span>{props.away}</span>
+        </div>
+
+        <div>
+          <span>A</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const LeagueTable: React.FC<{ league: string | undefined }> = (props) => {
+  const store = useStore();
+  const league = props.league;
+
+  useEffect(() => {
+    fetchTable(props.league).then((data) => {
+      store.loadTable(data); // load table.
+    });
+  }, []);
+
+  const tableData: React.FC<Table> = (props, idx) => {
+    let position = "";
+    switch (league) {
+      case LeagueChoices.CHAMPIONSHIP:
+        if (idx === 2 || idx === 20) {
+          position = "border-b";
+        } else if (idx === 0) {
+          position = "bg-gradient-to-r from-blue-500";
+        }
+        break;
+      default:
+        if (idx === 4 || idx === 16) {
+          position = "border-b";
+        } else if (idx === 0) {
+          position =
+            "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500";
+        }
+        break;
+    }
+
+    return (
+      <tr className={position}>
+        <td className="py-6">{(idx += 1)}</td>
+        <td>
+          <img
+            src={mediaUrl.concat(props.image)}
+            className="h-[37px] w-[30px]"
+            alt={props.club}
+          />
+        </td>
+        <td>{props.club}</td>
+        <td className="text-center pr-3">{props.gp}</td>
+        <td className="text-center pr-3">{props.wins}</td>
+        <td className="text-center pr-3">{props.loses}</td>
+        <td className="text-center pr-3">{props.draws}</td>
+        <td className="text-center pr-3">{props.ga}</td>
+        <td className="text-center pr-3">{props.gf}</td>
+        <td className="text-center pr-3">{props.gd}</td>
+        <td className="text-center pr-3">{props.pts}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th scope="col" className="text-right pr-3"></th>
+          <th scope="col" className="text-right pr-3"></th>
+          <th scope="col" className="text-right pr-3"></th>
+          <th scope="col" className="text-center pr-3">
+            P
+          </th>
+          <th scope="col" className="text-center pr-3">
+            W
+          </th>
+          <th scope="col" className="text-center pr-3">
+            L
+          </th>
+          <th scope="col" className="text-center pr-3">
+            D
+          </th>
+          <th scope="col" className="text-center pr-3">
+            Ga
+          </th>
+          <th scope="col" className="text-center pr-3">
+            Gf
+          </th>
+          <th scope="col" className="text-center pr-3">
+            Gd
+          </th>
+          <th scope="col" className="text-center pr-3">
+            Pts
+          </th>
+        </thead>
+
+        <tbody>{store.table.map((item, idx) => tableData(item, idx))}</tbody>
+      </table>
+    </div>
+  );
+};
+
+const TopScorers: React.FC<{ league: LeagueChoices | string }> = (props) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("scorers", props.league).then((data) => {
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const topScorersData: React.FC<Player> = (props, idx) => {
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center">{props.goals}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Goals</th>
+        </thead>
+
+        <tbody>
+          {store.player.map((item, idx) => topScorersData(item, idx))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const ShotConversion: React.FC<{ league: LeagueChoices | string }> = (
+  props,
+) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("shot-conversion", props.league).then((data) => {
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const shotConversionData: React.FC<Player> = (props, idx) => {
+    const shotConversionPerc = (props.goals / props.shots) * 100;
+
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center">{Math.round(shotConversionPerc)}%</td>
+        <td className="text-center">{props.shots}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Shot Conversion</th>
+          <th className="text-center">Shots</th>
+        </thead>
+
+        <tbody>
+          {store.player.map((item, idx) => shotConversionData(item, idx))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const DribbleSuccessRate: React.FC<{ league: LeagueChoices | string }> = (
+  props,
+) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("dribble-success-rate", props.league).then((data) => {
+      console.log(data)
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const dribbleData: React.FC<Player> = (props, idx) => {
+    const dribblePerc = (props.dribbles_complete / props.dribbles) * 100;
+
+    console.log(props)
+
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center">{Math.round(dribblePerc)}%</td>
+        <td className="text-center">{props.dribbles}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Dribble Success Rate</th>
+          <th className="text-center">Dribbles</th>
+        </thead>
+
+        <tbody>
+          {store.player.map((item, idx) => dribbleData(item, idx))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const TopAssists: React.FC<{ league: LeagueChoices | string }> = (props) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("assists", props.league).then((data) => {
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const topAssistsData: React.FC<Player> = (props, idx) => {
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center">{props.assists}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Assists</th>
+        </thead>
+
+        <tbody>
+          {store.player.map((item, idx) => topAssistsData(item, idx))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const TopForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("form", props.league).then((data) => {
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const topFormData: React.FC<Player> = (props, idx) => {
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center text-sm">{props.form_rating}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Form</th>
+        </thead>
+
+        <tbody>{store.player.map((item, idx) => topFormData(item, idx))}</tbody>
+      </table>
+    </div>
+  );
+};
+
+
+const MidfieldForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable("midfield-form", props.league).then((data) => {
+      store.loadPlayer(data); // load table.
+    });
+  }, []);
+
+  const topFormData: React.FC<Player> = (props, idx) => {
+    return (
+      <tr>
+        <td>{(idx += 1)}</td>
+        <td>{props.full_name}</td>
+        {/* <td >{props.club}</td> */}
+        <td className="text-center text-sm">{props.form_rating}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <th></th>
+          <th></th>
+          {/* <th className="text-left">Club</th> */}
+          <th className="text-center">Midfield Form</th>
+        </thead>
+
+        <tbody>{store.player.map((item, idx) => topFormData(item, idx))}</tbody>
+      </table>
+    </div>
+  );
+};
+
+
+const LogFixtures: React.FC = () => {
+  const [gwState, setGwState] = useState<number>(1);
+  const [leagueState, setLeagueState] = useState<LeagueChoices | string>(
+    LeagueChoices.PREMIER_LEAGUE,
+  );
+  const tableOptions: string =
+    "Table" || "Top Scorers" || "Top Assists" || "Top Form";
+  const [tableAndFixtureState, setTableAndFixtureState] = useState<
+    typeof tableOptions | "Fixtures"
+  >("Fixtures");
+  const store = useStore();
+  const seasonDate = `${store.fixture.at(0)?.start}/${store.fixture.at(0)?.end}`;
+
+  useEffect(() => {
+    fetchAllFixtures(gwState, leagueState).then((data) => {
+      store.loadFixture(data); // load all fixtures.
+    });
+  }, [gwState, leagueState]);
+
+  const onPaginateGW = (paginate: "NEXT" | "PREV" = "NEXT") => {
+    if (paginate === "PREV") {
+      setGwState(gwState === 1 ? gwState : gwState - 1);
+    } else {
+      setGwState(gwState >= 38 ? gwState : gwState + 1);
+    }
+  };
+
+  const screen = () => {
+    switch (tableAndFixtureState) {
+      case "Fixtures":
+        return store.fixture.map((item) => FixtureList(item));
+
+      case "Table":
+        return <LeagueTable league={leagueState} />;
+
+      case "Top Scorers":
+        return <TopScorers league={leagueState} />;
+
+      case "Top Assists":
+        return <TopAssists league={leagueState} />;
+
+      case "Top Form":
+        return <TopForm league={leagueState} />;
+
+      case "Shot Conversion":
+        return <ShotConversion league={leagueState} />;
+
+      case "Midfield Form":
+        return <MidfieldForm league={leagueState} />;
+
+      case "Dribble Success Rate":
+        return <DribbleSuccessRate league={leagueState} />;
+
+      default:
+        break;
+    }
+  };
+
+  return (
+    <div>
+      <div className="text-center space-y-4">
+        <h2 className="text-g-lg font-semibold">{tableAndFixtureState}</h2>
+        <h4 className="font-semibold text-md text-center">{seasonDate}</h4>
+        <h4 className="font-semibold text-md text-center">Gw {gwState}</h4>
+        <div className="flex space-x-6 justify-center">
+          {/* Load Tables */}
+          <button
+            onClick={() => setTableAndFixtureState("Table")}
+            className="px-4 py-1 rounded-full bg-stone-800 text-sm duration-200 hover:bg-white hover:text-stone-800"
+          >
+            table
+          </button>
+
+          {/* Load Fixtures */}
+          <button
+            onClick={() => setTableAndFixtureState("Fixtures")}
+            className="px-4 py-1 rounded-full bg-stone-800 text-sm duration-200 hover:bg-white hover:text-stone-800"
+          >
+            fixtures
+          </button>
+
+          <select
+            name="leagues"
+            id="leagues"
+            className="text-white bg-stone-800 text-sm rounded-full px-2"
+            onChange={(e) => setLeagueState(e.currentTarget.value)}
+          >
+            {LeagueChoicesList.map((item) => (
+              <option value={item} key={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {tableAndFixtureState.includes("Top Assists") ||
+        tableAndFixtureState.includes("Top Scorers") ||
+          tableAndFixtureState.includes("Top Form") ||
+          tableAndFixtureState.includes("Midfield Form") ||
+          tableAndFixtureState.includes("Shot Conversion") ||
+          tableAndFixtureState.includes("Dribble Success Rate") ||
+        tableAndFixtureState.includes("Table") ? (
+          // Player table options
+          <div className="flex space-x-6 justify-center text-sm">
+            <SelectPlayerStats setState={setTableAndFixtureState} />
+          </div>
+        ) : (
+          // Pagination
+          <div className="flex space-x-6 justify-center">
+            <button
+              onClick={() => onPaginateGW("PREV")}
+              className="px-4 py-1 rounded-full bg-stone-800 text-sm duration-200 hover:bg-white hover:text-stone-800"
+            >
+              prev
+            </button>
+            <button
+              onClick={() => onPaginateGW()}
+              className="px-4 py-1 rounded-full bg-stone-800 text-sm duration-200 hover:bg-white hover:text-stone-800"
+            >
+              next
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-6 pt-12">{screen()}</div>
+    </div>
+  );
+};
+
+export default LogFixtures;

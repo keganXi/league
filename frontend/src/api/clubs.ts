@@ -1,0 +1,103 @@
+// utils
+import { Match } from "../store/match";
+import { apiUrl, LeagueChoices } from "../utils/utils";
+
+export const fetchClubs = async (
+  league: string | undefined = undefined,
+  clubID: number | undefined | string = undefined,
+) => {
+  let api_ext: string = "clubs/";
+
+  if (league !== undefined && clubID !== undefined) {
+    api_ext += `?club_league=${league}`;
+    api_ext += `&club_id=${clubID}`;
+  } else if (clubID !== undefined) {
+    api_ext += `?club_id=${clubID}`;
+  } else if (league !== undefined) {
+    api_ext += `?club_league=${league}`;
+  }
+  const res = await fetch(apiUrl.concat(api_ext));
+  const data = res.json();
+  return data;
+};
+
+export const fetchFixture = async (watchToken: string) => {
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/?watch_token=${watchToken}`),
+  );
+  const data = res.json();
+  return data;
+};
+
+export const createFixture = async (homeID: number, awayID: number) => {
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/create/?home_id=${homeID}&away_id=${awayID}`),
+  );
+  const data = res.json();
+  return data;
+};
+
+export const createNewSeason = async () => {
+  const res = await fetch(apiUrl.concat("clubs/fixtures/create/all/"));
+  const data = res.json();
+  return data;
+};
+
+export const preMatch = async (watchToken: string) => {
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/lineup/?watch_token=${watchToken}`),
+  );
+  const data = res.json();
+  return data;
+};
+
+export const playMatch = async (
+  preMatchData: Match | undefined,
+  watchToken: string | undefined = undefined,
+) => {
+  const toJSON = JSON.stringify(preMatchData);
+  const apiData =
+    watchToken !== undefined
+      ? `clubs/fixtures/play/?pre_match=${toJSON}&watch_token=${watchToken}`
+      : `clubs/fixtures/play/?pre_match=${toJSON}`;
+
+  const res = await fetch(apiUrl.concat(apiData));
+  const data = res.json();
+  return data;
+};
+
+export const fetchAllFixtures = async (
+  gw: number,
+  league: LeagueChoices | string,
+) => {
+  const formatLeague = league.toLowerCase().replaceAll(" ", "-");
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/all/?gw=${gw}&league=${formatLeague}`),
+  );
+  const data = res.json();
+  return data;
+};
+
+export const fetchGwFixtures = async () => {
+  const res = await fetch(apiUrl.concat("clubs/fixtures/gw/"));
+  const data = res.json();
+  return data;
+};
+
+export const promoteClubs = async () => {
+  const res = await fetch(apiUrl.concat("clubs/promotion/"));
+  const data = res.json();
+  return data;
+};
+
+export const fetchTable = async (league: string | undefined = undefined) => {
+  const res = await fetch(apiUrl.concat(`clubs/table/?club_league=${league}`));
+  const data = res.json();
+  return data;
+};
+
+export const fetchForm = async (clubID: number | string) => {
+  const res = await fetch(apiUrl.concat(`clubs/form/${clubID}/`));
+  const data = res.json();
+  return data;
+};

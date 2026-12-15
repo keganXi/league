@@ -1,0 +1,286 @@
+from django.db.models import Avg, Case, F, When, Q
+from django.db.models.functions import Round
+from django.shortcuts import render
+from rest_framework import generics, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from clubs.models import Club, LeagueChoices, SeasonFixture
+from news.models import News
+
+# models
+from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, Transfer, TransferStatus, PlayerForm
+
+# serializers
+from players.serializers import (
+    PlayerSerializer,
+    PlayerTableSerializer,
+    ShortlistSerializer,
+)
+from players.shortlist import ShortlistPlayers
+from utilities.utils import season_year
+
+# Create your views here.
+
+
+class AllPlayersAPI(generics.ListAPIView):
+    queryset = Player.objects.all()
+    serializer_class = PlayerSerializer
+
+
+all_players_api = AllPlayersAPI.as_view()
+
+
+class PlayersTransfersAPI(APIView):
+    def get(self, request, format=None):
+        min, max = 18, 29  # squad
+        all_clubs = Club.objects.all()
+        for club in all_clubs:
+            # club.player_club
+            pass
+        # for testing
+        players = Player.objects.filter(club=None)
+        serializer = PlayerSerializer(players, many=True)
+        return Response(data=serializer.data, status=status.HTTP_200_OK)
+
+
+player_transfers_api = PlayersTransfersAPI.as_view()
+
+
+class PotmAwardsAPI(APIView):
+    def get(self, request, *args, **kwargs):
+        gw = kwargs["gw"]
+        POTM_MONTHS = {
+            4: "August",
+            8: "September",
+            12: "October",
+            16: "November",
+            20: "December",
+            24: "January",
+            28: "February",
+            32: "March",
+            36: "April",
+        }
+        if int(gw) not in list(POTM_MONTHS.keys()):
+            return Response(
+                data={"detail": "POTM cannot be awarded yet."},
+                status=status.HTTP_400_BAD_REQUEST)
+
+        last_4 = list(
+            PlayerForm.objects
+            .order_by("-gw")
+            .values_list("gw", flat=True)
+            .distinct()[:4]
+        )
+
+        players = (
+            Player.objects
+            .exclude(form__form=None)
+            .filter(club__league=LeagueChoices.PREMIER_LEAGUE, form__gw__in=last_4)
+            .annotate(
+                potm_form=Avg(
+                    "form__form",
+                    filter=Q(form__gw__in=last_4)
+                )
+            )
+            .order_by("-potm_form")
+        )
+        potm = players.first()
+        season = season_year() # get currrent season e.g. 2026/2027
+        potm.awards.create(
+            title=PremierLeagueAwardChoices.PTOM,
+            start=season["start"],
+            end=season["end"]
+        )
+
+        # news
+        title=f"Premier League POTM for {POTM_MONTHS[gw]} {season['start']}/{season['end']}"
+        content=f"{potm.club} attacker {potm} has won the {POTM_MONTHS[gw]} Premier League Player of the Month award, with the likes of {players[1]}, {players[2]} and {players[3]} also in the running for this month's award, but the {potm.position} has had an excellent run of performances and no doubt would like to carry that onwards."
+        news = News.objects.create(
+            title=title,
+            content=content,
+            news_type="AWARDS",
+            season=f"{season['start']}/{season['end']}",
+        )
+        news.save()
+        serializer = PlayerSerializer(potm)
+        return Response(data=serializer.data, status=status.HTTP_200_OK)
+
+potm_awards_api = PotmAwardsAPI.as_view()
+
+
+class BalondorAPI(APIView):
+    def get(self, request, format=None):
+
+        return Response(data="", status=status.HTTP_200_OK)
+
+balondor_api = BalondorAPI.as_view()
+
+
+class ShortlistAPI(APIView):
+    def get(self, request, format=None):
+        shortlist_p = ShortlistPlayers()
+        shortlist_p.scout()
+        shortlist_p.group_club_by_influence()
+        shortlist_p.club_by_position_depth()
+        # result = shortlist_p.get_clubs_in_market()
+        shortlist_p.set_shortlist()
+        shortlist = Shortlist.objects.prefetch_related("players").all()
+        serializer = ShortlistSerializer(shortlist, many=True)
+        return Response(data=serializer.data, status=status.HTTP_200_OK)
+
+
+shortlist = ShortlistAPI.as_view()
+
+
+class PlayerUpdateAPI(APIView):
+    queryset = Player.objects.all()
+    serializer_class = PlayerSerializer
+
+    def get(self, request, format=None):
+        if SeasonFixture.objects.filter(
+            played=True, gw__gte=38, start=season_year()["start"]
+        ).exists():
+            qs = self.queryset.annotate(form_rating=Round(Avg(F("form__form")), 2))
+
+            for item in qs:
+                if item.form_rating != None:
+                    rating = item.form_rating
+                    if rating <= 6.5:  # bad
+                        pass
+
+                    elif rating > 6.5 and rating < 7.0 and item.dob() < 21:  # average
+                        item.average_season()
+
+                    elif rating > 7.0 and rating < 7.5:  # good
+                        item.good_season()
+
+                    elif rating > 7.5 and rating < 7.9:  # very good
+                        item.very_good_season()
+
+                    elif rating > 7.9 and rating < 8.5:  # excellent
+                        item.excellent_season()
+
+                    elif rating > 8.5:  # world class
+                        item.world_class_season()
+
+            qs = (
+                Player.career_stats.through.objects.filter(
+                    player__club__league__in=[
+                        LeagueChoices.PREMIER_LEAGUE,
+                        LeagueChoices.CHAMPIONSHIP,
+                    ],
+                    playerseasonstats__start=season_year()["start"],
+                )
+                .exclude(playerseasonstats__goals=0)
+                .annotate(goals=F("playerseasonstats__goals"))
+                .order_by("-goals")
+            )
+
+            for item in qs:
+                finishing = item.player.finishing.overall()
+                shooting = item.player.shooting.overall()
+                WORLD_CLASS, ELITE, VERY_GOOD, GOOD, AVERAGE = 0.5, 0.4, 0.3, 0.2, 0.1
+                if item.player.club.league == LeagueChoices.CHAMPIONSHIP:
+                    WORLD_CLASS, ELITE, VERY_GOOD, GOOD, AVERAGE = (
+                        0.3,
+                        0.2,
+                        0.2,
+                        0.1,
+                        0.1,
+                    )
+
+                if item.goals >= 25:
+                    item.player.update_goalscorers(WORLD_CLASS)
+
+                elif item.goals >= 20 and finishing < 8.8 and shooting < 8.8:
+                    item.player.update_goalscorers(ELITE)
+
+                elif item.goals >= 15 and finishing < 8.6 and shooting < 8.6:
+                    item.player.update_goalscorers(VERY_GOOD)
+
+                elif item.goals >= 10 and finishing < 8.4 and shooting < 8.4:
+                    item.player.update_goalscorers(GOOD)
+
+                elif item.goals >= 5 and finishing < 8.2 and shooting < 8.2:
+                    item.player.update_goalscorers(AVERAGE)
+
+            return Response({"detail": "Updated players"}, status=status.HTTP_200_OK)
+
+        return Response(
+            {"detail": "Season not yet finished"}, status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+player_update_api = PlayerUpdateAPI.as_view()
+
+
+class PlayerTableAPI(generics.ListAPIView):
+    queryset = Player.career_stats.through.objects.filter(
+        playerseasonstats__start=2026
+    ).annotate(full_name=F("player__full_name"), club=F("player__club__name"))
+    serializer_class = PlayerTableSerializer
+
+    def get_queryset(self):
+        league = self.kwargs["league"]
+        if self.kwargs["option"] == "scorers":
+            return (
+                self.queryset.exclude(playerseasonstats__goals=0)
+                .filter(player__club__slug=league)
+                .annotate(goals=F("playerseasonstats__goals"))
+                .order_by("-goals")
+            )
+
+        elif self.kwargs["option"] == "assists":
+            return (
+                self.queryset.exclude(playerseasonstats__assists=0)
+                .filter(player__club__slug=league)
+                .annotate(assists=F("playerseasonstats__assists"))
+                .order_by("-assists")
+            )
+
+        elif self.kwargs["option"] == "shot-conversion":
+            return (
+                self.queryset.exclude(playerseasonstats__shots__lte=20)
+                .filter(player__club__slug=league)
+                .annotate(
+                    shots=F("playerseasonstats__shots"),
+                    goals=F("playerseasonstats__goals"),
+                    shot_conversion=Round(
+                        F("playerseasonstats__goals")
+                        / F("playerseasonstats__shots")
+                        * 100,
+                        3,
+                    ),
+                )
+                .order_by("-shots")
+            )
+
+        elif self.kwargs["option"] == "dribble-success-rate":
+            return (
+                self.queryset.exclude(playerseasonstats__dribbles__lte=5)
+                .filter(player__club__slug=league)
+                .annotate(
+                    dribbles=F("playerseasonstats__dribbles"),
+                    dribbles_complete=F("playerseasonstats__dribbles_complete"),
+                )
+                .order_by("-dribbles")[:20]
+            )
+
+        elif self.kwargs["option"] == "form":
+            return (
+                self.queryset.exclude(player__form__form=None)
+                .filter(player__club__slug=league)
+                .annotate(form_rating=Avg(Round(F("player__form__form"), 2)))
+                .order_by("-form_rating")[:20]
+            )
+
+        elif self.kwargs["option"] == "midfield-form":
+            return (
+                self.queryset.exclude(player__form__form=None)
+                .filter(player__club__slug=league, player__position__in=[PositionChoices.CM, PositionChoices.CDM, PositionChoices.CAM])
+                .annotate(form_rating=Avg(Round(F("player__form__form"), 2)))
+                .order_by("-form_rating")[:20]
+            )
+
+player_table_api = PlayerTableAPI.as_view()
