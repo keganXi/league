@@ -139,7 +139,7 @@ def fill_alt_position(
 
 
 def _player_key(player):
-    return getattr(player, "full_name", None) or str(id(player))
+    return getattr(player, "player_id", None) or getattr(player, "full_name", None) or str(id(player))
 
 
 def _role_positions(role):
