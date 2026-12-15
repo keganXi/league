@@ -31,7 +31,7 @@ from utilities.utils import season_year, start_season_year, watch_token
 # Create your views here.
 
 
-def manager_match_profile(manager, club_name):
+def manager_match_profile(manager, club_name, match_importance=0.5):
     if manager is None:
         return {}
 
@@ -48,6 +48,7 @@ def manager_match_profile(manager, club_name):
         "tactical_awareness": rating("tactical_awareness"),
         "influence": rating("influence"),
         "player_development": rating("player_development"),
+        "fixture_importance": match_importance,
     }
 
 
@@ -444,12 +445,12 @@ class FixtureLineupAPI(APIView):
                         for item in home_players
                     ],
                     str(home_manager.formation),
-                    manager=manager_match_profile(home_manager, season_fixture.home.name),
+                    manager=manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
                     match_importance=fixture_importance(season_fixture),
                     opponent_strength=season_fixture.away.influence,
                     team_strength=season_fixture.home.influence,
                 ),
-                "manager": manager_match_profile(home_manager, season_fixture.home.name),
+                "manager": manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
             }
 
             away_squad = {
@@ -459,12 +460,12 @@ class FixtureLineupAPI(APIView):
                         for item in away_players
                     ],
                     str(away_manager.formation),
-                    manager=manager_match_profile(away_manager, season_fixture.away.name),
+                    manager=manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
                     match_importance=fixture_importance(season_fixture),
                     opponent_strength=season_fixture.home.influence,
                     team_strength=season_fixture.away.influence,
                 ),
-                "manager": manager_match_profile(away_manager, season_fixture.away.name),
+                "manager": manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
             }
 
             data = pre_match(home_squad, away_squad)
@@ -512,13 +513,13 @@ class PlayMatchAPI(APIView):
                                 for x_item in home_players
                             ],
                             str(home_manager.formation),
-                            manager=manager_match_profile(home_manager, item.home.name),
+                            manager=manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
                             match_importance=fixture_importance(item),
                             opponent_strength=item.away.influence,
                             team_strength=item.home.influence,
                         ),
                         "formation": str(home_manager.formation),
-                        "manager": manager_match_profile(home_manager, item.home.name),
+                        "manager": manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
                     }
 
                     away_squad = {
@@ -528,13 +529,13 @@ class PlayMatchAPI(APIView):
                                 for x_item in away_players
                             ],
                             str(away_manager.formation),
-                            manager=manager_match_profile(away_manager, item.away.name),
+                            manager=manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
                             match_importance=fixture_importance(item),
                             opponent_strength=item.home.influence,
                             team_strength=item.away.influence,
                         ),
                         "formation": str(away_manager.formation),
-                        "manager": manager_match_profile(away_manager, item.away.name),
+                        "manager": manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
                     }
 
                     pre_match_stats = pre_match(
