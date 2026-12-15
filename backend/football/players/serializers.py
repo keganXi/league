@@ -28,7 +28,8 @@ class PositionSerializer(serializers.ModelSerializer):
 class PlayerSerializer(serializers.ModelSerializer):
     traits = PlayerTraitSerializer(read_only=True, many=True)
     alt_position = PositionSerializer(read_only=True, many=True)
-    club = serializers.SlugField()
+    club = serializers.SlugField(allow_null=True)
+    club_name = serializers.CharField(source="club.name", allow_null=True, read_only=True)
     potm_form = serializers.IntegerField(default=0)
     potm_awards = serializers.IntegerField(default=0)
 
