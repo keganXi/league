@@ -4,7 +4,7 @@ from typing import List
 from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
-from game.match_engine.spatial import spatial_action_modifier
+from game.match_engine.spatial import spatial_action_modifier, spatial_interception_modifier
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -560,6 +560,9 @@ def pass_decision(
     intercept_b = round(
         random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
     )
+    interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
+    positioning_b += interception_bonus
+    intercept_b += interception_bonus
 
     commentary = Commentary(player_a, player_b)
 
@@ -621,6 +624,9 @@ def crossing_decision(
     intercept_b = round(
         random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
     )
+    interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
+    positioning_b += interception_bonus
+    intercept_b += interception_bonus
 
     commentary = Commentary(player_a, player_b)
 
@@ -685,6 +691,9 @@ def through_decision(
     intercept_b = round(
         random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
     )
+    interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
+    positioning_b += interception_bonus
+    intercept_b += interception_bonus
 
     commentary = Commentary(player_a, player_b)
 
