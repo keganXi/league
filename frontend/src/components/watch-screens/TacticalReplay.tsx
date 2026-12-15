@@ -56,6 +56,14 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         return values.sort((a, b) => (a.minute || 0) - (b.minute || 0));
     }, [match]);
 
+    const currentChanges = (match?.timeline || [])
+        .filter(item => item.manager_event && item.min <= replayMinute)
+        .sort((a, b) => b.min - a.min);
+    const latestChange = currentChanges[0]?.manager_event;
+    const latestSubstitution = currentChanges.find(
+        item => item.manager_event?.event_type === "SUBSTITUTION"
+    );
+
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
@@ -93,14 +101,6 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             };
         });
     }, [match, replayMinute, snapshots]);
-
-    const currentChanges = (match?.timeline || [])
-        .filter(item => item.manager_event && item.min <= replayMinute)
-        .sort((a, b) => b.min - a.min);
-    const latestChange = currentChanges[0]?.manager_event;
-    const latestSubstitution = currentChanges.find(
-        item => item.manager_event?.event_type === "SUBSTITUTION"
-    );
 
     return (
         <div className="px-3 space-y-3 text-white">
@@ -158,7 +158,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 top: `calc(${player.y}% - 10px)`,
                                 width: "20px",
                                 height: "20px",
-                                transition: "left 650ms ease, top 650ms ease"
+                                transition: "left 650ms ease, top 650ms ease, transform 250ms ease"
                             }}
                         >
                             {player.position || "•"}
