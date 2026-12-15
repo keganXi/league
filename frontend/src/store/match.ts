@@ -104,6 +104,30 @@ export interface HomeAndAway {
 
 
 
+export interface SpatialPlayerSnapshot {
+    id: string,
+    name: string,
+    position: string,
+    group: string,
+    x: number,
+    y: number
+}
+
+export interface SpatialTeamSnapshot {
+    club: string,
+    attacks_right: boolean,
+    players: Array<SpatialPlayerSnapshot>
+}
+
+export interface SpatialSnapshot {
+    minute: number,
+    possession_club: string,
+    ball_to: string | null,
+    ball: { x: number, y: number },
+    ball_position_type: "role_anchor",
+    teams: Array<SpatialTeamSnapshot>
+}
+
 export interface TacticalPlayerSnapshot {
     id: string,
     name: string,
@@ -159,6 +183,7 @@ export interface Match {
     timeline: Array<Timeline>,
     scoreboard: Scoreboard,
     stats: HomeAndAway,
-    tactical_snapshots?: Array<TacticalSnapshot>
+    tactical_snapshots?: Array<TacticalSnapshot>,
+    spatial_snapshots?: Array<SpatialSnapshot>
 }
 
