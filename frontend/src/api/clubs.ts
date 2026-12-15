@@ -78,8 +78,10 @@ export const fetchAllFixtures = async (
   return data;
 };
 
-export const fetchGwFixtures = async () => {
-  const res = await fetch(apiUrl.concat("clubs/fixtures/gw/"));
+export const fetchGwFixtures = async (league: string) => {
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/gw/?league=${encodeURIComponent(league)}`),
+  );
   const data = res.json();
   return data;
 };
