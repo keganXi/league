@@ -91,14 +91,8 @@ class ManagerDecisionEngine:
         players = cls._players(squad)
         if not players:
             return None
-        candidates = [
-            player for player in players
-            if float(getattr(player, "minutes_played", 0.0)) >= 20
-        ]
-        if not candidates:
-            return None
         return min(
-            candidates,
+            players,
             key=lambda player: (
                 float(getattr(player, "form_stat", 6.5)) * 0.65
                 + float(getattr(player, "stamina", 5.0)) * 0.35
