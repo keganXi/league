@@ -4,6 +4,7 @@ from typing import List
 from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
+from game.match_engine.spatial import spatial_action_modifier
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -549,7 +550,8 @@ def pass_decision(
     timeline: Match,
     minute: float,
 ):
-    pass_a = attribute_overall(player_a.passing - 0.4, player_a.passing)
+    pass_modifier = spatial_action_modifier(timeline, player_a, player_b, "pass")
+    pass_a = attribute_overall(player_a.passing - 0.4 + pass_modifier, player_a.passing + pass_modifier)
 
     positioning_b = round(
         random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
@@ -609,7 +611,8 @@ def crossing_decision(
     timeline: Match,
     minute: float,
 ):
-    crossing_a = attribute_overall(player_a.crossing - 0.4, player_a.crossing)
+    cross_modifier = spatial_action_modifier(timeline, player_a, player_b, "cross")
+    crossing_a = attribute_overall(player_a.crossing - 0.4 + cross_modifier, player_a.crossing + cross_modifier)
 
     positioning_b = round(
         random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
@@ -700,7 +703,8 @@ def through_decision(
         passes = timeline.stats.away.passes.total + 1
         timeline.stats.away.passes.__dict__.update({"total": passes})
 
-    if attribute_overall(pass_a, vision_a) > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by through ball
+    through_modifier = spatial_action_modifier(timeline, player_a, player_b, "through")
+    if attribute_overall(pass_a + through_modifier, vision_a + through_modifier) > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by through ball
         match_form.key_pass()  # successfully key pass, increase form (player a)
 
         if player_a.club == timeline.stats.home.name:  # passes
@@ -769,7 +773,8 @@ def dribble_decision(
     commentary = Commentary(player_a, player_b)
 
     match_form = MatchForm(player_a=player_a, player_b=player_b)
-    if attribute_overall(dribbling_a, speed_a) > tackling_b:
+    dribble_modifier = spatial_action_modifier(timeline, player_a, player_b, "dribble")
+    if attribute_overall(dribbling_a + dribble_modifier, speed_a + dribble_modifier) > tackling_b:
         player_a.__dict__.update(
             {"dribble_completion": player_a.dribble_completion+1}
         ) # update dribble stat
