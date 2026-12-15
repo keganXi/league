@@ -282,23 +282,23 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
 
     elif position in [PositionChoices.CAM, PositionChoices.CM]:
         WEIGHTS = [8, 12, 12, 18, 20, 10, 5, 5, 5, 5]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position == PositionChoices.CDM:
         WEIGHTS = [5, 5, 5, 15, 12, 15, 10, 10, 15, 8]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position == PositionChoices.CB:
         WEIGHTS = [3, 5, 5, 8, 8, 12, 15, 15, 15, 14]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [4, 17, 17, 13, 13, 14, 5, 5, 13, 3]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [3, 5, 5, 5, 5, 12, 13, 13, 34, 0]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
 
 def through_to():
