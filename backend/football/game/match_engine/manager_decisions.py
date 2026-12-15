@@ -165,6 +165,7 @@ class ManagerDecisionEngine:
                     f"{player.full_name} from the advanced role to "
                     f"{current_change['from_position']} to help protect the midfield."
                 )
+                tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
                 match.timeline.append(
                     Timeline(
                         min=round(minute, 1),
@@ -178,6 +179,7 @@ class ManagerDecisionEngine:
                             "instruction": instruction,
                             "title": "Midfield role restored",
                             "description": description,
+                            "tactical_snapshot": tactical_snapshot,
                         },
                     )
                 )
@@ -214,6 +216,7 @@ class ManagerDecisionEngine:
             f"({player.vision:.1f}) and passing ({player.passing:.1f}) make them "
             "the team's best option to create chances between the lines."
         )
+        tactical_snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
         match.timeline.append(
             Timeline(
                 min=round(minute, 1),
@@ -227,6 +230,7 @@ class ManagerDecisionEngine:
                     "instruction": instruction,
                     "title": "Midfield role change",
                     "description": description,
+                    "tactical_snapshot": tactical_snapshot,
                 },
             )
         )
