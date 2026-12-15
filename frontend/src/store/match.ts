@@ -110,7 +110,9 @@ export interface ManagerEvent {
     club: string,
     title: string,
     description: string,
-    reason_type: "fatigue" | "tactical"
+    reason_type: "fatigue" | "tactical",
+    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION",
+    instruction?: "attacking" | "creative" | "protect_lead" | "wide_play" | "balanced"
 }
 
 export interface Timeline {
