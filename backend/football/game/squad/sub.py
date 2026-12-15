@@ -4,6 +4,7 @@ from typing import List
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, SubChanges, Timeline
+from game.match_engine.manager_decisions import ManagerDecisionEngine
 
 
 @dataclass
@@ -66,6 +67,9 @@ class Sub:
         manager = getattr(cls.squad, "manager", {}) or {}
         manager_name = manager.get("full_name", "The manager")
         club_name = manager.get("club", "their side")
+        tactical_snapshot = ManagerDecisionEngine._record_tactical_snapshot(
+            cls.match, cls.squad, manager, minute
+        )
         cls.match.timeline.append(
             Timeline(
                 commentary=f"Sub: {player_on.full_name} on | {player_off.full_name} off",
@@ -75,6 +79,8 @@ class Sub:
                     "manager_image": manager.get("image", ""),
                     "club": club_name,
                     "reason_type": reason_type,
+                    "event_type": "SUBSTITUTION",
+                    "tactical_snapshot": tactical_snapshot,
                     "title": (
                         "Tactical substitution"
                         if reason_type == "tactical"
