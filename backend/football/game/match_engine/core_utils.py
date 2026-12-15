@@ -569,9 +569,7 @@ def pass_decision(
 
     match_form = MatchForm(player_a=player_a, player_b=player_b)
 
-    if pass_a > attribute_overall(
-        positioning_b, intercept_b
-    ):  # player_b beaten by a pass from player_a.
+    if pass_a > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by a pass from player_a.
         match_form.passed()
         if player_a.club == timeline.stats.home.name:  # passes completion
             pass_completion = timeline.stats.home.passes.completion + 1
@@ -631,9 +629,7 @@ def crossing_decision(
         crosses = timeline.stats.away.crosses.total + 1
         timeline.stats.away.crosses.__dict__.update({"total": crosses})
 
-    if crossing_a > attribute_overall(
-        positioning_b, intercept_b
-    ):  # player_b beaten by cross from player_a
+    if crossing_a > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by cross from player_a
         match_form.key_pass()  # successfully key pass, increase form (player a)
 
         if player_a.club == timeline.stats.home.name:  # crosses completion
@@ -704,9 +700,7 @@ def through_decision(
         passes = timeline.stats.away.passes.total + 1
         timeline.stats.away.passes.__dict__.update({"total": passes})
 
-    if attribute_overall(pass_a, vision_a) > attribute_overall(
-        positioning_b, intercept_b
-    ):  # player_b beaten by through ball
+    if attribute_overall(pass_a, vision_a) > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by through ball
         match_form.key_pass()  # successfully key pass, increase form (player a)
 
         if player_a.club == timeline.stats.home.name:  # passes
