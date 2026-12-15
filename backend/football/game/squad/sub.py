@@ -47,6 +47,8 @@ class Sub:
             "match_position": players[off_idx].match_position,
             "manager_pressing_bonus": getattr(players[off_idx], "manager_pressing_bonus", 0.0),
             "manager_line_risk": getattr(players[off_idx], "manager_line_risk", 0.0),
+            "manager_base_group": getattr(players[off_idx], "manager_base_group", None),
+            "manager_base_position": getattr(players[off_idx], "manager_base_position", players[off_idx].match_position),
         })
         players[off_idx] = player_on
 
