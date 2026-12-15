@@ -31,6 +31,25 @@ from utilities.utils import season_year, start_season_year, watch_token
 # Create your views here.
 
 
+def manager_match_profile(manager, club_name):
+    if manager is None:
+        return {}
+
+    def rating(attribute):
+        value = getattr(manager, attribute, None)
+        return round(value.overall(), 1) if value else 5.0
+
+    return {
+        "full_name": manager.full_name,
+        "image": manager.image.url if manager.image else "",
+        "club": club_name,
+        "formation": manager.formation,
+        "game_management": rating("game_management"),
+        "tactical_awareness": rating("tactical_awareness"),
+        "influence": rating("influence"),
+    }
+
+
 class LeagueTableAPI(APIView):
     model_class = Club
     serializer_class = LeagueTableSerializer
@@ -409,7 +428,8 @@ class FixtureLineupAPI(APIView):
                         for item in home_players
                     ],
                     str(home_manager.formation),
-                )
+                ),
+                "manager": manager_match_profile(home_manager, season_fixture.home.name),
             }
 
             away_squad = {
@@ -419,7 +439,8 @@ class FixtureLineupAPI(APIView):
                         for item in away_players
                     ],
                     str(away_manager.formation),
-                )
+                ),
+                "manager": manager_match_profile(away_manager, season_fixture.away.name),
             }
 
             data = pre_match(home_squad, away_squad)
@@ -469,6 +490,7 @@ class PlayMatchAPI(APIView):
                             str(home_manager.formation),
                         ),
                         "formation": str(home_manager.formation),
+                        "manager": manager_match_profile(home_manager, item.home.name),
                     }
 
                     away_squad = {
@@ -480,6 +502,7 @@ class PlayMatchAPI(APIView):
                             str(away_manager.formation),
                         ),
                         "formation": str(away_manager.formation),
+                        "manager": manager_match_profile(away_manager, item.away.name),
                     }
 
                     pre_match_stats = pre_match(
