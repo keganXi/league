@@ -94,7 +94,7 @@ def attribute_overall(min: float, max: float):
 
 
 
-def _apply_instruction_weights(weights, instruction):
+def _apply_instruction_weights(weights, instruction, strength=1.0):
     """Adjust player intent while leaving execution quality to player attributes."""
     multipliers = {
         "attacking": [1.45, 0.88, 1.35, 1.05, 1.2],
@@ -102,10 +102,10 @@ def _apply_instruction_weights(weights, instruction):
         "protect_lead": [0.72, 1.3, 0.62, 0.82, 0.72],
         "wide_play": [0.95, 1.0, 0.9, 1.12, 1.7],
     }.get(instruction, [1.0, 1.0, 1.0, 1.0, 1.0])
-    return [max(0.1, weight * multiplier) for weight, multiplier in zip(weights, multipliers)]
+    return [max(0.1, weight * (1.0 + ((multiplier - 1.0) * strength))) for weight, multiplier in zip(weights, multipliers)]
 
 
-def player_decision(position: PositionChoices, traits: List[TraitChoices], instruction: str = "balanced"):
+def player_decision(position: PositionChoices, traits: List[TraitChoices], instruction: str = "balanced", strength: float = 1.0):
     """
     NOTE:
         player_decision(), chooses between a weighted list of decisions based on
@@ -129,7 +129,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices], instr
             18,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction, strength))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -219,7 +219,7 @@ def foul_tackle():  # TODO (not proper implementation)
 
 
 
-def _apply_pass_instruction(weights, instruction):
+def _apply_pass_instruction(weights, instruction, strength=1.0):
     positions = [
         PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,
         PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,
@@ -235,10 +235,10 @@ def _apply_pass_instruction(weights, instruction):
     }.get(instruction, {})
     for position, multiplier in targets.items():
         adjusted[positions.index(position)] *= multiplier
-    return adjusted
+    base_positions = [\n        PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,\n        PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,\n        PositionChoices.RB, PositionChoices.LB, PositionChoices.CB, PositionChoices.GK,\n    ]\n    for position, multiplier in targets.items():\n        index = base_positions.index(position)\n        adjusted[index] = weights[index] * (1.0 + ((multiplier - 1.0) * strength))\n    return adjusted
 
 
-def pass_to(position: PositionChoices, instruction: str = "balanced"):
+def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0):
     """
     NOTE:
         pass_to(), chooses between a weighted list of positions to pass to
@@ -271,7 +271,7 @@ def pass_to(position: PositionChoices, instruction: str = "balanced"):
 
     if position == PositionChoices.ST:
         WEIGHTS = [20, 20, 20, 10, 10, 5, 5, 5, 3, 2]
-        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction, strength))[0]
 
     elif position in [PositionChoices.LW, PositionChoices.RW]:
         WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
