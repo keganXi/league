@@ -17,6 +17,87 @@ class ManagerDecisionEngine:
         return 0
 
     @classmethod
+    def _adjust_midfield_role(cls, squad, match, manager, instruction, awareness, minute):
+        current_change = squad.__dict__.get("_manager_role_change")
+        if instruction == "protect_lead" and current_change:
+            player = next(
+                (item for item in squad.midfield if item.full_name == current_change["player"]),
+                None,
+            )
+            if player:
+                player.match_position = current_change["from_position"]
+                description = (
+                    f"{manager.get('full_name', 'The manager')} restores "
+                    f"{player.full_name} from the advanced role to "
+                    f"{current_change['from_position']} to help protect the midfield."
+                )
+                match.timeline.append(
+                    Timeline(
+                        min=round(minute, 1),
+                        commentary=description,
+                        manager_event={
+                            "manager_name": manager.get("full_name", "The manager"),
+                            "manager_image": manager.get("image", ""),
+                            "club": manager.get("club", ""),
+                            "reason_type": "tactical",
+                            "event_type": "POSITION_CHANGE",
+                            "instruction": instruction,
+                            "title": "Midfield role restored",
+                            "description": description,
+                        },
+                    )
+                )
+            squad.__dict__.pop("_manager_role_change", None)
+            return
+
+        if instruction not in ("attacking", "creative") or awareness < 5.0 or current_change:
+            return
+
+        candidates = [
+            player for player in squad.midfield
+            if str(getattr(player, "match_position", "")).upper() in ("CM", "LCM", "RCM")
+        ]
+        if not candidates:
+            return
+
+        player = max(
+            candidates,
+            key=lambda item: (
+                float(getattr(item, "vision", 0.0)) * 0.4
+                + float(getattr(item, "passing", 0.0)) * 0.4
+                + float(getattr(item, "positioning", 0.0)) * 0.2
+            ),
+        )
+        old_position = player.match_position
+        player.match_position = "CAM"
+        squad.__dict__["_manager_role_change"] = {
+            "player": player.full_name,
+            "from_position": old_position,
+        }
+        description = (
+            f"{manager.get('full_name', 'The manager')} moves {player.full_name} "
+            f"from {old_position} into a more advanced CAM role. Their vision "
+            f"({player.vision:.1f}) and passing ({player.passing:.1f}) make them "
+            "the team's best option to create chances between the lines."
+        )
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "POSITION_CHANGE",
+                    "instruction": instruction,
+                    "title": "Midfield role change",
+                    "description": description,
+                },
+            )
+        )
+
+    @classmethod
     def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
         manager = getattr(squad, "manager", {}) or {}
         if not manager:
@@ -57,6 +138,9 @@ class ManagerDecisionEngine:
         if instruction == current:
             return
         squad.__dict__["tactical_instruction"] = instruction
+        cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
+        influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+        squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         if not title:
             return
 
