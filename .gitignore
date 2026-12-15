@@ -1,0 +1,11 @@
+# Backend
+
+__pycache__/
+.env
+media/
+.DS_Store
+.vscode
+
+# Frontend
+
+node_modules/
