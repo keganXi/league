@@ -134,13 +134,13 @@ class ManagerDecisionEngine:
         else:
             instruction, title, description = "balanced", "", ""
 
+        influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+        squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         current = squad.__dict__.get("tactical_instruction", "balanced")
         if instruction == current:
             return
         squad.__dict__["tactical_instruction"] = instruction
         cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
-        influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
-        squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         if not title:
             return
 
