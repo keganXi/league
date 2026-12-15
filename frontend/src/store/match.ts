@@ -111,7 +111,7 @@ export interface ManagerEvent {
     title: string,
     description: string,
     reason_type: "fatigue" | "tactical",
-    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION",
+    event_type?: "TACTICAL_INSTRUCTION" | "SUBSTITUTION" | "POSITION_CHANGE",
     instruction?: "attacking" | "creative" | "protect_lead" | "wide_play" | "balanced"
 }
 
