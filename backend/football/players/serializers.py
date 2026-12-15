@@ -38,7 +38,8 @@ class PlayerSerializer(serializers.ModelSerializer):
 
 
 class ShortlistSerializer(serializers.ModelSerializer):
-    players = PlayerSerializer(many=True)
+    players = PlayerSerializer(many=True, read_only=True)
+    club_name = serializers.CharField(source="club.name", read_only=True)
 
     class Meta:
         model = Shortlist
