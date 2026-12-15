@@ -349,6 +349,25 @@ def match_engine(
             PASS_FROM_PLAYER_ID = None
             PASS_TYPE = None
             THROUGH_BALL = False
+            interceptor = next(
+                (
+                    player
+                    for group in ("goalkeeper", "defence", "midfield", "attack")
+                    for player in getattr(team_a, group, [])
+                    if str(getattr(player, "id", "")) == str(PASS_INTERCEPTION["id"])
+                ),
+                None,
+            )
+            if interceptor:
+                TIMELINE.timeline.append(
+                    Timeline(
+                        min=MINUTE,
+                        commentary=(
+                            f"{interceptor.full_name} reads the pass and intercepts it."
+                        ),
+                        player=interceptor,
+                    )
+                )
 
     # Capture both starting XIs before the first simulated action. Match stats
     # contain the final post-substitution squad, so the tactical board must
