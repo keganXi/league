@@ -69,6 +69,7 @@ class SpatialGeometryTests(unittest.TestCase):
 
         self.assertEqual(snapshot["possession_club"], "Home FC")
         self.assertEqual(snapshot["ball"], {"x": 82.0, "y": 50.0})
+        self.assertFalse(snapshot["through_ball"])
         self.assertEqual(len(snapshot["teams"]), 2)
         self.assertEqual(snapshot["teams"][0]["players"][0]["x"], 82.0)
         self.assertEqual(snapshot["teams"][1]["players"][0]["x"], 18.0)
