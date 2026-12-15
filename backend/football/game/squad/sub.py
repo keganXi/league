@@ -79,6 +79,42 @@ class Sub:
             )
         )
 
+    def _role_attribute_score(cls, player, role):
+        role = str(getattr(role, "value", role)).upper()
+        role_groups = {
+            "ST": ("shooting", "finishing", "positioning"),
+            "WIDE": ("speed", "dribbling", "crossing", "passing"),
+            "CAM": ("vision", "passing", "positioning", "dribbling"),
+            "CM": ("passing", "vision", "positioning", "interceptions"),
+            "CDM": ("interceptions", "tackling", "positioning", "passing"),
+            "CB": ("tackling", "interceptions", "positioning", "physicality"),
+            "FULLBACK": ("tackling", "crossing", "speed", "positioning", "interceptions"),
+            "GK": ("gk", "positioning"),
+        }
+        if role in ("ST", "RS", "LS"):
+            attributes = role_groups["ST"]
+        elif role in ("LW", "RW", "LM", "RM", "LWB", "RWB"):
+            attributes = role_groups["WIDE"]
+        elif role in ("CAM", "LAM", "RAM"):
+            attributes = role_groups["CAM"]
+        elif role in ("CM", "LCM", "RCM"):
+            attributes = role_groups["CM"]
+        elif role in ("CDM", "RCDM", "LCDM"):
+            attributes = role_groups["CDM"]
+        elif role in ("CB", "LCB", "RCB"):
+            attributes = role_groups["CB"]
+        elif role in ("LB", "RB"):
+            attributes = role_groups["FULLBACK"]
+        else:
+            attributes = role_groups["GK"] if role == "GK" else role_groups["CM"]
+        return sum(float(getattr(player, attribute, 0.0)) for attribute in attributes) / len(attributes)
+
+    def _replacement_score(cls, player, role):
+        role_fit = cls._role_attribute_score(player, role)
+        form = float(getattr(player, "form_stat", 6.5))
+        stamina = float(getattr(player, "stamina", 5.0))
+        return (role_fit * 0.65) + (form * 0.25) + (stamina * 0.10)
+
     def _stamina(cls, players: List[PlayerMatchStats]):
         available_pitch, available_bench = cls._available_players(players)
         if not available_pitch or not available_bench:
@@ -103,7 +139,7 @@ class Sub:
 
         player_on = max(
             compatible_bench,
-            key=lambda player: player.form_stat + (player.stamina * 0.25),
+            key=lambda player: cls._replacement_score(player, player_off.match_position),
         )
         manager_name = manager.get("full_name", "The manager")
         description = (
@@ -138,8 +174,12 @@ class Sub:
                 continue
             replacements = cls._compatible_replacements(player_off, available_bench)
             for player_on in replacements:
-                improvement = player_on.form_stat - player_off.form_stat
-                if improvement >= (1.5 - min(tactical_awareness, 10.0) * 0.08):
+                improvement = (
+                    cls._replacement_score(player_on, player_off.match_position)
+                    - cls._replacement_score(player_off, player_off.match_position)
+                )
+                minimum_improvement = 0.35 - (min(tactical_awareness, 10.0) * 0.025)
+                if improvement >= minimum_improvement:
                     candidates.append((improvement, player_off, player_on))
 
         if not candidates:
@@ -151,10 +191,12 @@ class Sub:
         description = (
             f"{manager_name} makes a tactical change, replacing "
             f"{player_off.full_name} with {player_on.full_name}. "
-            f"The substitute's current form rating ({player_on.form_stat:.1f}) "
-            f"is stronger than {player_off.full_name}'s ({player_off.form_stat:.1f}), "
-            f"giving {manager.get('club', 'the team')} a fresh option without "
-            f"waiting for fatigue to become a factor."
+            f"{player_on.full_name} offers a better attribute fit for the "
+            f"{player_off.match_position} role (role score "
+            f"{cls._role_attribute_score(player_on, player_off.match_position):.1f} "
+            f"versus {cls._role_attribute_score(player_off, player_off.match_position):.1f}), "
+            f"with form and fitness also considered. This gives "
+            f"{manager.get('club', 'the team')} a stronger option for the role."
         )
         cls._make_substitution(
             players, player_off, player_on, "tactical", description
