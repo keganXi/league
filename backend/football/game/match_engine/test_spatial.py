@@ -232,5 +232,58 @@ class SpatialGeometryTests(unittest.TestCase):
         )
 
 
+
+    def test_spatial_receiver_prefers_an_open_teammate_over_preferred_role(self):
+        from game.match_engine.spatial import spatial_receiver_role
+
+        passer = SimpleNamespace(id=1, full_name="Passer", club="Home FC")
+        striker = SimpleNamespace(id=2, full_name="Striker", club="Home FC", match_position="ST")
+        winger = SimpleNamespace(id=3, full_name="Winger", club="Home FC", match_position="RW")
+        marker = SimpleNamespace(id=4, full_name="Marker", club="Away FC")
+        squad = SimpleNamespace(
+            attack=[striker, winger], midfield=[], defence=[]
+        )
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Passer", "x": 45.0, "y": 50.0},
+                    {"id": "2", "name": "Striker", "x": 72.0, "y": 50.0},
+                    {"id": "3", "name": "Winger", "x": 65.0, "y": 82.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "4", "name": "Marker", "x": 73.0, "y": 50.0}
+                ]},
+            ]
+        }])
+
+        selected = spatial_receiver_role(
+            squad, passer, "ST", timeline
+        )
+
+        self.assertEqual(selected, "RW")
+
+    def test_spatial_interception_bonus_rewards_defender_in_passing_lane(self):
+        from game.match_engine.spatial import spatial_interception_modifier
+
+        passer = SimpleNamespace(id=1, full_name="Passer", club="Home FC")
+        defender = SimpleNamespace(id=2, full_name="Defender", club="Away FC")
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Passer", "x": 40.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Defender", "x": 52.0, "y": 52.0}
+                ]},
+            ]
+        }])
+
+        in_lane = spatial_interception_modifier(timeline, passer, defender)
+        timeline.spatial_snapshots[0]["teams"][1]["players"][0]["y"] = 75.0
+        out_of_lane = spatial_interception_modifier(timeline, passer, defender)
+
+        self.assertGreater(in_lane, out_of_lane)
+        self.assertGreater(in_lane, 0.0)
+
 if __name__ == "__main__":
     unittest.main()
