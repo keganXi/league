@@ -28,7 +28,7 @@ const Commentary: React.FC<{timeline: Array<Timeline | undefined> | undefined}> 
                                 <div className="p-4 space-y-1">
                                     <div className={`flex items-center space-x-3 text-xs font-semibold ${item.manager_event.reason_type === "tactical" ? "text-violet-300" : "text-amber-300"}`}>
                                         <span>{item.min}'</span>
-                                        <span>{item.manager_event.reason_type === "tactical" ? "TACTICAL CHANGE" : "FATIGUE SUBSTITUTION"}</span>
+                                        <span>{item.manager_event.title || (item.manager_event.reason_type === "tactical" ? "TACTICAL CHANGE" : "FATIGUE SUBSTITUTION")}</span>
                                     </div>
                                     <p className="font-semibold">{item.manager_event.manager_name} · {item.manager_event.club}</p>
                                     <p className="text-sm">{item.manager_event.description}</p>
