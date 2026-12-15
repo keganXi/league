@@ -134,7 +134,6 @@ const Team: React.FC<TimelineTypes> = (props) => {
         ...currentOnPitch,
         ...(props.squad?.subs || [])
     ];
-    const playersByName = new Map(roster.map(player => [player.full_name, player]));
     const activeNames = new Set(currentOnPitch.map(player => player.full_name));
     const displayedMinute = props.minute ?? 0;
     const changes = [...(props.squad?.sub_changes || [])]
