@@ -217,7 +217,7 @@ player_update_api = PlayerUpdateAPI.as_view()
 
 class PlayerTableAPI(generics.ListAPIView):
     queryset = Player.career_stats.through.objects.filter(
-        playerseasonstats__start=2026
+        playerseasonstats__start=season_year()["start"]
     ).annotate(full_name=F("player__full_name"), club=F("player__club__name"))
     serializer_class = PlayerTableSerializer
 
@@ -276,11 +276,16 @@ class PlayerTableAPI(generics.ListAPIView):
             )
 
         elif self.kwargs["option"] in ["yellow-cards", "red-cards"]:
-            card_field = self.kwargs["option"]
+            card_field = (
+                "yellow_cards"
+                if self.kwargs["option"] == "yellow-cards"
+                else "red_cards"
+            )
             return (
                 self.queryset
                 .filter(player__club__slug=league)
                 .annotate(
+                    id=F("player__id"),
                     yellow_cards=F("playerseasonstats__yellow_cards"),
                     red_cards=F("playerseasonstats__red_cards"),
                     position=F("player__position"),
