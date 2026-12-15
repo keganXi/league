@@ -93,7 +93,19 @@ def attribute_overall(min: float, max: float):
         return round(random.uniform(4.0, 10.0), 1)
 
 
-def player_decision(position: PositionChoices, traits: List[TraitChoices]):
+
+def _apply_instruction_weights(weights, instruction):
+    """Adjust player intent while leaving execution quality to player attributes."""
+    multipliers = {
+        "attacking": [1.45, 0.88, 1.35, 1.05, 1.2],
+        "creative": [0.92, 1.08, 1.65, 1.0, 1.05],
+        "protect_lead": [0.72, 1.3, 0.62, 0.82, 0.72],
+        "wide_play": [0.95, 1.0, 0.9, 1.12, 1.7],
+    }.get(instruction, [1.0, 1.0, 1.0, 1.0, 1.0])
+    return [max(0.1, weight * multiplier) for weight, multiplier in zip(weights, multipliers)]
+
+
+def player_decision(position: PositionChoices, traits: List[TraitChoices], instruction: str = "balanced"):
     """
     NOTE:
         player_decision(), chooses between a weighted list of decisions based on
@@ -117,7 +129,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             18,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -132,7 +144,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             23,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.RWB, PositionChoices.LWB]:
         WEIGHTS = [
@@ -142,7 +154,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             19,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
@@ -152,7 +164,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             16,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
         WEIGHTS = [
@@ -162,7 +174,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             14.5,  # dribble
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]  # crossing
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
         WEIGHTS = [
@@ -172,11 +184,11 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             10,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
         WEIGHTS = [1, 95, 1, 2, 1]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [
@@ -186,7 +198,7 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices]):
             15,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=WEIGHTS)[0]
+        return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction))[0]
 
 
 def foul_tackle():  # TODO (not proper implementation)
@@ -206,7 +218,27 @@ def foul_tackle():  # TODO (not proper implementation)
     return None
 
 
-def pass_to(position: PositionChoices):
+
+def _apply_pass_instruction(weights, instruction):
+    positions = [
+        PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,
+        PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,
+        PositionChoices.RB, PositionChoices.LB, PositionChoices.CB,
+        PositionChoices.GK,
+    ]
+    adjusted = list(weights)
+    targets = {
+        "attacking": {PositionChoices.ST: 1.35, PositionChoices.LW: 1.3, PositionChoices.RW: 1.3, PositionChoices.CAM: 1.25},
+        "creative": {PositionChoices.ST: 1.2, PositionChoices.LW: 1.2, PositionChoices.RW: 1.2, PositionChoices.CAM: 1.35},
+        "protect_lead": {PositionChoices.CM: 1.25, PositionChoices.CDM: 1.35, PositionChoices.CB: 1.2, PositionChoices.GK: 1.1},
+        "wide_play": {PositionChoices.LW: 1.5, PositionChoices.RW: 1.5, PositionChoices.LB: 1.2, PositionChoices.RB: 1.2},
+    }.get(instruction, {})
+    for position, multiplier in targets.items():
+        adjusted[positions.index(position)] *= multiplier
+    return adjusted
+
+
+def pass_to(position: PositionChoices, instruction: str = "balanced"):
     """
     NOTE:
         pass_to(), chooses between a weighted list of positions to pass to
@@ -239,31 +271,31 @@ def pass_to(position: PositionChoices):
 
     if position == PositionChoices.ST:
         WEIGHTS = [20, 20, 20, 10, 10, 5, 5, 5, 3, 2]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.LW, PositionChoices.RW]:
         WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.CM]:
         WEIGHTS = [8, 12, 12, 18, 20, 10, 5, 5, 5, 5]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position == PositionChoices.CDM:
         WEIGHTS = [5, 5, 5, 15, 12, 15, 10, 10, 15, 8]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position == PositionChoices.CB:
         WEIGHTS = [3, 5, 5, 8, 8, 12, 15, 15, 15, 14]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [4, 17, 17, 13, 13, 14, 5, 5, 13, 3]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [3, 5, 5, 5, 5, 12, 13, 13, 34, 0]
-        return random.choices(POSITIONS, weights=WEIGHTS)[0]
+        return random.choices(POSITIONS, weights=_apply_pass_instruction(WEIGHTS, instruction))[0]
 
 
 def through_to():
