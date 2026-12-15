@@ -111,7 +111,8 @@ export interface SpatialPlayerSnapshot {
     group: string,
     x: number,
     y: number,
-    movement: "starting_position" | "carry" | "support_run" | "press" | "mark" | "defensive_line" | "hold_shape"
+    movement: "starting_position" | "carry" | "support_run" | "press" | "mark" | "defensive_line" | "hold_shape",
+    interceptions?: number
 }
 
 export interface SpatialTeamSnapshot {
@@ -126,7 +127,17 @@ export interface SpatialSnapshot {
     possession_club: string,
     ball_to: string | null,
     ball: { x: number, y: number },
-    ball_position_type: "role_anchor",
+    ball_position_type: "role_anchor" | "pass_path",
+    ball_path?: {
+        start: { x: number, y: number },
+        end: { x: number, y: number },
+        receiver_id: string,
+        passer_id: string,
+        pass_type: string,
+        intercepted: boolean,
+        interceptor_id?: string | null,
+        interceptor_name?: string | null
+    } | null,
     through_ball: boolean,
     teams: Array<SpatialTeamSnapshot>
 }
