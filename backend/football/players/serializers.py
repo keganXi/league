@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from game.squad.overall import overall as calculate_overall
 
 # models
 from players.models import (
@@ -32,6 +33,12 @@ class PlayerSerializer(serializers.ModelSerializer):
     club_name = serializers.CharField(source="club.name", allow_null=True, read_only=True)
     potm_form = serializers.IntegerField(default=0)
     potm_awards = serializers.IntegerField(default=0)
+    overall = serializers.SerializerMethodField()
+
+    def get_overall(self, obj):
+        attributes = ("gk", "positioning", "tackling", "interceptions", "physicality", "crossing", "passing", "speed", "shooting", "dribbling", "vision", "finishing")
+        ratings = {name: getattr(obj, name).overall() for name in attributes if getattr(obj, name, None)}
+        return calculate_overall(position=obj.position, **ratings)
 
     class Meta:
         model = Player
