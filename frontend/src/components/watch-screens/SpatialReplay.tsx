@@ -53,15 +53,15 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         if (!isPlaying || minute < 94 || snapshots.length < 2) return;
         const timer = window.setInterval(() => {
             setReplayIndex(current => {
-                if (current >= snapshots.length - 1) {
-                    setIsPlaying(false);
-                    return current;
-                }
-                return current + 1;
+                return Math.min(snapshots.length - 1, current + 1);
             });
         }, 350);
         return () => window.clearInterval(timer);
     }, [isPlaying, minute, snapshots.length]);
+
+    useEffect(() => {
+        if (replayIndex >= snapshots.length - 1) setIsPlaying(false);
+    }, [replayIndex, snapshots.length]);
 
     const snapshot: SpatialSnapshot | undefined = snapshots[replayIndex];
     const teams = snapshot?.teams || [];
