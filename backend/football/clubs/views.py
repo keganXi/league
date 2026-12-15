@@ -22,7 +22,7 @@ from game.squad.pre_match import pre_match
 
 # game
 from game.squad.squad import squad
-from players.models import Player, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
+from players.models import Player, PlayerSeasonStats, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
 from players.serializers import PlayerSerializer
 
 # utils.
@@ -47,15 +47,37 @@ def serve_matchday_suspensions(club):
 
 
 def apply_red_card_suspensions(match):
-    """Persist one-match bans for players dismissed in this simulated fixture."""
+    """Persist card totals for this season and one-match bans for dismissals."""
+    season = season_year()
     for event in match.timeline:
         discipline = getattr(event, "disciplinary_event", None) or {}
-        if discipline.get("card") != "red":
+        card = discipline.get("card")
+        if not card:
             continue
-        Player.objects.filter(
+
+        player = Player.objects.filter(
             full_name=discipline.get("player_name"),
             club__name=discipline.get("club"),
-        ).update(suspended_matches=F("suspended_matches") + 1)
+        ).first()
+        if player is None:
+            continue
+
+        season_stats = player.career_stats.filter(
+            start=season["start"], end=season["end"]
+        ).first()
+        if season_stats is None:
+            season_stats = PlayerSeasonStats.objects.create(
+                start=season["start"], end=season["end"]
+            )
+            player.career_stats.add(season_stats)
+
+        if card == "yellow" or discipline.get("reason") == "a second yellow card":
+            season_stats.yellow_cards += 1
+        if card == "red":
+            season_stats.red_cards += 1
+            player.suspended_matches = F("suspended_matches") + 1
+            player.save(update_fields=["suspended_matches"])
+        season_stats.save(update_fields=["yellow_cards", "red_cards"])
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
