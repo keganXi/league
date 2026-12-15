@@ -49,19 +49,19 @@ def search_by_position(
 ):
     result: list[PlayerMatchStats] = []
     for player in players:
-        if exclude != player.full_name:
+        if exclude != player.full_name and not getattr(player, "sent_off", False):
             if player.match_position in find_position(position):
                 result.append(player)
 
     print(f"\n\n\n\nPRE-PLAYER: {result}\n\n\n\n")
     if len(result) == 0:
         for player in players:
-            if exclude != player.full_name:
+            if exclude != player.full_name and not getattr(player, "sent_off", False):
                 result.append(player)
 
     print(f"\n\n\n\nPLAYER: {result}\n\n\n\n")
     if len(result) == 0:
-        result = players
+        result = [player for player in players if not getattr(player, "sent_off", False)]
 
     return random.choice(result)
 
