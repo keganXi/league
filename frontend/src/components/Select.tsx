@@ -38,6 +38,16 @@ export const SelectPlayerStats: React.FC<{setState: any}> = ({setState}) => {
             id: 6,
             title: "Dribble Success Rate",
         },
+
+        {
+            id: 7,
+            title: "Yellow Cards",
+        },
+
+        {
+            id: 8,
+            title: "Red Cards",
+        },
     ];
 
 

@@ -23,9 +23,9 @@ class Sub:
             for change in cls.squad.sub_changes
             for name in (change.on, change.off)
         }
-        on_pitch = [player for player in players if player.full_name not in completed]
+        on_pitch = [player for player in players if player.full_name not in completed and not getattr(player, "sent_off", False)]
         on_bench = [
-            player for player in cls.squad.subs if player.full_name not in completed
+            player for player in cls.squad.subs if player.full_name not in completed and not getattr(player, "sent_off", False)
         ]
         return on_pitch, on_bench
 

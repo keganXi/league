@@ -149,6 +149,8 @@ class PlayerSeasonStats(SeasonTimeStamp):
     passes = models.IntegerField(default=0)
     passes_complete = models.IntegerField(default=0)
     chance_creation = models.IntegerField(default=0)
+    yellow_cards = models.PositiveSmallIntegerField(default=0)
+    red_cards = models.PositiveSmallIntegerField(default=0)
 
     def __str__(self):
         return f"apps: {self.apps} | goals: {self.goals} | assists: {self.assists}"
@@ -270,6 +272,7 @@ class Player(models.Model):
     traits = models.ManyToManyField(to=PlayerTrait, blank=True)
     form = models.ManyToManyField(to=PlayerForm, blank=True)
     value = models.IntegerField()
+    suspended_matches = models.PositiveSmallIntegerField(default=0)
     transfer_status = models.CharField(
         max_length=50, choices=TransferStatusChoices.choices
     )

@@ -137,6 +137,15 @@ export interface ManagerEvent {
     tactical_snapshot?: TacticalSnapshot
 }
 
+export interface DisciplinaryEvent {
+    event_type: "FOUL" | "YELLOW_CARD" | "RED_CARD",
+    card: "yellow" | "red" | null,
+    player_name: string,
+    club: string,
+    victim_name: string,
+    reason: string
+}
+
 export interface Timeline {
     commentary: string ,
     min: number,
@@ -144,6 +153,7 @@ export interface Timeline {
     away_score: number,
     player: PlayerMatchStats,
     manager_event?: ManagerEvent
+    disciplinary_event?: DisciplinaryEvent
 }
 
 

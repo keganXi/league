@@ -53,6 +53,10 @@ class PlayerMatchStats(Player):
     chance_creation_completion: int = 0
     sub: bool = False
     minutes_played: float = 0.0
+    yellow_cards: int = 0
+    fouls_committed: int = 0
+    red_card: bool = False
+    sent_off: bool = False
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(

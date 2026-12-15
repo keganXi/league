@@ -116,6 +116,8 @@ class ManagerDecisionEngine:
         seen = set()
         for group in groups:
             for player in getattr(squad, group, []):
+                if getattr(player, "sent_off", False):
+                    continue
                 player_id = getattr(player, "id", None)
                 identity = str(player_id) if player_id is not None else str(
                     getattr(player, "full_name", id(player))

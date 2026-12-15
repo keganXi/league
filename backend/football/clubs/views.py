@@ -22,13 +22,62 @@ from game.squad.pre_match import pre_match
 
 # game
 from game.squad.squad import squad
-from players.models import Player, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
+from players.models import Player, PlayerSeasonStats, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
 from players.serializers import PlayerSerializer
 
 # utils.
 from utilities.utils import season_year, start_season_year, watch_token
 
 # Create your views here.
+
+
+def matchday_players(club):
+    """Return the players eligible for this fixture without consuming bans on preview."""
+    return [
+        player for player in club.player_club.all()
+        if player.suspended_matches == 0
+    ]
+
+
+def serve_matchday_suspensions(club):
+    """Reduce existing bans only after the club has actually played a fixture."""
+    club.player_club.filter(suspended_matches__gt=0).update(
+        suspended_matches=F("suspended_matches") - 1
+    )
+
+
+def apply_red_card_suspensions(match):
+    """Persist card totals for this season and one-match bans for dismissals."""
+    season = season_year()
+    for event in match.timeline:
+        discipline = getattr(event, "disciplinary_event", None) or {}
+        card = discipline.get("card")
+        if not card:
+            continue
+
+        player = Player.objects.filter(
+            full_name=discipline.get("player_name"),
+            club__name=discipline.get("club"),
+        ).first()
+        if player is None:
+            continue
+
+        season_stats = player.career_stats.filter(
+            start=season["start"], end=season["end"]
+        ).first()
+        if season_stats is None:
+            season_stats = PlayerSeasonStats.objects.create(
+                start=season["start"], end=season["end"]
+            )
+            player.career_stats.add(season_stats)
+
+        if card == "yellow" or discipline.get("reason") == "a second yellow card":
+            season_stats.yellow_cards += 1
+        if card == "red":
+            season_stats.red_cards += 1
+            player.suspended_matches = F("suspended_matches") + 1
+            player.save(update_fields=["suspended_matches"])
+        season_stats.save(update_fields=["yellow_cards", "red_cards"])
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
@@ -433,8 +482,8 @@ class FixtureLineupAPI(APIView):
 
         season_fixture = self.model_class.objects.get_fixture(wt)
         if season_fixture != None:
-            home_players = season_fixture.home.player_club.all()
-            away_players = season_fixture.away.player_club.all()
+            home_players = matchday_players(season_fixture.home)
+            away_players = matchday_players(season_fixture.away)
 
             home_manager = season_fixture.home.manager_club.first()
             away_manager = season_fixture.away.manager_club.first()
@@ -501,8 +550,8 @@ class PlayMatchAPI(APIView):
                 )  # get gameweek fixtures
                 for item in gw_fixtures_qs:  # iterate over gameweek fixtures
                     # 1st fixture of gameweek.
-                    home_players = item.home.player_club.all()
-                    away_players = item.away.player_club.all()
+                    home_players = matchday_players(item.home)
+                    away_players = matchday_players(item.away)
 
                     home_manager = item.home.manager_club.first()
                     away_manager = item.away.manager_club.first()
@@ -549,6 +598,9 @@ class PlayMatchAPI(APIView):
                         pre_match_stats.stats.away.squad,
                         timeline=pre_match_stats,
                     )
+                    serve_matchday_suspensions(item.home)
+                    serve_matchday_suspensions(item.away)
+                    apply_red_card_suspensions(post_match_stats)
                     fixture_qs = self.model_class.objects.get(id=item.pk)
                     fixture_qs.played = True
                     fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
@@ -887,6 +939,10 @@ class PlayMatchAPI(APIView):
         post_match_stats = match_engine(
             match.stats.home.squad, match.stats.away.squad, timeline=match
         )
+        if fixture_qs != "":
+            serve_matchday_suspensions(fixture_qs.home)
+            serve_matchday_suspensions(fixture_qs.away)
+            apply_red_card_suspensions(post_match_stats)
 
         if fixture_qs != "":
             fixture_qs = self.model_class.objects.get(watch_token__token=wt)

@@ -22,6 +22,8 @@ export interface Player {
   dribble_completion_perc: number;
   goals: number;
   assists: number;
+  yellow_cards: number;
+  red_cards: number;
   apps: number;
   squad_status: string;
 

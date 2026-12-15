@@ -4,6 +4,7 @@ from typing import List
 from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
+from game.match_engine.discipline import adjudicate_missed_tackle
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -48,19 +49,19 @@ def search_by_position(
 ):
     result: list[PlayerMatchStats] = []
     for player in players:
-        if exclude != player.full_name:
+        if exclude != player.full_name and not getattr(player, "sent_off", False):
             if player.match_position in find_position(position):
                 result.append(player)
 
     print(f"\n\n\n\nPRE-PLAYER: {result}\n\n\n\n")
     if len(result) == 0:
         for player in players:
-            if exclude != player.full_name:
+            if exclude != player.full_name and not getattr(player, "sent_off", False):
                 result.append(player)
 
     print(f"\n\n\n\nPLAYER: {result}\n\n\n\n")
     if len(result) == 0:
-        result = players
+        result = [player for player in players if not getattr(player, "sent_off", False)]
 
     return random.choice(result)
 
@@ -209,23 +210,6 @@ def player_decision(position: PositionChoices, traits: List[TraitChoices], instr
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
         return random.choices(DECISIONS, weights=_apply_instruction_weights(WEIGHTS, instruction, strength))[0]
-
-
-def foul_tackle():  # TODO (not proper implementation)
-    """
-    NOTE:
-        - Check if player was fouled on a tackle.
-
-    return
-        None - if no foul was committed.
-        string - foul was comitted e.g. `WARNING`, `YELLOW` or `RED`.
-    """
-    tackle = random.choices(["CONTACT", "NO CONTACT"], weights=[40, 60])[0]
-    if tackle == "CONTACT":
-        card = random.choices(["WARNING", "YELLOW", "RED"], weights=[70, 20, 10])[0]
-        return card
-
-    return None
 
 
 
@@ -784,12 +768,9 @@ def dribble_decision(
             )
         )
 
-        # fouled = foul_tackle()
-        # if fouled != None:
-        #     timeline.timeline.append({
-        #         "min": round(minute, 1),
-        #         "commentary": f"Foul committed on {player_a.full_name} ({fouled} {'CARD ' if fouled != 'WARNING' else ''}for {player_b.full_name})."
-        #     })
+        # The dribbler has beaten the challenge: adjudicate whether the
+        # defender's failed tackle also made illegal contact.
+        adjudicate_missed_tackle(player_b, player_a, timeline, minute)
         return True
 
     else:
