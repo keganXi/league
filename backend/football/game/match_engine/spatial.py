@@ -577,59 +577,6 @@ ROLE_BUCKETS = {
 }
 
 
-def spatial_receiver_id(squad, passer, preferred_role, timeline, through_ball=False):
-    """Return the unique, spatially best teammate selected for the next action."""
-    snapshots = getattr(timeline, "spatial_snapshots", []) or []
-    if not snapshots:
-        return None
-
-    preferred_bucket = spatial_receiver_role(
-        squad, passer, preferred_role, timeline, through_ball=through_ball
-    )
-    preferred_bucket = str(getattr(preferred_bucket, "value", preferred_bucket)).upper()
-    snapshot = snapshots[-1]
-    passer_match = _snapshot_player(snapshot, passer)
-    if not passer_match:
-        return None
-    passer_position, passing_team = passer_match
-    passer_point = (passer_position["x"], passer_position["y"])
-    direction = 1.0 if passing_team.get("attacks_right", True) else -1.0
-    opposition = [
-        (player["x"], player["y"])
-        for team in snapshot.get("teams", [])
-        if team.get("club") != passing_team.get("club")
-        for player in team.get("players", [])
-    ]
-
-    candidates = []
-    for group in ("attack", "midfield", "defence"):
-        for player in getattr(squad, group, []):
-            role = getattr(player, "match_position", "") or getattr(player, "position", "")
-            role_value = str(getattr(role, "value", role)).upper()
-            if ROLE_BUCKETS.get(role_value) != preferred_bucket:
-                continue
-            match = _snapshot_player(snapshot, player)
-            if not match:
-                continue
-            position, _ = match
-            point = (position["x"], position["y"])
-            nearest_opponent = min(
-                (distance(point, opponent) for opponent in opposition),
-                default=25.0,
-            )
-            forward_progress = (point[0] - passer_point[0]) * direction
-            separation = distance(passer_point, point)
-            score = (
-                min(nearest_opponent, 20.0) * 0.45
-                + max(-10.0, min(15.0, forward_progress)) * (0.55 if through_ball else 0.2)
-                - separation * (0.12 if through_ball else 0.08)
-            )
-            candidates.append((score, str(getattr(player, "id", ""))))
-    if not candidates:
-        return None
-    return max(candidates, key=lambda item: item[0])[1]
-
-
 def resolve_spatial_interception(timeline, passer_id, receiver_id):
     """Return a defender who wins the ball on the actual passer-to-receiver segment."""
     snapshots = getattr(timeline, "spatial_snapshots", []) or []
