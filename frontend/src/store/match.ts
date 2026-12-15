@@ -114,7 +114,7 @@ export interface TacticalPlayerSnapshot {
 }
 
 export interface TacticalSnapshot {
-    minute: number,
+    minute?: number,
     club: string,
     manager_name: string,
     formation: string,
