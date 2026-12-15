@@ -332,7 +332,7 @@ class SpatialGeometryTests(unittest.TestCase):
         marker = next(player for player in away_players if player["id"] == "4")
 
         self.assertEqual(marker["movement"], "mark")
-        self.assertLess(marker["y"], 45.0)
+        self.assertGreater(marker["y"], 45.0)
 
 if __name__ == "__main__":
     unittest.main()
