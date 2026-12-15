@@ -24,7 +24,7 @@ class ManagerDecisionEngine:
         stats = cls._club_stats(squad, match)
         if stats is None:
             return 0
-        if stats is match.stats.home:
+        if cls._name(stats.name) == cls._name(match.stats.home.name):
             return match.scoreboard.home_score - match.scoreboard.away_score
         return match.scoreboard.away_score - match.scoreboard.home_score
 
