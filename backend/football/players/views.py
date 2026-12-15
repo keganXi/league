@@ -119,15 +119,21 @@ balondor_api = BalondorAPI.as_view()
 
 class ShortlistAPI(APIView):
     def get(self, request, format=None):
-        shortlist_p = ShortlistPlayers()
-        shortlist_p.scout()
-        shortlist_p.group_club_by_influence()
-        shortlist_p.club_by_position_depth()
-        # result = shortlist_p.get_clubs_in_market()
-        shortlist_p.set_shortlist()
-        shortlist = Shortlist.objects.prefetch_related("players").all()
+        club_id = request.query_params.get("club_id")
+        shortlist = Shortlist.objects.select_related("club").prefetch_related(
+            "players"
+        )
+        if club_id:
+            shortlist = shortlist.filter(club_id=club_id)
         serializer = ShortlistSerializer(shortlist, many=True)
         return Response(data=serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request, format=None):
+        # Manual scouting is useful for testing/admin; normal runs are scheduled
+        # automatically when a fifth gameweek has been fully completed.
+        gameweek = request.data.get("gameweek")
+        result = ShortlistPlayers().run(gameweek=gameweek)
+        return Response(result, status=status.HTTP_200_OK)
 
 
 shortlist = ShortlistAPI.as_view()
