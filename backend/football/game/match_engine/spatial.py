@@ -98,3 +98,102 @@ def interpolate_point(start, target, progress):
         start[0] + ((target[0] - start[0]) * progress),
         start[1] + ((target[1] - start[1]) * progress),
     ))
+
+
+
+def _squad_club(squad):
+    """Resolve a squad's club name from its manager or on-pitch players."""
+    manager = getattr(squad, "manager", {}) or {}
+    club = manager.get("club") if isinstance(manager, dict) else None
+    if club:
+        return str(club)
+    for group in ("goalkeeper", "defence", "midfield", "attack"):
+        players = getattr(squad, group, [])
+        if players:
+            return str(getattr(players[0], "club", ""))
+    return ""
+
+
+def _attacks_right(club, home_club, away_club, minute, fallback_home):
+    """Determine direction, switching ends at half-time."""
+    first_half = float(minute) < 45.0
+    if club == home_club:
+        return first_half
+    if club == away_club:
+        return not first_half
+    return first_half if fallback_home else not first_half
+
+
+def build_spatial_snapshot(match, team_a, team_b, ball_to, minute, through_ball=False):
+    """Build a serializable pitch state from the current role-based match state.
+
+    Player positions are role anchors for now; the ball is anchored to the
+    current role-based possession target. Later phases will make both dynamic.
+    """
+    home_club = str(match.stats.home.name)
+    away_club = str(match.stats.away.name)
+    teams = []
+    direction_by_club = {}
+
+    for index, squad in enumerate((team_a, team_b)):
+        club = _squad_club(squad)
+        attacks_right = _attacks_right(
+            club, home_club, away_club, minute, fallback_home=(index == 0)
+        )
+        direction_by_club[club] = attacks_right
+        players = []
+        seen = set()
+        for group in ("goalkeeper", "defence", "midfield", "attack"):
+            for player in getattr(squad, group, []):
+                player_id = getattr(player, "id", None)
+                identity = str(
+                    player_id if player_id is not None
+                    else getattr(player, "slug", getattr(player, "full_name", "unknown"))
+                )
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                role = getattr(player, "match_position", "") or getattr(player, "position", "")
+                role = str(getattr(role, "value", role))
+                point = role_coordinates(role, group)
+                if not attacks_right:
+                    point = mirror_point(point)
+                players.append({
+                    "id": identity,
+                    "name": getattr(player, "full_name", "Player"),
+                    "position": role,
+                    "group": group,
+                    "x": point[0],
+                    "y": point[1],
+                })
+        teams.append({
+            "club": club,
+            "attacks_right": attacks_right,
+            "players": players,
+        })
+
+    role = str(getattr(ball_to, "value", ball_to) or "").upper()
+    if role in ROLE_COORDINATES:
+        ball_point = role_coordinates(role, "midfield")
+        possession_club = _squad_club(team_a)
+        if not direction_by_club.get(possession_club, True):
+            ball_point = mirror_point(ball_point)
+        if through_ball:
+            ball_point = (
+                min(100.0, ball_point[0] + 5.0)
+                if direction_by_club.get(possession_club, True)
+                else max(0.0, ball_point[0] - 5.0),
+                ball_point[1],
+            )
+    else:
+        ball_point = (50.0, 50.0)
+        possession_club = _squad_club(team_a)
+
+    return {
+        "minute": round(float(minute), 1),
+        "possession_club": possession_club,
+        "ball_to": role or None,
+        "ball": {"x": ball_point[0], "y": ball_point[1]},
+        "ball_position_type": "role_anchor",
+        "teams": teams,
+    }
