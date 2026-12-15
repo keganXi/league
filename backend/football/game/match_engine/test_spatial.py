@@ -386,5 +386,61 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(interception["id"], "3")
         self.assertEqual(interception["position"], "CB")
 
+
+    def test_build_snapshot_records_the_actual_pass_segment(self):
+        passer = SimpleNamespace(
+            id=1, full_name="Passer", match_position="CM", club="Home FC",
+            interceptions=2.0,
+        )
+        receiver = SimpleNamespace(
+            id=2, full_name="Receiver", match_position="ST", club="Home FC",
+            interceptions=1.0,
+        )
+        defender = SimpleNamespace(
+            id=3, full_name="Defender", match_position="CB", club="Away FC",
+            interceptions=8.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[passer], attack=[receiver],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[defender], midfield=[], attack=[],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            )
+        )
+        previous = {
+            "ball": {"x": 40.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Passer", "x": 40.0, "y": 50.0},
+                    {"id": "2", "name": "Receiver", "x": 70.0, "y": 40.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "3", "name": "Defender", "x": 55.0, "y": 70.0}
+                ]},
+            ],
+        }
+
+        snapshot = build_spatial_snapshot(
+            match, home, away, "ST", 20.0,
+            previous_snapshot=previous,
+            pass_from_player_id="1",
+            target_player_id="2",
+            pass_type="through",
+        )
+
+        self.assertEqual(snapshot["ball_position_type"], "pass_path")
+        self.assertEqual(snapshot["ball_path"]["passer_id"], "1")
+        self.assertEqual(snapshot["ball_path"]["receiver_id"], "2")
+        self.assertEqual(snapshot["ball_path"]["pass_type"], "through")
+        self.assertEqual(snapshot["ball_path"]["start"], {"x": 40.0, "y": 50.0})
+        self.assertEqual(snapshot["ball_path"]["end"], {"x": 70.0, "y": 40.0})
+
 if __name__ == "__main__":
     unittest.main()
