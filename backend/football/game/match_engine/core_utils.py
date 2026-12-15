@@ -226,16 +226,17 @@ def _apply_pass_instruction(weights, instruction, strength=1.0):
         PositionChoices.RB, PositionChoices.LB, PositionChoices.CB,
         PositionChoices.GK,
     ]
-    adjusted = list(weights)
     targets = {
         "attacking": {PositionChoices.ST: 1.35, PositionChoices.LW: 1.3, PositionChoices.RW: 1.3, PositionChoices.CAM: 1.25},
         "creative": {PositionChoices.ST: 1.2, PositionChoices.LW: 1.2, PositionChoices.RW: 1.2, PositionChoices.CAM: 1.35},
         "protect_lead": {PositionChoices.CM: 1.25, PositionChoices.CDM: 1.35, PositionChoices.CB: 1.2, PositionChoices.GK: 1.1},
         "wide_play": {PositionChoices.LW: 1.5, PositionChoices.RW: 1.5, PositionChoices.LB: 1.2, PositionChoices.RB: 1.2},
     }.get(instruction, {})
+    adjusted = list(weights)
     for position, multiplier in targets.items():
-        adjusted[positions.index(position)] *= multiplier
-    base_positions = [\n        PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,\n        PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,\n        PositionChoices.RB, PositionChoices.LB, PositionChoices.CB, PositionChoices.GK,\n    ]\n    for position, multiplier in targets.items():\n        index = base_positions.index(position)\n        adjusted[index] = weights[index] * (1.0 + ((multiplier - 1.0) * strength))\n    return adjusted
+        index = positions.index(position)
+        adjusted[index] = weights[index] * (1.0 + ((multiplier - 1.0) * strength))
+    return adjusted
 
 
 def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0):
