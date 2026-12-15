@@ -383,12 +383,24 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
     ]
 
     preferred = str(getattr(preferred_role, "value", preferred_role)).upper()
+    role_buckets = {
+        "LS": "ST", "RS": "ST", "ST": "ST",
+        "LM": "LW", "LW": "LW",
+        "RM": "RW", "RW": "RW",
+        "LAM": "CAM", "RAM": "CAM", "CAM": "CAM",
+        "LCM": "CM", "RCM": "CM", "CM": "CM",
+        "LCDM": "CDM", "RCDM": "CDM", "CDM": "CDM",
+        "RWB": "RB", "RB": "RB",
+        "LWB": "LB", "LB": "LB",
+        "LCB": "CB", "RCB": "CB", "CB": "CB",
+    }
     candidates = []
     for group in ("attack", "midfield", "defence"):
         for player in getattr(squad, group, []):
             role = getattr(player, "match_position", "") or getattr(player, "position", "")
             role_value = str(getattr(role, "value", role)).upper()
-            if not role_value or role_value == "GK":
+            bucket = role_buckets.get(role_value)
+            if not bucket:
                 continue
             player_match = _snapshot_player(snapshot, player)
             if not player_match:
@@ -401,7 +413,7 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 default=25.0,
             )
             forward_progress = (point[0] - passer_point[0]) * direction
-            role_bonus = 2.0 if role_value == preferred else 0.0
+            role_bonus = 2.0 if bucket == preferred else 0.0
             through_bonus = max(-8.0, min(12.0, forward_progress)) * (
                 0.55 if through_ball else 0.2
             )
@@ -411,7 +423,7 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 + through_bonus
                 - separation * (0.12 if through_ball else 0.08)
             )
-            candidates.append((score, role))
+            candidates.append((score, bucket))
 
     if not candidates:
         return preferred_role
