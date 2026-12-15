@@ -234,6 +234,74 @@ class ManagerDecisionEngine:
             )
         return "balanced", "", ""
 
+
+    @classmethod
+    def _apply_defensive_setup(cls, squad, match, manager, score_difference, minute, performance, strength):
+        """Set a pressing/block profile and expose its trade-offs to defensive duels."""
+        if score_difference < 0 and minute >= 55:
+            pressing, line, label = 0.75, 0.65, "High press and high line"
+            explanation = (
+                "The side is chasing the game, so the manager pushes the press higher "
+                "and squeezes the pitch. This can force hurried passes, but leaves more "
+                "space behind the defence for through balls."
+            )
+        elif score_difference > 0 and minute >= 65:
+            pressing, line, label = -0.25, -0.55, "Compact low block"
+            explanation = (
+                "The side is protecting its lead, so the manager drops the defensive line "
+                "and reduces the press. This protects space behind the defence, but gives "
+                "the opposition more time to build attacks."
+            )
+        elif performance and (
+            performance["opponent"]["passes"] >= 6
+            and performance["opponent"]["completed_passes"] >= 5
+        ):
+            pressing, line, label = 0.55, 0.15, "More aggressive pressing"
+            explanation = (
+                "The opposition is circulating the ball too comfortably, so the manager "
+                "asks the team to press passing options more aggressively. The extra pressure "
+                "can disrupt possession but carries a greater physical cost."
+            )
+        else:
+            pressing, line, label = 0.15, 0.0, "Balanced defensive block"
+            explanation = (
+                "The manager keeps a balanced defensive block, preserving the team's shape "
+                "without committing too many players forward."
+            )
+
+        profile = {
+            "pressing": round(pressing * strength, 2),
+            "line_risk": round(line, 2),
+            "label": label,
+        }
+        previous = squad.__dict__.get("_manager_defensive_profile")
+        squad.__dict__["_manager_defensive_profile"] = profile
+
+        for player in cls._players(squad):
+            player.__dict__["manager_pressing_bonus"] = profile["pressing"]
+            player.__dict__["manager_line_risk"] = profile["line_risk"]
+
+        if previous and previous.get("label") == label:
+            return
+
+        description = explanation
+        match.timeline.append(
+            Timeline(
+                min=round(minute, 1),
+                commentary=description,
+                manager_event={
+                    "manager_name": manager.get("full_name", "The manager"),
+                    "manager_image": manager.get("image", ""),
+                    "club": manager.get("club", ""),
+                    "reason_type": "tactical",
+                    "event_type": "DEFENSIVE_SHAPE",
+                    "instruction": label.lower().replace(" ", "_"),
+                    "title": label,
+                    "description": description,
+                },
+            )
+        )
+
     @classmethod
     def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
         manager = getattr(squad, "manager", {}) or {}
@@ -254,6 +322,10 @@ class ManagerDecisionEngine:
         )
 
         squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
+        cls._apply_defensive_setup(
+            squad, match, manager, score_difference, minute, performance,
+            squad.__dict__["tactical_strength"],
+        )
         current = squad.__dict__.get("tactical_instruction", "balanced")
         if instruction == current:
             return
