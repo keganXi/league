@@ -33,6 +33,8 @@ def adjudicate_missed_tackle(defender, attacker, timeline, minute):
 
     if second_yellow or straight_red:
         card = "red"
+        if second_yellow:
+            defender.__dict__["yellow_cards"] = yellow_count + 1
         defender.__dict__["red_card"] = True
         defender.__dict__["sent_off"] = True
         reason = "a second yellow card" if second_yellow else "a dangerous, mistimed challenge"
