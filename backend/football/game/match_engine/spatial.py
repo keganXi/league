@@ -247,6 +247,17 @@ def build_spatial_snapshot(
             )
             pressers = {entry["id"] for entry in press_candidates[:2]}
 
+        # Defenders not stepping out to press track the nearest advanced
+        # opponent. This creates individual marking behaviour without
+        # abandoning the team's defensive line.
+        opponent_squad = team_b if index == 0 else team_a
+        opponent_club = _squad_club(opponent_squad)
+        opponent_snapshot = previous_teams.get(opponent_club, {})
+        marking_targets = [
+            player for player in opponent_snapshot.get("players", [])
+            if player.get("group") in ("attack", "midfield")
+        ]
+
         for entry in player_entries:
             anchor = entry["anchor"]
             previous_point = entry["previous"]
@@ -270,6 +281,24 @@ def build_spatial_snapshot(
                 press_step = max(0.8, min(3.2, 0.8 + (pressing * 3.0)))
                 current_point = move_towards(previous_point, ball_point, press_step)
                 movement = "press"
+            elif not in_possession and entry["group"] == "defence" and marking_targets:
+                nearest_threat = min(
+                    marking_targets,
+                    key=lambda target: distance(
+                        previous_point, (target["x"], target["y"])
+                    ),
+                )
+                threat_point = (nearest_threat["x"], nearest_threat["y"])
+                if distance(previous_point, threat_point) <= 22.0:
+                    current_point = move_towards(previous_point, threat_point, 1.2)
+                    movement = "mark"
+                else:
+                    target = (
+                        clamp(anchor[0] + direction * line_risk * 4.0),
+                        anchor[1],
+                    )
+                    current_point = move_towards(previous_point, target, 1.0)
+                    movement = "defensive_line"
             elif not in_possession and entry["group"] == "defence":
                 target = (
                     clamp(anchor[0] + direction * line_risk * 4.0),
@@ -325,6 +354,99 @@ def _snapshot_player(snapshot, player):
             ):
                 return entry, team
     return None
+
+
+def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=False):
+    """Choose an available teammate role using actual space on the latest pitch.
+
+    The existing role-weighted decision remains the preference; spatial space,
+    forward progress and distance decide which available role is the better
+    target. The match engine still resolves the receiver from that role.
+    """
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return preferred_role
+
+    snapshot = snapshots[-1]
+    passer_match = _snapshot_player(snapshot, passer)
+    if not passer_match:
+        return preferred_role
+
+    passer_position, passing_team = passer_match
+    direction = 1.0 if passing_team.get("attacks_right", True) else -1.0
+    passer_point = (passer_position["x"], passer_position["y"])
+    opposition = [
+        (player["x"], player["y"])
+        for team in snapshot.get("teams", [])
+        if team.get("club") != passing_team.get("club")
+        for player in team.get("players", [])
+    ]
+
+    preferred = str(getattr(preferred_role, "value", preferred_role)).upper()
+    candidates = []
+    for group in ("attack", "midfield", "defence"):
+        for player in getattr(squad, group, []):
+            role = getattr(player, "match_position", "") or getattr(player, "position", "")
+            role_value = str(getattr(role, "value", role)).upper()
+            if not role_value or role_value == "GK":
+                continue
+            player_match = _snapshot_player(snapshot, player)
+            if not player_match:
+                continue
+            position, _ = player_match
+            point = (position["x"], position["y"])
+            separation = distance(passer_point, point)
+            nearest_opponent = min(
+                (distance(point, opponent) for opponent in opposition),
+                default=25.0,
+            )
+            forward_progress = (point[0] - passer_point[0]) * direction
+            role_bonus = 2.0 if role_value == preferred else 0.0
+            through_bonus = max(-8.0, min(12.0, forward_progress)) * (
+                0.55 if through_ball else 0.2
+            )
+            score = (
+                role_bonus
+                + min(nearest_opponent, 18.0) * 0.35
+                + through_bonus
+                - separation * (0.12 if through_ball else 0.08)
+            )
+            candidates.append((score, role))
+
+    if not candidates:
+        return preferred_role
+    candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    return candidates[0][1]
+
+
+def spatial_interception_modifier(timeline, attacker, defender):
+    """Reward a defender positioned close to the likely forward passing lane."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return 0.0
+    attacker_match = _snapshot_player(snapshots[-1], attacker)
+    defender_match = _snapshot_player(snapshots[-1], defender)
+    if not attacker_match or not defender_match:
+        return 0.0
+
+    attacker_position, attacking_team = attacker_match
+    defender_position, _ = defender_match
+    start = (attacker_position["x"], attacker_position["y"])
+    direction = 1.0 if attacking_team.get("attacks_right", True) else -1.0
+    end = (clamp(start[0] + (24.0 * direction)), start[1])
+    point = (defender_position["x"], defender_position["y"])
+    segment_length = max(1.0, distance(start, end))
+    progress = (
+        (point[0] - start[0]) * (end[0] - start[0])
+        + (point[1] - start[1]) * (end[1] - start[1])
+    ) / (segment_length ** 2)
+    progress = max(0.0, min(1.0, progress))
+    closest = (
+        start[0] + ((end[0] - start[0]) * progress),
+        start[1] + ((end[1] - start[1]) * progress),
+    )
+    lane_distance = distance(point, closest)
+    return max(0.0, min(0.8, (5.0 - lane_distance) * 0.16))
 
 
 def spatial_action_modifier(timeline, attacker, defender, action):
