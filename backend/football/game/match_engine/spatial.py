@@ -4,8 +4,9 @@ Coordinates use a 0..100 scale on both axes. The canonical attacking direction
 is left-to-right: x=0 is the left goal line and x=100 is the right goal line.
 The y axis runs from the top touchline (0) to the bottom touchline (100).
 
-This module deliberately contains geometry only. It does not decide which
-football action succeeds; that remains the responsibility of the match engine.
+This module provides shared pitch geometry and serializable spatial snapshots.
+It does not decide which football action succeeds; that remains the
+responsibility of the match engine.
 """
 
 from math import hypot
@@ -195,5 +196,6 @@ def build_spatial_snapshot(match, team_a, team_b, ball_to, minute, through_ball=
         "ball_to": role or None,
         "ball": {"x": ball_point[0], "y": ball_point[1]},
         "ball_position_type": "role_anchor",
+        "through_ball": bool(through_ball),
         "teams": teams,
     }
