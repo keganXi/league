@@ -223,7 +223,8 @@ class GWFixturesAPI(APIView):
     serializer_class = SeasonFixtureSerializer
 
     def get(self, request, format=None):
-        qs = self.model_class.objects.gw_fixtures()
+        league = request.GET.get("league")
+        qs = self.model_class.objects.gw_fixtures(league=league)
         serializer = self.serializer_class(qs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
