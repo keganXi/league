@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Timer from "../../assets/icons/timer.svg";
 
 // zustand
-import { Match, Squad, Timeline as TimelineType, PlayerMatchStats, TacticalSnapshot } from "../../store/match";
+import { Match, Squad, Timeline as TimelineType, PlayerMatchStats } from "../../store/match";
 
 // components
 import Commentary from "../watch-screens/Commentary";
@@ -64,36 +64,6 @@ const staminaBar = (stamina: number, positionAlign: string, minute: number = 0):
 
 
 
-const getTeamPlayers = (squad?: Squad): PlayerMatchStats[] => {
-    if (!squad) return [];
-    const allPlayers = [
-        ...(squad.goalkeeper || []),
-        ...(squad.defence || []),
-        ...(squad.midfield || []),
-        ...(squad.attack || []),
-        ...(squad.subs || [])
-    ];
-    return Array.from(new Map(allPlayers.map(player => [String(player.id), player])).values());
-};
-
-const getSnapshotAtMinute = (
-    match: Match | undefined,
-    club: string | undefined,
-    minute: number
-): TacticalSnapshot | undefined => {
-    if (!match || !club) return undefined;
-    const snapshots = [
-        ...(match.tactical_snapshots || []),
-        ...(match.timeline || [])
-            .filter(item => Boolean(item.manager_event?.tactical_snapshot))
-            .map(item => ({
-                ...item.manager_event!.tactical_snapshot!,
-                minute: item.manager_event!.tactical_snapshot!.minute ?? item.min
-            }))
-    ].filter(snapshot => snapshot.club === club && (snapshot.minute ?? 0) <= minute);
-    return snapshots.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0)).at(-1);
-};
-
 const Bench: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_change_label?: string })[] }> = (props) => {
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
@@ -140,7 +110,7 @@ const Lineup: React.FC<TimelineTypes & { players: (PlayerMatchStats & { match_ch
     );
 };
 
-const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props) => {
+const Team: React.FC<TimelineTypes> = (props) => {
     const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
         lineup: true,
         bench: false,
@@ -149,40 +119,54 @@ const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props)
     const buttonStyle = "rounded-full bg-g-black w-[100px] py-2 hover:bg-white hover:text-g-black duration-200 text-sm";
     const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
     const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
-    const allPlayers = getTeamPlayers(props.squad);
-    const snapshot = getSnapshotAtMinute(props.match, props.club, props.minute || 0);
-    const playersById = new Map(allPlayers.map(player => [String(player.id), player]));
-    const activePlayers = snapshot
-        ? snapshot.players.map(snapshotPlayer => {
-            const player = playersById.get(String(snapshotPlayer.id));
-            return player ? { ...player, match_position: snapshotPlayer.position } : undefined;
-        }).filter((player): player is PlayerMatchStats => Boolean(player))
-        : [
-            ...(props.squad?.goalkeeper || []),
-            ...(props.squad?.defence || []),
-            ...(props.squad?.midfield || []),
-            ...(props.squad?.attack || [])
-        ].filter(player => !player.sub);
-    const activeIds = new Set(activePlayers.map(player => String(player.id)));
+
+    // The squad returned by the match API is the final match-day squad:
+    // substitutes have already been swapped into the active position groups.
+    // Rewind only substitutions that occur after the currently displayed minute
+    // to reconstruct who was actually on the pitch at that point in the match.
+    const currentOnPitch = [
+        ...(props.squad?.goalkeeper || []),
+        ...(props.squad?.defence || []),
+        ...(props.squad?.midfield || []),
+        ...(props.squad?.attack || [])
+    ];
+    const roster = [
+        ...currentOnPitch,
+        ...(props.squad?.subs || [])
+    ];
+    const playersByName = new Map(roster.map(player => [player.full_name, player]));
+    const activeNames = new Set(currentOnPitch.map(player => player.full_name));
+    const displayedMinute = props.minute ?? 0;
+    const changes = [...(props.squad?.sub_changes || [])]
+        .sort((a, b) => b.minute - a.minute);
+
+    changes.forEach(change => {
+        if (change.minute > displayedMinute) {
+            activeNames.delete(change.on);
+            activeNames.add(change.off);
+        }
+    });
+
+    const activePlayers = roster.filter(player => activeNames.has(player.full_name));
+    const activeIds = new Set(activePlayers.map(player => player.id));
+    const benchPlayers = roster.filter(player => !activeIds.has(player.id));
+
     const substitutionLabels = new Map<string, string>();
-    (props.match?.timeline || [])
-        .filter(item => item.min <= (props.minute || 0) && item.manager_event?.event_type === "SUBSTITUTION")
-        .sort((a, b) => a.min - b.min)
-        .forEach(item => {
-            const event = item.manager_event;
-            if (event?.player_on) substitutionLabels.set(event.player_on, `${Math.round(item.min)}' SUB`);
-            if (event?.player_off) substitutionLabels.set(event.player_off, `${Math.round(item.min)}' OFF`);
+    changes
+        .filter(change => change.minute <= displayedMinute)
+        .forEach(change => {
+            substitutionLabels.set(change.on, `${Math.round(change.minute)}' SUB`);
+            substitutionLabels.set(change.off, `${Math.round(change.minute)}' OFF`);
         });
+
     const lineupPlayers = activePlayers.map(player => ({
         ...player,
         match_change_label: substitutionLabels.get(player.full_name)
     }));
-    const benchPlayers = allPlayers
-        .filter(player => !activeIds.has(String(player.id)))
-        .map(player => ({
-            ...player,
-            match_change_label: substitutionLabels.get(player.full_name)
-        }));
+    const displayedBenchPlayers = benchPlayers.map(player => ({
+        ...player,
+        match_change_label: substitutionLabels.get(player.full_name)
+    }));
 
     const navigation = (navigation: TeamTypes["navigation"]) => setNavigationState(navigation);
 
@@ -202,11 +186,12 @@ const Team: React.FC<TimelineTypes & { match?: Match, club?: string }> = (props)
             </div>
             {navigationState["lineup"]
                 ? <Lineup players={lineupPlayers} isHome={props.isHome} minute={props.minute}/>
-                : <Bench players={benchPlayers} isHome={props.isHome} minute={props.minute}/>
+                : <Bench players={displayedBenchPlayers} isHome={props.isHome} minute={props.minute}/>
             }
         </div>
     );
 };
+
 
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
@@ -235,7 +220,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* home team */}
             <div className="w-1/2 text-left">
-                <Team squad={props.match?.stats.home.squad} match={props.match} club={props.match?.stats.home.name} isHome={true} minute={props.minute}/>
+                <Team squad={props.match?.stats.home.squad} isHome={true} minute={props.minute}/>
             </div>
             
 
@@ -274,7 +259,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* away team */}
             <div className="w-1/2 text-right">
-                <Team squad={props.match?.stats.away.squad} match={props.match} club={props.match?.stats.away.name} isHome={false} minute={props.minute}/>
+                <Team squad={props.match?.stats.away.squad} isHome={false} minute={props.minute}/>
             </div>
 
         </div>
