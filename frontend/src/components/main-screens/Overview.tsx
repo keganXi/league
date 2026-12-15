@@ -21,7 +21,7 @@ import {
   transferBudget,
 } from "../../utils/utils";
 import PlayerStatsCard from "../PlayerStatsCard";
-import { fetchNews } from "../../api/news";
+import { fetchNews, fetchShortlists, ClubShortlist } from "../../api/news";
 
 const SkyNews: React.FC = () => {
   const store = useStore();
@@ -267,7 +267,52 @@ const Clubs: React.FC = () => {
 };
 
 const Transfers: React.FC = () => {
-  return <div>Transfers</div>;
+  const [shortlists, setShortlists] = useState<ClubShortlist[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchShortlists()
+      .then(setShortlists)
+      .catch((error) => console.error("Unable to load transfer shortlists", error))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="py-8 text-sm text-stone-400">Loading club shortlists...</div>;
+
+  return (
+    <div className="py-6 space-y-6">
+      <header className="space-y-1">
+        <h2 className="text-xl font-semibold">Club transfer shortlists</h2>
+        <p className="text-sm text-stone-400">Scouting recommendations based on squad depth, player quality, age profile and club recruitment reach.</p>
+      </header>
+      {shortlists.length === 0 && (
+        <p className="text-sm text-stone-400">No clubs have added players to their shortlist yet. Scouting updates run every five completed gameweeks.</p>
+      )}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        {shortlists.map((shortlist) => (
+          <section key={shortlist.id} className="rounded-xl bg-zinc-900 p-5 space-y-4">
+            <h3 className="font-semibold">{shortlist.club}</h3>
+            {shortlist.players.length === 0 ? (
+              <p className="text-sm text-stone-500">No players shortlisted.</p>
+            ) : (
+              <div className="space-y-3">
+                {shortlist.players.map((player) => (
+                  <article key={player.id} className="flex items-center gap-3 border-b border-stone-800 pb-3 last:border-0">
+                    <img src={mediaUrl.concat(player.image || "")} alt={player.full_name} className="h-14 w-11 rounded-md object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium truncate">{player.full_name}</p>
+                      <p className="text-xs text-stone-400">{player.position} · {player.age} years · {player.club || "Free agent"}</p>
+                    </div>
+                    <span className="text-xs text-emerald-400">{player.transfer_status}</span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
 };
 
 const Overview: React.FC = () => {
