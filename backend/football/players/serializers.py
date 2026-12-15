@@ -68,6 +68,8 @@ class PlayerTableSerializer(serializers.ModelSerializer):
     shots = serializers.IntegerField(required=False, default=0)
     dribbles = serializers.IntegerField(required=False, default=0)
     dribbles_complete = serializers.IntegerField(required=False, default=0)
+    yellow_cards = serializers.IntegerField(required=False, default=0)
+    red_cards = serializers.IntegerField(required=False, default=0)
 
     class Meta:
         model = Player
@@ -82,5 +84,8 @@ class PlayerTableSerializer(serializers.ModelSerializer):
             "clean_sheets",
             "shot_conversion",
             "dribbles",
-            "dribbles_complete"
+            "dribbles_complete",
+            "yellow_cards",
+            "red_cards",
+            "position",
         ]
