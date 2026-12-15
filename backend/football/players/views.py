@@ -275,6 +275,20 @@ class PlayerTableAPI(generics.ListAPIView):
                 .order_by("-form_rating")[:20]
             )
 
+        elif self.kwargs["option"] in ["yellow-cards", "red-cards"]:
+            card_field = self.kwargs["option"]
+            return (
+                self.queryset
+                .filter(player__club__slug=league)
+                .annotate(
+                    yellow_cards=F("playerseasonstats__yellow_cards"),
+                    red_cards=F("playerseasonstats__red_cards"),
+                    position=F("player__position"),
+                )
+                .filter(**{f"playerseasonstats__{card_field}__gt": 0})
+                .order_by(f"-{card_field}")[:50]
+            )
+
         elif self.kwargs["option"] == "midfield-form":
             return (
                 self.queryset.exclude(player__form__form=None)
