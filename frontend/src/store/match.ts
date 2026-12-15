@@ -125,6 +125,7 @@ export interface SpatialSnapshot {
     ball_to: string | null,
     ball: { x: number, y: number },
     ball_position_type: "role_anchor",
+    through_ball: boolean,
     teams: Array<SpatialTeamSnapshot>
 }
 
