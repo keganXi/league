@@ -390,6 +390,58 @@ const MidfieldForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
 };
 
 
+const DisciplinaryCards: React.FC<{
+  league: LeagueChoices | string;
+  cardType: "yellow-cards" | "red-cards";
+}> = ({ league, cardType }) => {
+  const store = useStore();
+
+  useEffect(() => {
+    fetchPlayerTable(cardType, league).then((data) => {
+      store.loadPlayer(data);
+    });
+  }, [league, cardType]);
+
+  const isYellow = cardType === "yellow-cards";
+  const label = isYellow ? "Yellow Cards" : "Red Cards";
+  const countKey = isYellow ? "yellow_cards" : "red_cards";
+
+  return (
+    <div className="justify-center flex text-md">
+      <table className="w-[700px]">
+        <thead>
+          <tr>
+            <th className="text-left">#</th>
+            <th className="text-left">Player</th>
+            <th className="text-left">Club</th>
+            <th className="text-left">Position</th>
+            <th className="text-center">{label}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.player.map((player, index) => (
+            <tr key={player.id || player.full_name} className="border-b border-stone-800">
+              <td className="py-3">{index + 1}</td>
+              <td>{player.full_name}</td>
+              <td>{player.club}</td>
+              <td>{player.position}</td>
+              <td className="text-center font-semibold">{player[countKey]}</td>
+            </tr>
+          ))}
+          {store.player.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="py-6 text-center text-stone-400">
+                No {label.toLowerCase()} recorded this season.
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+
 const LogFixtures: React.FC = () => {
   const [gwState, setGwState] = useState<number>(1);
   const [leagueState, setLeagueState] = useState<LeagueChoices | string>(
@@ -433,6 +485,11 @@ const LogFixtures: React.FC = () => {
 
       case "Top Form":
         return <TopForm league={leagueState} />;
+      case "Yellow Cards":
+        return <DisciplinaryCards league={leagueState} cardType="yellow-cards" />;
+
+      case "Red Cards":
+        return <DisciplinaryCards league={leagueState} cardType="red-cards" />;
 
       case "Shot Conversion":
         return <ShotConversion league={leagueState} />;
@@ -491,6 +548,8 @@ const LogFixtures: React.FC = () => {
           tableAndFixtureState.includes("Midfield Form") ||
           tableAndFixtureState.includes("Shot Conversion") ||
           tableAndFixtureState.includes("Dribble Success Rate") ||
+          tableAndFixtureState.includes("Yellow Cards") ||
+          tableAndFixtureState.includes("Red Cards") ||
         tableAndFixtureState.includes("Table") ? (
           // Player table options
           <div className="flex space-x-6 justify-center text-sm">
