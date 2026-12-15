@@ -109,7 +109,8 @@ export interface ManagerEvent {
     manager_image: string,
     club: string,
     title: string,
-    description: string
+    description: string,
+    reason_type: "fatigue" | "tactical"
 }
 
 export interface Timeline {
