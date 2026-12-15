@@ -176,5 +176,61 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(away_players[1]["movement"], "press")
 
 
+    def test_spatial_dribble_modifier_rewards_space_and_penalizes_close_pressure(self):
+        from game.match_engine.spatial import spatial_action_modifier
+
+        attacker = SimpleNamespace(id=1, full_name="Attacker", club="Home FC")
+        defender = SimpleNamespace(id=2, full_name="Defender", club="Away FC")
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Attacker", "x": 50.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Defender", "x": 60.0, "y": 50.0}
+                ]},
+            ]
+        }])
+
+        open_space = spatial_action_modifier(timeline, attacker, defender, "dribble")
+        timeline.spatial_snapshots[0]["teams"][1]["players"][0]["x"] = 52.0
+        close_pressure = spatial_action_modifier(timeline, attacker, defender, "dribble")
+
+        self.assertGreater(open_space, close_pressure)
+        self.assertLess(close_pressure, 0.0)
+
+    def test_spatial_pass_modifier_detects_defenders_in_forward_lane(self):
+        from game.match_engine.spatial import spatial_action_modifier
+
+        passer = SimpleNamespace(id=1, full_name="Passer", club="Home FC")
+        marker = SimpleNamespace(id=2, full_name="Marker", club="Away FC")
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "name": "Passer", "x": 40.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Marker", "x": 50.0, "y": 52.0}
+                ]},
+            ]
+        }])
+
+        blocked_lane = spatial_action_modifier(timeline, passer, marker, "pass")
+        timeline.spatial_snapshots[0]["teams"][1]["players"][0]["y"] = 80.0
+        open_lane = spatial_action_modifier(timeline, passer, marker, "pass")
+
+        self.assertLess(blocked_lane, open_lane)
+
+    def test_spatial_modifier_is_neutral_without_snapshot_or_player_positions(self):
+        from game.match_engine.spatial import spatial_action_modifier
+
+        attacker = SimpleNamespace(id=1, full_name="Attacker", club="Home FC")
+        defender = SimpleNamespace(id=2, full_name="Defender", club="Away FC")
+        self.assertEqual(
+            spatial_action_modifier(SimpleNamespace(spatial_snapshots=[]), attacker, defender, "pass"),
+            0.0,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
