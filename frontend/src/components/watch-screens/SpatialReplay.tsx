@@ -105,7 +105,7 @@ const SpatialReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="absolute left-[2%] top-[36%] h-[28%] w-[5%] border border-white/70 pointer-events-none" />
                 <div className="absolute right-[2%] top-[36%] h-[28%] w-[5%] border border-white/70 pointer-events-none" />
 
-                {teams.flatMap((team, teamIndex) => team.players.map(player => (
+                {teams.flatMap(team => team.players.map(player => (
                     <div
                         key={team.club + player.id}
                         title={player.name + " · " + player.position + " · " + (movementLabels[player.movement] || player.movement)}
