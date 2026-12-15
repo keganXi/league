@@ -104,12 +104,21 @@ export interface HomeAndAway {
 
 
 
+export interface ManagerEvent {
+    manager_name: string,
+    manager_image: string,
+    club: string,
+    title: string,
+    description: string
+}
+
 export interface Timeline {
     commentary: string ,
     min: number,
     home_score: number,
     away_score: number,
-    player: PlayerMatchStats
+    player: PlayerMatchStats,
+    manager_event?: ManagerEvent
 }
 
 
