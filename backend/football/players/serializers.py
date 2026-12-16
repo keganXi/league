@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 
 from players.scouting import _age, _estimated_upfront, _market_valuation, _role_overall, POSITION_GROUPS
@@ -66,7 +68,28 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
             form = round(sum(forms) / len(forms), 2) if forms else 6.5
             valuation = _market_valuation(overall, age, form)
             data.update(valuation)
-            data["estimated_upfront"] = _estimated_upfront(valuation["market_value"])
+
+        # Always derive the upfront instalment from the current market value,
+        # including rows that already have a valuation snapshot but retain an
+        # older 35% upfront amount.
+        market_value = data.get("market_value") or 0
+        upfront = _estimated_upfront(market_value)
+        data["estimated_upfront"] = upfront
+
+        # Recommendation reasons are stored when scouting runs, so normalize
+        # older rows that still describe an asking fee and a 35% instalment.
+        reason = data.get("reason", "")
+        legacy_financial_text = re.compile(
+            r" Estimated fee £[\\d,]+; estimated initial instalment "
+            r"£[\\d,]+ \\([^)]*\\), with the remaining transfer balance "
+            r"paid in staged instalments\\."
+        )
+        replacement = (
+            f" Market value £{market_value:,}; estimated upfront "
+            f"£{upfront:,} (65% of market value), with the remaining balance "
+            f"paid in staged instalments."
+        )
+        data["reason"] = legacy_financial_text.sub(replacement, reason)
         return data
 
 
