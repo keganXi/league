@@ -231,7 +231,7 @@ class Sub:
             f"with form and fitness also considered. This gives "
             f"{manager.get('club', 'the team')} a stronger option for the role."
         )
-        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
+        if int(getattr(player_on, "age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
             description += (
                 f" The manager is also using the opportunity to give the "
                 f"{player_on.age}-year-old prospect valuable first-team minutes."
