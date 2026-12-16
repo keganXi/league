@@ -16,7 +16,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const ROLE_REASONS: Record<string, string> = {
-    ball_playing_defender: "Passing, vision and composure help start attacks from defence.",
+    ball_playing_defender: "Passing, vision and ball control help start attacks from defence.",
     no_nonsense_centre_back: "Defensive positioning, tackling and physical strength suit a defensive-first role.",
     deep_lying_playmaker: "Passing range, vision and control make them a natural deep distributor.",
     box_to_box_midfielder: "Stamina, work rate and all-round ability support both boxes.",
