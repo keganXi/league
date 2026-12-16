@@ -117,5 +117,29 @@ class ManagerRoleSelectionTests(unittest.TestCase):
         self.assertEqual(squad.tactics.player_instructions, first)
 
 
+    def test_manager_reassigns_roles_when_chasing_the_game(self):
+        striker = make_player(
+            30, "ST", physicality=8.0, heading=8.0, finishing=8.0,
+            positioning=8.0, control=8.0,
+        )
+        squad = make_squad(
+            {"full_name": "Tactical Manager", "club": "Home FC"},
+            attack=[striker],
+        )
+        match = SimpleNamespace(tactical_snapshots=[], timeline=[])
+
+        ManagerDecisionEngine._adapt_roles_to_match_state(
+            squad, match, squad.manager, score_difference=-1,
+            minute=70.0, awareness=8.0,
+        )
+
+        self.assertEqual(
+            squad.tactics.player_instructions["30"].role,
+            "target_forward",
+        )
+        self.assertEqual(len(match.timeline), 1)
+        self.assertIn("chasing the game", match.timeline[0].commentary)
+
+
 if __name__ == "__main__":
     unittest.main()
