@@ -117,7 +117,7 @@ const Shortlists: React.FC = () => {
             {shortlist.recommendations.map((item) => (
               <article key={item.id} className="p-4 flex gap-4">
                 <img
-                  src={mediaUrl.concat(item.player.image || "")}
+                  src={"http://localhost:8000".concat(item.player.image || "")}
                   alt={item.player.full_name}
                   className="w-12 h-14 object-cover rounded-md bg-zinc-800"
                 />
