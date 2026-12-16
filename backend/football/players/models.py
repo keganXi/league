@@ -689,6 +689,9 @@ class ShortlistRecommendation(models.Model):
     projected_ceiling = models.FloatField(default=0.0)
     estimated_fee = models.BigIntegerField(default=0)
     estimated_upfront = models.BigIntegerField(default=0)
+    market_value = models.BigIntegerField(default=0)
+    value_change_amount = models.BigIntegerField(default=0)
+    value_change_percent = models.FloatField(default=0.0)
     reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
