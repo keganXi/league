@@ -474,9 +474,9 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             if status_premium:
                 reason += f" Transfer-status premium: £{status_premium:,}."
             reason += (
-                f" Estimated fee £{fee:,}; estimated initial instalment "
-                f"£{upfront:,} (65% of the £{valuation['market_value']:,} market value), "
-                f"with the remaining transfer balance paid in staged instalments."
+                f" Market value £{valuation['market_value']:,}; estimated upfront "
+                f"£{upfront:,} (65% of market value), with the remaining balance "
+                f"paid in staged instalments."
             )
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
