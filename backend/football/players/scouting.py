@@ -191,6 +191,30 @@ def _needs(club, manager, year, squad=None):
     return needs
 
 
+def _realistic_target(profile, buyer, target_quality, budget):
+    """Reject targets whose quality and selling-club standing make a move implausible."""
+    player = profile["player"]
+    seller = player.club
+    if seller is None or player.transfer_status in (
+        TransferStatusChoices.FREE_AGENT,
+        TransferStatusChoices.TRANSFER_LISTED,
+        TransferStatusChoices.LOAN_LISTED,
+    ):
+        return True
+    influence_gap = float(seller.influence or 0) - float(buyer.influence or 0)
+    best_rating = max(profile["ratings"].values(), default=0.0)
+    if profile["fee"] > max(budget * 2.5, 25_000_000):
+        return False
+    if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
+        if influence_gap >= 0.75 and best_rating >= target_quality + 0.35:
+            return False
+        if influence_gap >= 1.5 and best_rating >= target_quality - 0.1:
+            return False
+    if influence_gap >= 2.0 and best_rating >= target_quality + 0.8:
+        return False
+    return True
+
+
 def _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget, window):
     recruitment = _rating(manager, "recruitment") if manager else 5.0
     tactical_awareness = _rating(manager, "tactical_awareness") if manager else 5.0
@@ -255,7 +279,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             if player.club_id == club.id or player.id in own_ids:
                 continue
             role_ratings = profile["wingback_ratings"] if manager and manager.formation in (343, 3241) else profile["ratings"]
-            if position not in role_ratings:
+            if position not in role_ratings or not _realistic_target(profile, club, need["target"], budget):
                 continue
             fit = role_ratings[position]
             current = fit
@@ -303,12 +327,34 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 current_overall=current, projected_ceiling=ceiling,
                 estimated_fee=fee, estimated_upfront=upfront, reason=reason,
             ))
-    ShortlistRecommendation.objects.bulk_create(recommendations, ignore_conflicts=True)
+    grouped = {}
+    for item in recommendations:
+        existing = grouped.get(item.player_id)
+        if existing is None:
+            item._target_positions = [item.target_position]
+            grouped[item.player_id] = item
+            continue
+        if item.target_position not in existing._target_positions:
+            existing._target_positions.append(item.target_position)
+        if (item.fit_score, -item.estimated_fee) > (existing.fit_score, -existing.estimated_fee):
+            item._target_positions = existing._target_positions
+            grouped[item.player_id] = item
+    unique_recommendations = sorted(
+        grouped.values(),
+        key=lambda item: (
+            {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}.get(item.priority, 4),
+            -item.fit_score,
+            item.estimated_fee,
+        ),
+    )[:MAX_SHORTLIST_SIZE]
+    for item in unique_recommendations:
+        item.target_position = " / ".join(item._target_positions)[:30]
+    ShortlistRecommendation.objects.bulk_create(unique_recommendations, ignore_conflicts=True)
     # Keep the legacy players relation populated for existing consumers.
     shortlist.players.set(shortlist.recommendations.filter(
         season_start=year
     ).values_list("player_id", flat=True).distinct())
-    return len(recommendations), needs
+    return len(unique_recommendations), needs
 
 
 @transaction.atomic
