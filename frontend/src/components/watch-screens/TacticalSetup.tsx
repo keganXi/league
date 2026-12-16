@@ -13,6 +13,10 @@ const ROLE_LABELS: Record<string, string> = {
     inside_forward: "Inside Forward",
     target_forward: "Target Forward",
     sweeper_keeper: "Sweeper Keeper",
+    attacking_fullback: "Attacking / Overlapping Fullback",
+    underlapping_fullback: "Underlapping Fullback",
+    inverted_fullback: "Inverted Fullback",
+    defensive_fullback: "Defensive Fullback",
 };
 
 const ROLE_REASONS: Record<string, string> = {
@@ -23,6 +27,10 @@ const ROLE_REASONS: Record<string, string> = {
     inside_forward: "Dribbling, pace and finishing make them dangerous when cutting inside.",
     target_forward: "Strength, heading and finishing provide a focal point in attack.",
     sweeper_keeper: "Goalkeeping ability combined with distribution and speed supports a higher defensive line.",
+    attacking_fullback: "Pace, stamina and crossing make them the primary overlapping outlet on the flank.",
+    underlapping_fullback: "Dribbling, passing and movement help them attack the inside channel beyond the winger.",
+    inverted_fullback: "Passing, vision and control suit stepping into midfield to help secure possession.",
+    defensive_fullback: "Defensive positioning, tackling and interceptions make them the balancing fullback who protects the back line.",
 };
 
 const TeamRoles: React.FC<{ club: string; squad: Squad }> = ({ club, squad }) => {
