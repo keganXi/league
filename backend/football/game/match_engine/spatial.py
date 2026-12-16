@@ -161,6 +161,23 @@ def _in_possession_profile(squad):
     }
 
 
+def _transition_profile(squad):
+    """Read the team's immediate reaction to either possession change."""
+    tactics = getattr(squad, "tactics", None)
+    transitions = getattr(tactics, "transitions", None)
+    if transitions is None:
+        return {
+            "after_possession_lost": "regroup",
+            "after_possession_won": "hold_shape",
+            "goalkeeper_distribution": "mixed",
+        }
+    return {
+        "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
+        "after_possession_won": getattr(transitions, "after_possession_won", "hold_shape"),
+        "goalkeeper_distribution": getattr(transitions, "goalkeeper_distribution", "mixed"),
+    }
+
+
 def _defensive_profile(squad):
     profile = getattr(squad, "_manager_defensive_profile", {}) or {}
     profile = profile if isinstance(profile, dict) else {}
@@ -245,7 +262,11 @@ def build_spatial_snapshot(
         in_possession = club == possession_club
         instruction = _squad_instruction(squad)
         profile = _defensive_profile(squad)
+        transition_profile = _transition_profile(squad)
         attacking_profile = _in_possession_profile(squad) if in_possession else {}
+        previous_possession = previous_snapshot.get("possession_club")
+        possession_just_won = bool(previous_possession and previous_possession != club and in_possession)
+        possession_just_lost = bool(previous_possession == club and not in_possession)
         pressing = float(profile.get("pressing", 0.15))
         line_risk = float(profile.get("line_risk", 0.0))
         previous_team = previous_teams.get(club, {})
@@ -300,6 +321,15 @@ def build_spatial_snapshot(
                             anchor = (anchor[0] + (direction * 3.0), 50.0 + ((anchor[1] - 50.0) * 0.55))
                     if group == "defence" and attacking_profile.get("build_up") == "play_out":
                         anchor = (anchor[0] + (direction * 2.0), anchor[1])
+                    if possession_just_won:
+                        transition = transition_profile.get("after_possession_won", "hold_shape")
+                        if transition == "counter":
+                            counter_push = {"attack": 7.0, "midfield": 4.5, "defence": 1.5}.get(group, 0.0)
+                            anchor = (clamp(anchor[0] + (direction * counter_push)), anchor[1])
+                        else:
+                            # Hold shape: keep the first phase compact instead of
+                            # sending every line immediately beyond its normal anchor.
+                            anchor = (clamp(anchor[0] - (direction * 1.0)), anchor[1])
                 if not in_possession and group in ("defence", "midfield"):
                     block_shift = float(profile.get("line_risk", 0.0)) * 5.0
                     anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
@@ -342,8 +372,14 @@ def build_spatial_snapshot(
                 profile.get("after_possession_lost") == "counter_press"
                 and previous_possession == club
             )
+            regrouping = (
+                possession_just_lost
+                and profile.get("after_possession_lost", "regroup") == "regroup"
+            )
             if counterpress:
                 press_count = min(len(press_candidates), max(3, press_count + 1))
+            elif regrouping:
+                press_count = 0
             else:
                 trigger = profile.get("pressing_trigger", "standard")
                 trigger_met = trigger == "standard"
@@ -405,10 +441,20 @@ def build_spatial_snapshot(
                 )
                 tempo = attacking_profile.get("tempo", "standard")
                 tempo_scale = {"slow": 0.75, "standard": 1.0, "fast": 1.25}.get(tempo, 1.0)
+                transition = transition_profile.get("after_possession_won", "hold_shape")
+                if possession_just_won and transition == "counter":
+                    tempo_scale = max(tempo_scale, 1.45)
+                    forward_push += 2.0
+                elif possession_just_won and transition == "hold_shape":
+                    tempo_scale = min(tempo_scale, 0.75)
+                    forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
                 movement_step = 1.8 * tempo_scale
                 current_point = move_towards(previous_point, target, movement_step)
                 movement = "support_run" if entry["group"] != "defence" else "build_up_support"
+            elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
+                current_point = move_towards(previous_point, anchor, 2.2)
+                movement = "regroup"
             elif not in_possession and entry["id"] in pressers:
                 press_step = max(0.8, min(3.6, 0.8 + (pressing * 2.0)))
                 # Counter-pressers react more sharply immediately after the
@@ -463,6 +509,14 @@ def build_spatial_snapshot(
             "club": club,
             "attacks_right": attacks_right,
             "tactical_instruction": instruction,
+            "transition": (
+                "counter_attack" if possession_just_won and transition_profile.get("after_possession_won") == "counter"
+                else "hold_shape" if possession_just_won
+                else "counter_press" if possession_just_lost and profile.get("after_possession_lost") == "counter_press"
+                else "regroup" if possession_just_lost
+                else None
+            ),
+            "goalkeeper_distribution": transition_profile.get("goalkeeper_distribution", "mixed"),
             "players": players,
         })
 
@@ -496,6 +550,10 @@ def build_spatial_snapshot(
     return {
         "minute": round(float(minute), 1),
         "possession_club": possession_club,
+        "transition": (
+            "possession_won" if previous_snapshot.get("possession_club") and previous_snapshot.get("possession_club") != possession_club
+            else None
+        ),
         "ball_to": role or None,
         "ball": {"x": ball_point[0], "y": ball_point[1]},
         "ball_position_type": "pass_path" if ball_path else "role_anchor",
