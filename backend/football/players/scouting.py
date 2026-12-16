@@ -166,6 +166,11 @@ def scout_club(club, window, season_start):
     needs = _needs(club, manager, year)
     shortlist, _ = Shortlist.objects.get_or_create(club=club)
     shortlist.recommendations.filter(window=window, season_start=year).delete()
+    if not any(need["priority"] != "LOW" for need in needs):
+        shortlist.players.set(shortlist.recommendations.filter(
+            season_start=year
+        ).values_list("player_id", flat=True).distinct())
+        return 0, needs
     own_ids = club.player_club.values_list("id", flat=True)
     market = Player.objects.exclude(id__in=own_ids).exclude(club=club).select_related(
         "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
