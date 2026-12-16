@@ -155,10 +155,53 @@ export interface Scoreboard {
 
 
 
+export interface SpatialPlayerSnapshot {
+    id: string,
+    name: string,
+    position: string,
+    group: string,
+    x: number,
+    y: number,
+    movement?: string,
+    interceptions?: number
+}
+
+export interface SpatialTeamSnapshot {
+    club: string,
+    attacks_right?: boolean,
+    tactical_instruction?: string,
+    transition?: string | null,
+    goalkeeper_distribution?: string,
+    defensive_shape?: {
+        marking?: string,
+        compactness?: string,
+        offside_trap?: boolean
+    },
+    players: Array<SpatialPlayerSnapshot>
+}
+
+export interface SpatialSnapshot {
+    minute: number,
+    possession_club?: string | null,
+    transition?: string | null,
+    ball_to?: string | null,
+    ball?: { x: number, y: number },
+    ball_path?: {
+        start: { x: number, y: number },
+        end: { x: number, y: number },
+        receiver_id?: string,
+        passer_id?: string,
+        pass_type?: string,
+        intercepted?: boolean
+    } | null,
+    teams: Array<SpatialTeamSnapshot>
+}
+
 export interface Match {
     timeline: Array<Timeline>,
     scoreboard: Scoreboard,
     stats: HomeAndAway,
-    tactical_snapshots?: Array<TacticalSnapshot>
+    tactical_snapshots?: Array<TacticalSnapshot>,
+    spatial_snapshots?: Array<SpatialSnapshot>
 }
 
