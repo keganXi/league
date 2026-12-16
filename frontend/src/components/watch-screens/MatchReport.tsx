@@ -130,6 +130,7 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
         bestAward(allPlayers, "Dribbles", "Successful take-ons", player => player.dribble_completion || 0),
         bestAward(allPlayers, "Tackles", "Successful one-on-one defensive stops", player => player.tackles_stat || 0),
         bestAward(allPlayers, "Chances created", "Recorded key passes", player => player.chance_creation || 0),
+        bestAward(allPlayers, "Most xG created", "Expected assists (xA)", player => player.xa_stat || 0),
     ].filter((award): award is Award => Boolean(award));
     const analysis = buildAnalysis(match, home, away, homeScore, awayScore);
     const analyst = analysis.analyst;
@@ -196,6 +197,8 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                             <p className="mt-5 border-t border-white/10 pt-3 text-[10px] leading-4 text-slate-500">Analysis is generated from the match engine's recorded events and statistics. The analyst label represents an editorial perspective, not a real pundit's endorsement.</p>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
+                            <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Expected goals (xG)</p><p className="mt-1 text-xl font-bold">{(home.xg || 0).toFixed(2)} <span className="text-slate-600">—</span> {(away.xg || 0).toFixed(2)}</p></div>
+                            <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Expected assists (xA)</p><p className="mt-1 text-xl font-bold">{(home.xa || 0).toFixed(2)} <span className="text-slate-600">—</span> {(away.xa || 0).toFixed(2)}</p></div>
                             <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Shots</p><p className="mt-1 text-xl font-bold">{homeShotsTotal(home)} <span className="text-slate-600">—</span> {homeShotsTotal(away)}</p></div>
                             <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Chances created</p><p className="mt-1 text-xl font-bold">{home.chance_creation.total} <span className="text-slate-600">—</span> {away.chance_creation.total}</p></div>
                         </div>
