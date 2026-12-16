@@ -95,9 +95,9 @@ class ScoutingScoringTests(SimpleTestCase):
             _potential_proxy(veteran, 7.0, manager, 2026),
         )
 
-    def test_upfront_instalment_is_55_percent_of_market_value(self):
+    def test_upfront_instalment_is_65_percent_of_market_value(self):
         market_value = 100_000_000
-        self.assertEqual(_estimated_upfront(market_value), 55_000_000)
+        self.assertEqual(_estimated_upfront(market_value), 65_000_000)
         self.assertEqual(_estimated_upfront(0), 0)
 
     def test_market_valuation_matches_base_plus_adjustment_and_percentage(self):
