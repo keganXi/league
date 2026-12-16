@@ -188,6 +188,58 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                     </div>
 
                     <div className="space-y-4">
+                        {match.manager_impact?.home && match.manager_impact?.away && (
+                            <div className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.045] p-4 md:p-5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Manager influence</p>
+                                    <span className="text-[9px] text-slate-500">Estimated team output impact</span>
+                                </div>
+                                <p className="mt-2 text-xs leading-5 text-slate-400">Estimated difference against an average 5/10 manager, based on tactical awareness, game management, man management and influence.</p>
+                                <div className="mt-4 grid grid-cols-2 gap-3">
+                                    {[
+                                        { name: home.name, estimate: match.manager_impact.home },
+                                        { name: away.name, estimate: match.manager_impact.away },
+                                    ].map(({ name, estimate }) => (
+                                        <div key={name} className="rounded-lg bg-black/20 p-3">
+                                            <p className="truncate text-xs font-semibold text-white">{name}</p>
+                                            <p className={`mt-1 text-2xl font-black tabular-nums ${estimate.output_change_pct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                                                {estimate.output_change_pct > 0 ? "+" : ""}{estimate.output_change_pct.toFixed(1)}%
+                                            </p>
+                                            <p className="mt-1 truncate text-[10px] text-slate-400">{estimate.manager_name} · {estimate.rating.toFixed(1)}/10</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {match.win_probability && (
+                            <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4 md:p-5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-sky-300">Pre-match prediction</p>
+                                    <span className="text-[9px] text-slate-500">Estimated result probability</span>
+                                </div>
+                                <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-white/10">
+                                    <div className="bg-emerald-400" style={{ width: `${match.win_probability.home_win}%` }} />
+                                    <div className="bg-slate-400" style={{ width: `${match.win_probability.draw}%` }} />
+                                    <div className="bg-sky-400" style={{ width: `${match.win_probability.away_win}%` }} />
+                                </div>
+                                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                                    <div>
+                                        <p className="text-[9px] text-slate-500">{home.name} win</p>
+                                        <p className="mt-1 text-lg font-bold tabular-nums text-emerald-300">{match.win_probability.home_win}%</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] text-slate-500">Draw</p>
+                                        <p className="mt-1 text-lg font-bold tabular-nums text-slate-200">{match.win_probability.draw}%</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] text-slate-500">{away.name} win</p>
+                                        <p className="mt-1 text-lg font-bold tabular-nums text-sky-300">{match.win_probability.away_win}%</p>
+                                    </div>
+                                </div>
+                                <p className="mt-3 text-[10px] leading-4 text-slate-500">Calculated before kickoff from the selected starting XI, player form, manager impact and a home advantage adjustment. These are estimates, not guarantees.</p>
+                            </div>
+                        )}
                         <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4 md:p-5">
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">The analysis desk</p>
