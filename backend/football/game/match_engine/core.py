@@ -427,6 +427,13 @@ def match_engine(
         and previous_spatial_snapshot.get("possession_club")
         and previous_spatial_snapshot.get("possession_club") != str(current_possession_club or "")
     )
+    # Keep the most recent completed pass available for a possible assist.
+    # A change of possession invalidates it; a successful pass refreshes it.
+    if POSSESSION_JUST_WON:
+        TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+    elif PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
+        TIMELINE.__dict__["_pending_assist_player_id"] = str(PASS_FROM_PLAYER_ID)
+
     TIMELINE.spatial_snapshots.append(
         build_spatial_snapshot(
             TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
