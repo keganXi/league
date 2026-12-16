@@ -34,7 +34,7 @@ const SkyNews: React.FC = () => {
   return (
     <div className="justify-center flex py-4">
       <div className="space-y-8">
-        {store.news.map((item, key) => {
+        {store.news.filter((item) => item.news_type !== "SCOUTING").map((item, key) => {
           return(
           <main key={key} className="shadow-lg rounded-lg bg-zinc-900 flex text-white w-[680px] h-[160px]">
             <div className="">

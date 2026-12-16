@@ -680,7 +680,7 @@ class ShortlistRecommendation(models.Model):
     player = models.ForeignKey(
         to=Player, on_delete=models.CASCADE, related_name="shortlist_recommendations"
     )
-    target_position = models.CharField(max_length=5, choices=PositionChoices.choices)
+    target_position = models.CharField(max_length=30)
     window = models.CharField(max_length=10, choices=WINDOW_CHOICES)
     season_start = models.IntegerField(default=0)
     priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default="MEDIUM")
@@ -694,7 +694,7 @@ class ShortlistRecommendation(models.Model):
 
     class Meta:
         ordering = ("-fit_score", "estimated_fee")
-        unique_together = ("shortlist", "player", "target_position", "window", "season_start")
+        unique_together = ("shortlist", "player", "window", "season_start")
 
     def __str__(self):
         return f"{self.player} - {self.target_position} ({self.window})"

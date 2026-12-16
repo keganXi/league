@@ -103,12 +103,13 @@ const Shortlists: React.FC = () => {
 
       {clubsWithTargets.map((shortlist) => (
         <section key={shortlist.id} className="rounded-lg border border-zinc-700 bg-zinc-900/70 overflow-hidden">
-          <header className="flex items-center justify-between px-4 py-3 bg-zinc-800/80">
+          <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 bg-zinc-800/80">
             <h3 className="font-semibold">{shortlist.club_name}</h3>
             <span className="text-xs text-zinc-400">
               {shortlist.recommendations.length} targets
             </span>
-          </header>
+          </summary>
           <div className="divide-y divide-zinc-800">
             {shortlist.recommendations.length === 0 && (
               <p className="p-4 text-sm text-zinc-500">No suitable targets identified for this window.</p>
@@ -145,6 +146,7 @@ const Shortlists: React.FC = () => {
               </article>
             ))}
           </div>
+          </details>
         </section>
       ))}
     </div>

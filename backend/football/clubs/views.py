@@ -23,9 +23,9 @@ from game.squad.pre_match import pre_match
 
 # game
 from game.squad.squad import squad
-from players.models import Player, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
+from players.models import Player, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
 from players.serializers import PlayerSerializer
-from players.scouting import run_scouting
+from players.scouting import build_market_index, run_scouting
 
 # utils.
 from utilities.utils import season_year, start_season_year, watch_token
@@ -1243,6 +1243,7 @@ class PlayMatchAPI(APIView):
                 start=fixture_qs.start,
                 gw__in=(18, 19),
             ).values_list("league", "gw").distinct()
+            market_index = None
             for league, gameweek in completed_rounds:
                 round_fixtures = self.model_class.objects.filter(
                     league=league,
@@ -1252,12 +1253,21 @@ class PlayMatchAPI(APIView):
                 if not round_fixtures.exists() or round_fixtures.filter(played=False).exists():
                     continue
                 window = "JANUARY" if gameweek == 18 else "SUMMER"
+                if ScoutingRun.objects.filter(
+                    league=league,
+                    season_start=fixture_qs.start,
+                    gameweek=gameweek,
+                ).exists():
+                    continue
                 try:
+                    if market_index is None:
+                        market_index = build_market_index()
                     run_scouting(
                         window=window,
                         league=league,
                         season_start=fixture_qs.start,
                         gameweek=gameweek,
+                        market_index=market_index,
                     )
                 except Exception:
                     logger.exception(
