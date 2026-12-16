@@ -142,6 +142,7 @@ class Timeline(BaseModel):
     home_score: Optional[int] = 0
     away_score: Optional[int] = 0
     min: float
+    goal_highlight: Optional[dict] = None
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
