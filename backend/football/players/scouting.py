@@ -1,0 +1,223 @@
+"""Manager-led scouting: squad need, tactical fit, ability, upside, form and affordability."""
+from statistics import mean
+from django.db import transaction
+from clubs.models import Club
+from news.models import News
+from players.models import Player, Shortlist, ShortlistRecommendation, TransferStatusChoices
+from utilities.utils import season_year
+
+POSITION_GROUPS = {
+    "GK": ("GK",), "LB": ("LB", "LWB"), "RB": ("RB", "RWB"),
+    "CB": ("CB", "LCB", "RCB"), "CDM": ("CDM", "LCDM", "RCDM"),
+    "CM": ("CM", "LCM", "RCM"), "CAM": ("CAM", "LAM", "RAM"),
+    "LW": ("LW", "LM", "LAM"), "RW": ("RW", "RM", "RAM"),
+    "ST": ("ST", "LS", "RS"),
+}
+PROFILES = {
+    "GK": {"gk": .65, "positioning": .20, "passing": .10, "vision": .05},
+    "LB": {"tackling": .17, "positioning": .17, "crossing": .18, "interceptions": .14, "passing": .14, "speed": .12, "stamina": .08},
+    "RB": {"tackling": .17, "positioning": .17, "crossing": .18, "interceptions": .14, "passing": .14, "speed": .12, "stamina": .08},
+    "CB": {"tackling": .23, "positioning": .22, "interceptions": .22, "physicality": .16, "heading": .10, "passing": .07},
+    "CDM": {"positioning": .20, "interceptions": .22, "passing": .18, "physicality": .16, "tackling": .14, "vision": .10},
+    "CM": {"positioning": .18, "passing": .24, "vision": .22, "control": .14, "stamina": .12, "interceptions": .10},
+    "CAM": {"positioning": .15, "passing": .20, "vision": .22, "control": .15, "dribbling": .13, "shooting": .08, "finishing": .07},
+    "LW": {"positioning": .13, "shooting": .13, "speed": .18, "dribbling": .20, "passing": .12, "crossing": .12, "finishing": .12},
+    "RW": {"positioning": .13, "shooting": .13, "speed": .18, "dribbling": .20, "passing": .12, "crossing": .12, "finishing": .12},
+    "ST": {"shooting": .20, "positioning": .18, "finishing": .28, "speed": .10, "heading": .10, "physicality": .08, "control": .06},
+}
+WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
+MAX_PER_POSITION = 5
+
+
+def _rating(player, name):
+    obj = getattr(player, name, None)
+    try:
+        return max(0.0, min(10.0, float(obj.overall()))) if obj else 5.0
+    except (AttributeError, TypeError, ValueError):
+        return 5.0
+
+
+def _age(player, year):
+    # Existing player data stores birth year in Player.age, not age-in-years.
+    return max(15, year - int(player.age))
+
+
+def _positions(player):
+    return {player.position, *player.alt_position.values_list("title", flat=True)}
+
+
+def _role_overall(player, position):
+    return round(sum(_rating(player, key) * weight for key, weight in PROFILES[position].items()), 2)
+
+
+def _form(player):
+    values = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
+    return round(mean(values), 2) if values else 6.5
+
+
+def _fee(player, form):
+    multiplier = 1.0
+    if form >= 8.5:
+        multiplier = min(1.18, 1.0 + (form - 8.5) * .10)
+    elif form <= 6.0:
+        multiplier = max(.86, 1.0 - (6.0 - form) * .07)
+    fee = float(player.value or 0) * multiplier
+    if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
+        fee += 20_000_000
+    return int(max(0, fee))
+
+
+def _potential_proxy(player, current, manager, year):
+    """Estimated development ceiling, not a real/persisted potential attribute."""
+    age = _age(player, year)
+    upside = 1.25 if age <= 18 else 1.0 if age <= 20 else .7 if age <= 22 else .35 if age <= 24 else 0
+    development = _rating(manager, "player_development") if manager else 5.0
+    return round(min(10.0, current + upside * (.75 + development / 20.0)), 2)
+
+
+def _quality_target(club, manager):
+    recruitment = _rating(manager, "recruitment") if manager else 5.0
+    return round(max(6.2, min(8.8, 6.65 + club.influence * .24 + (recruitment - 5) * .035)), 2)
+
+
+def _need_reason(position, count, gap, ageing, target):
+    if count == 0:
+        return f"No registered senior-squad cover for {position}."
+    if count == 1:
+        return f"Only one player can cover {position}; the squad lacks depth."
+    if gap >= .35:
+        return f"The best {position} option is below the club's {target:.1f} quality expectation."
+    if ageing:
+        return f"The {position} group includes an ageing option and needs succession planning."
+    return f"The {position} group is being monitored for future depth."
+
+
+def _needs(club, manager, year):
+    squad = list(club.player_club.prefetch_related("alt_position", "form"))
+    target = _quality_target(club, manager)
+    needs = []
+    for position, accepted in POSITION_GROUPS.items():
+        eligible = [p for p in squad if _positions(p).intersection(accepted)]
+        ratings = [_role_overall(p, position) for p in eligible]
+        gap = max(0.0, target - max(ratings, default=0.0))
+        ageing = any(_age(p, year) >= 31 for p in eligible)
+        count = len(eligible)
+        if count == 0:
+            priority, score = "CRITICAL", 100.0
+        elif count == 1:
+            priority, score = "CRITICAL", 88.0
+        elif count == 2 and (gap >= .45 or ageing):
+            priority, score = "HIGH", 72.0 + min(10.0, gap * 8)
+        elif gap >= .8:
+            priority, score = "HIGH", 68.0 + min(12.0, gap * 8)
+        elif gap >= .35 or ageing:
+            priority, score = "MEDIUM", 48.0 + min(12.0, gap * 8)
+        else:
+            priority, score = "LOW", 25.0
+        if count >= 2 and any(_age(p, year) <= 22 for p in eligible):
+            score -= (_rating(manager, "player_development") if manager else 5.0) * .6
+        needs.append({
+            "position": position, "priority": priority, "score": score,
+            "count": count, "target": target, "gap": gap,
+            "reason": _need_reason(position, count, gap, ageing, target),
+        })
+    return needs
+
+
+def _score(player, position, manager, club, current, ceiling, fee, form):
+    fit = _role_overall(player, position)
+    recruitment = _rating(manager, "recruitment") if manager else 5.0
+    age = _age(player, season_year()["start"])
+    score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
+    score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
+    score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
+    fee_limit = max(float(club.transfer_budget or 0) * 1.45, 15_000_000)
+    score += 4 if fee <= fee_limit else -min(18, (fee/fee_limit-1)*18)
+    score += 2 if age <= 23 else 0
+    return round(max(0, min(100, score)), 2)
+
+
+@transaction.atomic
+def scout_club(club, window):
+    if window not in WINDOWS:
+        raise ValueError("window must be JANUARY or SUMMER")
+    manager = club.manager_club.select_related("player_development", "recruitment").first()
+    year = season_year()["start"]
+    needs = _needs(club, manager, year)
+    shortlist, _ = Shortlist.objects.get_or_create(club=club)
+    shortlist.recommendations.filter(window=window).delete()
+    own_ids = club.player_club.values_list("id", flat=True)
+    market = Player.objects.exclude(id__in=own_ids).exclude(club=club).select_related(
+        "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
+        "finishing", "heading", "interceptions", "tackling", "speed", "fitness",
+        "stamina", "crossing", "physicality",
+    ).prefetch_related("alt_position", "form")
+    recommendations = []
+    budget = max(0, int(club.transfer_budget or 0))
+    for need in sorted(needs, key=lambda item: item["score"], reverse=True):
+        position = need["position"]
+        pool = []
+        for player in market:
+            if not _positions(player).intersection(POSITION_GROUPS[position]):
+                continue
+            fit = _role_overall(player, position)
+            current = fit
+            form = _form(player)
+            fee = _fee(player, form)
+            ceiling = _potential_proxy(player, current, manager, year)
+            score = _score(player, position, manager, club, current, ceiling, fee, form)
+            upfront = int(fee * .35)
+            if not budget or upfront > budget * .55 or fee > budget * 1.75:
+                score -= 12
+            pool.append((score, player, fit, current, ceiling, form, fee, upfront))
+        pool.sort(key=lambda item: (-item[0], item[6]))
+        for score, player, fit, current, ceiling, form, fee, upfront in pool[:MAX_PER_POSITION]:
+            if score < 35:
+                continue
+            reason = need["reason"] + f" Manager role fit: {fit:.1f}/10."
+            if current >= need["target"]:
+                reason += f" Current ability meets the club's {need['target']:.1f} target."
+            elif ceiling >= need["target"]:
+                reason += " Young development option with a projected ceiling near the club's target."
+            else:
+                reason += " Primarily a depth option rather than an immediate first-team upgrade."
+            if form >= 8.5:
+                reason += " Strong recent form increases the estimated asking price."
+            elif form <= 6.0:
+                reason += " Poor recent form may create a more favourable valuation."
+            reason += f" Estimated fee £{fee:,}; estimated initial instalment £{upfront:,} (35%)."
+            recommendations.append(ShortlistRecommendation(
+                shortlist=shortlist, player=player, target_position=position,
+                window=window, priority=need["priority"], fit_score=score,
+                current_overall=current, projected_ceiling=ceiling,
+                estimated_fee=fee, estimated_upfront=upfront, reason=reason,
+            ))
+    ShortlistRecommendation.objects.bulk_create(recommendations, ignore_conflicts=True)
+    return len(recommendations), needs
+
+
+@transaction.atomic
+def run_scouting(window, league=None):
+    if window not in WINDOWS:
+        raise ValueError("window must be JANUARY or SUMMER")
+    clubs = Club.objects.all().order_by("name")
+    if league:
+        clubs = clubs.filter(league=league)
+    summaries = []
+    season = season_year()
+    for club in clubs:
+        count, needs = scout_club(club, window)
+        focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
+        summaries.append(f"{club.name}: {count} players identified" + (f", with focus on {focus}." if focus else "."))
+    title = "January scouting reports completed" if window == "JANUARY" else "Summer transfer scouting reports completed"
+    content = (
+        f"Clubs have completed their {WINDOWS[window]} scouting review. Recruitment teams assessed squad depth, "
+        "managerial role fit, current ability, youth development upside, recent form and estimated transfer costs. "
+        "These are scouting shortlists only; no bids or transfers have been made. "
+        + " ".join(summaries[:12])
+    )
+    News.objects.create(
+        title=title, content=content, news_type="SCOUTING",
+        season=f"{season['start']}/{season['end']}",
+    )
+    return len(summaries)
