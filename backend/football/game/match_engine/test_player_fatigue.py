@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from game.match_engine.player_utils import (
     PlayerAttributes,
+    action_intensity,
     effective_attribute,
     fatigue_penalty,
 )
@@ -18,6 +19,10 @@ class PlayerFatigueTests(unittest.TestCase):
             speed=8.0,
             manager_pressing_bonus=pressing,
         )
+
+    def test_action_intensity_distinguishes_more_demanding_actions(self):
+        self.assertGreater(action_intensity("DRIBBLE"), action_intensity("PASS"))
+        self.assertGreater(action_intensity("CROSSING"), action_intensity("PASS"))
 
     def test_healthy_players_keep_full_attributes(self):
         self.assertEqual(fatigue_penalty(10.0), 0.0)
