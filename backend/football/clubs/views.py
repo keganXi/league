@@ -28,7 +28,7 @@ from players.serializers import PlayerSerializer
 from players.scouting import (
     POSITION_GROUPS,
     PROFILES,
-    _valuation_adjustments,
+    _market_valuation,
     base_market_value,
     build_market_index,
     run_scouting,
@@ -109,23 +109,8 @@ def attach_market_valuations(player_rows):
         overall = float(row.get("overall") or 5.0)
 
         player_age = max(15, season_start - int(row.get("age") or season_start - 15))
-        base_value = base_market_value(overall, player_age)
-        form_adjustment, overall_adjustment = _valuation_adjustments(
-            form_rating, overall
-        )
-        multiplier = max(
-            0.70, min(1.50, 1.0 + form_adjustment + overall_adjustment)
-        )
-        market_value = int(max(0, base_value * multiplier))
-
         row["form_rating"] = form_rating
-        row["market_value"] = market_value
-        row["value_change_amount"] = market_value - base_value
-        row["value_change_percent"] = (
-            round((market_value - base_value) / base_value * 100, 1)
-            if base_value
-            else 0.0
-        )
+        row.update(_market_valuation(overall, player_age, form_rating))
 
     return rows
 
