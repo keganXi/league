@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 
 from utilities.utils import season_year
 
-from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _is_unattached, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _is_unattached, _market_valuation, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
 
 
 class Rating:
@@ -94,6 +94,20 @@ class ScoutingScoringTests(SimpleTestCase):
             _potential_proxy(young, 7.0, manager, 2026),
             _potential_proxy(veteran, 7.0, manager, 2026),
         )
+
+    def test_market_valuation_matches_base_plus_adjustment_and_percentage(self):
+        valuation = _market_valuation(8.5, 26, 8.4)
+        base = base_market_value(8.5, 26)
+
+        self.assertEqual(valuation["market_value"], int(base * 1.5))
+        self.assertEqual(valuation["value_change_amount"], valuation["market_value"] - base)
+        self.assertEqual(valuation["value_change_percent"], 50.0)
+
+    def test_market_valuation_clamps_combined_adjustments(self):
+        valuation = _market_valuation(9.0, 26, 9.0)
+        base = base_market_value(9.0, 26)
+        self.assertEqual(valuation["market_value"], int(base * 1.5))
+        self.assertEqual(valuation["value_change_percent"], 50.0)
 
     def test_form_tiers_add_expected_valuation_premiums(self):
         expected = ((7.2, .06), (7.6, .12), (8.0, .18), (8.4, .25))
