@@ -248,6 +248,7 @@ const Watch: React.FC = () => {
             {activeGoalHighlight && (
                 <GoalHighlightModal
                     highlight={activeGoalHighlight}
+                    match={store.match.at(0)}
                     onClose={() => {
                         setActiveGoalHighlight(null);
                         if (minuteState < fullTime) setPlayState(true);
