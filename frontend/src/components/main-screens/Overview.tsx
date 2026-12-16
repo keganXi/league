@@ -150,9 +150,6 @@ const Clubs: React.FC = () => {
           <div className="font-medium">
             &pound;{(props.market_value ?? props.value).toLocaleString()}
           </div>
-          <div className="text-[10px] text-stone-400">
-            Base &pound;{props.value.toLocaleString()}
-          </div>
           {props.value_change_percent !== undefined && props.value_change_percent !== 0 && (
             <div className={`text-[11px] font-semibold ${props.value_change_percent > 0 ? "text-green-400" : "text-red-400"}`}>
               {props.value_change_percent > 0 ? "↑" : "↓"} {Math.abs(props.value_change_percent).toFixed(1)}%
