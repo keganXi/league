@@ -10,6 +10,7 @@ import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../s
 import Commentary from "../watch-screens/Commentary";
 import Stats from "../watch-screens/Stats";
 import TacticalReplay from "../watch-screens/TacticalReplay";
+import TacticalSetup from "../watch-screens/TacticalSetup";
 
 
 
@@ -33,7 +34,7 @@ interface TeamTypes {
 
 interface TimelineNavTypes {
     id: number,
-    title: "Commentary" | "Stats" | "Tactics",
+    title: "Commentary" | "Stats" | "Tactics" | "Manager",
     screen: JSX.Element
 }
 
@@ -211,6 +212,11 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
             id: 3,
             title: "Tactics",
             screen: <TacticalReplay match={props.match} minute={props.minute}/>
+        },
+        {
+            id: 4,
+            title: "Manager",
+            screen: <TacticalSetup match={props.match}/>
         },
     ];
 
