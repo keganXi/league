@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Match, TacticalSnapshot, SpatialSnapshot, SpatialTeamSnapshot } from "../../store/match";
+import { Match, TacticalSnapshot, SpatialTeamSnapshot } from "../../store/match";
 
 interface Props {
     match?: Match,
@@ -50,11 +50,13 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     useEffect(() => {
         if (minute < 94) {
             setReplayMinute(minute);
-            const liveIndex = spatialHistory.reduce(
-                (latest, snapshot, index) => snapshot.minute <= minute ? index : latest,
-                -1
-            );
-            if (liveIndex >= 0) setReplayFrameIndex(liveIndex);
+            // The live match response contains every spatial action so far;
+            // use its newest frame rather than rounding to a whole minute.
+            const liveIndex = spatialHistory.length - 1;
+            if (liveIndex >= 0) {
+                setReplayFrameIndex(liveIndex);
+                setReplayMinute(spatialHistory[liveIndex].minute);
+            }
         } else {
             setReplayMinute(94);
             if (spatialHistory.length) setReplayFrameIndex(spatialHistory.length - 1);
