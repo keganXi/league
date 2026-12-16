@@ -84,7 +84,11 @@ export type SpecialistRole =
     | "box_to_box_midfielder"
     | "inside_forward"
     | "target_forward"
-    | "sweeper_keeper";
+    | "sweeper_keeper"
+    | "attacking_fullback"
+    | "underlapping_fullback"
+    | "inverted_fullback"
+    | "defensive_fullback";
 
 export interface PlayerTacticalInstructions {
     role: SpecialistRole;
