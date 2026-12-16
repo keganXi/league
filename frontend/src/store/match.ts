@@ -155,6 +155,7 @@ export interface TacticalPlayerSnapshot {
     name: string,
     position: string,
     group: string,
+    role?: string,
     x: number,
     y: number
 }
