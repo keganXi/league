@@ -59,6 +59,9 @@ export interface Player {
   stamina_overall: number;
   fitness_overall: number;
   value: number;
+  market_value?: number;
+  value_change_amount?: number;
+  value_change_percent?: number;
   transfer_status: string;
   awards: [];
   form: Array<Form>;
