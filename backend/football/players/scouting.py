@@ -29,8 +29,8 @@ PROFILES = {
     "ST": {"shooting": .20, "positioning": .18, "finishing": .28, "speed": .10, "heading": .10, "physicality": .08, "control": .06},
 }
 WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
-MAX_SHORTLIST_SIZE = 25
-MAX_PER_POSITION = 8
+MAX_SHORTLIST_SIZE = 11
+CANDIDATES_PER_POSITION = 8
 
 
 def _rating(player, name):
@@ -302,7 +302,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                     min(100.0, surprise_target[0] + 15.0), *surprise_target[1:-1], True
                 )
                 surprise_available = False
-        limit = MAX_PER_POSITION
+        limit = CANDIDATES_PER_POSITION
         top_candidates = nlargest(limit, pool, key=lambda item: (item[0], -item[6]))
         for score, player, fit, current, ceiling, form, fee, upfront, surprise in top_candidates:
             if score < 35:
