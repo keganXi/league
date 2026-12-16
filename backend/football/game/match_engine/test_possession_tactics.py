@@ -92,6 +92,39 @@ class PossessionTacticalBehaviourTests(unittest.TestCase):
         )
         self.assertLess(weights[0], weights[1])
 
+    def test_specialist_roles_change_decision_preferences(self):
+        neutral = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CB, None
+        )
+        ball_playing = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CB, None,
+            player_role="ball_playing_defender",
+        )
+        no_nonsense = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CB, None,
+            player_role="no_nonsense_centre_back",
+        )
+        deep_playmaker = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CM, None,
+            player_role="deep_lying_playmaker",
+        )
+        inside_forward = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.LW, None,
+            player_role="inside_forward",
+        )
+        target_forward = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.ST, None,
+            player_role="target_forward",
+        )
+
+        self.assertGreater(ball_playing[2], neutral[2])
+        self.assertLess(no_nonsense[2], neutral[2])
+        self.assertGreater(deep_playmaker[2], deep_playmaker[3])
+        self.assertGreater(inside_forward[0], neutral[0])
+        self.assertGreater(inside_forward[3], neutral[3])
+        self.assertGreater(target_forward[1], neutral[1])
+        self.assertLess(target_forward[2], neutral[2])
+
     def test_counter_transition_increases_direct_attacking_decisions(self):
         counter = SimpleNamespace(after_possession_won="counter")
         hold = SimpleNamespace(after_possession_won="hold_shape")
