@@ -6,7 +6,8 @@ def _clamp(value, lower, upper):
 
 
 def _attribute(player, name, default=5.0):
-    return _clamp(getattr(player, name, default) or default, 0.0, 10.0)
+    value = getattr(player, name, default)
+    return _clamp(default if value is None else value, 0.0, 10.0)
 
 
 def _player_strength(player, group):
@@ -60,7 +61,10 @@ def _manager_impact(manager):
         ("man_management", 0.20),
         ("influence", 0.10),
     )
-    rating = sum(_clamp(manager.get(name, 5.0), 0.0, 10.0) * weight for name, weight in attributes)
+    rating = sum(
+        _clamp(manager.get(name) if manager.get(name) is not None else 5.0, 0.0, 10.0) * weight
+        for name, weight in attributes
+    )
     # A 5/10 manager is the neutral baseline; the range is deliberately capped
     # so the manager matters without overwhelming the players on the pitch.
     output_change = _clamp((rating - 5.0) * 2.0, -10.0, 10.0)
