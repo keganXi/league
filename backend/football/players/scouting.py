@@ -195,6 +195,10 @@ def _realistic_target(profile, buyer, target_quality, budget, position):
     """Reject targets whose quality and selling-club standing make a move implausible."""
     player = profile["player"]
     seller = player.club
+    # Availability can relax the selling-club influence barrier, but it must
+    # never bypass the buyer's basic affordability ceiling.
+    if profile["fee"] > max(budget * 2.5, 25_000_000):
+        return False
     if seller is None or player.transfer_status in (
         TransferStatusChoices.FREE_AGENT,
         TransferStatusChoices.TRANSFER_LISTED,
@@ -203,8 +207,6 @@ def _realistic_target(profile, buyer, target_quality, budget, position):
         return True
     influence_gap = float(seller.influence or 0) - float(buyer.influence or 0)
     best_rating = profile["ratings"].get(position, 0.0)
-    if profile["fee"] > max(budget * 2.5, 25_000_000):
-        return False
     if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
         if influence_gap >= 0.75 and best_rating >= target_quality + 0.35:
             return False
