@@ -205,6 +205,8 @@ def scout_club(club, window, season_start):
         })
 
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
+        if need["priority"] == "LOW":
+            continue
         position = need["position"]
         pool = []
         for profile in candidate_profiles:
