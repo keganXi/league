@@ -856,7 +856,7 @@ def crossing_decision(
 
     else:  # player_a cross intercepted by player b.
         match_form.intercepted()  # successfully interception of key pass, increase form (player b)
-        player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1, "tackles_stat": player_b.tackles_stat + 1})
+        player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1})
 
         timeline.timeline.append(
             Timeline(
@@ -889,6 +889,7 @@ def through_decision(
     commentary = Commentary(player_a, player_b)
 
     match_form = MatchForm(player_a, player_b)  # initialize match form
+    player_a.__dict__.update({"passes_stat": player_a.passes_stat + 1})
 
     if player_a.club == timeline.stats.home.name:  # passes
         chances_created = timeline.stats.home.chance_creation.total + 1
@@ -907,6 +908,7 @@ def through_decision(
     through_modifier = spatial_action_modifier(timeline, player_a, player_b, "through")
     if attribute_overall(pass_a + through_modifier, vision_a + through_modifier) > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by through ball
         match_form.key_pass()  # successfully key pass, increase form (player a)
+        player_a.__dict__.update({"pass_completion": player_a.pass_completion + 1})
         player_a.__dict__.update({
             "progressive_passes_stat": player_a.progressive_passes_stat + 1,
             "chance_creation": player_a.chance_creation + 1,
