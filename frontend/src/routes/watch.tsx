@@ -11,7 +11,6 @@ import StadiumBackground from "../components/StadiumBackground";
 
 // screens
 import Timeline from "../components/watch-screens/Timeline";
-import TacticalSetup from "../components/watch-screens/TacticalSetup";
 
 // api
 import { fetchFixture, playMatch, preMatch } from "../api/clubs";
@@ -208,10 +207,6 @@ const Watch: React.FC = () => {
 
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
-
-                    {minuteState === 0 && !playState && (
-                        <TacticalSetup match={store.match.at(0)} />
-                    )}
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
