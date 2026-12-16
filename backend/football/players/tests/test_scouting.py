@@ -113,6 +113,8 @@ class ScoutingScoringTests(SimpleTestCase):
         cheap_record = SimpleNamespace(age=season_year()["start"] - 25, value=100_000, transfer_status="Transfer Listed")
         self.assertEqual(_fee(expensive_record, 6.5, 8.0), _fee(cheap_record, 6.5, 8.0))
         self.assertNotEqual(base_market_value(8.0, 25), 0)
+        self.assertGreater(base_market_value(6.0, 25), base_market_value(5.0, 25))
+        self.assertGreater(base_market_value(5.0, 25), base_market_value(4.0, 25))
 
     def test_overall_and_form_premiums_are_added_to_derived_base_value(self):
         player = SimpleNamespace(age=season_year()["start"] - 26, value=50_000_000, transfer_status="Transfer Listed")
