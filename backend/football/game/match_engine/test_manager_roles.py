@@ -1,0 +1,122 @@
+import unittest
+from types import SimpleNamespace
+
+from game.match_engine.manager_decisions import ManagerDecisionEngine
+from game.schema.tactical_schema import TacticalSettings
+
+
+def make_player(player_id, position, **attributes):
+    defaults = {
+        "id": player_id,
+        "full_name": f"Player {player_id}",
+        "position": position,
+        "match_position": position,
+        "passing": 5.0,
+        "vision": 5.0,
+        "control": 5.0,
+        "positioning": 5.0,
+        "dribbling": 5.0,
+        "shooting": 5.0,
+        "finishing": 5.0,
+        "heading": 5.0,
+        "interceptions": 5.0,
+        "tackling": 5.0,
+        "speed": 5.0,
+        "stamina": 5.0,
+        "physicality": 5.0,
+        "gk": 5.0,
+        "traits": [],
+    }
+    defaults.update(attributes)
+    return SimpleNamespace(**defaults)
+
+
+def make_squad(manager, **groups):
+    return SimpleNamespace(
+        manager=manager,
+        tactics=TacticalSettings(),
+        goalkeeper=groups.get("goalkeeper", []),
+        defence=groups.get("defence", []),
+        midfield=groups.get("midfield", []),
+        attack=groups.get("attack", []),
+        __dict__={},
+    )
+
+
+class ManagerRoleSelectionTests(unittest.TestCase):
+    def test_manager_assigns_roles_from_player_attributes(self):
+        defender = make_player(
+            1, "CB", passing=9.0, vision=9.0, control=8.5,
+            positioning=8.0, tackling=5.0, interceptions=5.0,
+        )
+        midfielder = make_player(
+            2, "CM", passing=9.0, vision=9.5, control=9.0,
+            positioning=8.0, stamina=5.0, tackling=5.0,
+        )
+        winger = make_player(
+            3, "LW", dribbling=9.0, finishing=8.5, speed=9.0,
+            shooting=8.0, control=8.5,
+        )
+        striker = make_player(
+            4, "ST", physicality=9.0, heading=9.0, finishing=8.0,
+            positioning=8.5, control=8.0,
+        )
+        squad = make_squad(
+            {
+                "tactical_awareness": 9.0,
+                "player_development": 9.0,
+                "game_management": 8.0,
+            },
+            defence=[defender], midfield=[midfielder],
+            attack=[winger, striker],
+        )
+
+        ManagerDecisionEngine.prepare(squad)
+        roles = squad.tactics.player_instructions
+
+        self.assertEqual(roles["1"].role, "ball_playing_defender")
+        self.assertEqual(roles["2"].role, "deep_lying_playmaker")
+        self.assertEqual(roles["3"].role, "inside_forward")
+        self.assertEqual(roles["4"].role, "target_forward")
+
+    def test_manager_expertise_changes_specialist_role_threshold(self):
+        player = make_player(
+            10, "CM", passing=6.5, vision=6.5, control=6.5,
+            positioning=6.5, stamina=6.5, tackling=6.5,
+        )
+        strong = make_squad(
+            {"tactical_awareness": 10, "player_development": 10, "game_management": 10},
+            midfield=[player],
+        )
+        weaker_player = make_player(
+            11, "CM", passing=6.5, vision=6.5, control=6.5,
+            positioning=6.5, stamina=6.5, tackling=6.5,
+        )
+        weaker = make_squad(
+            {"tactical_awareness": 2, "player_development": 2, "game_management": 2},
+            midfield=[weaker_player],
+        )
+
+        ManagerDecisionEngine.prepare(strong)
+        ManagerDecisionEngine.prepare(weaker)
+
+        self.assertTrue(strong.tactics.player_instructions)
+        self.assertFalse(weaker.tactics.player_instructions)
+
+    def test_role_selection_is_idempotent(self):
+        player = make_player(
+            20, "LW", dribbling=9.0, finishing=9.0, speed=9.0,
+            shooting=8.0, control=9.0,
+        )
+        squad = make_squad(
+            {"tactical_awareness": 9, "player_development": 9, "game_management": 9},
+            attack=[player],
+        )
+        ManagerDecisionEngine.prepare(squad)
+        first = dict(squad.tactics.player_instructions)
+        ManagerDecisionEngine.prepare(squad)
+        self.assertEqual(squad.tactics.player_instructions, first)
+
+
+if __name__ == "__main__":
+    unittest.main()
