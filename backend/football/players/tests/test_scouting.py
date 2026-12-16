@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
-from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _potential_proxy, _realistic_target, _role_overall
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments
 
 
 class Rating:
@@ -93,11 +93,23 @@ class ScoutingScoringTests(SimpleTestCase):
             _potential_proxy(veteran, 7.0, manager, 2026),
         )
 
-    def test_form_changes_estimated_transfer_fee(self):
+    def test_form_tiers_add_expected_valuation_premiums(self):
+        expected = ((7.2, .06), (7.6, .12), (8.0, .18), (8.4, .25))
+        for form, premium in expected:
+            with self.subTest(form=form):
+                self.assertEqual(_valuation_adjustments(form, 6.5)[0], premium)
+
+    def test_overall_and_form_premiums_are_added_to_base_value(self):
         player = SimpleNamespace(value=50_000_000, transfer_status="Transfer Listed")
 
-        self.assertGreater(_fee(player, 9.0), _fee(player, 6.5))
-        self.assertLess(_fee(player, 5.5), _fee(player, 6.5))
+        # 8.4 form (+25%) and 8.5 overall (+25%) yield a 50% total uplift.
+        self.assertEqual(_fee(player, 8.4, 8.5), 75_000_000)
+        self.assertEqual(_fee(player, 6.5, 6.5), 50_000_000)
+        self.assertLess(_fee(player, 5.5, 6.5), _fee(player, 6.5, 6.5))
+
+    def test_primary_position_overall_uses_preloaded_role_rating(self):
+        player = SimpleNamespace(position="ST")
+        self.assertEqual(_player_overall(player, {"ST": 8.1, "LW": 7.4}), 8.1)
 
     def test_elite_unavailable_player_at_influential_club_is_not_realistic_for_small_club(self):
         seller = SimpleNamespace(influence=9.5)
