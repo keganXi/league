@@ -160,6 +160,7 @@ export interface SpatialPlayerSnapshot {
     name: string,
     position: string,
     group: string,
+    role?: string,
     x: number,
     y: number,
     movement?: string,
