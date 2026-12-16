@@ -73,7 +73,7 @@ class ScoutingScoringTests(SimpleTestCase):
         )
         profile = {"player": player, "ratings": {"ST": 9.2}, "fee": 80_000_000}
 
-        self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000))
+        self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
     def test_listed_player_can_be_considered_despite_selling_club_influence(self):
         seller = SimpleNamespace(influence=9.5)
