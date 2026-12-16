@@ -1,0 +1,53 @@
+from django.db import migrations, models
+
+
+def merge_duplicate_recommendations(apps, schema_editor):
+    Recommendation = apps.get_model("players", "ShortlistRecommendation")
+    db = schema_editor.connection.alias
+    groups = (
+        Recommendation.objects.using(db)
+        .values("shortlist_id", "player_id", "window", "season_start")
+        .annotate(total=models.Count("id"))
+        .filter(total__gt=1)
+    )
+    for group in groups.iterator():
+        rows = list(
+            Recommendation.objects.using(db)
+            .filter(
+                shortlist_id=group["shortlist_id"],
+                player_id=group["player_id"],
+                window=group["window"],
+                season_start=group["season_start"],
+            )
+            .order_by("-fit_score", "estimated_fee")
+        )
+        keeper = rows[0]
+        positions = []
+        for row in rows:
+            for position in row.target_position.split(" / "):
+                if position not in positions:
+                    positions.append(position)
+        keeper.target_position = " / ".join(positions)[:30]
+        keeper.save(update_fields=["target_position"])
+        Recommendation.objects.using(db).filter(
+            id__in=[row.id for row in rows[1:]]
+        ).delete()
+
+
+class Migration(migrations.Migration):
+    dependencies = [
+        ("players", "0007_recommendation_season"),
+    ]
+
+    operations = [
+        migrations.RunPython(merge_duplicate_recommendations, migrations.RunPython.noop),
+        migrations.AlterField(
+            model_name="shortlistrecommendation",
+            name="target_position",
+            field=models.CharField(max_length=30),
+        ),
+        migrations.AlterUniqueTogether(
+            name="shortlistrecommendation",
+            unique_together={("shortlist", "player", "window", "season_start")},
+        ),
+    ]
