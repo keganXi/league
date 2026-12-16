@@ -709,6 +709,7 @@ def build_spatial_snapshot(
         "ball_position_type": "pass_path" if ball_path else "role_anchor",
         "ball_path": ball_path,
         "through_ball": bool(through_ball),
+        "last_action": getattr(match, "__dict__", {}).get("_spatial_last_action"),
         "teams": teams,
     }
 
@@ -789,15 +790,49 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 default=25.0,
             )
             forward_progress = (point[0] - passer_point[0]) * direction
-            role_bonus = 2.0 if bucket == preferred else 0.0
-            through_bonus = max(-8.0, min(12.0, forward_progress)) * (
-                0.55 if through_ball else 0.2
+            tactics = getattr(squad, "tactics", None)
+            instructions = getattr(tactics, "in_possession", None)
+            directness = getattr(instructions, "passing_directness", "mixed")
+            tempo = getattr(instructions, "tempo", "standard")
+            manager = getattr(squad, "manager", {}) or {}
+            manager_awareness = (
+                manager.get("tactical_awareness", 5.0)
+                if isinstance(manager, dict)
+                else getattr(manager, "tactical_awareness", 5.0)
             )
+            manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
+            vision = max(0.0, min(10.0, float(getattr(passer, "vision", 5.0) or 0.0)))
+
+            # Short-passing sides favour nearby, unmarked options. Direct sides
+            # value forward progress more, while still penalising receivers
+            # who are already tightly covered.
+            role_bonus = (1.0 + (manager_awareness * 0.2)) if bucket == preferred else 0.0
+            openness_weight = 0.25 + (0.025 * manager_awareness) + (0.015 * vision)
+            if directness == "short":
+                progress_weight = 0.08
+                distance_weight = 0.2
+            elif directness == "direct":
+                progress_weight = 0.42
+                distance_weight = 0.045
+            else:
+                progress_weight = 0.2
+                distance_weight = 0.09
+            if through_ball:
+                progress_weight = max(progress_weight, 0.55)
+                distance_weight = 0.12
+            elif tempo == "slow":
+                distance_weight += 0.035
+
+            pressure_penalty = max(0.0, 6.0 - nearest_opponent) * (
+                0.12 + (manager_awareness * 0.006)
+            )
+            through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
             score = (
                 role_bonus
-                + min(nearest_opponent, 18.0) * 0.35
+                + min(nearest_opponent, 18.0) * openness_weight
                 + through_bonus
-                - separation * (0.12 if through_ball else 0.08)
+                - separation * distance_weight
+                - pressure_penalty
             )
             candidates.append((score, bucket, str(getattr(player, "id", ""))))
 
