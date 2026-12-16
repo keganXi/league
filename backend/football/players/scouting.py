@@ -191,7 +191,7 @@ def _needs(club, manager, year, squad=None):
     return needs
 
 
-def _realistic_target(profile, buyer, target_quality, budget):
+def _realistic_target(profile, buyer, target_quality, budget, position):
     """Reject targets whose quality and selling-club standing make a move implausible."""
     player = profile["player"]
     seller = player.club
@@ -202,7 +202,7 @@ def _realistic_target(profile, buyer, target_quality, budget):
     ):
         return True
     influence_gap = float(seller.influence or 0) - float(buyer.influence or 0)
-    best_rating = max(profile["ratings"].values(), default=0.0)
+    best_rating = profile["ratings"].get(position, 0.0)
     if profile["fee"] > max(budget * 2.5, 25_000_000):
         return False
     if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
@@ -279,7 +279,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             if player.club_id == club.id or player.id in own_ids:
                 continue
             role_ratings = profile["wingback_ratings"] if manager and manager.formation in (343, 3241) else profile["ratings"]
-            if position not in role_ratings or not _realistic_target(profile, club, need["target"], budget):
+            if position not in role_ratings or not _realistic_target(profile, club, need["target"], budget, position):
                 continue
             fit = role_ratings[position]
             current = fit
@@ -380,7 +380,7 @@ def run_scouting(window, league, season_start, gameweek, market_index=None):
     clubs = list(Club.objects.filter(league=league).order_by("name").prefetch_related(
         Prefetch("player_club", queryset=squad_queryset)
     ))
-    market_index = build_market_index()
+    market_index = market_index or build_market_index()
     top_influence = Club.objects.filter(league=league).order_by("-influence").values_list("influence", flat=True).first() or 0
     club_results = []
     for club in clubs:
