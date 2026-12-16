@@ -158,14 +158,14 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 
 
 @transaction.atomic
-def scout_club(club, window):
+def scout_club(club, window, season_start):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
     manager = club.manager_club.select_related("player_development", "recruitment", "tactical_awareness").first()
-    year = season_year()["start"]
+    year = season_start or season_year()["start"]
     needs = _needs(club, manager, year)
     shortlist, _ = Shortlist.objects.get_or_create(club=club)
-    shortlist.recommendations.filter(window=window).delete()
+    shortlist.recommendations.filter(window=window, season_start=year).delete()
     own_ids = club.player_club.values_list("id", flat=True)
     market = Player.objects.exclude(id__in=own_ids).exclude(club=club).select_related(
         "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
@@ -256,13 +256,15 @@ def scout_club(club, window):
             reason += f" Estimated fee £{fee:,}; estimated initial instalment £{upfront:,} (35%), with the remaining 65% paid in staged instalments."
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
-                window=window, priority=need["priority"], fit_score=score,
+                window=window, season_start=year, priority=need["priority"], fit_score=score,
                 current_overall=current, projected_ceiling=ceiling,
                 estimated_fee=fee, estimated_upfront=upfront, reason=reason,
             ))
     ShortlistRecommendation.objects.bulk_create(recommendations, ignore_conflicts=True)
     # Keep the legacy players relation populated for existing consumers.
-    shortlist.players.set([item.player_id for item in recommendations])
+    shortlist.players.set(shortlist.recommendations.filter(
+        season_start=year
+    ).values_list("player_id", flat=True).distinct())
     return len(recommendations), needs
 
 
@@ -283,7 +285,7 @@ def run_scouting(window, league, season_start, gameweek):
     clubs = Club.objects.filter(league=league).order_by("name")
     summaries = []
     for club in clubs:
-        count, needs = scout_club(club, window)
+        count, needs = scout_club(club, window, season_start)
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
         summaries.append(f"{club.name}: {count} players identified" + (f", with focus on {focus}." if focus else "."))
     window_label = WINDOWS[window]
