@@ -129,6 +129,22 @@ def _squad_instruction(squad):
     return str(getattr(squad, "tactical_instruction", "balanced") or "balanced")
 
 
+def _apply_pressing_fatigue(player, minute, intensity):
+    """Apply a small, rate-limited stamina cost while a player presses."""
+    last_minute = player.__dict__.get("_last_press_fatigue_minute")
+    if last_minute is not None and float(minute) - float(last_minute) < 1.0:
+        return
+    costs = {"low": 0.01, "standard": 0.015, "high": 0.025, "maximum": 0.035}
+    fitness = max(1.0, float(getattr(player, "fitness", 5.0) or 5.0))
+    stamina = max(
+        0.0,
+        float(getattr(player, "stamina", 5.0) or 0.0)
+        - (costs.get(intensity, costs["standard"]) * (6.0 / fitness)),
+    )
+    player.__dict__["stamina"] = round(stamina, 2)
+    player.__dict__["_last_press_fatigue_minute"] = float(minute)
+
+
 def _defensive_profile(squad):
     profile = getattr(squad, "_manager_defensive_profile", {}) or {}
     profile = profile if isinstance(profile, dict) else {}
@@ -349,6 +365,9 @@ def build_spatial_snapshot(
                     press_step = min(4.0, press_step + 0.8)
                 current_point = move_towards(previous_point, ball_point, press_step)
                 movement = "press"
+                _apply_pressing_fatigue(
+                    entry["player"], minute, profile.get("pressing_intensity", "standard")
+                )
             elif not in_possession and entry["group"] == "defence" and marking_targets:
                 nearest_threat = min(
                     marking_targets,
