@@ -665,6 +665,67 @@ def _build_goal_highlight(
     }
 
 
+def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> float:
+    """Estimate whether a shot location can realistically produce a goal."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        # Older/synthetic matches without spatial data retain conservative
+        # baseline behaviour rather than being hard-blocked.
+        return 0.65
+
+    snapshot = snapshots[-1]
+    shooter_id = str(getattr(shooter, "id", ""))
+    attacking_team = next(
+        (
+            team for team in snapshot.get("teams", [])
+            if any(str(player.get("id")) == shooter_id for player in team.get("players", []))
+        ),
+        None,
+    )
+    if attacking_team is None:
+        return 0.5
+
+    shooter_position = next(
+        (
+            player for player in attacking_team.get("players", [])
+            if str(player.get("id")) == shooter_id
+        ),
+        None,
+    )
+    if shooter_position is None:
+        return 0.5
+
+    attacks_right = bool(attacking_team.get("attacks_right", True))
+    goal_x = 100.0 if attacks_right else 0.0
+    dx = abs(goal_x - float(shooter_position.get("x", 50.0)))
+    dy = abs(50.0 - float(shooter_position.get("y", 50.0)))
+    distance_to_goal = sqrt((dx * dx) + (dy * dy))
+
+    # Beyond roughly 40% of pitch length, goals become vanishingly unlikely.
+    # Shots from the shooter's own half are effectively ruled out.
+    if distance_to_goal >= 50.0:
+        return 0.0
+    if distance_to_goal >= 42.0:
+        distance_factor = 0.002
+    elif distance_to_goal >= 35.0:
+        distance_factor = 0.008
+    elif distance_to_goal >= 28.0:
+        distance_factor = 0.035
+    elif distance_to_goal >= 22.0:
+        distance_factor = 0.12
+    elif distance_to_goal >= 16.0:
+        distance_factor = 0.32
+    elif distance_to_goal >= 10.0:
+        distance_factor = 0.62
+    else:
+        distance_factor = 0.82
+
+    # Very acute angles reduce the chance further, even at close range.
+    angle_ratio = dy / max(1.0, distance_to_goal)
+    angle_factor = max(0.12, 1.0 - (angle_ratio * 1.35))
+    return max(0.0, min(0.85, distance_factor * angle_factor))
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -701,7 +762,9 @@ def shoot(
     match_form = MatchForm(player_a=player_a, player_b=gk_b)
 
     goal_target = GoalTarget(
-        shooting_a, attribute_overall(positioning_b, goalkeeping_b)
+        shooting_a,
+        attribute_overall(positioning_b, goalkeeping_b),
+        shot_probability=_shot_location_probability(timeline, player_a),
     )
 
     if goal_target.target():
@@ -830,7 +893,9 @@ def through_ball_outcome(
 
         minute += 1
         goal_target = GoalTarget(
-            finishing_a, attribute_overall(positioning_b, goalkeeping_b)
+            finishing_a,
+            attribute_overall(positioning_b, goalkeeping_b),
+            shot_probability=_shot_location_probability(timeline, player_a),
         )
         if goal_target.target():
             match_form.assist(through_ball_by)
