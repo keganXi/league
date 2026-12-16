@@ -140,7 +140,7 @@ const Shortlists: React.FC = () => {
                     <span>Projected ceiling <b>{item.projected_ceiling.toFixed(1)}</b></span>
                     <span>Market value <b>{money(item.market_value)}</b></span>
                     <span className={item.value_change_amount > 0 ? "text-emerald-300" : item.value_change_amount < 0 ? "text-red-300" : "text-zinc-300"}>
-                      Value change <b>{item.value_change_amount > 0 ? "+" : ""}{money(item.value_change_amount)} ({item.value_change_percent > 0 ? "+" : ""}{item.value_change_percent.toFixed(1)}%)</b>
+                      Value change <b>{item.value_change_amount > 0 ? "+" : item.value_change_amount < 0 ? "-" : ""}{money(Math.abs(item.value_change_amount))} ({item.value_change_percent > 0 ? "+" : ""}{item.value_change_percent.toFixed(1)}%)</b>
                     </span>
                     <span>Estimated fee <b>{money(item.estimated_fee)}</b></span>
                     <span>Up front <b>{money(item.estimated_upfront)}</b></span>
