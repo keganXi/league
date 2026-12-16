@@ -84,6 +84,22 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         return history[history.length - 1];
     }, [match, replayMinute]);
 
+    const possessionTotals = useMemo(() => {
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
+        let homeMinutes = 0;
+        let awayMinutes = 0;
+        history.forEach((snapshot, index) => {
+            const nextMinute = history[index + 1]?.minute ?? replayMinute;
+            const duration = Math.max(0, Math.min(replayMinute, nextMinute) - snapshot.minute);
+            if (snapshot.possession_club === (match?.stats.home.name || "Home")) homeMinutes += duration;
+            else if (snapshot.possession_club === (match?.stats.away.name || "Away")) awayMinutes += duration;
+        });
+        const total = homeMinutes + awayMinutes;
+        const home = total > 0 ? Math.round((homeMinutes / total) * 100) : 50;
+        return { home, away: 100 - home };
+    }, [match, replayMinute]);
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
@@ -154,6 +170,26 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 )}
             </div>
 
+            <div className="rounded-lg border border-white/10 bg-g-dark-blue/80 p-3 space-y-2" aria-label="Live possession">
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                    <div className="min-w-0 text-left">
+                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-amber-300" : "text-gray-300"}>{teams[0]?.club}</p>
+                        <p className="text-sm font-semibold tabular-nums">{possessionTotals.home}%</p>
+                    </div>
+                    <div className="text-center shrink-0">
+                        <p className="font-semibold text-gray-200">Possession</p>
+                        <p className="text-[10px] text-gray-400">{spatialSnapshot?.possession_club ? spatialSnapshot.possession_club + " in possession" : "Awaiting possession"}</p>
+                    </div>
+                    <div className="min-w-0 text-right">
+                        <p className={spatialSnapshot?.possession_club === teams[1]?.club ? "font-bold text-violet-300" : "text-gray-300"}>{teams[1]?.club}</p>
+                        <p className="text-sm font-semibold tabular-nums">{possessionTotals.away}%</p>
+                    </div>
+                </div>
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-700" role="img" aria-label={teams[0]?.club + " " + possessionTotals.home + " percent, " + teams[1]?.club + " " + possessionTotals.away + " percent possession"}>
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-amber-400" : "bg-amber-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-violet-400" : "bg-violet-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
+                </div>
+            </div>
             <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-gray-200 hover:text-white">
                     <span className="font-semibold">Choose visible overlays</span>
