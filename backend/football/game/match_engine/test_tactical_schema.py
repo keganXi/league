@@ -60,6 +60,28 @@ class TacticalSettingsTests(unittest.TestCase):
                 out_of_possession={"pressing_intensity": "extreme"}
             )
 
+    def test_defensive_shape_instructions_are_validated_and_defaulted(self):
+        defaults = TacticalSettings().out_of_possession
+        self.assertEqual(defaults.marking, "zonal")
+        self.assertEqual(defaults.defensive_compactness, "standard")
+        self.assertFalse(defaults.offside_trap)
+
+        tactics = TacticalSettings(
+            out_of_possession={
+                "marking": "man_to_man",
+                "defensive_compactness": "narrow",
+                "offside_trap": True,
+            }
+        )
+        self.assertEqual(tactics.out_of_possession.marking, "man_to_man")
+        self.assertEqual(tactics.out_of_possession.defensive_compactness, "narrow")
+        self.assertTrue(tactics.out_of_possession.offside_trap)
+
+        with self.assertRaises(ValidationError):
+            TacticalSettings(
+                out_of_possession={"defensive_compactness": "very_narrow"}
+            )
+
     def test_player_instructions_are_keyed_by_player_identifier(self):
         tactics = TacticalSettings(
             player_instructions={
