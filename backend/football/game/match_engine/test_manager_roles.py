@@ -207,5 +207,23 @@ class ManagerRoleSelectionTests(unittest.TestCase):
         self.assertIn("attacking fullback", match.timeline[0].commentary)
 
 
+    def test_manager_can_select_underlapping_fullback(self):
+        fullback = make_player(
+            70, "RB", stamina=9.0, speed=8.0, crossing=5.0,
+            positioning=8.0, dribbling=9.0, passing=9.0,
+        )
+        squad = make_squad(
+            {"tactical_awareness": 9.0, "player_development": 9.0, "game_management": 9.0},
+            defence=[fullback],
+        )
+
+        ManagerDecisionEngine.prepare(squad)
+
+        self.assertEqual(
+            squad.tactics.player_instructions["70"].role,
+            "underlapping_fullback",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
