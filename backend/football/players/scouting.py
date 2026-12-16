@@ -336,9 +336,17 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             continue
         if item.target_position not in existing._target_positions:
             existing._target_positions.append(item.target_position)
+        priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+        best_priority = min(
+            (existing.priority, item.priority),
+            key=lambda value: priority_rank.get(value, 4),
+        )
         if (item.fit_score, -item.estimated_fee) > (existing.fit_score, -existing.estimated_fee):
             item._target_positions = existing._target_positions
+            item.priority = best_priority
             grouped[item.player_id] = item
+        else:
+            existing.priority = best_priority
     unique_recommendations = sorted(
         grouped.values(),
         key=lambda item: (
