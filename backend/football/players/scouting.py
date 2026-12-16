@@ -67,7 +67,7 @@ def _form(player):
     return round(mean(values), 2) if values else 6.5
 
 
-def _build_market_index():
+def build_market_index():
     """Load the transfer market once and reuse its expensive player data for every club."""
     attribute_fields = (
         "gk", "passing", "control", "vision", "positioning", "dribbling",
@@ -215,7 +215,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
         return 0, needs
     own_ids = {player.id for player in (squad if squad is not None else club.player_club.all())}
     if market_index is None:
-        market_index = _build_market_index()
+        market_index = build_market_index()
     recommendations = []
     budget = max(0, int(club.transfer_budget or 0))
     top_influence = Club.objects.filter(league=club.league).order_by("-influence").values_list("influence", flat=True).first() or club.influence
@@ -304,7 +304,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
 
 
 @transaction.atomic
-def run_scouting(window, league, season_start, gameweek):
+def run_scouting(window, league, season_start, gameweek, market_index=None):
     """Run one league's scouting round once after its trigger gameweek completes."""
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
