@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
-from players.scouting import MAX_SHORTLIST_SIZE, _fee, _potential_proxy, _realistic_target, _role_overall
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _potential_proxy, _realistic_target, _role_overall
 
 
 class Rating:
@@ -27,7 +27,39 @@ def player_with(**attributes):
 
 class ScoutingScoringTests(SimpleTestCase):
     def test_shortlist_has_eleven_player_limit(self):
+        recommendations = [
+            SimpleNamespace(
+                player_id=index,
+                target_position="ST",
+                priority="HIGH",
+                fit_score=float(index),
+                estimated_fee=10_000_000,
+            )
+            for index in range(12)
+        ]
+
+        selected = _consolidate_recommendations(recommendations)
+
         self.assertEqual(MAX_SHORTLIST_SIZE, 11)
+        self.assertEqual(len(selected), 11)
+        self.assertNotIn(0, {item.player_id for item in selected})
+
+    def test_multi_position_player_occupies_one_slot_and_keeps_best_priority(self):
+        striker = SimpleNamespace(
+            player_id=1, target_position="ST", priority="MEDIUM",
+            fit_score=82.0, estimated_fee=40_000_000,
+        )
+        winger = SimpleNamespace(
+            player_id=1, target_position="LW", priority="CRITICAL",
+            fit_score=79.0, estimated_fee=40_000_000,
+        )
+
+        selected = _consolidate_recommendations([striker, winger])
+
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0].target_position, "ST / LW")
+        self.assertEqual(selected[0].priority, "CRITICAL")
+        self.assertEqual(selected[0].fit_score, 82.0)
 
     def test_striker_fit_prioritises_finishing_over_passing(self):
         finisher = player_with(finishing=9, shooting=8, positioning=8)
