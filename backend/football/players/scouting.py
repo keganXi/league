@@ -1,5 +1,6 @@
 """Manager-led scouting: squad need, tactical fit, ability, upside, form and affordability."""
 from statistics import mean
+import random
 from django.db import transaction
 from clubs.models import Club
 from news.models import News
@@ -159,6 +160,12 @@ def scout_club(club, window):
     ).prefetch_related("alt_position", "form")
     recommendations = []
     budget = max(0, int(club.transfer_budget or 0))
+    top_influence = Club.objects.filter(league=club.league).order_by("-influence").values_list("influence", flat=True).first() or club.influence
+    surprise_available = (
+        club.influence < top_influence
+        and club.influence >= top_influence - .75
+        and random.random() < .035
+    )
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         position = need["position"]
         pool = []
@@ -174,12 +181,29 @@ def scout_club(club, window):
             upfront = int(fee * .35)
             if not budget or upfront > budget * .55 or fee > budget * 1.75:
                 score -= 12
-            pool.append((score, player, fit, current, ceiling, form, fee, upfront))
+            pool.append((score, player, fit, current, ceiling, form, fee, upfront, False))
+        # Define a top signing relative to the positional market, with an
+        # absolute floor so a weak market cannot make an ordinary player elite.
+        market_qualities = sorted((item[3] for item in pool))
+        elite_threshold = max(
+            8.0,
+            market_qualities[min(len(market_qualities) - 1, int((len(market_qualities) - 1) * .90))]
+        ) if market_qualities else 8.0
+        if surprise_available:
+            elite_targets = [item for item in pool if item[3] >= elite_threshold]
+            if elite_targets:
+                surprise_target = max(elite_targets, key=lambda item: item[0])
+                pool[pool.index(surprise_target)] = (
+                    surprise_target[0] + 15.0, *surprise_target[1:-1], True
+                )
+                surprise_available = False
         pool.sort(key=lambda item: (-item[0], item[6]))
-        for score, player, fit, current, ceiling, form, fee, upfront in pool[:MAX_PER_POSITION]:
+        for score, player, fit, current, ceiling, form, fee, upfront, surprise in pool[:MAX_PER_POSITION]:
             if score < 35:
                 continue
             reason = need["reason"] + f" Manager role fit: {fit:.1f}/10."
+            if surprise:
+                reason += " Rare ambitious target: this club is close enough to the league's leading influence tier to occasionally pursue an elite signing."
             if current >= need["target"]:
                 reason += f" Current ability meets the club's {need['target']:.1f} target."
             elif ceiling >= need["target"]:
