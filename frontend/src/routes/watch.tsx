@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 // zustand
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
-import { Match, Timeline as TimelineType } from "../store/match";
+import { Timeline as TimelineType } from "../store/match";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -161,11 +161,12 @@ const Watch: React.FC = () => {
                         }
                     }
 
-                }, 60);
+                }, 200);
                 break;
             }
         }
     }, [playState, minuteState, scoreboardState])
+
 
 
 

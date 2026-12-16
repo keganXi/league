@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Match, TacticalSnapshot } from "../../store/match";
+import { Match, TacticalSnapshot, SpatialSnapshot, SpatialTeamSnapshot } from "../../store/match";
 
 interface Props {
     match?: Match,
@@ -26,6 +26,19 @@ const roleCoordinates = (position: string, group: string): [number, number] => {
 const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     const [ replayMinute, setReplayMinute ] = useState(minute);
     const [ isPlaying, setIsPlaying ] = useState(false);
+    const [ showTacticalOverlays, setShowTacticalOverlays ] = useState(true);
+    const [ overlayVisibility, setOverlayVisibility ] = useState({
+        defensiveShape: true,
+        pressing: true,
+        marking: false,
+        defensiveLine: true,
+        supportRuns: false,
+        coverShadows: false,
+        ballAndPass: true
+    });
+    const toggleOverlay = (key: keyof typeof overlayVisibility) => {
+        setOverlayVisibility(current => ({ ...current, [key]: !current[key] }));
+    };
 
     useEffect(() => {
         if (minute < 94) setReplayMinute(minute);
@@ -64,9 +77,17 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         item => item.manager_event?.event_type === "SUBSTITUTION"
     );
 
+    const spatialSnapshot = useMemo<SpatialSnapshot | undefined>(() => {
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
+        return history[history.length - 1];
+    }, [match, replayMinute]);
+
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
+            const spatialTeam = spatialSnapshot?.teams?.find(team => team.club === club);
             const history = snapshots.filter(item => item.club === club && (item.minute || 0) <= replayMinute);
             const current = history[history.length - 1];
             const squad = index === 0 ? match?.stats.home.squad : match?.stats.away.squad;
@@ -78,12 +99,12 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     ["LB", "RB", "CB", "LCB", "RCB", "LWB", "RWB"].includes(player.match_position) ? "defence" :
                     ["ST", "LS", "RS", "LW", "RW"].includes(player.match_position) ? "attack" : "midfield";
                 const [x, y] = roleCoordinates(player.match_position, group);
-                return { id: String(player.id), name: player.full_name, position: player.match_position, group, x, y };
+                return { id: String(player.id), name: player.full_name, position: player.match_position, group, role: squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none", x, y };
             });
             // Never use the final post-match squad as a live fallback: it
             // already contains players who entered later as substitutes.
             // The backend records a kickoff snapshot at minute 0 for both teams.
-            const rawPlayers = current?.players || (snapshots.length ? [] : fallbackPlayers);
+            const rawPlayers = spatialTeam?.players || current?.players || (snapshots.length ? [] : fallbackPlayers);
             const uniquePlayers = Array.from(
                 new Map(rawPlayers.map(player => [String(player.id || player.name), player])).values()
             ).slice(0, 11);
@@ -96,11 +117,12 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         defensive_shape: "Balanced defensive block"
                     }),
                     players: uniquePlayers,
-                    player_count: uniquePlayers.length
+                    player_count: uniquePlayers.length,
+                    spatial: spatialTeam
                 }
             };
         });
-    }, [match, replayMinute, snapshots]);
+    }, [match, replayMinute, snapshots, spatialSnapshot]);
 
     return (
         <div className="px-3 space-y-3 text-white">
@@ -109,6 +131,19 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <p className="font-semibold text-sm">Tactical shape</p>
                     <p className="text-gray-400">Live tactical state · {replayMinute.toFixed(0)}'</p>
                 </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showTacticalOverlays}
+                    onClick={() => setShowTacticalOverlays(value => !value)}
+                    className="flex items-center gap-2 rounded-full border border-white/20 bg-g-black px-3 py-1.5 text-[11px] hover:border-emerald-300 duration-200"
+                    title="Show or hide tactical lines and shapes"
+                >
+                    <span className={`relative h-4 w-7 rounded-full transition-colors ${showTacticalOverlays ? "bg-emerald-500" : "bg-gray-600"}`}>
+                        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${showTacticalOverlays ? "translate-x-3.5" : "translate-x-0.5"}`} />
+                    </span>
+                    Tactical overlays
+                </button>
                 {minute >= 94 && (
                     <button
                         className="rounded-full bg-g-black px-3 py-1.5 hover:bg-white hover:text-g-black duration-200"
@@ -118,6 +153,41 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     </button>
                 )}
             </div>
+
+            <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-gray-200 hover:text-white">
+                    <span className="font-semibold">Choose visible overlays</span>
+                    <span className="text-[10px] text-gray-400">Customize pitch visuals</span>
+                </summary>
+                <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-3">
+                    {([
+                        ["defensiveShape", "Defensive shape"],
+                        ["pressing", "Pressing"],
+                        ["marking", "Marking links"],
+                        ["defensiveLine", "Defensive line / offside trap"],
+                        ["supportRuns", "Support & counter runs"],
+                        ["coverShadows", "Cover shadows"],
+                        ["ballAndPass", "Ball & pass path"]
+                    ] as const).map(([key, label]) => {
+                        const enabled = overlayVisibility[key];
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                role="switch"
+                                aria-checked={enabled}
+                                onClick={() => toggleOverlay(key)}
+                                className="flex min-h-9 items-center gap-2 rounded-md border border-white/10 bg-black/20 px-2 py-1.5 text-left hover:border-white/30"
+                            >
+                                <span className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${enabled ? "bg-emerald-500" : "bg-gray-600"}`}>
+                                    <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${enabled ? "translate-x-3.5" : "translate-x-0.5"}`} />
+                                </span>
+                                <span className="leading-tight text-gray-200">{label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </details>
 
             <div className="relative w-full overflow-hidden rounded-lg border border-white/20"
                 style={{ height: "265px", background: "linear-gradient(90deg, #17643d, #1c7546, #17643d)" }}>
@@ -134,6 +204,140 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="absolute border border-white/60 pointer-events-none"
                     style={{ right: "2%", top: "39%", width: "5%", height: "22%" }} />
 
+
+                {showTacticalOverlays && spatialSnapshot && (
+                    <svg
+                        className="absolute inset-0 z-[5] h-full w-full pointer-events-none"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        aria-label="Tactical movement overlays"
+                    >
+                        <defs>
+                            <marker id="tactical-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+                                <path d="M0,0 L5,2.5 L0,5" fill="#facc15" />
+                            </marker>
+                        </defs>
+                        {teams.map(team => {
+                            const spatial = team.snapshot.spatial as SpatialTeamSnapshot | undefined;
+                            const players = spatial?.players || [];
+                            const defensivePlayers = players.filter(player =>
+                                player.group === "defence" || player.group === "midfield"
+                            );
+                            const trapPlayers = players.filter(player => player.movement === "offside_trap");
+                            const defensiveLinePlayers = players.filter(player =>
+                                player.movement === "defensive_line" || player.movement === "offside_trap"
+                            );
+                            const pressers = players.filter(player => player.movement === "press");
+                            const markers = players.filter(player =>
+                                player.movement === "man_mark" || player.movement === "mark"
+                            );
+                            const coverPlayers = players.filter(player => player.movement === "cover_shadow");
+                            const supportRuns = players.filter(player =>
+                                player.movement === "support_run" || player.movement === "build_up_support"
+                            );
+                            const opponents = (spatialSnapshot.teams || [])
+                                .find(other => other.club !== team.club)?.players || [];
+                            const minX = defensivePlayers.length ? Math.min(...defensivePlayers.map(player => player.x)) : 0;
+                            const maxX = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.x)) : 0;
+                            const minY = defensivePlayers.length ? Math.min(...defensivePlayers.map(player => player.y)) : 0;
+                            const maxY = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.y)) : 0;
+                            const linePlayers = trapPlayers.length ? trapPlayers : defensiveLinePlayers;
+                            const lineX = linePlayers.length
+                                ? linePlayers.reduce((sum, player) => sum + player.x, 0) / linePlayers.length
+                                : 0;
+                            return (
+                                <g key={team.club}>
+                                    {overlayVisibility.defensiveShape && defensivePlayers.length > 2 && (
+                                        <rect
+                                            x={minX}
+                                            y={minY}
+                                            width={Math.max(1, maxX - minX)}
+                                            height={Math.max(1, maxY - minY)}
+                                            rx="2"
+                                            fill={team.isHome ? "rgba(16,185,129,0.07)" : "rgba(56,189,248,0.07)"}
+                                            stroke={team.isHome ? "#34d399" : "#7dd3fc"}
+                                            strokeOpacity="0.7"
+                                            strokeDasharray="2 2"
+                                            strokeWidth="0.45"
+                                        />
+                                    )}
+                                    {overlayVisibility.pressing && pressers.map(player => spatialSnapshot.ball && (
+                                        <line
+                                            key={player.id + "-press"}
+                                            x1={player.x} y1={player.y}
+                                            x2={spatialSnapshot.ball.x} y2={spatialSnapshot.ball.y}
+                                            stroke="#fb923c" strokeWidth="0.8" strokeOpacity="0.9"
+                                        />
+                                    ))}
+                                    {overlayVisibility.marking && markers.map(player => {
+                                        const threat = opponents
+                                            .filter(opponent => opponent.group === "attack" || opponent.group === "midfield")
+                                            .sort((a, b) =>
+                                                Math.hypot(a.x - player.x, a.y - player.y) -
+                                                Math.hypot(b.x - player.x, b.y - player.y)
+                                            )[0];
+                                        return threat ? (
+                                            <line
+                                                key={player.id + "-mark"}
+                                                x1={player.x} y1={player.y}
+                                                x2={threat.x} y2={threat.y}
+                                                stroke="#c084fc" strokeWidth="0.65"
+                                                strokeDasharray="1.5 1.5" strokeOpacity="0.9"
+                                            />
+                                        ) : null;
+                                    })}
+                                    {overlayVisibility.defensiveLine && defensiveLinePlayers.length > 2 && (
+                                        <line
+                                            x1={lineX} y1={Math.max(2, minY - 4)}
+                                            x2={lineX} y2={Math.min(98, maxY + 4)}
+                                            stroke={trapPlayers.length ? "#facc15" : "#e2e8f0"}
+                                            strokeWidth={trapPlayers.length ? "1.1" : "0.65"}
+                                            strokeDasharray={trapPlayers.length ? "3 1.5" : "1.5 1.5"}
+                                            strokeOpacity="0.9"
+                                        />
+                                    )}
+                                    {overlayVisibility.coverShadows && coverPlayers.map(player => (
+                                        <circle
+                                            key={player.id + "-cover"}
+                                            cx={player.x} cy={player.y} r="2.3"
+                                            fill="none" stroke="#38bdf8" strokeWidth="0.7"
+                                            strokeDasharray="1 1"
+                                        />
+                                    ))}
+                                    {overlayVisibility.supportRuns && supportRuns.map(player => (
+                                        <line
+                                            key={player.id + "-support"}
+                                            x1={player.x} y1={player.y}
+                                            x2={Math.max(2, Math.min(98, player.x + (spatial?.attacks_right ? 6 : -6)))}
+                                            y2={player.y}
+                                            stroke={spatial?.transition === "counter_attack" ? "#facc15" : "#67e8f9"}
+                                            strokeWidth={spatial?.transition === "counter_attack" ? "1" : "0.55"}
+                                            strokeOpacity={spatial?.transition === "counter_attack" ? "1" : "0.65"}
+                                            markerEnd={spatial?.transition === "counter_attack" ? "url(#tactical-arrow)" : undefined}
+                                        />
+                                    ))}
+                                    {overlayVisibility.ballAndPass && spatialSnapshot.ball_path && spatialSnapshot.possession_club === team.club && (
+                                        <line
+                                            x1={spatialSnapshot.ball_path.start.x}
+                                            y1={spatialSnapshot.ball_path.start.y}
+                                            x2={spatialSnapshot.ball_path.end.x}
+                                            y2={spatialSnapshot.ball_path.end.y}
+                                            stroke="#ffffff" strokeWidth="0.9"
+                                            strokeDasharray="2 1.5" strokeOpacity="0.95"
+                                        />
+                                    )}
+                                </g>
+                            );
+                        })}
+                        {overlayVisibility.ballAndPass && spatialSnapshot.ball && (
+                            <g>
+                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="2.1" fill="#ffffff" stroke="#111827" strokeWidth="0.65" />
+                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="4" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="0.45" />
+                            </g>
+                        )}
+                    </svg>
+                )}
+
                 {teams.flatMap(team => team.snapshot.players.map(player => {
                     let shapedX = player.x;
                     const defensiveShape = team.snapshot.defensive_shape.toLowerCase();
@@ -144,14 +348,16 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                             shapedX = Math.max(10, shapedX - 8);
                         }
                     }
-                    const x = team.isHome ? shapedX : 100 - shapedX;
+                    // Spatial coordinates already include each team's attacking direction.
+                    // Manager-only fallback snapshots use the mirrored formation layout.
+                    const x = team.snapshot.spatial ? player.x : (team.isHome ? shapedX : 100 - shapedX);
                     const substitutionJustHappened = latestSubstitution
                         && replayMinute - latestSubstitution.min <= 0.5
                         && latestSubstitution.manager_event?.player_on === player.name;
                     return (
                         <div
                             key={team.club + player.id}
-                            title={player.name + " · " + player.position}
+                            title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
                             className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-white ${team.isHome ? "bg-emerald-700" : "bg-sky-700"} ${substitutionJustHappened ? "ring-4 ring-emerald-300 scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
@@ -166,6 +372,18 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     );
                 }))}
             </div>
+
+            {showTacticalOverlays && spatialSnapshot && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-300">
+                    {overlayVisibility.pressing && <span><span className="text-orange-400">━━</span> Pressing</span>}
+                    {overlayVisibility.marking && <span><span className="text-violet-300">┄┄</span> Marking link</span>}
+                    {overlayVisibility.defensiveLine && <span><span className="text-yellow-300">┆</span> Defensive line / offside trap</span>}
+                    {overlayVisibility.supportRuns && <span><span className="text-cyan-300">↗</span> Support runs</span>}
+                    {overlayVisibility.coverShadows && <span><span className="text-sky-300">◌</span> Cover shadows</span>}
+                    {overlayVisibility.defensiveShape && <span><span className="text-emerald-300">▱</span> Defensive shape</span>}
+                    {overlayVisibility.ballAndPass && <span><span className="text-white">●</span> Ball / pass path</span>}
+                </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
                 {teams.map(team => {

@@ -72,13 +72,59 @@ export interface SubChanges {
 
 
 
+export type SpecialistRole =
+    | "none"
+    | "ball_playing_defender"
+    | "no_nonsense_centre_back"
+    | "deep_lying_playmaker"
+    | "box_to_box_midfielder"
+    | "inside_forward"
+    | "target_forward"
+    | "sweeper_keeper";
+
+export interface PlayerTacticalInstructions {
+    role: SpecialistRole;
+    pressing: "standard" | "press_more" | "hold_position";
+    attacking_movement: "balanced" | "stay_wide" | "cut_inside" | "get_forward" | "roam";
+    defensive_duty: "balanced" | "stay_back" | "join_attack" | "mark_tighter";
+}
+
+export interface TeamTactics {
+    identity: "balanced" | "gegenpress" | "possession" | "counter_attack" | "park_the_bus" | "positional_play" | "direct_play";
+    in_possession: {
+        passing_directness: "short" | "mixed" | "direct";
+        tempo: "slow" | "standard" | "fast";
+        attacking_width: "narrow" | "balanced" | "wide";
+        build_up: "play_out" | "mixed" | "long_kick";
+        chance_creation: "work_ball_into_box" | "mixed" | "early_crosses" | "shoot_on_sight";
+        wide_support: "overlap" | "underlap" | "balanced" | "none";
+    };
+    out_of_possession: {
+        pressing_intensity: "low" | "standard" | "high" | "maximum";
+        defensive_line: "deep" | "standard" | "high";
+        defensive_width: "narrow" | "balanced" | "wide";
+        pressing_trigger: "standard" | "back_pass" | "poor_touch" | "wide_area" | "goalkeeper";
+        marking: "zonal" | "man_to_man";
+        defensive_compactness: "narrow" | "standard" | "wide";
+        offside_trap: boolean;
+        block: "low" | "mid" | "high";
+    };
+    transitions: {
+        after_possession_lost: "counter_press" | "regroup";
+        after_possession_won: "counter" | "hold_shape";
+        goalkeeper_distribution: "short" | "mixed" | "long";
+    };
+    player_instructions: Record<string, PlayerTacticalInstructions>;
+}
+
 export interface Squad {
     attack: Array<PlayerMatchStats>,
     midfield: Array<PlayerMatchStats>, 
     defence: Array<PlayerMatchStats>,
     goalkeeper: Array<PlayerMatchStats>,
     subs: Array<PlayerMatchStats>,
-    sub_changes: Array<SubChanges>
+    sub_changes: Array<SubChanges>,
+    tactics?: TeamTactics
 }
 
 
@@ -109,6 +155,7 @@ export interface TacticalPlayerSnapshot {
     name: string,
     position: string,
     group: string,
+    role?: string,
     x: number,
     y: number
 }
@@ -155,10 +202,54 @@ export interface Scoreboard {
 
 
 
+export interface SpatialPlayerSnapshot {
+    id: string,
+    name: string,
+    position: string,
+    group: string,
+    role?: string,
+    x: number,
+    y: number,
+    movement?: string,
+    interceptions?: number
+}
+
+export interface SpatialTeamSnapshot {
+    club: string,
+    attacks_right?: boolean,
+    tactical_instruction?: string,
+    transition?: string | null,
+    goalkeeper_distribution?: string,
+    defensive_shape?: {
+        marking?: string,
+        compactness?: string,
+        offside_trap?: boolean
+    },
+    players: Array<SpatialPlayerSnapshot>
+}
+
+export interface SpatialSnapshot {
+    minute: number,
+    possession_club?: string | null,
+    transition?: string | null,
+    ball_to?: string | null,
+    ball?: { x: number, y: number },
+    ball_path?: {
+        start: { x: number, y: number },
+        end: { x: number, y: number },
+        receiver_id?: string,
+        passer_id?: string,
+        pass_type?: string,
+        intercepted?: boolean
+    } | null,
+    teams: Array<SpatialTeamSnapshot>
+}
+
 export interface Match {
     timeline: Array<Timeline>,
     scoreboard: Scoreboard,
     stats: HomeAndAway,
-    tactical_snapshots?: Array<TacticalSnapshot>
+    tactical_snapshots?: Array<TacticalSnapshot>,
+    spatial_snapshots?: Array<SpatialSnapshot>
 }
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # schema
 from game.schema.player_schema import Player
+from game.schema.tactical_schema import TacticalSettings
 
 from .utils import _init_context_var
 
@@ -91,6 +92,7 @@ class Squad(BaseModel):
     goalkeeper: List[PlayerMatchStats]
     subs: List[PlayerMatchStats]
     sub_changes: List[SubChanges] or List
+    tactics: TacticalSettings = Field(default_factory=TacticalSettings)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(

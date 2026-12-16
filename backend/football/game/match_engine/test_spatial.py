@@ -75,6 +75,148 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(snapshot["teams"][1]["players"][0]["x"], 18.0)
         self.assertEqual(snapshot["teams"][0]["players"][0]["movement"], "starting_position")
 
+    def test_attacking_width_changes_winger_starting_positions(self):
+        winger = SimpleNamespace(
+            id=10, full_name="Left Winger", match_position="LW", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=20, full_name="Right Winger", match_position="RW", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def winger_y(width):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"},
+                goalkeeper=[], defence=[], midfield=[], attack=[winger],
+                tactics=SimpleNamespace(
+                    in_possession=SimpleNamespace(
+                        attacking_width=width, tempo="standard",
+                        build_up="mixed", wide_support="balanced",
+                    ),
+                    player_instructions={},
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"},
+                goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(match, home, away, "LW", 10.0)
+            return snapshot["teams"][0]["players"][0]["y"]
+
+        self.assertLess(winger_y("wide"), 15.0)
+        self.assertGreater(winger_y("narrow"), 15.0)
+
+    def test_overlap_instruction_pushes_fullback_forward_in_possession(self):
+        fullback = SimpleNamespace(
+            id=11, full_name="Left Back", match_position="LB", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=21, full_name="Right Winger", match_position="RW", club="Away FC"
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[fullback], midfield=[], attack=[],
+            tactics=SimpleNamespace(
+                in_possession=SimpleNamespace(
+                    attacking_width="balanced", tempo="standard",
+                    build_up="mixed", wide_support="overlap",
+                ),
+                player_instructions={},
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        snapshot = build_spatial_snapshot(match, home, away, "LB", 10.0)
+        self.assertEqual(snapshot["teams"][0]["players"][0]["x"], 25.0)
+
+
+    def test_specialist_midfield_roles_change_spatial_lanes(self):
+        midfielder = SimpleNamespace(
+            id=91, full_name="Central Midfielder", match_position="CM",
+            club="Home FC",
+        )
+        opponent = SimpleNamespace(
+            id=92, full_name="Opposition Striker", match_position="ST",
+            club="Away FC",
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def midfielder_x(role):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+                midfield=[midfielder], attack=[],
+                tactics=SimpleNamespace(
+                    in_possession=SimpleNamespace(
+                        attacking_width="balanced", tempo="standard",
+                        build_up="mixed", wide_support="balanced",
+                    ),
+                    player_instructions={"91": {"role": role}},
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+                midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(match, home, away, "CM", 10.0)
+            return snapshot["teams"][0]["players"][0]["x"]
+
+        self.assertLess(
+            midfielder_x("deep_lying_playmaker"),
+            midfielder_x("none"),
+        )
+        self.assertGreater(
+            midfielder_x("box_to_box_midfielder"),
+            midfielder_x("none"),
+        )
+
+    def test_inside_forward_role_moves_wide_attacker_towards_centre(self):
+        winger = SimpleNamespace(
+            id=93, full_name="Inside Forward", match_position="LW",
+            club="Home FC",
+        )
+        opponent = SimpleNamespace(
+            id=94, full_name="Opposition Fullback", match_position="RB",
+            club="Away FC",
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+            midfield=[], attack=[winger],
+            tactics=SimpleNamespace(
+                in_possession=SimpleNamespace(
+                    attacking_width="balanced", tempo="standard",
+                    build_up="mixed", wide_support="balanced",
+                ),
+                player_instructions={"93": {"role": "inside_forward"}},
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=[opponent],
+            midfield=[], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        snapshot = build_spatial_snapshot(match, home, away, "LW", 10.0)
+        player = snapshot["teams"][0]["players"][0]
+
+        self.assertGreater(player["y"], 15.0)
+        self.assertLess(player["y"], 50.0)
+        self.assertEqual(player["role"], "inside_forward")
+
     def test_spatial_snapshot_switches_attacking_directions_after_halftime(self):
         player = SimpleNamespace(
             id=1, full_name="Home Striker", match_position="ST", club="Home FC"
@@ -175,6 +317,400 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(away_players[0]["movement"], "press")
         self.assertEqual(away_players[1]["movement"], "press")
 
+
+    def test_individual_pressing_instructions_control_press_selection(self):
+        def player(player_id, name, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=name, match_position=role, club=club
+            )
+
+        home_striker = player(11, "Home Striker", "ST", "Home FC")
+        hold_midfielder = player(12, "Hold Midfielder", "CM", "Away FC")
+        press_more_defender = player(13, "Pressing Defender", "CB", "Away FC")
+        standard_midfielder = player(14, "Standard Midfielder", "CM", "Away FC")
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[home_striker],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[press_more_defender],
+            midfield=[hold_midfielder, standard_midfielder], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="low",
+                    pressing_trigger="standard",
+                    defensive_line="standard",
+                    block="mid",
+                    defensive_width="balanced",
+                    marking="zonal",
+                    defensive_compactness="standard",
+                    offside_trap=False,
+                ),
+                transitions=SimpleNamespace(after_possession_lost="regroup"),
+                player_instructions={
+                    "12": {"pressing": "hold_position"},
+                    "13": {"pressing": "press_more"},
+                },
+            ),
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        advanced = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=kickoff
+        )
+        away_players = {
+            player["id"]: player for player in advanced["teams"][1]["players"]
+        }
+
+        self.assertEqual(away_players["13"]["movement"], "press")
+        self.assertNotEqual(away_players["12"]["movement"], "press")
+
+    def test_narrow_defensive_compactness_compresses_player_positions(self):
+        defender = SimpleNamespace(
+            id=61, full_name="Home Fullback", match_position="LB", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=62, full_name="Away Winger", match_position="RW", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 75.0, "y": 80.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "61", "x": 20.0, "y": 18.0, "group": "defence"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "62", "x": 72.0, "y": 85.0, "group": "attack"}
+                ]},
+            ],
+        }
+
+        def fullback_y(compactness):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"}, goalkeeper=[], defence=[defender],
+                midfield=[], attack=[],
+                tactics=SimpleNamespace(
+                    out_of_possession=SimpleNamespace(
+                        pressing_intensity="low", pressing_trigger="goalkeeper",
+                        defensive_line="standard", defensive_width="balanced",
+                        defensive_compactness=compactness, marking="zonal",
+                        offside_trap=False, block="mid",
+                    )
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+                midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(
+                match, away, home, "RW", 10.2, previous_snapshot=previous
+            )
+            return snapshot["teams"][1]["players"][0]["y"]
+
+        self.assertGreater(abs(fullback_y("standard") - 50.0),
+                           abs(fullback_y("narrow") - 50.0))
+
+    def test_man_to_man_marking_tracks_nearest_forward_opponent(self):
+        defender = SimpleNamespace(
+            id=71, full_name="Home Centre Back", match_position="CB", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=72, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 80.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "71", "x": 20.0, "y": 50.0, "group": "defence"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "72", "x": 82.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[defender],
+            midfield=[], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="low", pressing_trigger="goalkeeper",
+                    defensive_line="standard", defensive_width="balanced",
+                    defensive_compactness="standard", marking="man_to_man",
+                    offside_trap=False, block="mid",
+                )
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+            midfield=[], attack=[opponent],
+        )
+        snapshot = build_spatial_snapshot(
+            match, away, home, "ST", 10.2, previous_snapshot=previous
+        )
+        self.assertEqual(snapshot["teams"][1]["players"][0]["movement"], "man_mark")
+
+    def test_offside_trap_steps_defensive_line_towards_midfield(self):
+        defender = SimpleNamespace(
+            id=81, full_name="Home Centre Back", match_position="CB", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=82, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 75.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "81", "x": 20.0, "y": 50.0, "group": "defence"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "82", "x": 82.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+
+        def defender_x(enabled):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"}, goalkeeper=[], defence=[defender],
+                midfield=[], attack=[],
+                tactics=SimpleNamespace(
+                    out_of_possession=SimpleNamespace(
+                        pressing_intensity="low", pressing_trigger="goalkeeper",
+                        defensive_line="standard", defensive_width="balanced",
+                        defensive_compactness="standard", marking="zonal",
+                        offside_trap=enabled, block="mid",
+                    )
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+                midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(
+                match, away, home, "ST", 10.2, previous_snapshot=previous
+            )
+            return snapshot["teams"][1]["players"][0]["x"]
+
+        self.assertGreater(defender_x(True), defender_x(False))
+
+    def test_midfield_cover_shadow_positions_between_ball_and_forward_outlet(self):
+        midfielder = SimpleNamespace(
+            id=91, full_name="Home Midfielder", match_position="CM", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=92, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 70.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "91", "x": 45.0, "y": 50.0, "group": "midfield"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "92", "x": 82.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+            midfield=[midfielder], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="low", pressing_trigger="goalkeeper",
+                    defensive_line="standard", defensive_width="balanced",
+                    defensive_compactness="standard", marking="zonal",
+                    offside_trap=False, block="mid",
+                )
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+            midfield=[], attack=[opponent],
+        )
+        snapshot = build_spatial_snapshot(
+            match, away, home, "ST", 10.2, previous_snapshot=previous
+        )
+        self.assertEqual(snapshot["teams"][1]["players"][0]["movement"], "cover_shadow")
+
+    def test_counter_transition_pushes_support_players_forward(self):
+        midfielder = SimpleNamespace(
+            id=31, full_name="Away Midfielder", match_position="CM", club="Away FC"
+        )
+        home_player = SimpleNamespace(
+            id=32, full_name="Home Striker", match_position="ST", club="Home FC"
+        )
+        away_striker = SimpleNamespace(
+            id=33, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Home FC",
+            "ball": {"x": 50.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "32", "x": 82.0, "y": 50.0, "group": "attack"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "31", "x": 50.0, "y": 50.0, "group": "midfield"},
+                    {"id": "33", "x": 18.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+
+        def away_midfielder_x(transition):
+            away = SimpleNamespace(
+                manager={"club": "Away FC"},
+                goalkeeper=[], defence=[], midfield=[midfielder], attack=[away_striker],
+                tactics=SimpleNamespace(
+                    transitions=SimpleNamespace(
+                        after_possession_won=transition,
+                        after_possession_lost="regroup",
+                        goalkeeper_distribution="mixed",
+                    )
+                ),
+            )
+            home = SimpleNamespace(
+                manager={"club": "Home FC"},
+                goalkeeper=[], defence=[], midfield=[], attack=[home_player],
+            )
+            snapshot = build_spatial_snapshot(
+                match, away, home, "CM", 10.2, previous_snapshot=previous
+            )
+            support = next(
+                player for player in snapshot["teams"][0]["players"]
+                if player["id"] == "33"
+            )
+            return support["x"], snapshot["teams"][0]["transition"]
+
+        counter_x, counter_label = away_midfielder_x("counter")
+        hold_x, hold_label = away_midfielder_x("hold_shape")
+        self.assertLess(counter_x, hold_x)
+        self.assertEqual(counter_label, "counter_attack")
+        self.assertEqual(hold_label, "hold_shape")
+
+    def test_regroup_recovers_shape_instead_of_pressing_immediately(self):
+        home_defender = SimpleNamespace(
+            id=41, full_name="Home Defender", match_position="CB", club="Home FC"
+        )
+        away_striker = SimpleNamespace(
+            id=42, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Home FC",
+            "ball": {"x": 82.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "41", "x": 20.0, "y": 50.0, "group": "defence"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "42", "x": 18.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[home_defender], midfield=[], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="high", pressing_trigger="standard",
+                    block="mid", defensive_line="standard",
+                ),
+                transitions=SimpleNamespace(
+                    after_possession_lost="regroup",
+                    after_possession_won="hold_shape",
+                    goalkeeper_distribution="mixed",
+                ),
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[away_striker],
+        )
+        snapshot = build_spatial_snapshot(
+            match, away, home, "ST", 10.2, previous_snapshot=previous
+        )
+        home_snapshot = snapshot["teams"][1]
+        self.assertEqual(home_snapshot["transition"], "regroup")
+        self.assertEqual(home_snapshot["players"][0]["movement"], "regroup")
+
+    def test_counter_press_sends_players_towards_the_ball_after_losing_it(self):
+        home_defender = SimpleNamespace(
+            id=51, full_name="Home Defender", match_position="CB", club="Home FC"
+        )
+        away_striker = SimpleNamespace(
+            id=52, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Home FC",
+            "ball": {"x": 82.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "51", "x": 20.0, "y": 50.0, "group": "defence"}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "52", "x": 18.0, "y": 50.0, "group": "attack"}
+                ]},
+            ],
+        }
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[home_defender], midfield=[], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="high", pressing_trigger="standard",
+                    block="mid", defensive_line="standard",
+                ),
+                transitions=SimpleNamespace(
+                    after_possession_lost="counter_press",
+                    after_possession_won="hold_shape",
+                    goalkeeper_distribution="mixed",
+                ),
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[away_striker],
+        )
+        snapshot = build_spatial_snapshot(
+            match, away, home, "ST", 10.2, previous_snapshot=previous
+        )
+        home_snapshot = snapshot["teams"][1]
+        self.assertEqual(home_snapshot["transition"], "counter_press")
+        self.assertEqual(home_snapshot["players"][0]["movement"], "press")
 
     def test_spatial_dribble_modifier_rewards_space_and_penalizes_close_pressure(self):
         from game.match_engine.spatial import spatial_action_modifier
@@ -441,6 +977,149 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(snapshot["ball_path"]["pass_type"], "through")
         self.assertEqual(snapshot["ball_path"]["start"], {"x": 40.0, "y": 50.0})
         self.assertEqual(snapshot["ball_path"]["end"], {"x": 70.0, "y": 40.0})
+
+
+
+    def test_tactical_pressing_intensity_controls_number_of_pressers(self):
+        def player(player_id, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=f"Player {player_id}",
+                match_position=role, club=club,
+            )
+
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[],
+            attack=[player(1, "ST", "Home FC")],
+        )
+        defenders = [
+            player(2, "CB", "Away FC"),
+            player(3, "CM", "Away FC"),
+            player(4, "LW", "Away FC"),
+            player(5, "RW", "Away FC"),
+        ]
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def press_count(intensity):
+            away = SimpleNamespace(
+                manager={"club": "Away FC"},
+                goalkeeper=[], defence=[defenders[0]], midfield=[defenders[1]],
+                attack=defenders[2:],
+                tactics=SimpleNamespace(
+                    out_of_possession=SimpleNamespace(
+                        pressing_intensity=intensity,
+                        pressing_trigger="standard",
+                        block="mid",
+                        defensive_line="standard",
+                    ),
+                    transitions=SimpleNamespace(after_possession_lost="regroup"),
+                ),
+            )
+            kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+            next_snapshot = build_spatial_snapshot(
+                match, home, away, "ST", 10.2, previous_snapshot=kickoff
+            )
+            return sum(
+                player["movement"] == "press"
+                for player in next_snapshot["teams"][1]["players"]
+            )
+
+        self.assertEqual(press_count("low"), 1)
+        self.assertEqual(press_count("high"), 3)
+
+    def test_counterpress_adds_a_nearby_recovery_press_after_turnover(self):
+        def player(player_id, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=f"Player {player_id}",
+                match_position=role, club=club,
+            )
+
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[],
+            attack=[player(1, "ST", "Home FC")],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[player(2, "CB", "Away FC")],
+            midfield=[player(3, "CM", "Away FC")],
+            attack=[player(4, "LW", "Away FC"), player(5, "RW", "Away FC")],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="standard", pressing_trigger="standard",
+                    block="mid", defensive_line="standard",
+                ),
+                transitions=SimpleNamespace(after_possession_lost="counter_press"),
+            ),
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 82.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "1", "name": "Player 1", "group": "attack", "x": 82.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Player 2", "group": "defence", "x": 20.0, "y": 50.0},
+                    {"id": "3", "name": "Player 3", "group": "midfield", "x": 50.0, "y": 50.0},
+                    {"id": "4", "name": "Player 4", "group": "attack", "x": 72.0, "y": 15.0},
+                    {"id": "5", "name": "Player 5", "group": "attack", "x": 72.0, "y": 85.0},
+                ]},
+            ],
+        }
+        snapshot = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=previous
+        )
+        movements = [item["movement"] for item in snapshot["teams"][1]["players"]]
+        self.assertGreaterEqual(movements.count("press"), 3)
+
+
+    def test_pressing_stamina_cost_is_rate_limited_by_match_minute(self):
+        home_player = SimpleNamespace(
+            id=1, full_name="Home Striker", match_position="ST", club="Home FC",
+            stamina=8.0, fitness=4.0,
+        )
+        away_player = SimpleNamespace(
+            id=2, full_name="Away Midfielder", match_position="CM", club="Away FC",
+            stamina=8.0, fitness=4.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[home_player],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[away_player], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        first_press = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=kickoff
+        )
+        stamina_after_first_press = away_player.stamina
+        repeated_press = build_spatial_snapshot(
+            match, home, away, "ST", 10.6, previous_snapshot=first_press
+        )
+
+        self.assertLess(stamina_after_first_press, 8.0)
+        self.assertEqual(away_player.stamina, stamina_after_first_press)
+
+        build_spatial_snapshot(
+            match, home, away, "ST", 11.3, previous_snapshot=repeated_press
+        )
+        self.assertLess(away_player.stamina, stamina_after_first_press)
+
 
 if __name__ == "__main__":
     unittest.main()

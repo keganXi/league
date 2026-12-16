@@ -1,5 +1,6 @@
 from game.schema.match_schema import Match, Squad, Timeline
 from game.match_engine.spatial import role_coordinates
+from game.schema.tactical_schema import PlayerTacticalInstructions
 
 
 class ManagerDecisionEngine:
@@ -116,6 +117,12 @@ class ManagerDecisionEngine:
                     "name": getattr(player, "full_name", "Player"),
                     "position": str(getattr(player, "match_position", "")),
                     "group": group,
+                    "role": (
+                        squad.tactics.player_instructions.get(identity).role
+                        if getattr(squad, "tactics", None)
+                        and squad.tactics.player_instructions.get(identity)
+                        else "none"
+                    ),
                     "x": x,
                     "y": y,
                 })
@@ -521,6 +528,148 @@ class ManagerDecisionEngine:
                     f"Restoring the {original_label}", description
                 )
 
+
+    @staticmethod
+    def _attribute(player, name):
+        try:
+            return max(0.0, min(10.0, float(getattr(player, name, 0.0) or 0.0)))
+        except (TypeError, ValueError):
+            return 0.0
+
+    @classmethod
+    def _role_suitability(cls, player, role):
+        weights = {
+            "ball_playing_defender": {"passing": .30, "vision": .25, "control": .20, "positioning": .15, "interceptions": .10},
+            "no_nonsense_centre_back": {"tackling": .30, "interceptions": .25, "positioning": .20, "physicality": .15, "heading": .10},
+            "deep_lying_playmaker": {"passing": .30, "vision": .30, "control": .15, "positioning": .15, "interceptions": .10},
+            "box_to_box_midfielder": {"stamina": .25, "speed": .15, "passing": .20, "tackling": .15, "positioning": .15, "physicality": .10},
+            "inside_forward": {"dribbling": .25, "finishing": .25, "speed": .20, "shooting": .15, "control": .15},
+            "target_forward": {"physicality": .25, "heading": .25, "finishing": .20, "positioning": .15, "control": .15},
+            "sweeper_keeper": {"gk": .35, "passing": .20, "vision": .15, "speed": .15, "positioning": .15},
+        }
+        return sum(cls._attribute(player, key) * weight for key, weight in weights[role].items())
+
+    @classmethod
+    def prepare(cls, squad):
+        """Assign specialist roles automatically before kickoff."""
+        if squad.__dict__.get("_manager_roles_prepared"):
+            return
+        manager = getattr(squad, "manager", {}) or {}
+        if not manager:
+            squad.__dict__["_manager_roles_prepared"] = True
+            return
+        awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+        development = max(0.0, min(10.0, float(manager.get("player_development", 5.0))))
+        game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+        expertise = awareness * .55 + development * .25 + game_management * .20
+        threshold = 7.2 - (expertise * .22)
+        instructions = {}
+        role_groups = {
+            "goalkeeper": [("sweeper_keeper", ("GK",))],
+            "defence": [("ball_playing_defender", ("CB", "LCB", "RCB")), ("no_nonsense_centre_back", ("CB", "LCB", "RCB"))],
+            "midfield": [("deep_lying_playmaker", ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM", "CAM")), ("box_to_box_midfielder", ("CM", "LCM", "RCM"))],
+            "attack": [("inside_forward", ("LW", "RW", "LM", "RM", "LAM", "RAM")), ("target_forward", ("ST", "LS", "RS"))],
+            # Prepare substitutes too, so a player entering later already has
+            # a role selected for their natural position and attributes.
+            "subs": [
+                ("sweeper_keeper", ("GK",)),
+                ("ball_playing_defender", ("CB", "LCB", "RCB")),
+                ("no_nonsense_centre_back", ("CB", "LCB", "RCB")),
+                ("deep_lying_playmaker", ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM", "CAM")),
+                ("box_to_box_midfielder", ("CM", "LCM", "RCM")),
+                ("inside_forward", ("LW", "RW", "LM", "RM", "LAM", "RAM")),
+                ("target_forward", ("ST", "LS", "RS")),
+            ],
+        }
+        movements = {
+            "ball_playing_defender": ("balanced", "stay_back"),
+            "no_nonsense_centre_back": ("balanced", "stay_back"),
+            "deep_lying_playmaker": ("roam", "balanced"),
+            "box_to_box_midfielder": ("get_forward", "balanced"),
+            "inside_forward": ("cut_inside", "balanced"),
+            "target_forward": ("balanced", "balanced"),
+            "sweeper_keeper": ("balanced", "balanced"),
+        }
+        for group, options in role_groups.items():
+            for player in getattr(squad, group, []):
+                position = str(getattr(player, "match_position", "") or getattr(player, "position", "")).upper()
+                candidates = [(role, cls._role_suitability(player, role)) for role, positions in options if position in positions]
+                if not candidates:
+                    continue
+                role, score = max(candidates, key=lambda item: item[1])
+                if score < threshold:
+                    continue
+                attacking_movement, defensive_duty = movements[role]
+                pressing = "press_more" if (
+                    cls._attribute(player, "stamina") >= 7.5
+                    and cls._attribute(player, "positioning") >= 6.0
+                    and expertise >= 5.5
+                ) else "standard"
+                instructions[str(getattr(player, "id", ""))] = {
+                    "role": role,
+                    "pressing": pressing,
+                    "attacking_movement": attacking_movement,
+                    "defensive_duty": defensive_duty,
+                }
+        squad.tactics.player_instructions = {
+            player_id: PlayerTacticalInstructions(**instruction)
+            for player_id, instruction in instructions.items()
+        }
+        squad.__dict__["_manager_roles_prepared"] = True
+
+    @classmethod
+    def _adapt_roles_to_match_state(cls, squad, match, manager, score_difference, minute, awareness):
+        if awareness < 5.0:
+            return
+        instructions = squad.tactics.player_instructions
+        changes = []
+        if score_difference < 0 and minute >= 65:
+            candidates = [p for p in squad.attack if str(getattr(p, "match_position", "")).upper() in ("ST", "LS", "RS")]
+            if candidates:
+                player = max(candidates, key=lambda p: cls._role_suitability(p, "target_forward"))
+                current = instructions.get(str(player.id))
+                if current is None:
+                    current = PlayerTacticalInstructions()
+                    instructions[str(player.id)] = current
+                if current.role != "target_forward":
+                    current.role = "target_forward"
+                    current.attacking_movement = "get_forward"
+                    changes.append(f"{player.full_name} is now being used as a Target Forward")
+        elif score_difference > 0 and minute >= 70:
+            candidates = [p for p in squad.midfield if str(getattr(p, "match_position", "")).upper() in ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM")]
+            if candidates:
+                player = max(candidates, key=lambda p: cls._role_suitability(p, "deep_lying_playmaker"))
+                current = instructions.get(str(player.id))
+                if current is None:
+                    current = PlayerTacticalInstructions()
+                    instructions[str(player.id)] = current
+                if current.role != "deep_lying_playmaker":
+                    current.role = "deep_lying_playmaker"
+                    current.attacking_movement = "balanced"
+                    current.defensive_duty = "stay_back"
+                    changes.append(f"{player.full_name} is dropping into a Deep-Lying Playmaker role")
+        if not changes:
+            return
+        situation = "chasing the game" if score_difference < 0 else "protecting its lead"
+        description = (
+            f"{manager.get('full_name', 'The manager')} adjusts player roles because the team is {situation}: "
+            + "; ".join(changes) + "."
+        )
+        snapshot = cls._record_tactical_snapshot(match, squad, manager, minute)
+        match.timeline.append(Timeline(
+            min=round(minute, 1), commentary=description,
+            manager_event={
+                "manager_name": manager.get("full_name", "The manager"),
+                "manager_image": manager.get("image", ""),
+                "club": manager.get("club", ""),
+                "reason_type": "tactical",
+                "event_type": "POSITION_CHANGE",
+                "title": "Manager adjusts player roles",
+                "description": description,
+                "tactical_snapshot": snapshot,
+            },
+        ))
+
     @classmethod
     def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
         manager = getattr(squad, "manager", {}) or {}
@@ -535,6 +684,7 @@ class ManagerDecisionEngine:
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
         influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
         score_difference = cls._score_difference(squad, match)
+        cls._adapt_roles_to_match_state(squad, match, manager, score_difference, minute, awareness)
         performance = cls._recent_performance(squad, opponent, match)
         instruction, title, description = cls._choose_instruction(
             score_difference, minute, game_management, awareness, performance
