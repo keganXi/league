@@ -709,6 +709,22 @@ def build_spatial_snapshot(
                 "interceptor_name": interception.get("name") if interception else None,
             }
 
+    last_action = getattr(match, "__dict__", {}).get("_spatial_last_action")
+    if isinstance(last_action, dict):
+        last_action = dict(last_action)
+        if target_player_id:
+            actual_receiver = next(
+                (
+                    player for team in teams
+                    for player in team.get("players", [])
+                    if str(player.get("id")) == str(target_player_id)
+                ),
+                None,
+            )
+            if actual_receiver:
+                last_action["target_player_id"] = str(target_player_id)
+                last_action["target_player_name"] = actual_receiver.get("name")
+
     return {
         "minute": round(float(minute), 1),
         "possession_club": possession_club,
@@ -721,7 +737,7 @@ def build_spatial_snapshot(
         "ball_position_type": "pass_path" if ball_path else "role_anchor",
         "ball_path": ball_path,
         "through_ball": bool(through_ball),
-        "last_action": getattr(match, "__dict__", {}).get("_spatial_last_action"),
+        "last_action": last_action,
         "teams": teams,
     }
 
