@@ -96,7 +96,7 @@ def _need_reason(position, count, gap, ageing, target):
     if count == 1:
         return f"Only one player can cover {position}; the squad lacks depth."
     if gap >= .35:
-        return f"The best {position} option is below the club's {target:.1f} quality expectation."
+        return f"The leading {position} options are below the club's {target:.1f} quality expectation."
     if ageing:
         return f"The {position} group includes an ageing option and needs succession planning."
     return f"The {position} group is being monitored for future depth."
@@ -113,7 +113,8 @@ def _needs(club, manager, year):
     for position, accepted in POSITION_GROUPS.items():
         eligible = [p for p in squad if _positions(p).intersection(accepted)]
         ratings = [_role_overall(p, position, manager) for p in eligible]
-        gap = max(0.0, target - max(ratings, default=0.0))
+        depth_quality = mean(sorted(ratings, reverse=True)[:2]) if ratings else 0.0
+        gap = max(0.0, target - depth_quality)
         ageing = any(_age(p, year) >= 31 for p in eligible)
         count = len(eligible)
         if count == 0:
@@ -138,8 +139,7 @@ def _needs(club, manager, year):
     return needs
 
 
-def _score(player, position, manager, club, current, ceiling, fee, form, year, available_budget):
-    fit = _role_overall(player, position, manager)
+def _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget):
     recruitment = _rating(manager, "recruitment") if manager else 5.0
     age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
@@ -177,18 +177,40 @@ def scout_club(club, window):
     urgent_count = sum(1 for need in needs if need["priority"] in ("CRITICAL", "HIGH"))
     reserve_ratio = min(.45, max(0, urgent_count - 1) * .10)
     available_budget = budget * (1.0 - reserve_ratio)
+
+    # Cache candidate ratings, form and valuation once; a player may be
+    # considered for multiple positions but should not repeat relation work.
+    candidate_profiles = []
+    for player in market:
+        eligible_positions = _positions(player)
+        role_ratings = {
+            position: _role_overall(player, position, manager)
+            for position, accepted in POSITION_GROUPS.items()
+            if eligible_positions.intersection(accepted)
+        }
+        if not role_ratings:
+            continue
+        form = _form(player)
+        candidate_profiles.append({
+            "player": player,
+            "ratings": role_ratings,
+            "form": form,
+            "fee": _fee(player, form),
+        })
+
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         position = need["position"]
         pool = []
-        for player in market:
-            if not _positions(player).intersection(POSITION_GROUPS[position]):
+        for profile in candidate_profiles:
+            if position not in profile["ratings"]:
                 continue
-            fit = _role_overall(player, position, manager)
+            player = profile["player"]
+            fit = profile["ratings"][position]
             current = fit
-            form = _form(player)
-            fee = _fee(player, form)
+            form = profile["form"]
+            fee = profile["fee"]
             ceiling = _potential_proxy(player, current, manager, year)
-            score = _score(player, position, manager, club, current, ceiling, fee, form, year, available_budget)
+            score = _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget)
             upfront = int(fee * .35)
             if not available_budget or upfront > available_budget * .55 or fee > available_budget * 1.45:
                 score -= 12
