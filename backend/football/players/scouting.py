@@ -287,7 +287,20 @@ def run_scouting(window, league, season_start, gameweek):
     for club in clubs:
         count, needs = scout_club(club, window, season_start)
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
-        summaries.append(f"{club.name}: {count} players identified" + (f", with focus on {focus}." if focus else "."))
+        targets = ShortlistRecommendation.objects.filter(
+            shortlist__club=club,
+            window=window,
+            season_start=season_start,
+        ).select_related("player").order_by("-fit_score")[:3]
+        target_names = ", ".join(
+            f"{item.player.full_name} ({item.target_position})" for item in targets
+        )
+        summary = f"{club.name}: {count} players identified"
+        if focus:
+            summary += f", with focus on {focus}"
+        if target_names:
+            summary += f". Leading names: {target_names}"
+        summaries.append(summary + ".")
     window_label = WINDOWS[window]
     title = (
         f"{league}: January scouting reports completed"
