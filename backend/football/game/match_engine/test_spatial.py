@@ -248,6 +248,9 @@ class SpatialGeometryTests(unittest.TestCase):
         home_player = SimpleNamespace(
             id=32, full_name="Home Striker", match_position="ST", club="Home FC"
         )
+        away_striker = SimpleNamespace(
+            id=33, full_name="Away Striker", match_position="ST", club="Away FC"
+        )
         match = SimpleNamespace(stats=SimpleNamespace(
             home=SimpleNamespace(name="Home FC"),
             away=SimpleNamespace(name="Away FC"),
@@ -260,7 +263,8 @@ class SpatialGeometryTests(unittest.TestCase):
                     {"id": "32", "x": 82.0, "y": 50.0, "group": "attack"}
                 ]},
                 {"club": "Away FC", "players": [
-                    {"id": "31", "x": 50.0, "y": 50.0, "group": "midfield"}
+                    {"id": "31", "x": 50.0, "y": 50.0, "group": "midfield"},
+                    {"id": "33", "x": 18.0, "y": 50.0, "group": "attack"}
                 ]},
             ],
         }
@@ -268,7 +272,7 @@ class SpatialGeometryTests(unittest.TestCase):
         def away_midfielder_x(transition):
             away = SimpleNamespace(
                 manager={"club": "Away FC"},
-                goalkeeper=[], defence=[], midfield=[midfielder], attack=[],
+                goalkeeper=[], defence=[], midfield=[midfielder], attack=[away_striker],
                 tactics=SimpleNamespace(
                     transitions=SimpleNamespace(
                         after_possession_won=transition,
@@ -284,7 +288,11 @@ class SpatialGeometryTests(unittest.TestCase):
             snapshot = build_spatial_snapshot(
                 match, away, home, "CM", 10.2, previous_snapshot=previous
             )
-            return snapshot["teams"][0]["players"][0]["x"], snapshot["teams"][0]["transition"]
+            support = next(
+                player for player in snapshot["teams"][0]["players"]
+                if player["id"] == "33"
+            )
+            return support["x"], snapshot["teams"][0]["transition"]
 
         counter_x, counter_label = away_midfielder_x("counter")
         hold_x, hold_label = away_midfielder_x("hold_shape")
