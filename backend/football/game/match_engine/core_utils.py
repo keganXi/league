@@ -567,6 +567,25 @@ def _record_shot_xg(timeline: Match, shooter: PlayerMatchStats, creator: PlayerM
     return round(xg, 3)
 
 
+def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
+    """Resolve the last completed pass creator, if they are a teammate of the scorer."""
+    passer_id = timeline.__dict__.get("_pending_assist_player_id")
+    if not passer_id:
+        return None
+
+    for side in (timeline.stats.home, timeline.stats.away):
+        for group in ("attack", "midfield", "defence", "goalkeeper", "subs"):
+            for player in getattr(side.squad, group, []) or []:
+                if str(getattr(player, "id", "")) != str(passer_id):
+                    continue
+                if str(getattr(player, "club", "")) != str(getattr(scorer, "club", "")):
+                    return None
+                if str(getattr(player, "id", "")) == str(getattr(scorer, "id", "")):
+                    return None
+                return player
+    return None
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -609,10 +628,17 @@ def shoot(
     if goal_target.target():
         match_form.scored()
 
+        # Credit the last successful teammate pass when one directly created the goal.
+        assist_by = _pending_goal_assist(timeline, player_a)
+        if assist_by is not None:
+            assist_by.__dict__["assists_stat"] = int(getattr(assist_by, "assists_stat", 0) or 0) + 1
+
         # update player goals.
         player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
 
         if player_a.club == timeline.stats.home.name:
+            if assist_by is not None:
+                timeline.stats.home.assists.append(assist_by.full_name)
             score = timeline.scoreboard.home_score + 1
             timeline.scoreboard.__dict__.update({"home_score": score})
             timeline.stats.home.scorers.append(player_a.full_name)
@@ -621,8 +647,13 @@ def shoot(
             score = timeline.scoreboard.away_score + 1
             timeline.scoreboard.__dict__.update({"away_score": score})
             timeline.stats.away.scorers.append(player_a.full_name)
+            if assist_by is not None:
+                timeline.stats.away.assists.append(assist_by.full_name)
 
-        goal = commentary.goal_text(assist_by=None, is_assist=False)
+        goal = commentary.goal_text(
+            assist_by=assist_by,
+            is_assist=assist_by is not None,
+        )
         print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
 
         timeline.timeline.append(
