@@ -170,7 +170,7 @@ class MatchEngine:
         )
         self.decision = player_decision(player_a.match_position, player_a.traits)
         # reduce stamina
-        PlayerAttributes(self.player_a).match_stamina()
+        PlayerAttributes(self.player_a).match_stamina(minute=self.minute)
 
     def _in_possession(self):
         if self.ball_to == PositionChoices.ST:
@@ -505,7 +505,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 outcome = shoot(player_a, gk_b, TIMELINE, MINUTE)
@@ -640,7 +640,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -793,7 +793,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -939,7 +939,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1064,7 +1064,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1221,7 +1221,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1351,7 +1351,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
 
             MINUTE += _passing_scan_delay(team_a, player_a)
             outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
