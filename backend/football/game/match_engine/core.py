@@ -382,6 +382,7 @@ def match_engine(
     # contain the final post-substitution squad, so the tactical board must
     # have a true kickoff snapshot to rewind to.
     for squad in (team_a, team_b):
+        ManagerDecisionEngine.prepare(squad)
         if not squad.__dict__.get("_manager_kickoff_snapshot_recorded"):
             manager = getattr(squad, "manager", {}) or {}
             ManagerDecisionEngine._record_tactical_snapshot(
