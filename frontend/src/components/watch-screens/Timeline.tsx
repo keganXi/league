@@ -34,13 +34,13 @@ const Team: React.FC<{
 }> = ({ squad, club, isHome, minute }) => {
     const [view, setView] = useState<TeamView>("lineup");
     const players = getTeamPlayers(squad, view);
-    const accent = isHome ? "emerald" : "sky";
+    const accentClass = isHome ? "text-emerald-300" : "text-sky-300";
 
     return (
         <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-[#111827]/90 p-3 shadow-xl">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                    <p className={`text-[10px] font-bold uppercase tracking-[0.2em] text-${accent}-300`}>
+                    <p className={`text-[10px] font-bold uppercase tracking-[0.2em] ${accentClass}`}>
                         {isHome ? "Home" : "Away"}
                     </p>
                     <h2 className="truncate text-sm font-bold text-white">{club}</h2>
