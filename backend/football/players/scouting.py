@@ -1,10 +1,12 @@
 """Manager-led scouting: squad need, tactical fit, ability, upside, form and affordability."""
 from statistics import mean
+from types import SimpleNamespace
 import random
 from django.db import transaction
+from django.db.models import Prefetch
 from clubs.models import Club
 from news.models import News
-from players.models import Player, ScoutingRun, Shortlist, ShortlistRecommendation, TransferStatusChoices
+from players.models import Player, PlayerForm, ScoutingRun, Shortlist, ShortlistRecommendation, TransferStatusChoices
 from utilities.utils import season_year
 
 POSITION_GROUPS = {
@@ -60,9 +62,48 @@ def _role_overall(player, position, manager=None):
 
 
 def _form(player):
-    forms = sorted(player.form.all(), key=lambda item: item.gw, reverse=True)[:5]
-    values = [item.form for item in forms]
+    # Market index prefetches form rows in descending gameweek order.
+    values = [item.form for item in list(player.form.all())[:5]]
     return round(mean(values), 2) if values else 6.5
+
+
+def _build_market_index():
+    """Load the transfer market once and reuse its expensive player data for every club."""
+    attribute_fields = (
+        "gk", "passing", "control", "vision", "positioning", "dribbling",
+        "shooting", "finishing", "heading", "interceptions", "tackling",
+        "speed", "fitness", "stamina", "crossing", "physicality",
+    )
+    players = list(Player.objects.select_related(*attribute_fields).prefetch_related(
+        "alt_position",
+        Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),
+    ))
+    back_three = SimpleNamespace(formation=343)
+    index = []
+    for player in players:
+        positions = {player.position, *(position.title for position in player.alt_position.all())}
+        ratings = {
+            position: _role_overall(player, position)
+            for position in POSITION_GROUPS
+            if positions.intersection(POSITION_GROUPS[position])
+        }
+        if not ratings:
+            continue
+        wingback_ratings = dict(ratings)
+        if "LB" in ratings:
+            wingback_ratings["LB"] = _role_overall(player, "LB", back_three)
+        if "RB" in ratings:
+            wingback_ratings["RB"] = _role_overall(player, "RB", back_three)
+        form = _form(player)
+        index.append({
+            "player": player,
+            "positions": positions,
+            "ratings": ratings,
+            "wingback_ratings": wingback_ratings,
+            "form": form,
+            "fee": _fee(player, form),
+        })
+    return index
 
 
 def _fee(player, form):
@@ -158,7 +199,7 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 
 
 @transaction.atomic
-def scout_club(club, window, season_start):
+def scout_club(club, window, season_start, market_index=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
     manager = club.manager_club.select_related("player_development", "recruitment", "tactical_awareness").first()
@@ -171,12 +212,9 @@ def scout_club(club, window, season_start):
             season_start=year
         ).values_list("player_id", flat=True).distinct())
         return 0, needs
-    own_ids = club.player_club.values_list("id", flat=True)
-    market = Player.objects.exclude(id__in=own_ids).exclude(club=club).select_related(
-        "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
-        "finishing", "heading", "interceptions", "tackling", "speed", "fitness",
-        "stamina", "crossing", "physicality",
-    ).prefetch_related("alt_position", "form")
+    own_ids = set(club.player_club.values_list("id", flat=True))
+    if market_index is None:
+        market_index = _build_market_index()
     recommendations = []
     budget = max(0, int(club.transfer_budget or 0))
     top_influence = Club.objects.filter(league=club.league).order_by("-influence").values_list("influence", flat=True).first() or club.influence
@@ -191,23 +229,11 @@ def scout_club(club, window, season_start):
 
     # Cache candidate ratings, form and valuation once; a player may be
     # considered for multiple positions but should not repeat relation work.
-    candidate_profiles = []
-    for player in market:
-        eligible_positions = _positions(player)
-        role_ratings = {
-            position: _role_overall(player, position, manager)
-            for position, accepted in POSITION_GROUPS.items()
-            if eligible_positions.intersection(accepted)
-        }
-        if not role_ratings:
-            continue
-        form = _form(player)
-        candidate_profiles.append({
-            "player": player,
-            "ratings": role_ratings,
-            "form": form,
-            "fee": _fee(player, form),
-        })
+    candidate_profiles = (
+        profile for profile in market_index
+        if profile["player"].club_id != club.id
+        and profile["player"].id not in own_ids
+    )
 
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         if need["priority"] == "LOW":
@@ -215,10 +241,11 @@ def scout_club(club, window, season_start):
         position = need["position"]
         pool = []
         for profile in candidate_profiles:
-            if position not in profile["ratings"]:
+            role_ratings = profile["wingback_ratings"] if manager and manager.formation in (343, 3241) else profile["ratings"]
+            if position not in role_ratings:
                 continue
             player = profile["player"]
-            fit = profile["ratings"][position]
+            fit = role_ratings[position]
             current = fit
             form = profile["form"]
             fee = profile["fee"]
@@ -289,10 +316,11 @@ def run_scouting(window, league, season_start, gameweek):
     if not created:
         return 0
 
-    clubs = Club.objects.filter(league=league).order_by("name")
+    clubs = list(Club.objects.filter(league=league).order_by("name").prefetch_related("player_club"))
+    market_index = _build_market_index()
     summaries = []
     for club in clubs:
-        count, needs = scout_club(club, window, season_start)
+        count, needs = scout_club(club, window, season_start, market_index)
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
         targets = ShortlistRecommendation.objects.filter(
             shortlist__club=club,
