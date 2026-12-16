@@ -56,7 +56,7 @@ const Shortlists: React.FC = () => {
             b.fit_score - a.fit_score,
         ),
       }))
-      .filter((shortlist) => shortlist.recommendations.length > 0),
+      ,
     [shortlists],
   );
 
