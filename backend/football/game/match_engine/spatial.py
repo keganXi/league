@@ -160,13 +160,17 @@ def _defensive_profile(squad):
     line = getattr(instructions, "defensive_line", "standard")
     block_depth = {"low": -4.0, "mid": 0.0, "high": 3.0}
     line_depth = {"deep": -2.0, "standard": 0.0, "high": 2.0}
+    base_pressing = intensity_values.get(intensity, 0.8)
+    manager_pressing = float(profile.get("pressing", 0.15))
+    base_line_risk = (block_depth.get(block, 0.0) + line_depth.get(line, 0.0)) / 6.0
+    manager_line_risk = float(profile.get("line_risk", 0.0))
     return {
         **profile,
-        "pressing": intensity_values.get(intensity, 0.8),
+        "pressing": max(0.0, min(1.8, base_pressing + manager_pressing - 0.15)),
         "pressing_intensity": intensity,
         "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
         "block": block,
-        "line_risk": (block_depth.get(block, 0.0) + line_depth.get(line, 0.0)) / 6.0,
+        "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
         "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
     }
 
