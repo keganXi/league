@@ -97,6 +97,7 @@ class Squad(BaseModel):
     subs: List[PlayerMatchStats]
     sub_changes: List[SubChanges] or List
     tactics: TacticalSettings = Field(default_factory=TacticalSettings)
+    pre_match_assessment: dict = Field(default_factory=dict)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(

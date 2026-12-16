@@ -2,6 +2,7 @@
 from game.schema.match_schema import Match, PlayerMatchStats
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_analysis import build_match_analysis
+from game.match_engine.pre_match_strategy import configure_pre_match_tactics
 
 
 def player_match_stats(players: list[str, any], sub: bool=False):
@@ -30,6 +31,12 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     
     home_name = home["team"]["mid_xi"][0]["players"][0].club.value
     away_name = away["team"]["mid_xi"][0]["players"][0].club.value
+
+    # The squad selector may choose a different shape after evaluating the matchup.
+    home_manager = dict(home.get("manager", {}) or {})
+    away_manager = dict(away.get("manager", {}) or {})
+    home_manager["formation"] = home["team"].get("formation", home_manager.get("formation", ""))
+    away_manager["formation"] = away["team"].get("formation", away_manager.get("formation", ""))
 
     ############################ TEAM LINEUP & SUBS ###########################
     home_att = home["team"]["att_xi"]
@@ -64,7 +71,7 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
                     "goalkeeper": player_match_stats([home_gk]),
                     "subs": player_match_stats(home_subs, sub=True),
                     "sub_changes": [],
-                    "manager": home.get("manager", {}),
+                    "manager": home_manager,
                 },
                 "passes": {
                     "total": 0,
@@ -91,7 +98,7 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
                     "goalkeeper": player_match_stats([away_gk]),
                     "subs": player_match_stats(away_subs, sub=True),
                     "sub_changes": [],
-                    "manager": away.get("manager", {}),
+                    "manager": away_manager,
                 },
                 "passes": {
                     "total": 0,
@@ -113,7 +120,13 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     }
 
     match = Match(**data)
-    # Managers select specialist roles from the starting XI before kickoff.
+    # Managers assess the opponent before selecting their tactical approach.
+    home_assessment = configure_pre_match_tactics(match.stats.home.squad, match.stats.away.squad)
+    away_assessment = configure_pre_match_tactics(match.stats.away.squad, match.stats.home.squad)
+    match.stats.home.squad.pre_match_assessment = home_assessment
+    match.stats.away.squad.pre_match_assessment = away_assessment
+
+    # Specialist player roles are selected after the team-level plan is set.
     for stats in (match.stats.home, match.stats.away):
         ManagerDecisionEngine.prepare(stats.squad)
     analysis = build_match_analysis(match.stats.home, match.stats.away)

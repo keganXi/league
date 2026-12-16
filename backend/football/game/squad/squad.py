@@ -194,16 +194,18 @@ def _development_selection_score(player, manager, match_importance, opponent_str
     if float(opponent_strength) > float(team_strength) + 0.5:
         importance = min(1.0, importance + 0.15)
 
-    age = int(getattr(player, "player_age", 99) or 99)
-    youth_factor = 1.0 if age <= 18 else 0.75 if age <= 20 else 0.4 if age <= 22 else 0.0
-    development_bonus = (development / 10.0) * (1.0 - importance) * youth_factor * 0.9
+    # Player.age is the current age; player_age is the stored birth year.
+    age = int(getattr(player, "age", 99) or 99)
+    youth_factor = 1.0 if age <= 18 else 0.8 if age <= 20 else 0.5 if age <= 22 else 0.0
+    development_bonus = (development / 10.0) * (0.35 + (0.65 * (1.0 - importance))) * youth_factor * 1.1
     form = float(getattr(player, "form_stat", 6.5))
     stamina = float(getattr(player, "stamina", 5.0))
     return base + (form * 0.06) + (stamina * 0.05) + development_bonus
 
 
 def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
-                           manager, match_importance, opponent_strength, team_strength):
+                           manager, match_importance, opponent_strength, team_strength,
+                           formation):
     """Guarantee that every selected player occupies exactly one matchday slot."""
     roster_by_key = {}
     for player in roster:
@@ -288,7 +290,64 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
         "def_xi": def_xi,
         "gk_xi": {"match_position": PositionChoices.GK, "players": goalkeeper},
         "subs": unique_subs,
+        "formation": formation,
     }
+
+
+def _formation_fit_score(formation, players, manager, match_importance, opponent_strength, team_strength):
+    requirements = {
+        "433": ["CB", "CB", "LB", "RB", "CM", "CAM", "CDM", "RW", "LW", "ST"],
+        "343": ["CB", "RCB", "LCB", "LWB", "RWB", "CDM", "CM", "CAM", "CAM", "ST"],
+        "442": ["CB", "CB", "LB", "RB", "CDM", "CM", "RM", "LM", "ST", "ST"],
+        "3241": ["CB", "LB", "RB", "CDM", "CM", "CAM", "CAM", "RW", "LW", "ST"],
+    }
+    used = set()
+    scores = []
+    for role in requirements[formation]:
+        options = [
+            player for player in players
+            if _player_key(player) not in used and _fits_role(player, role)
+        ]
+        if not options:
+            scores.append(2.5)
+            continue
+        selected = max(
+            options,
+            key=lambda player: _development_selection_score(
+                player, manager, match_importance, opponent_strength, team_strength
+            ),
+        )
+        used.add(_player_key(selected))
+        scores.append(_development_selection_score(
+            selected, manager, match_importance, opponent_strength, team_strength
+        ))
+    return sum(scores) / len(scores)
+
+
+def _choose_formation(preferred, players, manager, match_importance, opponent_strength, team_strength):
+    if not manager or float((manager or {}).get("tactical_awareness", 5.0)) < 5.0:
+        return preferred
+
+    gap = float(team_strength) - float(opponent_strength)
+    best_formation = preferred
+    best_score = float("-inf")
+    for candidate in ("433", "343", "442", "3241"):
+        score = _formation_fit_score(
+            candidate, players, manager, match_importance, opponent_strength, team_strength
+        )
+        if candidate == preferred:
+            score += 0.25
+        if gap <= -0.75:
+            score += {"442": 0.35, "343": 0.2, "433": 0.0, "3241": -0.1}[candidate]
+        elif gap >= 0.75:
+            score += {"433": 0.3, "3241": 0.2, "343": 0.05, "442": -0.05}[candidate]
+        if score > best_score:
+            best_score = score
+            best_formation = candidate
+
+    if isinstance(manager, dict):
+        manager["formation"] = best_formation
+    return best_formation
 
 
 def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None, match_importance=0.5, opponent_strength=5.0, team_strength=5.0):
@@ -304,6 +363,9 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
     for player in players:
         unique_players.setdefault(_player_key(player), player)
     players = list(unique_players.values())
+    formation = _choose_formation(
+        formation, players, manager, match_importance, opponent_strength, team_strength
+    )
 
     # add players to a list representing their positions
     for x in players:
@@ -630,4 +692,5 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
         att_xi, mid_xi, def_xi,
         {"match_position": PositionChoices.GK, "players": gk_xi[:1]},
         subs, players, manager, match_importance, opponent_strength, team_strength,
+        formation,
     )

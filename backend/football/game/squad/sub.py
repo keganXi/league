@@ -129,9 +129,10 @@ class Sub:
         stamina = float(getattr(player, "stamina", 5.0))
         development = max(0.0, min(10.0, float((manager or {}).get("player_development", 5.0))))
         importance = max(0.0, min(1.0, float(match_importance)))
-        age = int(getattr(player, "player_age", 99) or 99)
-        youth_factor = 1.0 if age <= 18 else 0.75 if age <= 20 else 0.4 if age <= 22 else 0.0
-        development_bonus = (development / 10.0) * (1.0 - importance) * youth_factor * 0.9
+        # age is the current age; player_age stores the birth year.
+        age = int(getattr(player, "age", 99) or 99)
+        youth_factor = 1.0 if age <= 18 else 0.8 if age <= 20 else 0.5 if age <= 22 else 0.0
+        development_bonus = (development / 10.0) * (0.35 + (0.65 * (1.0 - importance))) * youth_factor * 1.1
         return (role_fit * 0.65) + (form * 0.25) + (stamina * 0.10) + development_bonus
 
     def _stamina(cls, players: List[PlayerMatchStats]):
@@ -169,10 +170,10 @@ class Sub:
             f"stamina has dropped to {player_off.stamina:.1f}. "
             f"{player_on.full_name} comes on to replace them."
         )
-        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0:
+        if int(getattr(player_on, "age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0:
             description += (
                 f" The manager also sees this as a useful opportunity to give "
-                f"the {player_on.player_age}-year-old prospect valuable minutes."
+                f"the {player_on.age}-year-old prospect valuable minutes."
             )
         cls._make_substitution(
             players, player_off, player_on, "fatigue", description
@@ -230,14 +231,55 @@ class Sub:
             f"with form and fitness also considered. This gives "
             f"{manager.get('club', 'the team')} a stronger option for the role."
         )
-        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
+        if int(getattr(player_on, "age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
             description += (
                 f" The manager is also using the opportunity to give the "
-                f"{player_on.player_age}-year-old prospect valuable first-team minutes."
+                f"{player_on.age}-year-old prospect valuable first-team minutes."
             )
         cls._make_substitution(
             players, player_off, player_on, "tactical", description
         )
+
+    def _development(cls, players: List[PlayerMatchStats]):
+        """Use suitable league-game windows to give prospects meaningful minutes."""
+        if cls.min < 62 or cls.min > 82 or getattr(cls.squad, "development_sub_used", False):
+            return
+        manager = getattr(cls.squad, "manager", {}) or {}
+        development = float(manager.get("player_development", 5.0))
+        if development < 6.0:
+            return
+
+        available_pitch, available_bench = cls._available_players(players)
+        if not available_pitch or not available_bench:
+            return
+        match_importance = float(manager.get("fixture_importance", 0.5))
+        candidates = []
+        for player_off in available_pitch:
+            for player_on in cls._compatible_replacements(player_off, available_bench):
+                age = int(getattr(player_on, "age", 99) or 99)
+                if age > 22:
+                    continue
+                improvement = (
+                    cls._replacement_score(player_on, player_off.match_position, manager, match_importance)
+                    - cls._replacement_score(player_off, player_off.match_position, manager, match_importance)
+                )
+                # Stakes raise the bar, but don't automatically rule prospects out.
+                minimum_improvement = -0.65 + (match_importance * 0.45) - ((development - 6.0) * 0.04)
+                if improvement >= minimum_improvement:
+                    youth_value = (23 - age) * 0.08
+                    candidates.append((improvement + youth_value, player_off, player_on, age))
+
+        if not candidates:
+            return
+        _, player_off, player_on, age = max(candidates, key=lambda item: item[0])
+        cls.squad.__dict__["development_sub_used"] = True
+        description = (
+            f"{manager.get('full_name', 'The manager')} gives {age}-year-old "
+            f"{player_on.full_name} a first-team opportunity, replacing "
+            f"{player_off.full_name}. The manager considers the prospect's "
+            "readiness, positional fit and development needs alongside the match situation."
+        )
+        cls._make_substitution(players, player_off, player_on, "development", description)
 
     def rest(cls):
         if cls._limit_check():
@@ -250,6 +292,8 @@ class Sub:
         cls._stamina(sub_position)
         if len(cls.squad.sub_changes) == substitutions_before:
             cls._tactical(sub_position)
+        if len(cls.squad.sub_changes) == substitutions_before:
+            cls._development(sub_position)
 
     def review_lineup_midfielders(cls):
         return [*cls.squad.midfield]
