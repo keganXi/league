@@ -1,0 +1,81 @@
+import unittest
+
+from pydantic import ValidationError
+
+from game.schema.tactical_schema import (
+    TacticalSettings,
+    PlayerTacticalInstructions,
+)
+
+
+class TacticalSettingsTests(unittest.TestCase):
+    def test_defaults_create_a_balanced_tactical_setup(self):
+        tactics = TacticalSettings()
+
+        self.assertEqual(tactics.identity, "balanced")
+        self.assertEqual(tactics.in_possession.passing_directness, "mixed")
+        self.assertEqual(tactics.out_of_possession.block, "mid")
+        self.assertEqual(tactics.transitions.after_possession_lost, "regroup")
+        self.assertEqual(tactics.player_instructions, {})
+
+    def test_nested_defaults_are_not_shared_between_teams(self):
+        home = TacticalSettings()
+        away = TacticalSettings()
+
+        home.out_of_possession.pressing_intensity = "high"
+        home.player_instructions["123"] = PlayerTacticalInstructions(
+            pressing="press_more"
+        )
+
+        self.assertEqual(away.out_of_possession.pressing_intensity, "standard")
+        self.assertEqual(away.player_instructions, {})
+
+    def test_team_tactics_can_combine_different_instructions(self):
+        tactics = TacticalSettings(
+            identity="possession",
+            in_possession={
+                "passing_directness": "short",
+                "tempo": "fast",
+                "attacking_width": "wide",
+            },
+            out_of_possession={
+                "pressing_intensity": "high",
+                "defensive_line": "high",
+                "block": "high",
+            },
+            transitions={"after_possession_lost": "counter_press"},
+        )
+
+        self.assertEqual(tactics.identity, "possession")
+        self.assertEqual(tactics.in_possession.passing_directness, "short")
+        self.assertEqual(tactics.out_of_possession.pressing_intensity, "high")
+        self.assertEqual(tactics.transitions.after_possession_lost, "counter_press")
+
+    def test_invalid_tactical_values_are_rejected(self):
+        with self.assertRaises(ValidationError):
+            TacticalSettings(identity="gegenpressing")
+
+        with self.assertRaises(ValidationError):
+            TacticalSettings(
+                out_of_possession={"pressing_intensity": "extreme"}
+            )
+
+    def test_player_instructions_are_keyed_by_player_identifier(self):
+        tactics = TacticalSettings(
+            player_instructions={
+                "player-42": {
+                    "pressing": "press_more",
+                    "attacking_movement": "cut_inside",
+                    "defensive_duty": "stay_back",
+                }
+            }
+        )
+
+        instruction = tactics.player_instructions["player-42"]
+        self.assertEqual(instruction.pressing, "press_more")
+        self.assertEqual(instruction.attacking_movement, "cut_inside")
+        self.assertEqual(instruction.defensive_duty, "stay_back")
+
+
+if __name__ == "__main__":
+    unittest.main()
