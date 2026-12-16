@@ -235,8 +235,6 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
     return round(max(0, min(100, score)), 2)
 
 
-@transaction.atomic
-
 def _consolidate_recommendations(recommendations):
     """Merge multi-position candidates and enforce one 11-player club shortlist."""
     priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
@@ -272,6 +270,8 @@ def _consolidate_recommendations(recommendations):
         item.target_position = " / ".join(item._target_positions)[:30]
     return selected
 
+
+@transaction.atomic
 
 def scout_club(club, window, season_start, market_index=None, squad=None, top_influence=None):
     if window not in WINDOWS:
