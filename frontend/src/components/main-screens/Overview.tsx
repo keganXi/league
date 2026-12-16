@@ -41,6 +41,7 @@ const SkyNews: React.FC = () => {
               <img src={PLAwards} alt="background stadium" className="w-[440px] h-[160px] rounded-l-lg" />
             </div>
             <div className="w-full p-6 space-y-3 overflow-y-auto">
+                <div className="text-[10px] uppercase tracking-widest text-sky-300">{item.news_type === "SCOUTING" ? "Scouting report" : item.news_type}</div>
                 <header className="text-[19px] font-semibold">{item.title}</header>
                 <section>
                   <p className="text-sm">{item.content}</p>
