@@ -326,6 +326,7 @@ class Player(models.Model):
         impact = self._form_impact()
         return {
             "full_name": self.full_name,
+            "id": self.id,
             "player_id": self.id,
             "image": self.image.url,
             "age": self.dob(),

@@ -20,6 +20,7 @@ from .utils import _init_context_var
 
 class Player(BaseModel):
     model_config = ConfigDict(extra="allow")
+    id: int
     full_name: str
     image: str
     age: int
