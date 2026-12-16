@@ -174,7 +174,7 @@ def base_market_value(overall, age, potential=None):
     # A small share of projected upside is priced in, without treating every young
     # player as a future star. The exponential curve reflects elite-player scarcity.
     priced_ability = min(10.0, ability + (potential - ability) * 0.20)
-    ability_value = 200_000 * (4 ** (priced_ability - 5.0))
+    ability_value = 1_000_000 * (3.2 ** (priced_ability - 5.0))
     age_factor = (
         1.25 if age <= 18 else
         1.20 if age <= 20 else
