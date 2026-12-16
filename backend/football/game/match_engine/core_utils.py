@@ -127,8 +127,6 @@ def _apply_instruction_weights(weights, instruction, strength=1.0):
 
 def _apply_in_possession_decision_weights(weights, position, tactics, strength=1.0, player_role="none"):
     """Translate team instructions and a player's specialist role into action probabilities."""
-    if tactics is None and player_role == "none":
-        return weights
     adjusted = list(weights)
     influence = max(0.5, min(1.5, float(strength)))
 
@@ -147,19 +145,14 @@ def _apply_in_possession_decision_weights(weights, position, tactics, strength=1
 
     if tactics is None:
         return [max(0.1, weight) for weight in adjusted]
+
     directness = getattr(tactics, "passing_directness", "mixed")
     tempo = getattr(tactics, "tempo", "standard")
     chance_creation = getattr(tactics, "chance_creation", "mixed")
-    """Translate possession instructions into probabilities for the next action."""
-    if tactics is None:
-        return weights
-    directness = getattr(tactics, "passing_directness", "mixed")
-    tempo = getattr(tactics, "tempo", "standard")
-    chance_creation = getattr(tactics, "chance_creation", "mixed")
+
     def scale(index, multiplier):
         adjusted[index] *= 1.0 + ((multiplier - 1.0) * influence)
 
-    # Decision order: SHOOT, PASS, THROUGH, DRIBBLE, CROSSING.
     if directness == "short":
         scale(1, 1.35)
         scale(2, 0.65)
@@ -181,7 +174,7 @@ def _apply_in_possession_decision_weights(weights, position, tactics, strength=1
         scale(0, 1.8)
     elif chance_creation == "early_crosses":
         scale(4, 1.7)
-    return adjusted
+    return [max(0.1, weight) for weight in adjusted]
 
 
 def _apply_transition_decision_weights(weights, position, transitions, transition_active, strength=1.0):
