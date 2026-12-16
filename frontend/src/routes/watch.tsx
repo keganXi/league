@@ -88,6 +88,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
+    const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
     const [ minuteState, setMinuteState] = useState<number>(0);
     const [ timelineState, setTimelineState ] = useState<Array<TimelineType | undefined>>();
     const [ scoreboardState, setScoreboardState ] = useState<scoreboardType>(
