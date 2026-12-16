@@ -2,6 +2,8 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
+from utilities.utils import season_year
+
 from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
 
 
@@ -107,11 +109,13 @@ class ScoutingScoringTests(SimpleTestCase):
         self.assertEqual(estimated_potential(7.0, 27), 7.0)
 
     def test_same_age_and_overall_produce_same_baseline_independent_of_stored_value(self):
-        self.assertEqual(base_market_value(8.0, 25), base_market_value(8.0, 25))
+        expensive_record = SimpleNamespace(age=season_year()["start"] - 25, value=90_000_000, transfer_status="Transfer Listed")
+        cheap_record = SimpleNamespace(age=season_year()["start"] - 25, value=100_000, transfer_status="Transfer Listed")
+        self.assertEqual(_fee(expensive_record, 6.5, 8.0), _fee(cheap_record, 6.5, 8.0))
         self.assertNotEqual(base_market_value(8.0, 25), 0)
 
     def test_overall_and_form_premiums_are_added_to_derived_base_value(self):
-        player = SimpleNamespace(age=2000, value=50_000_000, transfer_status="Transfer Listed")
+        player = SimpleNamespace(age=season_year()["start"] - 26, value=50_000_000, transfer_status="Transfer Listed")
         base = base_market_value(8.5, 26)
 
         # 8.4 form (+25%) and 8.5 overall (+25%) yield a 50% total uplift.
@@ -157,7 +161,7 @@ class ScoutingScoringTests(SimpleTestCase):
         self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
     def test_not_for_sale_status_adds_existing_twenty_million_premium(self):
-        player = SimpleNamespace(age=2000, value=50_000_000, transfer_status="Not For Sale")
+        player = SimpleNamespace(age=season_year()["start"] - 26, value=50_000_000, transfer_status="Not For Sale")
         expected_base = base_market_value(5.0, 26)
 
         self.assertEqual(_fee(player, 6.5), expected_base + 20_000_000)
