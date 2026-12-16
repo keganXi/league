@@ -5,6 +5,7 @@ from unittest.mock import patch
 from game.match_engine.core_utils import (
     _apply_in_possession_decision_weights,
     _apply_in_possession_pass_weights,
+    _apply_transition_decision_weights,
     pass_to,
 )
 from game.schema.player_schema import PositionChoices
@@ -90,6 +91,29 @@ class PossessionTacticalBehaviourTests(unittest.TestCase):
             [1.0] * 5, PositionChoices.CM, tactics
         )
         self.assertLess(weights[0], weights[1])
+
+    def test_counter_transition_increases_direct_attacking_decisions(self):
+        counter = SimpleNamespace(after_possession_won="counter")
+        hold = SimpleNamespace(after_possession_won="hold_shape")
+        counter_weights = _apply_transition_decision_weights(
+            [1.0] * 5, PositionChoices.CM, counter, True
+        )
+        hold_weights = _apply_transition_decision_weights(
+            [1.0] * 5, PositionChoices.CM, hold, True
+        )
+        self.assertGreater(counter_weights[2], hold_weights[2])
+        self.assertGreater(counter_weights[3], hold_weights[3])
+        self.assertLess(counter_weights[1], hold_weights[1])
+
+    def test_transition_weights_are_not_applied_during_settled_possession(self):
+        counter = SimpleNamespace(after_possession_won="counter")
+        original = [1.0] * 5
+        self.assertEqual(
+            _apply_transition_decision_weights(
+                original, PositionChoices.CM, counter, False
+            ),
+            original,
+        )
 
     def test_goalkeeper_distribution_changes_pass_target_weights(self):
         short = SimpleNamespace(goalkeeper_distribution="short")
