@@ -139,14 +139,18 @@ def _needs(club, manager, year):
     return needs
 
 
-def _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget):
+def _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget, window):
     recruitment = _rating(manager, "recruitment") if manager else 5.0
     tactical_awareness = _rating(manager, "tactical_awareness") if manager else 5.0
     age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
     score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
     score += (tactical_awareness - 5.0) * .45
-    score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
+    if window == "JANUARY":
+        score += 4 if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED else 3 if player.transfer_status == TransferStatusChoices.FREE_AGENT else -5 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
+        score += 1.5 if form <= 6.0 else 0
+    else:
+        score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
     fee_limit = max(float(available_budget) * 1.45, 15_000_000)
     score += 4 if fee <= fee_limit else -min(18, (fee/fee_limit-1)*18)
     score += 2 if age <= 23 else 0
@@ -174,7 +178,7 @@ def scout_club(club, window):
     surprise_available = (
         club.influence < top_influence
         and club.influence >= top_influence - .75
-        and random.random() < .035
+        and random.random() < (.012 if window == "JANUARY" else .035)
     )
     urgent_count = sum(1 for need in needs if need["priority"] in ("CRITICAL", "HIGH"))
     reserve_ratio = min(.45, max(0, urgent_count - 1) * .10)
@@ -212,7 +216,7 @@ def scout_club(club, window):
             form = profile["form"]
             fee = profile["fee"]
             ceiling = _potential_proxy(player, current, manager, year)
-            score = _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget)
+            score = _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget, window)
             upfront = int(fee * .35)
             if not available_budget or upfront > available_budget * .55 or fee > available_budget * 1.45:
                 score -= 12
@@ -233,7 +237,7 @@ def scout_club(club, window):
                 )
                 surprise_available = False
         pool.sort(key=lambda item: (-item[0], item[6]))
-        for score, player, fit, current, ceiling, form, fee, upfront, surprise in pool[:MAX_PER_POSITION]:
+        for score, player, fit, current, ceiling, form, fee, upfront, surprise in pool[:(4 if window == "JANUARY" else MAX_PER_POSITION)]:
             if score < 35:
                 continue
             reason = need["reason"] + f" Manager role fit: {fit:.1f}/10."
@@ -278,7 +282,6 @@ def run_scouting(window, league, season_start, gameweek):
 
     clubs = Club.objects.filter(league=league).order_by("name")
     summaries = []
-    season = season_year()
     for club in clubs:
         count, needs = scout_club(club, window)
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
