@@ -682,6 +682,7 @@ class ShortlistRecommendation(models.Model):
     )
     target_position = models.CharField(max_length=5, choices=PositionChoices.choices)
     window = models.CharField(max_length=10, choices=WINDOW_CHOICES)
+    season_start = models.IntegerField(default=0)
     priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default="MEDIUM")
     fit_score = models.FloatField(default=0.0)
     current_overall = models.FloatField(default=0.0)
@@ -693,7 +694,7 @@ class ShortlistRecommendation(models.Model):
 
     class Meta:
         ordering = ("-fit_score", "estimated_fee")
-        unique_together = ("shortlist", "player", "target_position", "window")
+        unique_together = ("shortlist", "player", "target_position", "window", "season_start")
 
     def __str__(self):
         return f"{self.player} - {self.target_position} ({self.window})"
