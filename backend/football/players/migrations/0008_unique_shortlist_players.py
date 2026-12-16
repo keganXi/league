@@ -10,7 +10,7 @@ def merge_duplicate_recommendations(apps, schema_editor):
         .annotate(total=models.Count("id"))
         .filter(total__gt=1)
     )
-    for group in groups.iterator():
+    for group in list(groups):
         rows = list(
             Recommendation.objects.using(db)
             .filter(
@@ -37,7 +37,7 @@ def merge_duplicate_recommendations(apps, schema_editor):
 
     shortlist_windows = Recommendation.objects.using(db).values("shortlist_id", "window", "season_start").distinct()
     priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-    for group in shortlist_windows.iterator():
+    for group in list(shortlist_windows):
         rows = list(Recommendation.objects.using(db).filter(
             shortlist_id=group["shortlist_id"],
             window=group["window"],
