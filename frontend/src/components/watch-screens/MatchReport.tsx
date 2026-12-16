@@ -1,0 +1,191 @@
+import React from "react";
+import { Match, PlayerMatchStats, Stats } from "../../store/match";
+import { mediaUrl } from "../../utils/utils";
+
+interface Props {
+    match: Match;
+    homeImage?: string;
+    awayImage?: string;
+    onClose: () => void;
+}
+
+type Award = {
+    label: string;
+    value: number;
+    player: PlayerMatchStats;
+    detail: string;
+};
+
+const playersFor = (team: Stats): PlayerMatchStats[] => {
+    const squad = team.squad;
+    const all = [
+        ...(squad.goalkeeper || []),
+        ...(squad.defence || []),
+        ...(squad.midfield || []),
+        ...(squad.attack || []),
+        ...(squad.subs || []),
+    ];
+    return all.filter((player, index) =>
+        all.findIndex(candidate => candidate.id === player.id) === index
+    );
+};
+
+const bestAward = (
+    players: PlayerMatchStats[],
+    label: string,
+    detail: string,
+    score: (player: PlayerMatchStats) => number
+): Award | null => {
+    const ranked = players
+        .map(player => ({ player, value: score(player) || 0 }))
+        .filter(item => item.value > 0)
+        .sort((a, b) => b.value - a.value);
+    return ranked.length ? { label, detail, player: ranked[0].player, value: ranked[0].value } : null;
+};
+
+const rating = (player: PlayerMatchStats) => Number(player.form_stat || 0);
+
+const MatchAward: React.FC<{ award: Award }> = ({ award }) => (
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+        <img
+            src={mediaUrl.concat(award.player.image || "")}
+            alt={award.player.full_name}
+            className="h-14 w-14 shrink-0 rounded-lg bg-black/30 object-cover"
+        />
+        <div className="min-w-0 flex-1">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-emerald-300">{award.label}</p>
+            <p className="truncate text-sm font-semibold text-white">{award.player.full_name}</p>
+            <p className="text-[10px] text-gray-400">{award.detail}</p>
+        </div>
+        <span className="rounded-lg bg-black/40 px-2 py-1 text-sm font-bold tabular-nums text-white">{award.value}</span>
+    </div>
+);
+
+const buildAnalysis = (match: Match, home: Stats, away: Stats, homeScore: number, awayScore: number) => {
+    const homePasses = home.passes?.total || 0;
+    const awayPasses = away.passes?.total || 0;
+    const totalPasses = homePasses + awayPasses;
+    const homePossession = totalPasses ? Math.round(homePasses / totalPasses * 100) : 50;
+    const awayPossession = 100 - homePossession;
+    const homeChances = home.chance_creation?.total || 0;
+    const awayChances = away.chance_creation?.total || 0;
+    const homeShots = home.shots || 0;
+    const awayShots = away.shots || 0;
+    const winner = homeScore === awayScore ? "The points were shared" : homeScore > awayScore ? home.name + " took the result" : away.name + " took the result";
+    const dominant = homePossession === awayPossession ? "Possession was evenly split" : homePossession > awayPossession ? home.name + " had more of the ball (" + homePossession + "%)" : away.name + " had more of the ball (" + awayPossession + "%)";
+    const threat = homeChances === awayChances ? "Both sides created a similar number of recorded openings" : homeChances > awayChances ? home.name + " created more recorded openings (" + homeChances + " to " + awayChances + ")" : away.name + " created more recorded openings (" + awayChances + " to " + homeChances + ")";
+    const shotLine = homeShots === awayShots ? "The shot count finished level" : homeShots > awayShots ? home.name + " registered more shots (" + homeShots + " to " + awayShots + ")" : away.name + " registered more shots (" + awayShots + " to " + homeShots + ")";
+    const goals = match.timeline.filter(item => (item.commentary || "").toLowerCase().includes("goal"));
+    const lateGoals = goals.filter(item => item.min >= 75);
+    const turningPoint = lateGoals.length
+        ? "The late scoring action changed the pressure of the closing stages."
+        : goals.length
+            ? "The decisive moments came in front of goal; the side that converted its opportunities had the edge."
+            : "With no goals to separate the teams, defensive concentration and missed opportunities defined the contest.";
+    const managerEvents = match.timeline.filter(item => item.manager_event);
+    const tacticalLine = managerEvents.length
+        ? "The managers made " + managerEvents.length + " recorded in-game intervention" + (managerEvents.length === 1 ? "" : "s") + ", adding another layer to the tactical contest."
+        : "Neither side made a recorded major managerial intervention during the match.";
+    return {
+        headline: winner + ".",
+        paragraphs: [dominant + ". " + threat + ".", shotLine + ". " + turningPoint, tacticalLine],
+    };
+};
+
+const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) => {
+    const home = match.stats.home;
+    const away = match.stats.away;
+    const homeScore = match.scoreboard?.home_score ?? 0;
+    const awayScore = match.scoreboard?.away_score ?? 0;
+    const homePlayers = playersFor(home);
+    const awayPlayers = playersFor(away);
+    const allPlayers = [...homePlayers, ...awayPlayers];
+    const manOfTheMatch = allPlayers
+        .filter(player => !player.sub || Number(player.minutes_played || 0) > 0)
+        .sort((a, b) => rating(b) - rating(a))[0] || allPlayers[0];
+    const awards = [
+        bestAward(allPlayers, "Progressive carries", "Successful dribble actions", player => player.progressive_carries_stat || 0),
+        bestAward(allPlayers, "Progressive passes", "Completed through balls", player => player.progressive_passes_stat || 0),
+        bestAward(allPlayers, "Dribbles", "Successful take-ons", player => player.dribble_completion || 0),
+        bestAward(allPlayers, "Tackles", "Successful defensive stops", player => player.tackles_stat || 0),
+        bestAward(allPlayers, "Chances created", "Recorded key passes", player => player.chance_creation || 0),
+    ].filter((award): award is Award => Boolean(award));
+    const analysis = buildAnalysis(match, home, away, homeScore, awayScore);
+    const analyst = homeShotsHigher(home, away) === "home" ? "The attacking analyst" : homeShotsHigher(home, away) === "away" ? "The tactical analyst" : "The matchday panel";
+
+    return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <section className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0b1420] text-white shadow-2xl">
+                <header className="relative overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#142b35] via-[#101c2a] to-[#0b1420] p-6 md:p-8">
+                    <div className="absolute -right-12 -top-20 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
+                    <div className="relative flex items-start justify-between gap-4">
+                        <div>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-300">Full-time • Match report</p>
+                            <h2 className="mt-2 text-2xl font-bold md:text-3xl">The final word</h2>
+                            <p className="mt-1 text-xs text-slate-400">Performance awards and post-match analysis</p>
+                        </div>
+                        <button onClick={onClose} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 transition hover:bg-white/10">Close</button>
+                    </div>
+                    <div className="relative mt-7 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                        <div className="flex items-center justify-end gap-3 text-right">
+                            <div><p className="text-xs font-semibold md:text-base">{home.name}</p><p className="mt-1 text-[10px] text-slate-400">Home</p></div>
+                            {homeImage && <img src={mediaUrl.concat(homeImage)} alt="" className="h-12 w-12 object-contain md:h-16 md:w-16" />}
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-2 text-3xl font-black tabular-nums md:px-6 md:text-4xl">{homeScore}<span className="px-2 text-slate-500">:</span>{awayScore}</div>
+                        <div className="flex items-center gap-3">
+                            {awayImage && <img src={mediaUrl.concat(awayImage)} alt="" className="h-12 w-12 object-contain md:h-16 md:w-16" />}
+                            <div><p className="text-xs font-semibold md:text-base">{away.name}</p><p className="mt-1 text-[10px] text-slate-400">Away</p></div>
+                        </div>
+                    </div>
+                </header>
+
+                <div className="grid gap-6 p-5 md:grid-cols-[0.9fr_1.1fr] md:p-7">
+                    <div className="space-y-5">
+                        <div className="rounded-xl border border-amber-300/20 bg-gradient-to-br from-amber-300/10 to-transparent p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">Man of the Match</p>
+                            {manOfTheMatch ? (
+                                <div className="mt-3 flex items-center gap-4">
+                                    <img src={mediaUrl.concat(manOfTheMatch.image || "")} alt={manOfTheMatch.full_name} className="h-24 w-20 rounded-lg bg-black/30 object-cover" />
+                                    <div className="min-w-0">
+                                        <p className="text-lg font-bold">{manOfTheMatch.full_name}</p>
+                                        <p className="text-xs text-slate-400">{manOfTheMatch.match_position || manOfTheMatch.position}</p>
+                                        <p className="mt-2 text-2xl font-black text-amber-200">{rating(manOfTheMatch).toFixed(1)} <span className="text-[10px] font-medium text-slate-400">MATCH RATING</span></p>
+                                    </div>
+                                </div>
+                            ) : <p className="mt-3 text-sm text-slate-400">No player rating available.</p>}
+                        </div>
+                        <div>
+                            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Performance leaders</h3><span className="text-[10px] text-slate-500">Match awards</span></div>
+                            <div className="space-y-2">
+                                {awards.length ? awards.map(award => <MatchAward key={award.label} award={award} />) : <p className="rounded-lg bg-white/5 p-4 text-xs text-slate-400">No individual performance events were recorded for these categories.</p>}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4 md:p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">The analysis desk</p>
+                                <span className="rounded-full border border-white/10 px-2.5 py-1 text-[9px] text-slate-400">{analyst}</span>
+                            </div>
+                            <h3 className="mt-3 text-xl font-bold">{analysis.headline}</h3>
+                            <div className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
+                                {analysis.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+                            </div>
+                            <p className="mt-5 border-t border-white/10 pt-3 text-[10px] leading-4 text-slate-500">Analysis is generated from the match engine's recorded events and statistics. The analyst label represents an editorial perspective, not a real pundit's endorsement.</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Shots</p><p className="mt-1 text-xl font-bold">{homeShotsTotal(home)} <span className="text-slate-600">—</span> {homeShotsTotal(away)}</p></div>
+                            <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Chances created</p><p className="mt-1 text-xl font-bold">{home.chance_creation.total} <span className="text-slate-600">—</span> {away.chance_creation.total}</p></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    );
+};
+
+const homeShotsTotal = (team: Stats) => team.shots || 0;
+const homeShotsHigher = (home: Stats, away: Stats) => homeShotsTotal(home) > homeShotsTotal(away) ? "home" : homeShotsTotal(away) > homeShotsTotal(home) ? "away" : "level";
+
+export default MatchReport;
