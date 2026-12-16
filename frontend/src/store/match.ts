@@ -48,6 +48,8 @@ export interface PlayerMatchStats{
     shots_stat: number,
     dribbles_stat: number,
     dribble_completion: number,
+    progressive_carries_stat: number,
+    progressive_passes_stat: number,
     interceptions_stat: number,
     tackles_stat: number,
     goals_stat: number, 
