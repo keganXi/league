@@ -132,7 +132,8 @@ class ShortlistAPI(APIView):
             "player__speed", "player__fitness", "player__stamina",
             "player__crossing", "player__physicality",
         ).prefetch_related(
-            "player__traits", "player__alt_position", "player__form",
+            "player__traits", "player__alt_position",
+            Prefetch("player__form", queryset=PlayerForm.objects.order_by("-gw")),
             "player__awards", "player__career_stats",
         )
         recommendations = recommendations.filter(season_start=season_start)
