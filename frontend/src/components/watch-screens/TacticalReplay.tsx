@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Match, TacticalSnapshot } from "../../store/match";
+import { Match, TacticalSnapshot, SpatialSnapshot, SpatialTeamSnapshot } from "../../store/match";
 
 interface Props {
     match?: Match,
@@ -26,6 +26,7 @@ const roleCoordinates = (position: string, group: string): [number, number] => {
 const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     const [ replayMinute, setReplayMinute ] = useState(minute);
     const [ isPlaying, setIsPlaying ] = useState(false);
+    const [ showTacticalOverlays, setShowTacticalOverlays ] = useState(true);
 
     useEffect(() => {
         if (minute < 94) setReplayMinute(minute);
@@ -64,9 +65,17 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         item => item.manager_event?.event_type === "SUBSTITUTION"
     );
 
+    const spatialSnapshot = useMemo<SpatialSnapshot | undefined>(() => {
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
+        return history[history.length - 1];
+    }, [match, replayMinute]);
+
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
+            const spatialTeam = spatialSnapshot?.teams?.find(team => team.club === club);
             const history = snapshots.filter(item => item.club === club && (item.minute || 0) <= replayMinute);
             const current = history[history.length - 1];
             const squad = index === 0 ? match?.stats.home.squad : match?.stats.away.squad;
@@ -83,7 +92,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             // Never use the final post-match squad as a live fallback: it
             // already contains players who entered later as substitutes.
             // The backend records a kickoff snapshot at minute 0 for both teams.
-            const rawPlayers = current?.players || (snapshots.length ? [] : fallbackPlayers);
+            const rawPlayers = spatialTeam?.players || current?.players || (snapshots.length ? [] : fallbackPlayers);
             const uniquePlayers = Array.from(
                 new Map(rawPlayers.map(player => [String(player.id || player.name), player])).values()
             ).slice(0, 11);
@@ -96,11 +105,12 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         defensive_shape: "Balanced defensive block"
                     }),
                     players: uniquePlayers,
-                    player_count: uniquePlayers.length
+                    player_count: uniquePlayers.length,
+                    spatial: spatialTeam
                 }
             };
         });
-    }, [match, replayMinute, snapshots]);
+    }, [match, replayMinute, snapshots, spatialSnapshot]);
 
     return (
         <div className="px-3 space-y-3 text-white">
@@ -109,6 +119,19 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <p className="font-semibold text-sm">Tactical shape</p>
                     <p className="text-gray-400">Live tactical state · {replayMinute.toFixed(0)}'</p>
                 </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showTacticalOverlays}
+                    onClick={() => setShowTacticalOverlays(value => !value)}
+                    className="flex items-center gap-2 rounded-full border border-white/20 bg-g-black px-3 py-1.5 text-[11px] hover:border-emerald-300 duration-200"
+                    title="Show or hide tactical lines and shapes"
+                >
+                    <span className={`relative h-4 w-7 rounded-full transition-colors ${showTacticalOverlays ? "bg-emerald-500" : "bg-gray-600"}`}>
+                        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${showTacticalOverlays ? "translate-x-3.5" : "translate-x-0.5"}`} />
+                    </span>
+                    Tactical overlays
+                </button>
                 {minute >= 94 && (
                     <button
                         className="rounded-full bg-g-black px-3 py-1.5 hover:bg-white hover:text-g-black duration-200"
@@ -133,6 +156,123 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     style={{ left: "2%", top: "39%", width: "5%", height: "22%" }} />
                 <div className="absolute border border-white/60 pointer-events-none"
                     style={{ right: "2%", top: "39%", width: "5%", height: "22%" }} />
+
+
+                {showTacticalOverlays && spatialSnapshot && (
+                    <svg
+                        className="absolute inset-0 z-[5] h-full w-full pointer-events-none"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        aria-label="Tactical movement overlays"
+                    >
+                        <defs>
+                            <marker id="tactical-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+                                <path d="M0,0 L5,2.5 L0,5" fill="#facc15" />
+                            </marker>
+                        </defs>
+                        {teams.map(team => {
+                            const spatial = team.snapshot.spatial as SpatialTeamSnapshot | undefined;
+                            const players = spatial?.players || [];
+                            const defensivePlayers = players.filter(player =>
+                                player.group === "defence" || player.group === "midfield"
+                            );
+                            const trapPlayers = players.filter(player => player.movement === "offside_trap");
+                            const pressers = players.filter(player => player.movement === "press");
+                            const markers = players.filter(player =>
+                                player.movement === "man_mark" || player.movement === "mark"
+                            );
+                            const supportRuns = players.filter(player =>
+                                player.movement === "support_run" || player.movement === "build_up_support"
+                            );
+                            const opponents = (spatialSnapshot.teams || [])
+                                .find(other => other.club !== team.club)?.players || [];
+                            const minX = defensivePlayers.length ? Math.min(...defensivePlayers.map(player => player.x)) : 0;
+                            const maxX = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.x)) : 0;
+                            const minY = defensivePlayers.length ? Math.min(...defensivePlayers.map(player => player.y)) : 0;
+                            const maxY = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.y)) : 0;
+                            const lineX = trapPlayers.length
+                                ? trapPlayers.reduce((sum, player) => sum + player.x, 0) / trapPlayers.length
+                                : 0;
+                            return (
+                                <g key={team.club}>
+                                    {defensivePlayers.length > 2 && (
+                                        <rect
+                                            x={minX}
+                                            y={minY}
+                                            width={Math.max(1, maxX - minX)}
+                                            height={Math.max(1, maxY - minY)}
+                                            rx="2"
+                                            fill={team.isHome ? "rgba(16,185,129,0.07)" : "rgba(56,189,248,0.07)"}
+                                            stroke={team.isHome ? "#34d399" : "#7dd3fc"}
+                                            strokeOpacity="0.7"
+                                            strokeDasharray="2 2"
+                                            strokeWidth="0.45"
+                                        />
+                                    )}
+                                    {pressers.map(player => spatialSnapshot.ball && (
+                                        <line
+                                            key={player.id + "-press"}
+                                            x1={player.x} y1={player.y}
+                                            x2={spatialSnapshot.ball.x} y2={spatialSnapshot.ball.y}
+                                            stroke="#fb923c" strokeWidth="0.8" strokeOpacity="0.9"
+                                        />
+                                    ))}
+                                    {markers.map(player => {
+                                        const threat = opponents
+                                            .filter(opponent => opponent.group === "attack" || opponent.group === "midfield")
+                                            .sort((a, b) =>
+                                                Math.hypot(a.x - player.x, a.y - player.y) -
+                                                Math.hypot(b.x - player.x, b.y - player.y)
+                                            )[0];
+                                        return threat ? (
+                                            <line
+                                                key={player.id + "-mark"}
+                                                x1={player.x} y1={player.y}
+                                                x2={threat.x} y2={threat.y}
+                                                stroke="#c084fc" strokeWidth="0.65"
+                                                strokeDasharray="1.5 1.5" strokeOpacity="0.9"
+                                            />
+                                        ) : null;
+                                    })}
+                                    {trapPlayers.length > 1 && (
+                                        <line
+                                            x1={lineX} y1={Math.max(2, minY - 4)}
+                                            x2={lineX} y2={Math.min(98, maxY + 4)}
+                                            stroke="#facc15" strokeWidth="1.1"
+                                            strokeDasharray="3 1.5"
+                                        />
+                                    )}
+                                    {spatial?.transition === "counter_attack" && supportRuns.map(player => (
+                                        <line
+                                            key={player.id + "-counter"}
+                                            x1={player.x} y1={player.y}
+                                            x2={Math.max(2, Math.min(98, player.x + (spatial.attacks_right ? 8 : -8)))}
+                                            y2={player.y}
+                                            stroke="#facc15" strokeWidth="0.8"
+                                            markerEnd="url(#tactical-arrow)"
+                                        />
+                                    ))}
+                                    {spatialSnapshot.ball_path && spatialSnapshot.possession_club === team.club && (
+                                        <line
+                                            x1={spatialSnapshot.ball_path.start.x}
+                                            y1={spatialSnapshot.ball_path.start.y}
+                                            x2={spatialSnapshot.ball_path.end.x}
+                                            y2={spatialSnapshot.ball_path.end.y}
+                                            stroke="#ffffff" strokeWidth="0.9"
+                                            strokeDasharray="2 1.5" strokeOpacity="0.95"
+                                        />
+                                    )}
+                                </g>
+                            );
+                        })}
+                        {spatialSnapshot.ball && (
+                            <g>
+                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="2.1" fill="#ffffff" stroke="#111827" strokeWidth="0.65" />
+                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="4" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="0.45" />
+                            </g>
+                        )}
+                    </svg>
+                )}
 
                 {teams.flatMap(team => team.snapshot.players.map(player => {
                     let shapedX = player.x;
@@ -166,6 +306,16 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     );
                 }))}
             </div>
+
+            {showTacticalOverlays && spatialSnapshot && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-300">
+                    <span><span className="text-orange-400">━━</span> Pressing</span>
+                    <span><span className="text-violet-300">┄┄</span> Marking link</span>
+                    <span><span className="text-yellow-300">┆</span> Offside line / counter run</span>
+                    <span><span className="text-emerald-300">▱</span> Defensive shape</span>
+                    <span><span className="text-white">●</span> Ball / pass path</span>
+                </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
                 {teams.map(team => {
