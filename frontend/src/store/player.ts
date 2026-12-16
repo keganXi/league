@@ -8,6 +8,7 @@ export interface Player {
   image: string;
   full_name: string;
   club: string;
+  club_name?: string | null;
   age: number;
   dob: number;
   height: number;
