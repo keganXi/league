@@ -8,6 +8,7 @@ from players.models import (
     PlayerTrait,
     Position,
     Shortlist,
+    ShortlistRecommendation,
 )
 
 # create serializers below.
@@ -37,8 +38,17 @@ class PlayerSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class ShortlistRecommendationSerializer(serializers.ModelSerializer):
+    player = PlayerSerializer(read_only=True)
+
+    class Meta:
+        model = ShortlistRecommendation
+        fields = "__all__"
+
+
 class ShortlistSerializer(serializers.ModelSerializer):
-    players = PlayerSerializer(many=True)
+    players = PlayerSerializer(many=True, read_only=True)
+    recommendations = ShortlistRecommendationSerializer(many=True, read_only=True)
 
     class Meta:
         model = Shortlist
