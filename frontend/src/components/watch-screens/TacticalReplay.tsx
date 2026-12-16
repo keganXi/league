@@ -290,8 +290,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             width={Math.max(1, maxX - minX)}
                                             height={Math.max(1, maxY - minY)}
                                             rx="2"
-                                            fill={team.isHome ? "rgba(52,211,153,0.09)" : "rgba(56,189,248,0.09)"}
-                                            stroke={team.isHome ? "#34d399" : "#7dd3fc"}
+                                            fill={team.isHome ? "rgba(251,191,36,0.09)" : "rgba(167,139,250,0.09)"}
+                                            stroke={team.isHome ? "#fbbf24" : "#c4b5fd"}
                                             strokeOpacity="0.7"
                                             strokeDasharray="2 2"
                                             strokeWidth="0.45"
@@ -405,7 +405,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         <div
                             key={team.club + player.id}
                             title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
-                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-emerald-400" : "bg-sky-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
+                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-amber-400" : "bg-violet-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
                                 top: `calc(${player.y}% - 10px)`,
