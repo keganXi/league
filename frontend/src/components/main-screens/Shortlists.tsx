@@ -125,7 +125,7 @@ const Shortlists: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{item.player.full_name}</span>
                     <span className="text-xs text-zinc-400">{item.target_position}</span>
-                    <span className="text-xs text-zinc-500">{item.player.club || "Free agent"}</span>
+                    <span className="text-xs text-zinc-500">{item.player.club_name || "Free agent"}</span>
                     <span className="text-xs text-zinc-500">{item.player.transfer_status}</span>
                     <span className={`text-[10px] uppercase tracking-wide px-2 py-1 rounded ${priorityStyle[item.priority]}`}>
                       {item.priority}
