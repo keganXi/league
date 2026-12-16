@@ -247,7 +247,7 @@ def scout_club(club, window):
                 reason += " Strong recent form increases the estimated asking price."
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
-            reason += f" Estimated fee £{fee:,}; estimated initial instalment £{upfront:,} (35%)."
+            reason += f" Estimated fee £{fee:,}; estimated initial instalment £{upfront:,} (35%), with the remaining 65% paid in staged instalments."
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
                 window=window, priority=need["priority"], fit_score=score,
