@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Match, TacticalSnapshot, SpatialTeamSnapshot } from "../../store/match";
+import { Match, TacticalSnapshot, SpatialSnapshot, SpatialTeamSnapshot } from "../../store/match";
 
 interface Props {
     match?: Match,
@@ -25,8 +25,6 @@ const roleCoordinates = (position: string, group: string): [number, number] => {
 
 const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     const [ replayMinute, setReplayMinute ] = useState(minute);
-    const [ replayFrameIndex, setReplayFrameIndex ] = useState(0);
-    const [ ballPosition, setBallPosition ] = useState<{ x: number, y: number } | undefined>();
     const [ isPlaying, setIsPlaying ] = useState(false);
     const [ showTacticalOverlays, setShowTacticalOverlays ] = useState(true);
     const [ overlayVisibility, setOverlayVisibility ] = useState({
@@ -42,77 +40,22 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         setOverlayVisibility(current => ({ ...current, [key]: !current[key] }));
     };
 
-    const spatialHistory = useMemo(
-        () => [...(match?.spatial_snapshots || [])].sort((a, b) => a.minute - b.minute),
-        [match]
-    );
+    useEffect(() => {
+        if (minute < 94) setReplayMinute(minute);
+        else setReplayMinute(94);
+    }, [minute]);
 
     useEffect(() => {
-        if (minute < 94) {
-            // The complete simulation is returned before the frontend clock
-            // starts. Work out how far the live clock has reached, then consume
-            // every eligible frame in order instead of jumping straight to the
-            // last frame for that timestamp (many actions share a rounded minute).
-            let targetFrameIndex = -1;
-            for (let index = 0; index < spatialHistory.length; index += 1) {
-                if (spatialHistory[index].minute <= minute + 0.001) {
-                    targetFrameIndex = index;
-                } else {
-                    break;
-                }
-            }
-            setReplayMinute(minute);
-            if (targetFrameIndex < 0 || replayFrameIndex >= targetFrameIndex) return;
-
-            const timer = window.setInterval(() => {
-                setReplayFrameIndex(current => Math.min(targetFrameIndex, current + 1));
-            }, 40);
-            return () => window.clearInterval(timer);
-        }
-
-        setReplayMinute(94);
-        if (spatialHistory.length) setReplayFrameIndex(spatialHistory.length - 1);
-    }, [minute, replayFrameIndex, spatialHistory]);
+        if (replayMinute >= 94) setIsPlaying(false);
+    }, [replayMinute]);
 
     useEffect(() => {
-        if (isPlaying && replayFrameIndex >= spatialHistory.length - 1) {
-            setIsPlaying(false);
-        }
-    }, [replayMinute, replayFrameIndex, spatialHistory.length, isPlaying]);
-
-    // Step through every engine snapshot. Minute-based sampling skipped
-    // intermediate actions, making passes appear to teleport across the pitch.
-    useEffect(() => {
-        if (!isPlaying || minute < 94 || spatialHistory.length < 2) return;
+        if (!isPlaying || minute < 94) return;
         const timer = window.setInterval(() => {
-            setReplayFrameIndex(current => {
-                const next = Math.min(spatialHistory.length - 1, current + 1);
-                const snapshot = spatialHistory[next];
-                if (snapshot) setReplayMinute(snapshot.minute);
-                return next;
-            });
-        }, 500);
+            setReplayMinute(current => Math.min(94, current + 1));
+        }, 900);
         return () => window.clearInterval(timer);
-    }, [isPlaying, minute, spatialHistory]);
-
-    const spatialSnapshot = spatialHistory[replayFrameIndex];
-
-    // Animate the ball from the recorded passer location to the actual
-    // receiver/interceptor while player markers transition through the same frame.
-    useEffect(() => {
-        if (!spatialSnapshot?.ball) {
-            setBallPosition(undefined);
-            return;
-        }
-        const path = spatialSnapshot.ball_path;
-        if (!path) {
-            setBallPosition(spatialSnapshot.ball);
-            return;
-        }
-        setBallPosition(path.start);
-        const timer = window.setTimeout(() => setBallPosition(path.end), 10);
-        return () => window.clearTimeout(timer);
-    }, [spatialSnapshot]);
+    }, [isPlaying, minute]);
 
     const snapshots = useMemo(() => {
         const storedSnapshots = match?.tactical_snapshots || [];
@@ -134,20 +77,29 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         item => item.manager_event?.event_type === "SUBSTITUTION"
     );
 
+    const spatialSnapshot = useMemo<SpatialSnapshot | undefined>(() => {
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
+        return history[history.length - 1];
+    }, [match, replayMinute]);
+
     const possessionTotals = useMemo(() => {
-        const history = spatialHistory.slice(0, replayFrameIndex + 1);
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
         let homeMinutes = 0;
         let awayMinutes = 0;
         history.forEach((snapshot, index) => {
             const nextMinute = history[index + 1]?.minute ?? replayMinute;
-            const duration = Math.max(0, nextMinute - snapshot.minute);
+            const duration = Math.max(0, Math.min(replayMinute, nextMinute) - snapshot.minute);
             if (snapshot.possession_club === (match?.stats.home.name || "Home")) homeMinutes += duration;
             else if (snapshot.possession_club === (match?.stats.away.name || "Away")) awayMinutes += duration;
         });
         const total = homeMinutes + awayMinutes;
         const home = total > 0 ? Math.round((homeMinutes / total) * 100) : 50;
         return { home, away: 100 - home };
-    }, [match, replayMinute, replayFrameIndex, spatialHistory]);
+    }, [match, replayMinute]);
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
@@ -211,17 +163,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 {minute >= 94 && (
                     <button
                         className="rounded-full bg-g-black px-3 py-1.5 hover:bg-white hover:text-g-black duration-200"
-                        onClick={() => {
-                            if (isPlaying) {
-                                setIsPlaying(false);
-                            } else {
-                                if (replayFrameIndex >= spatialHistory.length - 1) {
-                                    setReplayFrameIndex(0);
-                                    setReplayMinute(spatialHistory[0]?.minute ?? 0);
-                                }
-                                setIsPlaying(true);
-                            }
-                        }}
+                        onClick={() => setIsPlaying(value => !value)}
                     >
                         {isPlaying ? "Pause replay" : "Play replay"}
                     </button>
@@ -449,9 +391,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         aria-label="Football"
                         className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none transition-[left,top] duration-700 ease-out"
                         style={{
-                            left: String((ballPosition || spatialSnapshot.ball).x) + "%",
-                            top: String((ballPosition || spatialSnapshot.ball).y) + "%",
-                            transition: minute < 94 ? "left 80ms linear, top 80ms linear" : "left 500ms linear, top 500ms linear"
+                            left: String(spatialSnapshot.ball.x) + "%",
+                            top: String(spatialSnapshot.ball.y) + "%"
                         }}
                     />
                 )}
@@ -488,7 +429,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 top: `calc(${player.y}% - 10px)`,
                                 width: "20px",
                                 height: "20px",
-                                transition: isHalftimeSwap ? "none" : minute < 94 ? "left 80ms linear, top 80ms linear, transform 80ms ease" : "left 500ms cubic-bezier(0.22, 1, 0.36, 1), top 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
+                                transition: isHalftimeSwap ? "none" : "left 1100ms cubic-bezier(0.22, 1, 0.36, 1), top 1100ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
                             }}
                         >
                             {player.position || "•"}
@@ -554,16 +495,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         max="94"
                         step="1"
                         value={replayMinute}
-                        onChange={event => {
-                            const nextMinute = Number(event.target.value);
-                            setIsPlaying(false);
-                            setReplayMinute(nextMinute);
-                            const nextIndex = spatialHistory.reduce(
-                                (latest, snapshot, index) => snapshot.minute <= nextMinute ? index : latest,
-                                0
-                            );
-                            setReplayFrameIndex(nextIndex);
-                        }}
+                        onChange={event => { setIsPlaying(false); setReplayMinute(Number(event.target.value)); }}
                     />
                     <div className="flex justify-between text-[10px] text-gray-400">
                         <span>0'</span><span>45'</span><span>90'</span><span>94'</span>
