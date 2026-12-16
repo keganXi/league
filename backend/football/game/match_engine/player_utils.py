@@ -24,6 +24,17 @@ def effective_attribute(player, attribute):
     return max(0.0, min(10.0, value - fatigue_penalty(getattr(player, "stamina", 10.0))))
 
 
+def action_intensity(decision):
+    """Relative physical cost of the player's match action."""
+    return {
+        "SHOOT": 0.9,
+        "PASS": 0.65,
+        "THROUGH": 0.85,
+        "DRIBBLE": 1.4,
+        "CROSSING": 1.0,
+    }.get(str(getattr(decision, "value", decision)).upper(), 0.75)
+
+
 @dataclass
 class PlayerAttributes:
     player: PlayerMatchStats
