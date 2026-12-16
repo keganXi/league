@@ -386,6 +386,24 @@ def match_engine(
         TIMELINE.spatial_snapshots[-1]
         if TIMELINE.spatial_snapshots else None
     )
+    current_possession_club = None
+    manager = getattr(team_a, "manager", {}) or {}
+    current_possession_club = (
+        manager.get("club") if isinstance(manager, dict)
+        else getattr(manager, "club", None)
+    )
+    if not current_possession_club:
+        for group in ("goalkeeper", "defence", "midfield", "attack"):
+            players = getattr(team_a, group, [])
+            if players:
+                current_possession_club = getattr(players[0], "club", None)
+                if current_possession_club:
+                    break
+    POSSESSION_JUST_WON = bool(
+        previous_spatial_snapshot
+        and previous_spatial_snapshot.get("possession_club")
+        and previous_spatial_snapshot.get("possession_club") != str(current_possession_club or "")
+    )
     TIMELINE.spatial_snapshots.append(
         build_spatial_snapshot(
             TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
@@ -437,7 +455,7 @@ def match_engine(
             print(
                 f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
             )
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
@@ -565,7 +583,7 @@ def match_engine(
             player_b = search_by_position(
                 def_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
@@ -711,7 +729,7 @@ def match_engine(
             player_b = search_by_position(
                 mid_b, PositionChoices.CDM
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
@@ -850,7 +868,7 @@ def match_engine(
 
             player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
@@ -968,7 +986,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
@@ -1096,7 +1114,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
 
             if THROUGH_BALL and player_a.match_position in [
                 PositionChoices.LWB,
@@ -1241,7 +1259,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None))
+            decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON)
             MINUTE += 0.1
 
             # reduce stamina
