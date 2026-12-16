@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from players.scouting import _age, _market_valuation, _role_overall, POSITION_GROUPS
+
 # models
 from players.models import (
     Player,
@@ -45,6 +47,24 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
     class Meta:
         model = ShortlistRecommendation
         fields = "__all__"
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Backfill values at read time for recommendation rows created before
+        # valuation snapshots were added. New scouting runs persist the snapshot.
+        if not instance.market_value:
+            player = instance.player
+            position_group = next(
+                (group for group, positions in POSITION_GROUPS.items()
+                 if player.position in positions),
+                None,
+            )
+            overall = _role_overall(player, position_group) if position_group else instance.current_overall
+            age = _age(player, instance.season_start)
+            forms = [item.form for item in list(player.form.all())[:5]]
+            form = round(sum(forms) / len(forms), 2) if forms else 6.5
+            data.update(_market_valuation(overall, age, form))
+        return data
 
 
 class ShortlistSerializer(serializers.ModelSerializer):
