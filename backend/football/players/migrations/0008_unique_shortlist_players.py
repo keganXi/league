@@ -53,14 +53,16 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(merge_duplicate_recommendations, migrations.RunPython.noop),
+        # Widen the column before merging positions such as "CM / CAM".
         migrations.AlterField(
             model_name="shortlistrecommendation",
             name="target_position",
             field=models.CharField(max_length=30),
         ),
+        migrations.RunPython(merge_duplicate_recommendations, migrations.RunPython.noop),
         migrations.AlterUniqueTogether(
             name="shortlistrecommendation",
             unique_together={("shortlist", "player", "window", "season_start")},
         ),
     ]
+}
