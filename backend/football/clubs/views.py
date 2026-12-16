@@ -102,22 +102,11 @@ def attach_market_valuations(player_rows):
         recent = recent_forms.get(row["id"], [])
         form_rating = round(sum(recent) / len(recent), 2) if recent else 6.5
 
-        position_profile = next(
-            (
-                PROFILES[group]
-                for group, accepted in POSITION_GROUPS.items()
-                if row.get("position") in accepted
-            ),
-            None,
-        )
-        if position_profile:
-            overall = round(
-                sum(float(row.get(f"{attribute}_overall") or 0) * weight
-                    for attribute, weight in position_profile.items()),
-                2,
-            )
-        else:
-            overall = float(row.get("overall") or 5.0)
+        # The queryset's overall annotation is the exact position-weighted
+        # rating displayed by the UI. Recalculate from it rather than rebuilding
+        # the profile here: not every attribute has a dedicated *_overall
+        # annotation (notably control), which can materially underprice players.
+        overall = float(row.get("overall") or 5.0)
 
         player_age = max(15, season_start - int(row.get("age") or season_start - 15))
         base_value = base_market_value(overall, player_age)
