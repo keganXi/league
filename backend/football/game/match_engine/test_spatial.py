@@ -75,6 +75,71 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(snapshot["teams"][1]["players"][0]["x"], 18.0)
         self.assertEqual(snapshot["teams"][0]["players"][0]["movement"], "starting_position")
 
+    def test_attacking_width_changes_winger_starting_positions(self):
+        winger = SimpleNamespace(
+            id=10, full_name="Left Winger", match_position="LW", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=20, full_name="Right Winger", match_position="RW", club="Away FC"
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def winger_y(width):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"},
+                goalkeeper=[], defence=[], midfield=[], attack=[winger],
+                tactics=SimpleNamespace(
+                    in_possession=SimpleNamespace(
+                        attacking_width=width, tempo="standard",
+                        build_up="mixed", wide_support="balanced",
+                    ),
+                    player_instructions={},
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"},
+                goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(match, home, away, "LW", 10.0)
+            return snapshot["teams"][0]["players"][0]["y"]
+
+        self.assertLess(winger_y("wide"), 15.0)
+        self.assertGreater(winger_y("narrow"), 15.0)
+
+    def test_overlap_instruction_pushes_fullback_forward_in_possession(self):
+        fullback = SimpleNamespace(
+            id=11, full_name="Left Back", match_position="LB", club="Home FC"
+        )
+        opponent = SimpleNamespace(
+            id=21, full_name="Right Winger", match_position="RW", club="Away FC"
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[fullback], midfield=[], attack=[],
+            tactics=SimpleNamespace(
+                in_possession=SimpleNamespace(
+                    attacking_width="balanced", tempo="standard",
+                    build_up="mixed", wide_support="overlap",
+                ),
+                player_instructions={},
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        snapshot = build_spatial_snapshot(match, home, away, "LB", 10.0)
+        self.assertEqual(snapshot["teams"][0]["players"][0]["x"], 25.0)
+
+
     def test_spatial_snapshot_switches_attacking_directions_after_halftime(self):
         player = SimpleNamespace(
             id=1, full_name="Home Striker", match_position="ST", club="Home FC"
