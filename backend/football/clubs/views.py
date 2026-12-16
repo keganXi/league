@@ -25,7 +25,13 @@ from game.squad.pre_match import pre_match
 from game.squad.squad import squad
 from players.models import Player, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
 from players.serializers import PlayerSerializer
-from players.scouting import build_market_index, run_scouting
+from players.scouting import (
+    POSITION_GROUPS,
+    PROFILES,
+    _valuation_adjustments,
+    build_market_index,
+    run_scouting,
+)
 
 # utils.
 from utilities.utils import season_year, start_season_year, watch_token
@@ -69,6 +75,67 @@ def fixture_importance(fixture):
     if progress >= 0.6:
         return 0.7
     return 0.45
+
+
+def attach_market_valuations(player_rows):
+    """Add current form/ability valuation in memory, using one bulk form query."""
+    rows = list(player_rows)
+    if not rows:
+        return rows
+
+    player_ids = [row["id"] for row in rows]
+    form_rows = (
+        Player.form.through.objects
+        .filter(player_id__in=player_ids)
+        .order_by("player_id", "-playerform__gw")
+        .values_list("player_id", "playerform__form")
+    )
+    recent_forms = {}
+    for player_id, form in form_rows:
+        values = recent_forms.setdefault(player_id, [])
+        if len(values) < 5:
+            values.append(float(form))
+
+    for row in rows:
+        base_value = int(row.get("value") or 0)
+        recent = recent_forms.get(row["id"], [])
+        form_rating = round(sum(recent) / len(recent), 2) if recent else 6.5
+
+        position_profile = next(
+            (
+                PROFILES[group]
+                for group, accepted in POSITION_GROUPS.items()
+                if row.get("position") in accepted
+            ),
+            None,
+        )
+        if position_profile:
+            overall = round(
+                sum(float(row.get(f"{attribute}_overall") or 0) * weight
+                    for attribute, weight in position_profile.items()),
+                2,
+            )
+        else:
+            overall = float(row.get("overall") or 5.0)
+
+        form_adjustment, overall_adjustment = _valuation_adjustments(
+            form_rating, overall
+        )
+        multiplier = max(
+            0.70, min(1.50, 1.0 + form_adjustment + overall_adjustment)
+        )
+        market_value = int(max(0, base_value * multiplier))
+
+        row["form_rating"] = form_rating
+        row["market_value"] = market_value
+        row["value_change_amount"] = market_value - base_value
+        row["value_change_percent"] = (
+            round((market_value - base_value) / base_value * 100, 1)
+            if base_value
+            else 0.0
+        )
+
+    return rows
 
 
 class LeagueTableAPI(APIView):
@@ -159,7 +226,6 @@ class ClubsAPI(APIView):
                             )
                         )
                     ),
-                    form_rating=Round(Avg(F("form__form")), 2),
                     objective=Case(
                         When(
                             club__objective__start=season_year()["start"],
@@ -179,8 +245,9 @@ class ClubsAPI(APIView):
                     output_field=IntegerField(),
                 )
             ).values()[0]
+            squad_data = attach_market_valuations(qs.values())
             return Response(
-                {"club": [club_data], "squad": qs.values()}, status=status.HTTP_200_OK
+                {"club": [club_data], "squad": squad_data}, status=status.HTTP_200_OK
             )
 
         elif club_league == "free-agents" and club_id == None:
@@ -188,11 +255,10 @@ class ClubsAPI(APIView):
             qs = (
                 Player.objects.filter(club=None)
                 .overall()
-                .annotate(form_rating=Round(Avg(F("form__form")), 2))
             )  # player data
-            print(f"\n\n{qs}\n\n")
+            squad_data = attach_market_valuations(qs.values())
             return Response(
-                {"club": ["Free Agents"], "squad": qs.values()}, status=status.HTTP_200_OK
+                {"club": ["Free Agents"], "squad": squad_data}, status=status.HTTP_200_OK
             )
 
         return Response(
