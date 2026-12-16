@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.db.models import Avg, Case, F, IntegerField, Q, Value, When, Count
 from django.db.models.functions import Round
@@ -24,11 +25,14 @@ from game.squad.pre_match import pre_match
 from game.squad.squad import squad
 from players.models import Player, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
 from players.serializers import PlayerSerializer
+from players.scouting import run_scouting
 
 # utils.
 from utilities.utils import season_year, start_season_year, watch_token
 
 # Create your views here.
+
+logger = logging.getLogger(__name__)
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
@@ -1230,6 +1234,30 @@ class PlayMatchAPI(APIView):
                 ).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_goalkeeper
             ]
+
+        # Run the two seasonal scouting rounds only after every fixture in the
+        # relevant league/gameweek has been completed. The ScoutingRun record
+        # makes this safe if the final match endpoint is requested again.
+        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY and fixture_qs.gw in (18, 19):
+            gameweek_fixtures = self.model_class.objects.filter(
+                league=fixture_qs.league,
+                start=fixture_qs.start,
+                gw=fixture_qs.gw,
+            )
+            if gameweek_fixtures.exists() and not gameweek_fixtures.filter(played=False).exists():
+                window = "JANUARY" if fixture_qs.gw == 18 else "SUMMER"
+                try:
+                    run_scouting(
+                        window=window,
+                        league=fixture_qs.league,
+                        season_start=fixture_qs.start,
+                        gameweek=fixture_qs.gw,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Scouting round failed for %s season %s GW%s",
+                        fixture_qs.league, fixture_qs.start, fixture_qs.gw,
+                    )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
