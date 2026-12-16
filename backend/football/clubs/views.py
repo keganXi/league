@@ -29,7 +29,6 @@ from players.scouting import (
     POSITION_GROUPS,
     PROFILES,
     _market_valuation,
-    base_market_value,
     build_market_index,
     run_scouting,
 )
