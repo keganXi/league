@@ -993,8 +993,6 @@ def pass_decision(
             "type": "pass_completed",
             "player_id": str(getattr(player_a, "id", "")),
             "player_name": player_a.full_name,
-            "target_player_id": str(getattr(player_b, "id", "")),
-            "target_player_name": player_b.full_name,
             "minute": round(float(minute), 1),
         }
         timeline.timeline.append(
