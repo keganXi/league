@@ -1,0 +1,72 @@
+from typing import Dict, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+TacticalIdentity = Literal[
+    "balanced",
+    "gegenpress",
+    "possession",
+    "counter_attack",
+    "park_the_bus",
+    "positional_play",
+    "direct_play",
+]
+
+
+class TacticalModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class InPossessionInstructions(TacticalModel):
+    passing_directness: Literal["short", "mixed", "direct"] = "mixed"
+    tempo: Literal["slow", "standard", "fast"] = "standard"
+    attacking_width: Literal["narrow", "balanced", "wide"] = "balanced"
+    build_up: Literal["play_out", "mixed", "long_kick"] = "mixed"
+    chance_creation: Literal[
+        "work_ball_into_box", "mixed", "early_crosses", "shoot_on_sight"
+    ] = "mixed"
+    wide_support: Literal["overlap", "underlap", "balanced", "none"] = "balanced"
+
+
+class OutOfPossessionInstructions(TacticalModel):
+    pressing_intensity: Literal["low", "standard", "high", "maximum"] = "standard"
+    defensive_line: Literal["deep", "standard", "high"] = "standard"
+    defensive_width: Literal["narrow", "balanced", "wide"] = "balanced"
+    pressing_trigger: Literal[
+        "standard", "back_pass", "poor_touch", "wide_area", "goalkeeper"
+    ] = "standard"
+    marking: Literal["zonal", "man_to_man"] = "zonal"
+    block: Literal["low", "mid", "high"] = "mid"
+
+
+class TransitionInstructions(TacticalModel):
+    after_possession_lost: Literal["counter_press", "regroup"] = "regroup"
+    after_possession_won: Literal["counter", "hold_shape"] = "hold_shape"
+    goalkeeper_distribution: Literal["short", "mixed", "long"] = "mixed"
+
+
+class PlayerTacticalInstructions(TacticalModel):
+    pressing: Literal["standard", "press_more", "hold_position"] = "standard"
+    attacking_movement: Literal[
+        "balanced", "stay_wide", "cut_inside", "get_forward", "roam"
+    ] = "balanced"
+    defensive_duty: Literal["balanced", "stay_back", "join_attack", "mark_tighter"] = "balanced"
+
+
+class TacticalSettings(TacticalModel):
+    """Serializable team tactics; tactical identity is a preset label, not an engine shortcut."""
+
+    identity: TacticalIdentity = "balanced"
+    in_possession: InPossessionInstructions = Field(
+        default_factory=InPossessionInstructions
+    )
+    out_of_possession: OutOfPossessionInstructions = Field(
+        default_factory=OutOfPossessionInstructions
+    )
+    transitions: TransitionInstructions = Field(
+        default_factory=TransitionInstructions
+    )
+    player_instructions: Dict[str, PlayerTacticalInstructions] = Field(
+        default_factory=dict
+    )
