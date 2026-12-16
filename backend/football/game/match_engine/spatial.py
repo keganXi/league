@@ -581,6 +581,7 @@ def build_spatial_snapshot(
                 "name": entry["name"],
                 "position": entry["position"],
                 "group": entry["group"],
+                "role": entry.get("role", "none"),
                 "x": current_point[0],
                 "y": current_point[1],
                 "movement": movement,
