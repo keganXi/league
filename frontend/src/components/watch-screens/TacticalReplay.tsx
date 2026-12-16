@@ -120,7 +120,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </div>
 
             <div className="relative w-full overflow-hidden rounded-lg border border-white/20"
-                style={{ height: "265px", background: "linear-gradient(90deg, #17643d, #1c7546, #17643d)" }}>
+                style={{ height: "clamp(210px, 29vh, 300px)", background: "linear-gradient(90deg, #17643d, #1c7546, #17643d)" }}>
                 <div className="absolute inset-2 border border-white/60 rounded-sm pointer-events-none" />
                 <div className="absolute top-2 bottom-2 left-1/2 border-l border-white/60 pointer-events-none" />
                 <div className="absolute rounded-full border border-white/60 pointer-events-none"
@@ -174,7 +174,9 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     return (
                     <div key={team.club} className="rounded-md bg-g-dark-blue p-2">
                         <p className="font-semibold truncate">{team.club}</p>
+                        <p className="text-gray-400 truncate">{team.snapshot.manager_name || "Manager"}</p>
                         <p className="text-gray-300">Formation: {formationLabel}</p>
+                        <p className="text-gray-300 capitalize truncate">Approach: {(team.snapshot.instruction || "balanced").replaceAll("_", " ")}</p>
                         <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-amber-300"}>
                             {team.snapshot.player_count}/11 players
                         </p>
