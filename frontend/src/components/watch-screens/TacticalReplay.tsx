@@ -365,13 +365,18 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 </g>
                             );
                         })}
-                        {overlayVisibility.ballAndPass && spatialSnapshot.ball && (
-                            <g>
-                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="2.1" fill="#ffffff" stroke="#111827" strokeWidth="0.65" />
-                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="4" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="0.45" />
-                            </g>
-                        )}
                     </svg>
+                )}
+
+                {overlayVisibility.ballAndPass && spatialSnapshot?.ball && (
+                    <div
+                        aria-label="Football"
+                        className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none"
+                        style={{
+                            left: String(spatialSnapshot.ball.x) + "%",
+                            top: String(spatialSnapshot.ball.y) + "%"
+                        }}
+                    />
                 )}
 
                 {teams.flatMap(team => team.snapshot.players.map(player => {
