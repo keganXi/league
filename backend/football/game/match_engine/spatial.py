@@ -414,14 +414,31 @@ def build_spatial_snapshot(
             ),
             None,
         )
+        player_instructions = getattr(
+            getattr(squad, "tactics", None), "player_instructions", {}
+        ) or {}
+
+        def individual_pressing(entry):
+            instruction = player_instructions.get(entry["id"], {})
+            if isinstance(instruction, dict):
+                return instruction.get("pressing", "standard")
+            return getattr(instruction, "pressing", "standard")
+
         press_candidates = [
             entry for entry in player_entries
-            if not in_possession and entry["group"] != "goalkeeper"
+            if (
+                not in_possession
+                and entry["group"] != "goalkeeper"
+                and individual_pressing(entry) != "hold_position"
+            )
         ]
         pressers = set()
         if press_candidates:
             press_candidates.sort(
-                key=lambda entry: distance(entry["previous"], ball_point)
+                key=lambda entry: (
+                    0 if individual_pressing(entry) == "press_more" else 1,
+                    distance(entry["previous"], ball_point),
+                )
             )
             intensity = profile.get("pressing_intensity", "standard")
             press_count = {"low": 1, "standard": 2, "high": 3, "maximum": 4}.get(intensity, 2)
@@ -515,6 +532,8 @@ def build_spatial_snapshot(
                 movement = "regroup"
             elif not in_possession and entry["id"] in pressers:
                 press_step = max(0.8, min(3.6, 0.8 + (pressing * 2.0)))
+                if individual_pressing(entry) == "press_more":
+                    press_step = min(4.2, press_step * 1.25)
                 # Counter-pressers react more sharply immediately after the
                 # team loses possession; ordinary pressing remains measured.
                 if profile.get("after_possession_lost") == "counter_press" and previous_snapshot.get("possession_club") == club:
