@@ -146,6 +146,16 @@ const Clubs: React.FC = () => {
         </td>
         <td className="py-3">{props.full_name}</td>
         <td className="text-center text-sm">{props.overall}</td>
+        <td className="text-center text-sm">
+          <div className="font-medium">
+            &pound;{(props.market_value ?? props.value).toLocaleString()}
+          </div>
+          {props.value_change_percent !== undefined && props.value_change_percent !== 0 && (
+            <div className={`text-[11px] font-semibold ${props.value_change_percent > 0 ? "text-green-400" : "text-red-400"}`}>
+              {props.value_change_percent > 0 ? "↑" : "↓"} {Math.abs(props.value_change_percent).toFixed(1)}%
+            </div>
+          )}
+        </td>
         <td className="text-center text-sm">{props.dob}</td>
       </tr>
     );
@@ -219,6 +229,7 @@ const Clubs: React.FC = () => {
               <th></th>
               <th></th>
               <th>Ovr</th>
+              <th>Value</th>
               <th>Age</th>
             </thead>
 
