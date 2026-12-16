@@ -270,6 +270,10 @@ def build_spatial_snapshot(
         previous_possession = previous_snapshot.get("possession_club")
         possession_just_won = bool(previous_possession and previous_possession != club and in_possession)
         possession_just_lost = bool(previous_possession == club and not in_possession)
+        offside_trap_active = bool(
+            not in_possession and profile.get("offside_trap")
+            and (ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0)
+        )
         pressing = float(profile.get("pressing", 0.15))
         line_risk = float(profile.get("line_risk", 0.0))
         previous_team = previous_teams.get(club, {})
@@ -347,7 +351,7 @@ def build_spatial_snapshot(
                     if group in ("defence", "midfield"):
                         block_shift = float(profile.get("line_risk", 0.0)) * 5.0
                         anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
-                    if group == "defence" and profile.get("offside_trap"):
+                    if group == "defence" and offside_trap_active:
                         ball_in_opponent_half = (
                             ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0
                         )
@@ -521,9 +525,9 @@ def build_spatial_snapshot(
                         clamp(anchor[0] + direction * line_risk * 4.0),
                         anchor[1],
                     )
-                    line_step = 2.5 if profile.get("offside_trap") else 1.0
+                    line_step = 2.5 if offside_trap_active else 1.0
                     current_point = move_towards(previous_point, target, line_step)
-                    movement = "offside_trap" if profile.get("offside_trap") else "defensive_line"
+                    movement = "offside_trap" if offside_trap_active else "defensive_line"
             elif not in_possession and entry["group"] == "midfield" and marking_targets:
                 nearest_threat = min(
                     marking_targets,
