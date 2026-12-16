@@ -35,6 +35,17 @@ def merge_duplicate_recommendations(apps, schema_editor):
             id__in=[row.id for row in rows[1:]]
         ).delete()
 
+    shortlist_windows = Recommendation.objects.using(db).values("shortlist_id", "window", "season_start").distinct()
+    priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    for group in shortlist_windows.iterator():
+        rows = list(Recommendation.objects.using(db).filter(
+            shortlist_id=group["shortlist_id"],
+            window=group["window"],
+            season_start=group["season_start"],
+        ))
+        rows.sort(key=lambda row: (priority_rank.get(row.priority, 4), -row.fit_score, row.estimated_fee))
+        Recommendation.objects.using(db).filter(id__in=[row.id for row in rows[25:]]).delete()
+
 
 class Migration(migrations.Migration):
     dependencies = [
