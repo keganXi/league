@@ -17,7 +17,7 @@ from game.match_engine.core_utils import (
     through_decision,
     through_to,
 )
-from game.match_engine.player_utils import PlayerAttributes
+from game.match_engine.player_utils import PlayerAttributes, action_intensity
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
@@ -170,7 +170,7 @@ class MatchEngine:
         )
         self.decision = player_decision(player_a.match_position, player_a.traits)
         # reduce stamina
-        PlayerAttributes(self.player_a).match_stamina(minute=self.minute)
+        PlayerAttributes(self.player_a).match_stamina(minute=self.minute, activity=action_intensity(self.decision))
 
     def _in_possession(self):
         if self.ball_to == PositionChoices.ST:
@@ -505,7 +505,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina(minute=MINUTE)
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 outcome = shoot(player_a, gk_b, TIMELINE, MINUTE)
