@@ -10,7 +10,6 @@ interface CardProps {
 }
 
 const GoalHighlightCard: React.FC<CardProps> = ({ highlight, compact = false, onReplay }) => {
-    const actions = highlight.actions || [];
     return (
         <article className="overflow-hidden rounded-xl border border-amber-300/20 bg-gradient-to-br from-amber-300/[0.08] to-slate-950/70">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
@@ -53,33 +52,6 @@ const GoalHighlightCard: React.FC<CardProps> = ({ highlight, compact = false, on
                 </div>
             )}
 
-            <div className="border-t border-white/10 px-4 py-3">
-                <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-300">The build-up</p>
-                    <span className="text-[9px] text-slate-500">{actions.length} recorded actions</span>
-                </div>
-                {actions.length ? (
-                    <ol className="space-y-2">
-                        {actions.map((action, index) => (
-                            <li key={index} className="flex items-start gap-3">
-                                <span className="w-9 shrink-0 pt-0.5 text-[10px] font-semibold tabular-nums text-amber-300">{Math.floor(action.minute)}'</span>
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
-                                <div className="min-w-0">
-                                    <p className="text-xs leading-5 text-slate-200">{action.commentary}</p>
-                                    <p className="text-[10px] text-slate-500">{action.player?.full_name || "Player"}</p>
-                                </div>
-                            </li>
-                        ))}
-                    </ol>
-                ) : (
-                    <p className="text-xs text-slate-400">The match engine did not record earlier build-up actions for this goal.</p>
-                )}
-                {!compact && (
-                    <p className="mt-3 border-t border-white/10 pt-2 text-[9px] leading-4 text-slate-500">
-                        Replay assembled from the match engine's recorded events.
-                    </p>
-                )}
-            </div>
         </article>
     );
 };
