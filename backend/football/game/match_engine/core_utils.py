@@ -586,6 +586,66 @@ def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
     return None
 
 
+def _build_goal_highlight(
+    timeline: Match,
+    scorer: PlayerMatchStats,
+    assist_by: PlayerMatchStats = None,
+    minute: float = 0,
+):
+    """Capture the scorer's team's recent recorded actions before a goal."""
+    actions = []
+    scorer_club = str(getattr(scorer, "club", ""))
+
+    for event in reversed(timeline.timeline):
+        if getattr(event, "manager_event", None):
+            continue
+        actor = getattr(event, "player", None)
+        if actor is None:
+            continue
+
+        actor_club = str(getattr(actor, "club", ""))
+        if actor_club != scorer_club:
+            break
+
+        commentary = str(getattr(event, "commentary", "") or "")
+        if not commentary or "goal" in commentary.lower():
+            continue
+
+        actions.append({
+            "minute": float(getattr(event, "min", minute) or minute),
+            "commentary": commentary,
+            "player": {
+                "id": str(getattr(actor, "id", "")),
+                "full_name": str(getattr(actor, "full_name", "Unknown player")),
+                "image": str(getattr(actor, "image", "") or ""),
+                "club": actor_club,
+                "position": str(getattr(actor, "match_position", "") or getattr(actor, "position", "")),
+            },
+        })
+        if len(actions) >= 7:
+            break
+
+    actions.reverse()
+
+    def player_payload(player):
+        if player is None:
+            return None
+        return {
+            "id": str(getattr(player, "id", "")),
+            "full_name": str(getattr(player, "full_name", "Unknown player")),
+            "image": str(getattr(player, "image", "") or ""),
+            "club": str(getattr(player, "club", "")),
+            "position": str(getattr(player, "match_position", "") or getattr(player, "position", "")),
+        }
+
+    return {
+        "minute": round(float(minute), 1),
+        "scorer": player_payload(scorer),
+        "assist": player_payload(assist_by),
+        "actions": actions,
+    }
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -664,6 +724,9 @@ def shoot(
                     "player": player_a,
                     "home_score": timeline.scoreboard.home_score,
                     "away_score": timeline.scoreboard.away_score,
+                    "goal_highlight": _build_goal_highlight(
+                        timeline, player_a, assist_by=assist_by, minute=minute
+                    ),
                 }
             )
         )
@@ -781,6 +844,9 @@ def through_ball_outcome(
                         "player": player_a,
                         "home_score": timeline.scoreboard.home_score,
                         "away_score": timeline.scoreboard.away_score,
+                        "goal_highlight": _build_goal_highlight(
+                            timeline, player_a, assist_by=through_ball_by, minute=minute
+                        ),
                     }
                 )
             )
