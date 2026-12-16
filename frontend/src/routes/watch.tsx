@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 // zustand
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
-import { Match, Timeline as TimelineType } from "../store/match";
+import { Timeline as TimelineType } from "../store/match";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -170,11 +170,6 @@ const Watch: React.FC = () => {
 
 
 
-    const onTacticalSetupChange = (match: Match) => {
-        store.loadMatch([match]);
-        localStorage.setItem("PRE_MATCH", JSON.stringify(match));
-    };
-
 
     const onPlay: Function = () => {
         playMatch(store.match.at(0), params.watchToken).then(data => {
@@ -215,10 +210,7 @@ const Watch: React.FC = () => {
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
 
                     {minuteState === 0 && !playState && (
-                        <TacticalSetup
-                            match={store.match.at(0)}
-                            onChange={onTacticalSetupChange}
-                        />
+                        <TacticalSetup match={store.match.at(0)} />
                     )}
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
