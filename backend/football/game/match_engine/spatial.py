@@ -319,6 +319,11 @@ def build_spatial_snapshot(
                     )
                     if defensive_duty == "join_attack" and group in ("defence", "midfield"):
                         anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
+                    player_role = (
+                        player_instruction.get("role", "none")
+                        if isinstance(player_instruction, dict)
+                        else getattr(player_instruction, "role", "none")
+                    )
                     if movement_instruction == "stay_wide":
                         anchor = (anchor[0], 50.0 + ((anchor[1] - 50.0) * 1.25))
                     elif movement_instruction == "cut_inside":
@@ -327,6 +332,19 @@ def build_spatial_snapshot(
                         anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
                     elif movement_instruction == "roam":
                         anchor = (clamp(anchor[0] + (direction * 1.5)), 50.0 + ((anchor[1] - 50.0) * 0.65))
+                    # Specialist roles alter the player's actual tactical lane and support position.
+                    if player_role == "ball_playing_defender" and group == "defence":
+                        anchor = (clamp(anchor[0] + (direction * 2.5)), anchor[1])
+                    elif player_role == "no_nonsense_centre_back" and group == "defence":
+                        anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
+                    elif player_role == "deep_lying_playmaker" and group == "midfield":
+                        anchor = (clamp(anchor[0] - (direction * 3.5)), 50.0 + ((anchor[1] - 50.0) * 0.7))
+                    elif player_role == "box_to_box_midfielder" and group == "midfield":
+                        anchor = (clamp(anchor[0] + (direction * 3.5)), anchor[1])
+                    elif player_role == "inside_forward" and group == "attack":
+                        anchor = (clamp(anchor[0] + (direction * 2.5)), 50.0 + ((anchor[1] - 50.0) * 0.42))
+                    elif player_role == "target_forward" and group == "attack":
+                        anchor = (clamp(anchor[0] + (direction * 3.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
                     if group == "defence" and player_role in ("LB", "RB", "LWB", "RWB"):
                         support = attacking_profile.get("wide_support", "balanced")
                         if support == "overlap":
@@ -364,6 +382,21 @@ def build_spatial_snapshot(
                         if isinstance(individual, dict)
                         else getattr(individual, "defensive_duty", "balanced")
                     )
+                    player_role = (
+                        individual.get("role", "none")
+                        if isinstance(individual, dict)
+                        else getattr(individual, "role", "none")
+                    )
+                    if player_role == "ball_playing_defender" and entry["group"] == "defence":
+                        anchor = (clamp(anchor[0] + (direction * 2.0)), anchor[1])
+                    elif player_role == "no_nonsense_centre_back" and entry["group"] == "defence":
+                        anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
+                    elif player_role == "deep_lying_playmaker" and entry["group"] == "midfield":
+                        anchor = (clamp(anchor[0] - (direction * 2.0)), 50.0 + ((anchor[1] - 50.0) * 0.7))
+                    elif player_role == "box_to_box_midfielder" and entry["group"] == "midfield":
+                        anchor = (clamp(anchor[0] + (direction * 1.5)), anchor[1])
+                    elif player_role == "sweeper_keeper" and entry["group"] == "goalkeeper":
+                        anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
                     if defensive_duty == "stay_back" and group in ("defence", "midfield"):
                         anchor = (clamp(anchor[0] - (direction * 3.0)), anchor[1])
                 previous_player = previous_players.get(identity)
