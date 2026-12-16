@@ -141,9 +141,11 @@ def _needs(club, manager, year):
 
 def _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget):
     recruitment = _rating(manager, "recruitment") if manager else 5.0
+    tactical_awareness = _rating(manager, "tactical_awareness") if manager else 5.0
     age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
     score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
+    score += (tactical_awareness - 5.0) * .45
     score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
     fee_limit = max(float(available_budget) * 1.45, 15_000_000)
     score += 4 if fee <= fee_limit else -min(18, (fee/fee_limit-1)*18)
