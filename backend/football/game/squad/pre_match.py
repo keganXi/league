@@ -2,6 +2,7 @@
 from game.schema.match_schema import Match, PlayerMatchStats
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_analysis import build_match_analysis
+from game.match_engine.pre_match_strategy import configure_pre_match_tactics
 
 
 def player_match_stats(players: list[str, any], sub: bool=False):
@@ -113,7 +114,13 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     }
 
     match = Match(**data)
-    # Managers select specialist roles from the starting XI before kickoff.
+    # Managers assess the opponent before selecting their tactical approach.
+    home_assessment = configure_pre_match_tactics(match.stats.home.squad, match.stats.away.squad)
+    away_assessment = configure_pre_match_tactics(match.stats.away.squad, match.stats.home.squad)
+    match.stats.home.squad.pre_match_assessment = home_assessment
+    match.stats.away.squad.pre_match_assessment = away_assessment
+
+    # Specialist player roles are selected after the team-level plan is set.
     for stats in (match.stats.home, match.stats.away):
         ManagerDecisionEngine.prepare(stats.squad)
     analysis = build_match_analysis(match.stats.home, match.stats.away)
