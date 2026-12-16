@@ -308,6 +308,13 @@ def build_spatial_snapshot(
                         if isinstance(player_instruction, dict)
                         else getattr(player_instruction, "attacking_movement", "balanced")
                     )
+                    defensive_duty = (
+                        player_instruction.get("defensive_duty", "balanced")
+                        if isinstance(player_instruction, dict)
+                        else getattr(player_instruction, "defensive_duty", "balanced")
+                    )
+                    if defensive_duty == "join_attack" and group in ("defence", "midfield"):
+                        anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
                     if movement_instruction == "stay_wide":
                         anchor = (anchor[0], 50.0 + ((anchor[1] - 50.0) * 1.25))
                     elif movement_instruction == "cut_inside":
