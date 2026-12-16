@@ -125,16 +125,37 @@ def _apply_instruction_weights(weights, instruction, strength=1.0):
     return [max(0.1, weight * (1.0 + ((multiplier - 1.0) * strength))) for weight, multiplier in zip(weights, multipliers)]
 
 
-def _apply_in_possession_decision_weights(weights, position, tactics, strength=1.0):
+def _apply_in_possession_decision_weights(weights, position, tactics, strength=1.0, player_role="none"):
+    """Translate team instructions and a player's specialist role into action probabilities."""
+    if tactics is None and player_role == "none":
+        return weights
+    adjusted = list(weights)
+    influence = max(0.5, min(1.5, float(strength)))
+
+    # Decision order: SHOOT, PASS, THROUGH, DRIBBLE, CROSSING.
+    role_multipliers = {
+        "ball_playing_defender": (0.35, 1.25, 1.75, 0.45, 0.55),
+        "no_nonsense_centre_back": (0.35, 1.25, 0.35, 0.35, 0.55),
+        "deep_lying_playmaker": (0.65, 1.4, 1.7, 0.65, 0.7),
+        "box_to_box_midfielder": (1.2, 0.95, 1.15, 1.3, 0.8),
+        "inside_forward": (1.4, 0.9, 1.15, 1.4, 0.65),
+        "target_forward": (1.25, 1.2, 0.65, 0.65, 0.85),
+        "sweeper_keeper": (0.1, 1.0, 1.0, 0.1, 0.1),
+    }
+    for index, multiplier in enumerate(role_multipliers.get(player_role, (1, 1, 1, 1, 1))):
+        adjusted[index] *= 1.0 + ((multiplier - 1.0) * influence)
+
+    if tactics is None:
+        return [max(0.1, weight) for weight in adjusted]
+    directness = getattr(tactics, "passing_directness", "mixed")
+    tempo = getattr(tactics, "tempo", "standard")
+    chance_creation = getattr(tactics, "chance_creation", "mixed")
     """Translate possession instructions into probabilities for the next action."""
     if tactics is None:
         return weights
     directness = getattr(tactics, "passing_directness", "mixed")
     tempo = getattr(tactics, "tempo", "standard")
     chance_creation = getattr(tactics, "chance_creation", "mixed")
-    adjusted = list(weights)
-    influence = max(0.5, min(1.5, float(strength)))
-
     def scale(index, multiplier):
         adjusted[index] *= 1.0 + ((multiplier - 1.0) * influence)
 
@@ -190,6 +211,7 @@ def player_decision(
     tactics=None,
     transitions=None,
     transition_active: bool = False,
+    player_role: str = "none",
 ):
     """
     NOTE:
@@ -214,7 +236,7 @@ def player_decision(
             18,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -229,7 +251,7 @@ def player_decision(
             23,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.RWB, PositionChoices.LWB]:
         WEIGHTS = [
@@ -239,7 +261,7 @@ def player_decision(
             19,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
@@ -249,7 +271,7 @@ def player_decision(
             16,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
         WEIGHTS = [
@@ -259,7 +281,7 @@ def player_decision(
             14.5,  # dribble
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]  # crossing
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
         WEIGHTS = [
@@ -269,11 +291,11 @@ def player_decision(
             10,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
         WEIGHTS = [1, 95, 1, 2, 1]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [
@@ -283,11 +305,11 @@ def player_decision(
             15,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [0.1, 90, 1, 0.1, 0.5]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
 
 
 def foul_tackle():  # TODO (not proper implementation)
