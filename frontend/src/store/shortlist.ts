@@ -14,6 +14,9 @@ export interface ShortlistRecommendation {
   projected_ceiling: number;
   estimated_fee: number;
   estimated_upfront: number;
+  market_value: number;
+  value_change_amount: number;
+  value_change_percent: number;
   reason: string;
 }
 
