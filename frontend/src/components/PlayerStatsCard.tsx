@@ -154,7 +154,15 @@ const PlayerStatsCard: React.FC = () => {
             <div className="space-y-2">
               <p>{player?.full_name}</p>
               <p>Age: {player?.dob}</p>
-              <p>Value: &pound;{player?.value.toLocaleString()}</p>
+              <p>Base value: &pound;{player?.value.toLocaleString()}</p>
+              <p className="flex items-center gap-2">
+                Market value: &pound;{(player?.market_value ?? player?.value ?? 0).toLocaleString()}
+                {player?.value_change_percent !== undefined && player.value_change_percent !== 0 && (
+                  <span className={`text-xs font-semibold ${player.value_change_percent > 0 ? "text-green-400" : "text-red-400"}`}>
+                    {player.value_change_percent > 0 ? "↑" : "↓"} {Math.abs(player.value_change_percent).toFixed(1)}%
+                  </span>
+                )}
+              </p>
               <p>Overall: {player?.overall}</p>
             </div>
           </div>
