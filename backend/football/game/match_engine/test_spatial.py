@@ -444,3 +444,104 @@ class SpatialGeometryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_tactical_pressing_intensity_controls_number_of_pressers(self):
+        def player(player_id, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=f"Player {player_id}",
+                match_position=role, club=club,
+            )
+
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[],
+            attack=[player(1, "ST", "Home FC")],
+        )
+        defenders = [
+            player(2, "CB", "Away FC"),
+            player(3, "CM", "Away FC"),
+            player(4, "LW", "Away FC"),
+            player(5, "RW", "Away FC"),
+        ]
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def press_count(intensity):
+            away = SimpleNamespace(
+                manager={"club": "Away FC"},
+                goalkeeper=[], defence=[defenders[0]], midfield=[defenders[1]],
+                attack=defenders[2:],
+                tactics=SimpleNamespace(
+                    out_of_possession=SimpleNamespace(
+                        pressing_intensity=intensity,
+                        pressing_trigger="standard",
+                        block="mid",
+                        defensive_line="standard",
+                    ),
+                    transitions=SimpleNamespace(after_possession_lost="regroup"),
+                ),
+            )
+            kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+            next_snapshot = build_spatial_snapshot(
+                match, home, away, "ST", 10.2, previous_snapshot=kickoff
+            )
+            return sum(
+                player["movement"] == "press"
+                for player in next_snapshot["teams"][1]["players"]
+            )
+
+        self.assertEqual(press_count("low"), 1)
+        self.assertEqual(press_count("high"), 3)
+
+    def test_counterpress_adds_a_nearby_recovery_press_after_turnover(self):
+        def player(player_id, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=f"Player {player_id}",
+                match_position=role, club=club,
+            )
+
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[],
+            attack=[player(1, "ST", "Home FC")],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[player(2, "CB", "Away FC")],
+            midfield=[player(3, "CM", "Away FC")],
+            attack=[player(4, "LW", "Away FC"), player(5, "RW", "Away FC")],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="standard", pressing_trigger="standard",
+                    block="mid", defensive_line="standard",
+                ),
+                transitions=SimpleNamespace(after_possession_lost="counter_press"),
+            ),
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Away FC",
+            "ball": {"x": 82.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "1", "name": "Player 1", "group": "attack", "x": 82.0, "y": 50.0}
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "2", "name": "Player 2", "group": "defence", "x": 20.0, "y": 50.0},
+                    {"id": "3", "name": "Player 3", "group": "midfield", "x": 50.0, "y": 50.0},
+                    {"id": "4", "name": "Player 4", "group": "attack", "x": 72.0, "y": 15.0},
+                    {"id": "5", "name": "Player 5", "group": "attack", "x": 72.0, "y": 85.0},
+                ]},
+            ],
+        }
+        snapshot = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=previous
+        )
+        movements = [item["movement"] for item in snapshot["teams"][1]["players"]]
+        self.assertGreaterEqual(movements.count("press"), 3)
