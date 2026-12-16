@@ -43,7 +43,7 @@ def _age(player, year):
 
 
 def _positions(player):
-    return {player.position, *player.alt_position.values_list("title", flat=True)}
+    return {player.position, *(position.title for position in player.alt_position.all())}
 
 
 def _role_overall(player, position):
@@ -51,7 +51,8 @@ def _role_overall(player, position):
 
 
 def _form(player):
-    values = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
+    forms = sorted(player.form.all(), key=lambda item: item.gw, reverse=True)[:5]
+    values = [item.form for item in forms]
     return round(mean(values), 2) if values else 6.5
 
 
@@ -124,10 +125,10 @@ def _needs(club, manager, year):
     return needs
 
 
-def _score(player, position, manager, club, current, ceiling, fee, form):
+def _score(player, position, manager, club, current, ceiling, fee, form, year):
     fit = _role_overall(player, position)
     recruitment = _rating(manager, "recruitment") if manager else 5.0
-    age = _age(player, season_year()["start"])
+    age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
     score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
     score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
@@ -165,7 +166,7 @@ def scout_club(club, window):
             form = _form(player)
             fee = _fee(player, form)
             ceiling = _potential_proxy(player, current, manager, year)
-            score = _score(player, position, manager, club, current, ceiling, fee, form)
+            score = _score(player, position, manager, club, current, ceiling, fee, form, year)
             upfront = int(fee * .35)
             if not budget or upfront > budget * .55 or fee > budget * 1.75:
                 score -= 12
