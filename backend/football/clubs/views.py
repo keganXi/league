@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.db.models import Avg, Case, F, IntegerField, Q, Value, When, Count
 from django.db.models.functions import Round
@@ -22,13 +23,22 @@ from game.squad.pre_match import pre_match
 
 # game
 from game.squad.squad import squad
-from players.models import Player, PositionChoices, PremierLeagueAwardChoices, TransferStatusChoices
+from players.models import Player, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
 from players.serializers import PlayerSerializer
+from players.scouting import (
+    POSITION_GROUPS,
+    PROFILES,
+    _market_valuation,
+    build_market_index,
+    run_scouting,
+)
 
 # utils.
 from utilities.utils import season_year, start_season_year, watch_token
 
 # Create your views here.
+
+logger = logging.getLogger(__name__)
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
@@ -65,6 +75,43 @@ def fixture_importance(fixture):
     if progress >= 0.6:
         return 0.7
     return 0.45
+
+
+def attach_market_valuations(player_rows):
+    """Add current form/ability valuation in memory, using one bulk form query."""
+    rows = list(player_rows)
+    if not rows:
+        return rows
+
+    player_ids = [row["id"] for row in rows]
+    form_rows = (
+        Player.form.through.objects
+        .filter(player_id__in=player_ids)
+        .order_by("player_id", "-playerform__gw")
+        .values_list("player_id", "playerform__form")
+    )
+    recent_forms = {}
+    for player_id, form in form_rows:
+        values = recent_forms.setdefault(player_id, [])
+        if len(values) < 5:
+            values.append(float(form))
+
+    season_start = season_year()["start"]
+    for row in rows:
+        recent = recent_forms.get(row["id"], [])
+        form_rating = round(sum(recent) / len(recent), 2) if recent else 6.5
+
+        # The queryset's overall annotation is the exact position-weighted
+        # rating displayed by the UI. Recalculate from it rather than rebuilding
+        # the profile here: not every attribute has a dedicated *_overall
+        # annotation (notably control), which can materially underprice players.
+        overall = float(row.get("overall") or 5.0)
+
+        player_age = max(15, season_start - int(row.get("age") or season_start - 15))
+        row["form_rating"] = form_rating
+        row.update(_market_valuation(overall, player_age, form_rating))
+
+    return rows
 
 
 class LeagueTableAPI(APIView):
@@ -155,7 +202,6 @@ class ClubsAPI(APIView):
                             )
                         )
                     ),
-                    form_rating=Round(Avg(F("form__form")), 2),
                     objective=Case(
                         When(
                             club__objective__start=season_year()["start"],
@@ -175,8 +221,9 @@ class ClubsAPI(APIView):
                     output_field=IntegerField(),
                 )
             ).values()[0]
+            squad_data = attach_market_valuations(qs.values())
             return Response(
-                {"club": [club_data], "squad": qs.values()}, status=status.HTTP_200_OK
+                {"club": [club_data], "squad": squad_data}, status=status.HTTP_200_OK
             )
 
         elif club_league == "free-agents" and club_id == None:
@@ -184,11 +231,10 @@ class ClubsAPI(APIView):
             qs = (
                 Player.objects.filter(club=None)
                 .overall()
-                .annotate(form_rating=Round(Avg(F("form__form")), 2))
             )  # player data
-            print(f"\n\n{qs}\n\n")
+            squad_data = attach_market_valuations(qs.values())
             return Response(
-                {"club": ["Free Agents"], "squad": qs.values()}, status=status.HTTP_200_OK
+                {"club": ["Free Agents"], "squad": squad_data}, status=status.HTTP_200_OK
             )
 
         return Response(
@@ -1230,6 +1276,46 @@ class PlayMatchAPI(APIView):
                 ).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_goalkeeper
             ]
+
+        # A single match request can simulate the rest of its gameweek across
+        # several leagues. Check every completed league round so each league
+        # receives its own scouting report exactly once.
+        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY:
+            completed_rounds = self.model_class.objects.filter(
+                start=fixture_qs.start,
+                gw__in=(18, 19),
+            ).values_list("league", "gw").distinct()
+            market_index = None
+            for league, gameweek in completed_rounds:
+                round_fixtures = self.model_class.objects.filter(
+                    league=league,
+                    start=fixture_qs.start,
+                    gw=gameweek,
+                )
+                if not round_fixtures.exists() or round_fixtures.filter(played=False).exists():
+                    continue
+                window = "JANUARY" if gameweek == 18 else "SUMMER"
+                if ScoutingRun.objects.filter(
+                    league=league,
+                    season_start=fixture_qs.start,
+                    gameweek=gameweek,
+                ).exists():
+                    continue
+                try:
+                    if market_index is None:
+                        market_index = build_market_index()
+                    run_scouting(
+                        window=window,
+                        league=league,
+                        season_start=fixture_qs.start,
+                        gameweek=gameweek,
+                        market_index=market_index,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Scouting round failed for %s season %s GW%s",
+                        league, fixture_qs.start, gameweek,
+                    )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 

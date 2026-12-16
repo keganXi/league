@@ -9,6 +9,7 @@ class News(models.Model):
         ("SACKING", "Sacking"),
         ("GENERAL", "General"),
         ("AWARDS", "Awards"),
+        ("SCOUTING", "Scouting"),
     ]
 
     title = models.CharField(max_length=255)

@@ -1,4 +1,4 @@
-from django.db.models import Avg, Case, F, When, Q
+from django.db.models import Avg, Case, F, When, Q, Prefetch
 from django.db.models.functions import Round
 from django.shortcuts import render
 from rest_framework import generics, status
@@ -9,7 +9,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 
 # models
-from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, Transfer, TransferStatus, PlayerForm
+from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, ShortlistRecommendation, Transfer, TransferStatus, PlayerForm
 
 # serializers
 from players.serializers import (
@@ -17,7 +17,6 @@ from players.serializers import (
     PlayerTableSerializer,
     ShortlistSerializer,
 )
-from players.shortlist import ShortlistPlayers
 from utilities.utils import season_year
 
 # Create your views here.
@@ -119,14 +118,31 @@ balondor_api = BalondorAPI.as_view()
 
 class ShortlistAPI(APIView):
     def get(self, request, format=None):
-        shortlist_p = ShortlistPlayers()
-        shortlist_p.scout()
-        shortlist_p.group_club_by_influence()
-        shortlist_p.club_by_position_depth()
-        # result = shortlist_p.get_clubs_in_market()
-        shortlist_p.set_shortlist()
-        shortlist = Shortlist.objects.prefetch_related("players").all()
-        serializer = ShortlistSerializer(shortlist, many=True)
+        queryset = Shortlist.objects.select_related("club").prefetch_related("players")
+        league = request.query_params.get("league")
+        window = request.query_params.get("window")
+        season_start = request.query_params.get("season_start", season_year()["start"])
+        if league:
+            queryset = queryset.filter(club__league=league)
+        recommendations = ShortlistRecommendation.objects.select_related(
+            "player", "player__club", "player__gk", "player__passing",
+            "player__control", "player__vision", "player__positioning",
+            "player__dribbling", "player__shooting", "player__finishing",
+            "player__heading", "player__interceptions", "player__tackling",
+            "player__speed", "player__fitness", "player__stamina",
+            "player__crossing", "player__physicality",
+        ).prefetch_related(
+            "player__traits", "player__alt_position",
+            Prefetch("player__form", queryset=PlayerForm.objects.order_by("-gw")),
+            "player__awards", "player__career_stats",
+        )
+        recommendations = recommendations.filter(season_start=season_start)
+        if window:
+            recommendations = recommendations.filter(window=window.upper())
+        queryset = queryset.prefetch_related(
+            Prefetch("recommendations", queryset=recommendations)
+        )
+        serializer = ShortlistSerializer(queryset, many=True)
         return Response(data=serializer.data, status=status.HTTP_200_OK)
 
 

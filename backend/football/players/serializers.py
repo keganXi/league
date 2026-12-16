@@ -1,4 +1,9 @@
+import re
+
 from rest_framework import serializers
+
+from players.scouting import _age, _estimated_upfront, _market_valuation, _role_overall, POSITION_GROUPS
+from utilities.utils import season_year
 
 # models
 from players.models import (
@@ -8,6 +13,7 @@ from players.models import (
     PlayerTrait,
     Position,
     Shortlist,
+    ShortlistRecommendation,
 )
 
 # create serializers below.
@@ -29,6 +35,7 @@ class PlayerSerializer(serializers.ModelSerializer):
     traits = PlayerTraitSerializer(read_only=True, many=True)
     alt_position = PositionSerializer(read_only=True, many=True)
     club = serializers.SlugField()
+    club_name = serializers.CharField(source="club.name", read_only=True, allow_null=True)
     potm_form = serializers.IntegerField(default=0)
     potm_awards = serializers.IntegerField(default=0)
 
@@ -37,8 +44,59 @@ class PlayerSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class ShortlistRecommendationSerializer(serializers.ModelSerializer):
+    player = PlayerSerializer(read_only=True)
+
+    class Meta:
+        model = ShortlistRecommendation
+        fields = "__all__"
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Backfill values at read time for recommendation rows created before
+        # valuation snapshots were added. New scouting runs persist the snapshot.
+        if not instance.market_value:
+            player = instance.player
+            position_group = next(
+                (group for group, positions in POSITION_GROUPS.items()
+                 if player.position in positions),
+                None,
+            )
+            overall = _role_overall(player, position_group) if position_group else instance.current_overall
+            age = _age(player, instance.season_start or season_year()["start"])
+            forms = [item.form for item in list(player.form.all())[:5]]
+            form = round(sum(forms) / len(forms), 2) if forms else 6.5
+            valuation = _market_valuation(overall, age, form)
+            data.update(valuation)
+
+        # Always derive the upfront instalment from the current market value,
+        # including rows that already have a valuation snapshot but retain an
+        # older 35% upfront amount.
+        market_value = data.get("market_value") or 0
+        upfront = _estimated_upfront(market_value)
+        data["estimated_upfront"] = upfront
+
+        # Recommendation reasons are stored when scouting runs, so normalize
+        # older rows that still describe an asking fee and a 35% instalment.
+        reason = data.get("reason", "")
+        legacy_financial_text = re.compile(
+            r" Estimated fee £[\d,]+; estimated initial instalment "
+            r"£[\d,]+ \([^)]*\), with the remaining transfer balance "
+            r"paid in staged instalments\."
+        )
+        replacement = (
+            f" Market value £{market_value:,}; estimated upfront "
+            f"£{upfront:,} (65% of market value), with the remaining balance "
+            f"paid in staged instalments."
+        )
+        data["reason"] = legacy_financial_text.sub(replacement, reason)
+        return data
+
+
 class ShortlistSerializer(serializers.ModelSerializer):
-    players = PlayerSerializer(many=True)
+    club_name = serializers.CharField(source="club.name", read_only=True)
+    players = PlayerSerializer(many=True, read_only=True)
+    recommendations = ShortlistRecommendationSerializer(many=True, read_only=True)
 
     class Meta:
         model = Shortlist

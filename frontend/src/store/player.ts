@@ -8,6 +8,7 @@ export interface Player {
   image: string;
   full_name: string;
   club: string;
+  club_name?: string | null;
   age: number;
   dob: number;
   height: number;
@@ -59,6 +60,9 @@ export interface Player {
   stamina_overall: number;
   fitness_overall: number;
   value: number;
+  market_value?: number;
+  value_change_amount?: number;
+  value_change_percent?: number;
   transfer_status: string;
   awards: [];
   form: Array<Form>;

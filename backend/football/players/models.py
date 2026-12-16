@@ -660,3 +660,58 @@ class Shortlist(models.Model):
     def save(self, *args, **kwargs):
         self.slug = f"{self.club.name} shortlist".replace(" ", "-").lower()
         super(Shortlist, self).save(*args, **kwargs)
+
+
+class ShortlistRecommendation(models.Model):
+    WINDOW_CHOICES = [
+        ("JANUARY", "January window"),
+        ("SUMMER", "Summer window"),
+    ]
+    PRIORITY_CHOICES = [
+        ("CRITICAL", "Critical"),
+        ("HIGH", "High"),
+        ("MEDIUM", "Medium"),
+        ("LOW", "Low"),
+    ]
+
+    shortlist = models.ForeignKey(
+        to=Shortlist, on_delete=models.CASCADE, related_name="recommendations"
+    )
+    player = models.ForeignKey(
+        to=Player, on_delete=models.CASCADE, related_name="shortlist_recommendations"
+    )
+    target_position = models.CharField(max_length=30)
+    window = models.CharField(max_length=10, choices=WINDOW_CHOICES)
+    season_start = models.IntegerField(default=0)
+    priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default="MEDIUM")
+    fit_score = models.FloatField(default=0.0)
+    current_overall = models.FloatField(default=0.0)
+    projected_ceiling = models.FloatField(default=0.0)
+    estimated_fee = models.BigIntegerField(default=0)
+    estimated_upfront = models.BigIntegerField(default=0)
+    market_value = models.BigIntegerField(default=0)
+    value_change_amount = models.BigIntegerField(default=0)
+    value_change_percent = models.FloatField(default=0.0)
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-fit_score", "estimated_fee")
+        unique_together = ("shortlist", "player", "window", "season_start")
+
+    def __str__(self):
+        return f"{self.player} - {self.target_position} ({self.window})"
+
+
+class ScoutingRun(models.Model):
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.IntegerField()
+    window = models.CharField(max_length=10, choices=ShortlistRecommendation.WINDOW_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("league", "season_start", "gameweek")
+
+    def __str__(self):
+        return f"{self.league} GW{self.gameweek} {self.window}"

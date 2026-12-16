@@ -48,7 +48,7 @@ const rating = (player: PlayerMatchStats) => Number(player.form_stat || 0);
 const MatchAward: React.FC<{ award: Award }> = ({ award }) => (
     <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <img
-            src={mediaUrl.concat(award.player.image || "")}
+            src={"http://localhost:8000".concat(award.player.image || "")}
             alt={award.player.full_name}
             className="h-14 w-14 shrink-0 rounded-lg bg-black/30 object-cover"
         />
@@ -170,7 +170,7 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">Man of the Match</p>
                             {manOfTheMatch ? (
                                 <div className="mt-3 flex items-center gap-4">
-                                    <img src={mediaUrl.concat(manOfTheMatch.image || "")} alt={manOfTheMatch.full_name} className="h-24 w-20 rounded-lg bg-black/30 object-cover" />
+                                    <img src={"http://localhost:8000".concat(manOfTheMatch.image || "")} alt={manOfTheMatch.full_name} className="h-24 w-20 rounded-lg bg-black/30 object-cover" />
                                     <div className="min-w-0">
                                         <p className="text-lg font-bold">{manOfTheMatch.full_name}</p>
                                         <p className="text-xs text-slate-400">{manOfTheMatch.match_position || manOfTheMatch.position}</p>

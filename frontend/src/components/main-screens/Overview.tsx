@@ -21,6 +21,7 @@ import {
   transferBudget,
 } from "../../utils/utils";
 import PlayerStatsCard from "../PlayerStatsCard";
+import Shortlists from "./Shortlists";
 import { fetchNews } from "../../api/news";
 
 const SkyNews: React.FC = () => {
@@ -33,13 +34,14 @@ const SkyNews: React.FC = () => {
   return (
     <div className="justify-center flex py-4">
       <div className="space-y-8">
-        {store.news.map((item, key) => {
+        {store.news.filter((item) => item.news_type !== "SCOUTING").map((item, key) => {
           return(
           <main key={key} className="shadow-lg rounded-lg bg-zinc-900 flex text-white w-[680px] h-[160px]">
             <div className="">
               <img src={PLAwards} alt="background stadium" className="w-[440px] h-[160px] rounded-l-lg" />
             </div>
             <div className="w-full p-6 space-y-3 overflow-y-auto">
+                <div className="text-[10px] uppercase tracking-widest text-sky-300">{item.news_type === "SCOUTING" ? "Scouting report" : item.news_type}</div>
                 <header className="text-[19px] font-semibold">{item.title}</header>
                 <section>
                   <p className="text-sm">{item.content}</p>
@@ -144,6 +146,16 @@ const Clubs: React.FC = () => {
         </td>
         <td className="py-3">{props.full_name}</td>
         <td className="text-center text-sm">{props.overall}</td>
+        <td className="text-center text-sm">
+          <div className="font-medium">
+            &pound;{(props.market_value ?? 0).toLocaleString()}
+          </div>
+          {props.value_change_percent !== undefined && props.value_change_percent !== 0 && (
+            <div className={`text-[11px] font-semibold ${props.value_change_percent > 0 ? "text-green-400" : "text-red-400"}`}>
+              {props.value_change_percent > 0 ? "↑" : "↓"} {Math.abs(props.value_change_percent).toFixed(1)}%
+            </div>
+          )}
+        </td>
         <td className="text-center text-sm">{props.dob}</td>
       </tr>
     );
@@ -217,6 +229,7 @@ const Clubs: React.FC = () => {
               <th></th>
               <th></th>
               <th>Ovr</th>
+              <th>Value</th>
               <th>Age</th>
             </thead>
 
@@ -272,7 +285,7 @@ const Transfers: React.FC = () => {
 
 const Overview: React.FC = () => {
   const [overviewState, setOverviewState] = useState<
-    "Sky News" | "Clubs" | "Transfers"
+    "Sky News" | "Clubs" | "Transfers" | "Shortlists"
   >("Clubs");
   const buttonStyle = "w-[94px] py-3 hover:bg-g-black italic duration-200";
   const store = useStore();
@@ -284,6 +297,9 @@ const Overview: React.FC = () => {
 
       case "Transfers":
         return <Transfers />;
+
+      case "Shortlists":
+        return <Shortlists />;
 
       case "Sky News":
         return <SkyNews />;
@@ -310,6 +326,13 @@ const Overview: React.FC = () => {
           onClick={() => setOverviewState("Transfers")}
         >
           Transfers
+        </button>
+
+        <button
+          className={buttonStyle}
+          onClick={() => setOverviewState("Shortlists")}
+        >
+          Shortlists
         </button>
 
         <button

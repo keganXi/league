@@ -28,3 +28,16 @@ export const updatePlayers = async () => {
   const data = res.json();
   return data;
 };
+
+
+export const fetchShortlists = async (
+  league: string,
+  window: "JANUARY" | "SUMMER",
+) => {
+  const params = new URLSearchParams({ league, window });
+  const res = await fetch(apiUrl.concat(`players/shortlist/?${params.toString()}`));
+  if (!res.ok) {
+    throw new Error("Unable to load club shortlists");
+  }
+  return res.json();
+};
