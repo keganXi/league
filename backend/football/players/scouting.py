@@ -161,8 +161,9 @@ def _needs(club, manager, year, squad=None):
         ).prefetch_related("alt_position"))
     target = _quality_target(club, manager)
     needs = []
+    squad_positions = [(player, _positions(player)) for player in squad]
     for position, accepted in POSITION_GROUPS.items():
-        eligible = [p for p in squad if _positions(p).intersection(accepted)]
+        eligible = [player for player, positions in squad_positions if positions.intersection(accepted)]
         ratings = [_role_overall(p, position, manager) for p in eligible]
         depth_quality = mean(sorted(ratings, reverse=True)[:2]) if ratings else 0.0
         gap = max(0.0, target - depth_quality)
