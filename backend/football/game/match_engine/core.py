@@ -431,15 +431,24 @@ def match_engine(
     # A change of possession invalidates it; a successful pass refreshes it.
     if POSSESSION_JUST_WON:
         TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+        TIMELINE.__dict__.pop("_spatial_ball_carrier_id", None)
     elif PASS_FROM_PLAYER_ID:
         TIMELINE.__dict__["_pending_assist_player_id"] = str(PASS_FROM_PLAYER_ID)
+
+    # The receiver becomes the carrier after a completed pass. On an
+    # interception, possession and the carrier transfer to the interceptor.
+    if PASS_INTERCEPTION:
+        TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(TARGET_PLAYER_ID)
+    elif TARGET_PLAYER_ID:
+        TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(TARGET_PLAYER_ID)
 
     TIMELINE.spatial_snapshots.append(
         build_spatial_snapshot(
             TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
             previous_snapshot=previous_spatial_snapshot,
             pass_from_player_id=PASS_PATH_FROM_PLAYER_ID,
-            target_player_id=target_player_id,
+            target_player_id=TARGET_PLAYER_ID,
+            ball_carrier_id=TIMELINE.__dict__.get("_spatial_ball_carrier_id"),
             pass_type=pass_type,
             interception=PASS_INTERCEPTION,
         )
