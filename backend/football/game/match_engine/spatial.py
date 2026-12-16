@@ -279,15 +279,19 @@ def build_spatial_snapshot(
                     elif width == "narrow":
                         anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * 0.72)))
                     player_instruction = attacking_profile.get("player_instructions", {}).get(identity, {})
-                    movement_instruction = getattr(player_instruction, "attacking_movement", "balanced")
+                    movement_instruction = (
+                        player_instruction.get("attacking_movement", "balanced")
+                        if isinstance(player_instruction, dict)
+                        else getattr(player_instruction, "attacking_movement", "balanced")
+                    )
                     if movement_instruction == "stay_wide":
                         anchor = (anchor[0], 50.0 + ((anchor[1] - 50.0) * 1.25))
                     elif movement_instruction == "cut_inside":
-                        anchor = (anchor[0] + (direction * 2.0), 50.0 + ((anchor[1] - 50.0) * 0.35))
+                        anchor = (clamp(anchor[0] + (direction * 2.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
                     elif movement_instruction == "get_forward":
-                        anchor = (anchor[0] + (direction * 5.0), anchor[1])
+                        anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
                     elif movement_instruction == "roam":
-                        anchor = (anchor[0] + (direction * 1.5), 50.0 + ((anchor[1] - 50.0) * 0.65))
+                        anchor = (clamp(anchor[0] + (direction * 1.5)), 50.0 + ((anchor[1] - 50.0) * 0.65))
                     if group == "defence" and player_role in ("LB", "RB", "LWB", "RWB"):
                         support = attacking_profile.get("wide_support", "balanced")
                         if support == "overlap":
