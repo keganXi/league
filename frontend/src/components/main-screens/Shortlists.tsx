@@ -128,7 +128,7 @@ const Shortlists: React.FC = () => {
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-300 mt-2">
                     <span>Role fit <b>{item.fit_score.toFixed(1)}</b></span>
-                    <span>Overall <b>{item.current_overall.toFixed(1)}</b></span>
+                    <span>Position OVR <b>{item.current_overall.toFixed(1)}</b></span>
                     <span>Projected ceiling <b>{item.projected_ceiling.toFixed(1)}</b></span>
                     <span>Estimated fee <b>{money(item.estimated_fee)}</b></span>
                     <span>Up front <b>{money(item.estimated_upfront)}</b></span>
