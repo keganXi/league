@@ -567,6 +567,104 @@ def _record_shot_xg(timeline: Match, shooter: PlayerMatchStats, creator: PlayerM
     return round(xg, 3)
 
 
+def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
+    """Resolve the last completed pass creator, if they are a teammate of the scorer."""
+    passer_id = timeline.__dict__.get("_pending_assist_player_id")
+    if not passer_id:
+        return None
+
+    for side in (timeline.stats.home, timeline.stats.away):
+        for group in ("attack", "midfield", "defence", "goalkeeper", "subs"):
+            for player in getattr(side.squad, group, []) or []:
+                if str(getattr(player, "id", "")) != str(passer_id):
+                    continue
+                if str(getattr(player, "club", "")) != str(getattr(scorer, "club", "")):
+                    return None
+                if str(getattr(player, "id", "")) == str(getattr(scorer, "id", "")):
+                    return None
+                return player
+    return None
+
+
+def _build_goal_highlight(
+    timeline: Match,
+    scorer: PlayerMatchStats,
+    assist_by: PlayerMatchStats = None,
+    minute: float = 0,
+):
+    """Capture the scorer's team's recent recorded actions before a goal."""
+    actions = []
+    scorer_club = str(getattr(scorer, "club", ""))
+
+    for event in reversed(timeline.timeline):
+        if getattr(event, "manager_event", None):
+            continue
+        actor = getattr(event, "player", None)
+        if actor is None:
+            continue
+
+        actor_club = str(getattr(actor, "club", ""))
+        if actor_club != scorer_club:
+            break
+
+        commentary = str(getattr(event, "commentary", "") or "")
+        if not commentary or "goal" in commentary.lower():
+            continue
+
+        actions.append({
+            "minute": float(getattr(event, "min", minute) or minute),
+            "commentary": commentary,
+            "player": {
+                "id": str(getattr(actor, "id", "")),
+                "full_name": str(getattr(actor, "full_name", "Unknown player")),
+                "image": str(getattr(actor, "image", "") or ""),
+                "club": actor_club,
+                "position": str(getattr(actor, "match_position", "") or getattr(actor, "position", "")),
+            },
+        })
+        if len(actions) >= 7:
+            break
+
+    actions.reverse()
+
+    # Spatial snapshots are recorded once per simulated action. Keep the most
+    # recent continuous possession sequence so the frontend can replay the
+    # actual player and ball positions that led to the goal.
+    spatial_snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    replay_end_index = len(spatial_snapshots) - 1
+    replay_start_index = replay_end_index
+    if replay_end_index >= 0:
+        lower_bound = max(-1, replay_end_index - 18)
+        for index in range(replay_end_index, lower_bound, -1):
+            if str(spatial_snapshots[index].get("possession_club") or "") != scorer_club:
+                break
+            replay_start_index = index
+        if replay_start_index == replay_end_index:
+            replay_start_index = max(0, replay_end_index - 8)
+
+    def player_payload(player):
+        if player is None:
+            return None
+        return {
+            "id": str(getattr(player, "id", "")),
+            "full_name": str(getattr(player, "full_name", "Unknown player")),
+            "image": str(getattr(player, "image", "") or ""),
+            "club": str(getattr(player, "club", "")),
+            "position": str(getattr(player, "match_position", "") or getattr(player, "position", "")),
+        }
+
+    return {
+        "minute": round(float(minute), 1),
+        "scorer": player_payload(scorer),
+        "assist": player_payload(assist_by),
+        "actions": actions,
+        "spatial_replay": {
+            "start_index": max(0, replay_start_index),
+            "end_index": replay_end_index,
+        } if replay_end_index >= 0 else None,
+    }
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -609,10 +707,17 @@ def shoot(
     if goal_target.target():
         match_form.scored()
 
+        # Credit the last successful teammate pass when one directly created the goal.
+        assist_by = _pending_goal_assist(timeline, player_a)
+        if assist_by is not None:
+            assist_by.__dict__["assists_stat"] = int(getattr(assist_by, "assists_stat", 0) or 0) + 1
+
         # update player goals.
         player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
 
         if player_a.club == timeline.stats.home.name:
+            if assist_by is not None:
+                timeline.stats.home.assists.append(assist_by.full_name)
             score = timeline.scoreboard.home_score + 1
             timeline.scoreboard.__dict__.update({"home_score": score})
             timeline.stats.home.scorers.append(player_a.full_name)
@@ -621,8 +726,13 @@ def shoot(
             score = timeline.scoreboard.away_score + 1
             timeline.scoreboard.__dict__.update({"away_score": score})
             timeline.stats.away.scorers.append(player_a.full_name)
+            if assist_by is not None:
+                timeline.stats.away.assists.append(assist_by.full_name)
 
-        goal = commentary.goal_text(assist_by=None, is_assist=False)
+        goal = commentary.goal_text(
+            assist_by=assist_by,
+            is_assist=assist_by is not None,
+        )
         print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
 
         timeline.timeline.append(
@@ -633,6 +743,9 @@ def shoot(
                     "player": player_a,
                     "home_score": timeline.scoreboard.home_score,
                     "away_score": timeline.scoreboard.away_score,
+                    "goal_highlight": _build_goal_highlight(
+                        timeline, player_a, assist_by=assist_by, minute=minute
+                    ),
                 }
             )
         )
@@ -722,6 +835,9 @@ def through_ball_outcome(
         if goal_target.target():
             match_form.assist(through_ball_by)
             match_form.scored()
+            through_ball_by.__dict__["assists_stat"] = int(
+                getattr(through_ball_by, "assists_stat", 0) or 0
+            ) + 1
 
             # update player goals.
             player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
@@ -747,6 +863,9 @@ def through_ball_outcome(
                         "player": player_a,
                         "home_score": timeline.scoreboard.home_score,
                         "away_score": timeline.scoreboard.away_score,
+                        "goal_highlight": _build_goal_highlight(
+                            timeline, player_a, assist_by=through_ball_by, minute=minute
+                        ),
                     }
                 )
             )
@@ -784,8 +903,24 @@ def pass_decision(
     player_b: PlayerMatchStats,
     timeline: Match,
     minute: float,
+    team=None,
 ):
     pass_modifier = spatial_action_modifier(timeline, player_a, player_b, "pass")
+    # Vision helps identify a viable lane before defenders can close it.
+    vision = max(0.0, min(10.0, float(getattr(player_a, "vision", 5.0) or 0.0)))
+    awareness_modifier = (vision - 5.0) * 0.075
+    if team is not None:
+        manager = getattr(team, "manager", {}) or {}
+        manager_awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+        manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
+        tactics = getattr(team, "tactics", None)
+        identity = getattr(tactics, "identity", "balanced")
+        directness = getattr(getattr(tactics, "in_possession", None), "passing_directness", "mixed")
+        if identity in ("possession", "positional_play"):
+            awareness_modifier += (manager_awareness - 5.0) * 0.035 + 0.18
+        if directness == "short":
+            awareness_modifier += 0.12
+    pass_modifier += max(-0.55, min(0.75, awareness_modifier))
     pass_a = attribute_overall(player_a.passing - 0.4 + pass_modifier, player_a.passing + pass_modifier)
 
     positioning_b = round(

@@ -214,7 +214,7 @@ def _defensive_profile(squad):
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
-    pass_type=None, interception=None,
+    ball_carrier_id=None, pass_type=None, interception=None,
 ):
     """Advance a lightweight spatial state without influencing match outcomes.
 
@@ -647,6 +647,21 @@ def build_spatial_snapshot(
             "players": players,
         })
 
+    # Keep the ball physically attached to the player currently carrying it.
+    # The old role-anchor approximation let the ball drift independently of
+    # the player markers, especially between passes and during carries.
+    carrier_entry = next(
+        (
+            player
+            for team in teams
+            for player in team.get("players", [])
+            if ball_carrier_id and str(player.get("id")) == str(ball_carrier_id)
+        ),
+        None,
+    )
+    if carrier_entry:
+        ball_point = (carrier_entry["x"], carrier_entry["y"])
+
     ball_path = None
     if pass_from_player_id and target_player_id and previous_snapshot:
         previous_players = [
@@ -655,7 +670,15 @@ def build_spatial_snapshot(
             for player in team.get("players", [])
         ]
         passer_entry = next((player for team, player in previous_players if str(player.get("id")) == str(pass_from_player_id)), None)
-        receiver_entry = next((player for team, player in previous_players if str(player.get("id")) == str(target_player_id)), None)
+        receiver_entry = next(
+            (
+                player
+                for team in teams
+                for player in team.get("players", [])
+                if str(player.get("id")) == str(target_player_id)
+            ),
+            None,
+        )
         if passer_entry and receiver_entry:
             end_point = (
                 (interception["x"], interception["y"])

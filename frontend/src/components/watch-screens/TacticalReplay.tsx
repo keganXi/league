@@ -84,6 +84,22 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         return history[history.length - 1];
     }, [match, replayMinute]);
 
+    const possessionTotals = useMemo(() => {
+        const history = (match?.spatial_snapshots || [])
+            .filter(snapshot => snapshot.minute <= replayMinute)
+            .sort((a, b) => a.minute - b.minute);
+        let homeMinutes = 0;
+        let awayMinutes = 0;
+        history.forEach((snapshot, index) => {
+            const nextMinute = history[index + 1]?.minute ?? replayMinute;
+            const duration = Math.max(0, Math.min(replayMinute, nextMinute) - snapshot.minute);
+            if (snapshot.possession_club === (match?.stats.home.name || "Home")) homeMinutes += duration;
+            else if (snapshot.possession_club === (match?.stats.away.name || "Away")) awayMinutes += duration;
+        });
+        const total = homeMinutes + awayMinutes;
+        const home = total > 0 ? Math.round((homeMinutes / total) * 100) : 50;
+        return { home, away: 100 - home };
+    }, [match, replayMinute]);
     const teams = useMemo(() => {
         const clubs = [match?.stats.home.name || "Home", match?.stats.away.name || "Away"];
         return clubs.map((club, index) => {
@@ -154,6 +170,26 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 )}
             </div>
 
+            <div className="rounded-lg border border-white/10 bg-g-dark-blue/80 p-3 space-y-2" aria-label="Live possession">
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                    <div className="min-w-0 text-left">
+                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-amber-300" : "text-gray-300"}>{teams[0]?.club}</p>
+                        <p className="text-sm font-semibold tabular-nums">{possessionTotals.home}%</p>
+                    </div>
+                    <div className="text-center shrink-0">
+                        <p className="font-semibold text-gray-200">Possession</p>
+                        <p className="text-[10px] text-gray-400">{spatialSnapshot?.possession_club ? spatialSnapshot.possession_club + " in possession" : "Awaiting possession"}</p>
+                    </div>
+                    <div className="min-w-0 text-right">
+                        <p className={spatialSnapshot?.possession_club === teams[1]?.club ? "font-bold text-violet-300" : "text-gray-300"}>{teams[1]?.club}</p>
+                        <p className="text-sm font-semibold tabular-nums">{possessionTotals.away}%</p>
+                    </div>
+                </div>
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-700" role="img" aria-label={teams[0]?.club + " " + possessionTotals.home + " percent, " + teams[1]?.club + " " + possessionTotals.away + " percent possession"}>
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-amber-400" : "bg-amber-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-violet-400" : "bg-violet-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
+                </div>
+            </div>
             <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-gray-200 hover:text-white">
                     <span className="font-semibold">Choose visible overlays</span>
@@ -190,7 +226,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </details>
 
             <div className="relative w-full overflow-hidden rounded-lg border border-white/20"
-                style={{ height: "265px", background: "linear-gradient(90deg, #17643d, #1c7546, #17643d)" }}>
+                style={{ height: "265px", background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)" }}>
                 <div className="absolute inset-2 border border-white/60 rounded-sm pointer-events-none" />
                 <div className="absolute top-2 bottom-2 left-1/2 border-l border-white/60 pointer-events-none" />
                 <div className="absolute rounded-full border border-white/60 pointer-events-none"
@@ -214,7 +250,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     >
                         <defs>
                             <marker id="tactical-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                                <path d="M0,0 L5,2.5 L0,5" fill="#facc15" />
+                                <path d="M0,0 L5,2.5 L0,5" fill="#34d399" />
                             </marker>
                         </defs>
                         {teams.map(team => {
@@ -254,7 +290,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             width={Math.max(1, maxX - minX)}
                                             height={Math.max(1, maxY - minY)}
                                             rx="2"
-                                            fill={team.isHome ? "rgba(245,158,11,0.09)" : "rgba(167,139,250,0.09)"}
+                                            fill={team.isHome ? "rgba(251,191,36,0.09)" : "rgba(167,139,250,0.09)"}
                                             stroke={team.isHome ? "#fbbf24" : "#c4b5fd"}
                                             strokeOpacity="0.7"
                                             strokeDasharray="2 2"
@@ -290,7 +326,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                         <line
                                             x1={lineX} y1={Math.max(2, minY - 4)}
                                             x2={lineX} y2={Math.min(98, maxY + 4)}
-                                            stroke={trapPlayers.length ? "#facc15" : "#e2e8f0"}
+                                            stroke={trapPlayers.length ? "#34d399" : "#e2e8f0"}
                                             strokeWidth={trapPlayers.length ? "1.1" : "0.65"}
                                             strokeDasharray={trapPlayers.length ? "3 1.5" : "1.5 1.5"}
                                             strokeOpacity="0.9"
@@ -310,7 +346,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             x1={player.x} y1={player.y}
                                             x2={Math.max(2, Math.min(98, player.x + (spatial?.attacks_right ? 6 : -6)))}
                                             y2={player.y}
-                                            stroke={spatial?.transition === "counter_attack" ? "#facc15" : "#67e8f9"}
+                                            stroke={spatial?.transition === "counter_attack" ? "#34d399" : "#67e8f9"}
                                             strokeWidth={spatial?.transition === "counter_attack" ? "1" : "0.55"}
                                             strokeOpacity={spatial?.transition === "counter_attack" ? "1" : "0.65"}
                                             markerEnd={spatial?.transition === "counter_attack" ? "url(#tactical-arrow)" : undefined}
@@ -329,13 +365,18 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 </g>
                             );
                         })}
-                        {overlayVisibility.ballAndPass && spatialSnapshot.ball && (
-                            <g>
-                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="2.1" fill="#ffffff" stroke="#111827" strokeWidth="0.65" />
-                                <circle cx={spatialSnapshot.ball.x} cy={spatialSnapshot.ball.y} r="4" fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="0.45" />
-                            </g>
-                        )}
                     </svg>
+                )}
+
+                {overlayVisibility.ballAndPass && spatialSnapshot?.ball && (
+                    <div
+                        aria-label="Football"
+                        className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none"
+                        style={{
+                            left: String(spatialSnapshot.ball.x) + "%",
+                            top: String(spatialSnapshot.ball.y) + "%"
+                        }}
+                    />
                 )}
 
                 {teams.flatMap(team => team.snapshot.players.map(player => {
@@ -383,10 +424,10 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-300">
                     {overlayVisibility.pressing && <span><span className="text-orange-400">━━</span> Pressing</span>}
                     {overlayVisibility.marking && <span><span className="text-violet-300">┄┄</span> Marking link</span>}
-                    {overlayVisibility.defensiveLine && <span><span className="text-yellow-300">┆</span> Defensive line / offside trap</span>}
+                    {overlayVisibility.defensiveLine && <span><span className="text-emerald-300">┆</span> Defensive line / offside trap</span>}
                     {overlayVisibility.supportRuns && <span><span className="text-cyan-300">↗</span> Support runs</span>}
                     {overlayVisibility.coverShadows && <span><span className="text-sky-300">◌</span> Cover shadows</span>}
-                    {overlayVisibility.defensiveShape && <span><span className="text-amber-300">▱</span> Defensive shape</span>}
+                    {overlayVisibility.defensiveShape && <span><span className="text-emerald-300">▱</span> Defensive shape</span>}
                     {overlayVisibility.ballAndPass && <span><span className="text-white">●</span> Ball / pass path</span>}
                 </div>
             )}
@@ -399,7 +440,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <div key={team.club} className="rounded-md bg-g-dark-blue p-2">
                         <p className="font-semibold truncate">{team.club}</p>
                         <p className="text-gray-300">Formation: {formationLabel}</p>
-                        <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-amber-300"}>
+                        <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-emerald-300"}>
                             {team.snapshot.player_count}/11 players
                         </p>
                         <p className="text-gray-300 truncate">{team.snapshot.defensive_shape}</p>

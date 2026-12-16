@@ -285,6 +285,19 @@ class MatchEngine:
 
 
 
+def _passing_scan_delay(squad, player):
+    """Simulated time spent scanning options before releasing a pass."""
+    vision = max(0.0, min(10.0, float(getattr(player, "vision", 5.0) or 0.0)))
+    manager = getattr(squad, "manager", {}) or {}
+    awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+    awareness = max(0.0, min(10.0, float(awareness or 0.0)))
+    tactics = getattr(squad, "tactics", None)
+    tempo = getattr(getattr(tactics, "in_possession", None), "tempo", "standard")
+    delay = 0.075 + ((5.0 - vision) * 0.009) - (awareness * 0.0025)
+    if tempo == "slow": delay += 0.025
+    elif tempo == "fast": delay -= 0.025
+    return round(max(0.025, min(0.13, delay)), 2)
+
 def match_engine(
     team_a: Squad,
     team_b: Squad,
@@ -414,12 +427,28 @@ def match_engine(
         and previous_spatial_snapshot.get("possession_club")
         and previous_spatial_snapshot.get("possession_club") != str(current_possession_club or "")
     )
+    # Keep the most recent completed pass available for a possible assist.
+    # A change of possession invalidates it; a successful pass refreshes it.
+    if POSSESSION_JUST_WON:
+        TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+        TIMELINE.__dict__.pop("_spatial_ball_carrier_id", None)
+    elif PASS_FROM_PLAYER_ID:
+        TIMELINE.__dict__["_pending_assist_player_id"] = str(PASS_FROM_PLAYER_ID)
+
+    # The receiver becomes the carrier after a completed pass. On an
+    # interception, possession and the carrier transfer to the interceptor.
+    if PASS_INTERCEPTION:
+        TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(TARGET_PLAYER_ID)
+    elif TARGET_PLAYER_ID:
+        TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(TARGET_PLAYER_ID)
+
     TIMELINE.spatial_snapshots.append(
         build_spatial_snapshot(
             TIMELINE, team_a, team_b, BALL_TO, MINUTE, THROUGH_BALL,
             previous_snapshot=previous_spatial_snapshot,
             pass_from_player_id=PASS_PATH_FROM_PLAYER_ID,
-            target_player_id=target_player_id,
+            target_player_id=TARGET_PLAYER_ID,
+            ball_carrier_id=TIMELINE.__dict__.get("_spatial_ball_carrier_id"),
             pass_type=pass_type,
             interception=PASS_INTERCEPTION,
         )
@@ -476,7 +505,8 @@ def match_engine(
                 return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     return match_engine(
                         team_a,
@@ -622,7 +652,8 @@ def match_engine(
                     )
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     return match_engine(
                         team_a,
@@ -768,7 +799,8 @@ def match_engine(
                     )
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     return match_engine(
                         team_a,
@@ -903,7 +935,8 @@ def match_engine(
                     match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     return match_engine(
                         team_a,
@@ -1025,7 +1058,8 @@ def match_engine(
                     )
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     return match_engine(
                         team_a,
@@ -1175,7 +1209,8 @@ def match_engine(
                     )
 
             elif decision == "PASS":
-                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+                MINUTE += _passing_scan_delay(team_a, player_a)
+                outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
                     match_engine(
                         team_a,
@@ -1275,7 +1310,8 @@ def match_engine(
             # reduce stamina
             PlayerAttributes(player_a).match_stamina()
 
-            outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE)
+            MINUTE += _passing_scan_delay(team_a, player_a)
+            outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
             if outcome:
                 return match_engine(
                     team_a,
