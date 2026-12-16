@@ -161,14 +161,14 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 </summary>
                 <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-3">
                     {([
-                        ["defensiveShape", "Defensive shape", "emerald"],
-                        ["pressing", "Pressing", "orange"],
-                        ["marking", "Marking links", "violet"],
-                        ["defensiveLine", "Defensive line / offside trap", "yellow"],
-                        ["supportRuns", "Support & counter runs", "cyan"],
-                        ["coverShadows", "Cover shadows", "sky"],
-                        ["ballAndPass", "Ball & pass path", "white"]
-                    ] as const).map(([key, label, color]) => {
+                        ["defensiveShape", "Defensive shape"],
+                        ["pressing", "Pressing"],
+                        ["marking", "Marking links"],
+                        ["defensiveLine", "Defensive line / offside trap"],
+                        ["supportRuns", "Support & counter runs"],
+                        ["coverShadows", "Cover shadows"],
+                        ["ballAndPass", "Ball & pass path"]
+                    ] as const).map(([key, label]) => {
                         const enabled = overlayVisibility[key];
                         return (
                             <button
