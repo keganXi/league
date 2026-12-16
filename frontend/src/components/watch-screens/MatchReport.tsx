@@ -77,18 +77,35 @@ const buildAnalysis = (match: Match, home: Stats, away: Stats, homeScore: number
     const shotLine = homeShots === awayShots ? "The shot count finished level" : homeShots > awayShots ? home.name + " registered more shots (" + homeShots + " to " + awayShots + ")" : away.name + " registered more shots (" + awayShots + " to " + homeShots + ")";
     const goals = match.timeline.filter(item => (item.commentary || "").toLowerCase().includes("goal"));
     const lateGoals = goals.filter(item => item.min >= 75);
+    const managerEvents = match.timeline.filter(item => item.manager_event);
+    const homeHasBallButLessThreat = homePossession > awayPossession && homeChances < awayChances;
+    const awayHasBallButLessThreat = awayPossession > homePossession && awayChances < homeChances;
+    let analyst = "The matchday panel";
+    let tacticalTake = "The contest was decided by the balance between territory, chance quality and execution.";
+    if (homeShots !== awayShots && Math.abs(homeShots - awayShots) >= 3) {
+        analyst = "The former striker";
+        const attackingSide = homeShots > awayShots ? home.name : away.name;
+        tacticalTake = attackingSide + " found more routes to goal. The difference was how often those attacks ended with an attempt rather than harmless possession.";
+    } else if (homeHasBallButLessThreat || awayHasBallButLessThreat) {
+        analyst = "The tactical analyst";
+        const possessionSide = homeHasBallButLessThreat ? home.name : away.name;
+        tacticalTake = possessionSide + " controlled more of the ball, but control did not automatically translate into the better openings. The opposition were able to make their moments count.";
+    } else if (managerEvents.length > 0) {
+        analyst = "The former midfielder";
+        tacticalTake = "The managers' interventions mattered. Changes to roles, shape and personnel helped alter the rhythm as the match developed.";
+    }
     const turningPoint = lateGoals.length
-        ? "The late scoring action changed the pressure of the closing stages."
+        ? "A goal after the 75th minute changed the pressure of the closing stages."
         : goals.length
             ? "The decisive moments came in front of goal; the side that converted its opportunities had the edge."
             : "With no goals to separate the teams, defensive concentration and missed opportunities defined the contest.";
-    const managerEvents = match.timeline.filter(item => item.manager_event);
     const tacticalLine = managerEvents.length
-        ? "The managers made " + managerEvents.length + " recorded in-game intervention" + (managerEvents.length === 1 ? "" : "s") + ", adding another layer to the tactical contest."
-        : "Neither side made a recorded major managerial intervention during the match.";
+        ? "There were " + managerEvents.length + " recorded managerial intervention" + (managerEvents.length === 1 ? "" : "s") + " during the match."
+        : "There were no recorded major managerial interventions, so the original plans largely shaped the contest.";
     return {
+        analyst,
         headline: winner + ".",
-        paragraphs: [dominant + ". " + threat + ".", shotLine + ". " + turningPoint, tacticalLine],
+        paragraphs: [dominant + ". " + threat + ".", shotLine + ". " + tacticalTake, turningPoint + " " + tacticalLine],
     };
 };
 
@@ -104,14 +121,14 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
         .filter(player => !player.sub || Number(player.minutes_played || 0) > 0)
         .sort((a, b) => rating(b) - rating(a))[0] || allPlayers[0];
     const awards = [
-        bestAward(allPlayers, "Progressive carries", "Successful dribble actions", player => player.progressive_carries_stat || 0),
+        bestAward(allPlayers, "Progressive carries", "Successful dribble actions (carry proxy)", player => player.progressive_carries_stat || 0),
         bestAward(allPlayers, "Progressive passes", "Completed through balls", player => player.progressive_passes_stat || 0),
         bestAward(allPlayers, "Dribbles", "Successful take-ons", player => player.dribble_completion || 0),
         bestAward(allPlayers, "Tackles", "Successful defensive stops", player => player.tackles_stat || 0),
         bestAward(allPlayers, "Chances created", "Recorded key passes", player => player.chance_creation || 0),
     ].filter((award): award is Award => Boolean(award));
     const analysis = buildAnalysis(match, home, away, homeScore, awayScore);
-    const analyst = homeShotsHigher(home, away) === "home" ? "The attacking analyst" : homeShotsHigher(home, away) === "away" ? "The tactical analyst" : "The matchday panel";
+    const analyst = analysis.analyst;
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
@@ -186,6 +203,5 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
 };
 
 const homeShotsTotal = (team: Stats) => team.shots || 0;
-const homeShotsHigher = (home: Stats, away: Stats) => homeShotsTotal(home) > homeShotsTotal(away) ? "home" : homeShotsTotal(away) > homeShotsTotal(home) ? "away" : "level";
 
 export default MatchReport;
