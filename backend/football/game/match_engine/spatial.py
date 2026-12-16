@@ -131,7 +131,28 @@ def _squad_instruction(squad):
 
 def _defensive_profile(squad):
     profile = getattr(squad, "_manager_defensive_profile", {}) or {}
-    return profile if isinstance(profile, dict) else {}
+    profile = profile if isinstance(profile, dict) else {}
+    tactics = getattr(squad, "tactics", None)
+    instructions = getattr(tactics, "out_of_possession", None)
+    transitions = getattr(tactics, "transitions", None)
+    if instructions is None:
+        return profile
+
+    intensity = getattr(instructions, "pressing_intensity", "standard")
+    intensity_values = {"low": 0.45, "standard": 0.8, "high": 1.15, "maximum": 1.4}
+    block = getattr(instructions, "block", "mid")
+    line = getattr(instructions, "defensive_line", "standard")
+    block_depth = {"low": -4.0, "mid": 0.0, "high": 3.0}
+    line_depth = {"deep": -2.0, "standard": 0.0, "high": 2.0}
+    return {
+        **profile,
+        "pressing": intensity_values.get(intensity, 0.8),
+        "pressing_intensity": intensity,
+        "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
+        "block": block,
+        "line_risk": (block_depth.get(block, 0.0) + line_depth.get(line, 0.0)) / 6.0,
+        "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
+    }
 
 
 def build_spatial_snapshot(
@@ -214,6 +235,9 @@ def build_spatial_snapshot(
                 anchor = role_coordinates(player_role, group)
                 if not attacks_right:
                     anchor = mirror_point(anchor)
+                if not in_possession and group in ("defence", "midfield"):
+                    block_shift = -float(profile.get("line_risk", 0.0)) * 5.0
+                    anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
                 previous_player = previous_players.get(identity)
                 previous_point = (
                     (previous_player["x"], previous_player["y"])
@@ -246,7 +270,46 @@ def build_spatial_snapshot(
             press_candidates.sort(
                 key=lambda entry: distance(entry["previous"], ball_point)
             )
-            pressers = {entry["id"] for entry in press_candidates[:2]}
+            intensity = profile.get("pressing_intensity", "standard")
+            press_count = {"low": 1, "standard": 2, "high": 3, "maximum": 4}.get(intensity, 2)
+            previous_possession = previous_snapshot.get("possession_club")
+            counterpress = (
+                profile.get("after_possession_lost") == "counter_press"
+                and previous_possession == club
+            )
+            if counterpress:
+                press_count = min(len(press_candidates), max(3, press_count + 1))
+            else:
+                trigger = profile.get("pressing_trigger", "standard")
+                trigger_met = trigger == "standard"
+                if trigger == "wide_area":
+                    trigger_met = ball_point[1] <= 20.0 or ball_point[1] >= 80.0
+                elif trigger == "goalkeeper":
+                    trigger_met = role == "GK"
+                elif trigger == "back_pass":
+                    path = previous_snapshot.get("ball_path") or {}
+                    previous_players_for_trigger = {
+                        str(player.get("id")): player
+                        for team in previous_snapshot.get("teams", [])
+                        for player in team.get("players", [])
+                    }
+                    passer = previous_players_for_trigger.get(str(path.get("passer_id")))
+                    receiver = previous_players_for_trigger.get(str(path.get("receiver_id")))
+                    if passer and receiver:
+                        attacking_right = next(
+                            (team.get("attacks_right", True)
+                             for team in previous_snapshot.get("teams", [])
+                             if team.get("club") == possession_club),
+                            True,
+                        )
+                        progress = (receiver["x"] - passer["x"]) * (1 if attacking_right else -1)
+                        trigger_met = progress < -2.0
+                elif trigger == "poor_touch":
+                    # A loose/uncertain action is represented by a non-pass
+                    # possession action; do not treat completed passes as triggers.
+                    trigger_met = not pass_type and role not in ("GK", "")
+                if trigger_met:
+                    pressers = {entry["id"] for entry in press_candidates[:press_count]}
 
         # Defenders not stepping out to press track the nearest advanced
         # opponent. This creates individual marking behaviour without
@@ -279,7 +342,11 @@ def build_spatial_snapshot(
                 current_point = move_towards(previous_point, target, 1.8)
                 movement = "support_run"
             elif not in_possession and entry["id"] in pressers:
-                press_step = max(0.8, min(3.2, 0.8 + (pressing * 3.0)))
+                press_step = max(0.8, min(3.6, 0.8 + (pressing * 2.0)))
+                # Counter-pressers react more sharply immediately after the
+                # team loses possession; ordinary pressing remains measured.
+                if profile.get("after_possession_lost") == "counter_press" and previous_snapshot.get("possession_club") == club:
+                    press_step = min(4.0, press_step + 0.8)
                 current_point = move_towards(previous_point, ball_point, press_step)
                 movement = "press"
             elif not in_possession and entry["group"] == "defence" and marking_targets:
