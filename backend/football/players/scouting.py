@@ -200,11 +200,11 @@ def _market_valuation(overall, age, form):
     }
 
 
-UPFRONT_MARKET_VALUE_RATE = 0.55
+UPFRONT_MARKET_VALUE_RATE = 0.65
 
 
 def _estimated_upfront(market_value):
-    """Initial instalment is 55% of market value, separate from asking-price premiums."""
+    """Initial instalment is 65% of market value, separate from asking-price premiums."""
     return int(max(0, market_value) * UPFRONT_MARKET_VALUE_RATE)
 
 
@@ -475,7 +475,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 reason += f" Transfer-status premium: £{status_premium:,}."
             reason += (
                 f" Estimated fee £{fee:,}; estimated initial instalment "
-                f"£{upfront:,} (55% of the £{valuation['market_value']:,} market value), "
+                f"£{upfront:,} (65% of the £{valuation['market_value']:,} market value), "
                 f"with the remaining transfer balance paid in staged instalments."
             )
             recommendations.append(ShortlistRecommendation(
