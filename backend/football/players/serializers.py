@@ -47,6 +47,7 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
 
 
 class ShortlistSerializer(serializers.ModelSerializer):
+    club_name = serializers.CharField(source="club.name", read_only=True)
     players = PlayerSerializer(many=True, read_only=True)
     recommendations = ShortlistRecommendationSerializer(many=True, read_only=True)
 
