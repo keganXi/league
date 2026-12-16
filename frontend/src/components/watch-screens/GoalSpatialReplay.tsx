@@ -27,16 +27,14 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
     useEffect(() => {
         if (!playing || frames.length < 1) return;
         const timer = window.setInterval(() => {
-            setFrameIndex(current => {
-                if (current >= frames.length) {
-                    setPlaying(false);
-                    return current;
-                }
-                return current + 1;
-            });
+            setFrameIndex(current => Math.min(frames.length, current + 1));
         }, 480);
         return () => window.clearInterval(timer);
     }, [playing, frames.length]);
+
+    useEffect(() => {
+        if (frames.length > 0 && frameIndex >= frames.length) setPlaying(false);
+    }, [frameIndex, frames.length]);
 
     const snapshot: SpatialSnapshot | undefined = frames[
         Math.min(frameIndex, Math.max(0, frames.length - 1))
