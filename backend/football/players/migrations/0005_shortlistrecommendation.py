@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
             name="ShortlistRecommendation",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
-                ("target_position", models.CharField(max_length=5)),
+                ("target_position", models.CharField(choices=[("ST", "ST"), ("LS", "LS"), ("RS", "RS"), ("LW", "LW"), ("RW", "RW"), ("LM", "LM"), ("RM", "RM"), ("CAM", "CAM"), ("CM", "CM"), ("RCM", "RCM"), ("LCM", "LCM"), ("CDM", "CDM"), ("LAM", "LAM"), ("RAM", "RAM"), ("RCDM", "RCDM"), ("LCDM", "LCDM"), ("CB", "CB"), ("RCB", "RCB"), ("LCB", "LCB"), ("RB", "RB"), ("RWB", "RWB"), ("LWB", "LWB"), ("LB", "LB"), ("GK", "GK")], max_length=5)),
                 ("window", models.CharField(choices=[("JANUARY", "January window"), ("SUMMER", "Summer window")], max_length=10)),
                 ("priority", models.CharField(choices=[("CRITICAL", "Critical"), ("HIGH", "High"), ("MEDIUM", "Medium"), ("LOW", "Low")], default="MEDIUM", max_length=10)),
                 ("fit_score", models.FloatField(default=0.0)),
