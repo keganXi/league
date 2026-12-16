@@ -6,6 +6,8 @@ from players.models import (
     Player,
     PlayerSeasonStats,
     Shortlist,
+    ShortlistRecommendation,
+    ScoutingRun,
     Transfer,
 )
 
@@ -15,3 +17,6 @@ admin.site.register(AttributeRating)
 admin.site.register(PlayerSeasonStats)
 admin.site.register(Transfer)
 admin.site.register(Shortlist)
+
+admin.site.register(ShortlistRecommendation)
+admin.site.register(ScoutingRun)
