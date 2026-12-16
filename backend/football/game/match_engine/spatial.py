@@ -351,11 +351,31 @@ def build_spatial_snapshot(
                         anchor = (clamp(anchor[0] + (direction * 3.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
 
                     if group == "defence" and player_position in ("LB", "RB", "LWB", "RWB"):
-                        support = attacking_profile.get("wide_support", "balanced")
-                        if support == "overlap":
-                            anchor = (anchor[0] + (direction * 5.0), anchor[1])
-                        elif support == "underlap":
-                            anchor = (anchor[0] + (direction * 3.0), 50.0 + ((anchor[1] - 50.0) * 0.55))
+                        # Manager-selected specialist roles take precedence over
+                        # the legacy team-wide wide_support instruction.
+                        if specialist_role == "attacking_fullback":
+                            anchor = (clamp(anchor[0] + (direction * 8.0)), anchor[1])
+                        elif specialist_role == "underlapping_fullback":
+                            anchor = (
+                                clamp(anchor[0] + (direction * 5.0)),
+                                50.0 + ((anchor[1] - 50.0) * 0.58),
+                            )
+                        elif specialist_role == "inverted_fullback":
+                            anchor = (
+                                clamp(anchor[0] + (direction * 3.0)),
+                                50.0 + ((anchor[1] - 50.0) * 0.42),
+                            )
+                        elif specialist_role == "defensive_fullback":
+                            anchor = (clamp(anchor[0] - (direction * 1.0)), anchor[1])
+                        else:
+                            support = attacking_profile.get("wide_support", "balanced")
+                            if support == "overlap":
+                                anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
+                            elif support == "underlap":
+                                anchor = (
+                                    clamp(anchor[0] + (direction * 3.0)),
+                                    50.0 + ((anchor[1] - 50.0) * 0.55),
+                                )
                     if group == "defence" and attacking_profile.get("build_up") == "play_out":
                         anchor = (anchor[0] + (direction * 2.0), anchor[1])
                     if possession_just_won:
