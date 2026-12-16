@@ -80,9 +80,9 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
         # older rows that still describe an asking fee and a 35% instalment.
         reason = data.get("reason", "")
         legacy_financial_text = re.compile(
-            r" Estimated fee £[\\d,]+; estimated initial instalment "
-            r"£[\\d,]+ \\([^)]*\\), with the remaining transfer balance "
-            r"paid in staged instalments\\."
+            r" Estimated fee £[\d,]+; estimated initial instalment "
+            r"£[\d,]+ \([^)]*\), with the remaining transfer balance "
+            r"paid in staged instalments\."
         )
         replacement = (
             f" Market value £{market_value:,}; estimated upfront "
