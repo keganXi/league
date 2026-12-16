@@ -784,8 +784,24 @@ def pass_decision(
     player_b: PlayerMatchStats,
     timeline: Match,
     minute: float,
+    team=None,
 ):
     pass_modifier = spatial_action_modifier(timeline, player_a, player_b, "pass")
+    # Vision helps identify a viable lane before defenders can close it.
+    vision = max(0.0, min(10.0, float(getattr(player_a, "vision", 5.0) or 0.0)))
+    awareness_modifier = (vision - 5.0) * 0.075
+    if team is not None:
+        manager = getattr(team, "manager", {}) or {}
+        manager_awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+        manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
+        tactics = getattr(team, "tactics", None)
+        identity = getattr(tactics, "identity", "balanced")
+        directness = getattr(getattr(tactics, "in_possession", None), "passing_directness", "mixed")
+        if identity in ("possession", "positional_play"):
+            awareness_modifier += (manager_awareness - 5.0) * 0.035 + 0.18
+        if directness == "short":
+            awareness_modifier += 0.12
+    pass_modifier += max(-0.55, min(0.75, awareness_modifier))
     pass_a = attribute_overall(player_a.passing - 0.4 + pass_modifier, player_a.passing + pass_modifier)
 
     positioning_b = round(
