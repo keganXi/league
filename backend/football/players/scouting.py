@@ -212,7 +212,7 @@ def scout_club(club, window, season_start, market_index=None):
             season_start=year
         ).values_list("player_id", flat=True).distinct())
         return 0, needs
-    own_ids = set(club.player_club.values_list("id", flat=True))
+    own_ids = {player.id for player in club.player_club.all()}
     if market_index is None:
         market_index = _build_market_index()
     recommendations = []
@@ -229,11 +229,11 @@ def scout_club(club, window, season_start, market_index=None):
 
     # Cache candidate ratings, form and valuation once; a player may be
     # considered for multiple positions but should not repeat relation work.
-    candidate_profiles = (
+    candidate_profiles = [
         profile for profile in market_index
         if profile["player"].club_id != club.id
         and profile["player"].id not in own_ids
-    )
+    ]
 
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         if need["priority"] == "LOW":
