@@ -1,5 +1,6 @@
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats
+from game.match_engine.manager_decisions import ManagerDecisionEngine
 
 
 def player_match_stats(players: list[str, any], sub: bool=False):
@@ -110,5 +111,9 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
         }
     }
 
-    return Match(**data)
+    match = Match(**data)
+    # Managers select specialist roles from the starting XI before kickoff.
+    for stats in (match.stats.home, match.stats.away):
+        ManagerDecisionEngine.prepare(stats.squad)
+    return match
         
