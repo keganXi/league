@@ -392,6 +392,11 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
         market_index = build_market_index()
     position_index = market_index["by_position"]
     elite_thresholds = market_index["elite_thresholds"]
+    profile_by_player_id = {
+        profile["player"].id: profile
+        for profiles in position_index.values()
+        for profile in profiles
+    }
 
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         if need["priority"] == "LOW":
@@ -445,13 +450,15 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
             player_age = _age(player, year)
-            valuation = _market_valuation(profile["overall"], player_age, form)
-            base_value = base_market_value(profile["overall"], player_age)
+            candidate_profile = profile_by_player_id[player.id]
+            valuation_overall = candidate_profile["overall"]
+            valuation = _market_valuation(valuation_overall, player_age, form)
+            base_value = base_market_value(valuation_overall, player_age)
             value_adjustment = valuation["value_change_amount"]
             status_premium = fee - valuation["market_value"]
             reason += (
-                f" Derived base value £{base_value:,} (ability {profile['overall']:.2f}/10, "
-                f"age {player_age}, estimated potential {estimated_potential(profile['overall'], player_age):.2f}/10); "
+                f" Derived base value £{base_value:,} (ability {valuation_overall:.2f}/10, "
+                f"age {player_age}, estimated potential {estimated_potential(valuation_overall, player_age):.2f}/10); "
                 f"form and ability adjustments change the valuation by £{value_adjustment:+,}."
             )
             if status_premium:
