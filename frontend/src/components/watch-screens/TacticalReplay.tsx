@@ -49,14 +49,20 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
 
     useEffect(() => {
         if (minute < 94) {
-            setReplayMinute(minute);
-            // The live match response contains every spatial action so far;
-            // use its newest frame rather than rounding to a whole minute.
-            const liveIndex = spatialHistory.length - 1;
-            if (liveIndex >= 0) {
-                setReplayFrameIndex(liveIndex);
-                setReplayMinute(spatialHistory[liveIndex].minute);
+            // playMatch returns the complete simulated match up front; the
+            // frontend then advances the match clock. Select only the latest
+            // spatial frame reached by that clock, rather than jumping to the
+            // final frame as soon as playback starts.
+            let liveIndex = -1;
+            for (let index = 0; index < spatialHistory.length; index += 1) {
+                if (spatialHistory[index].minute <= minute + 0.001) {
+                    liveIndex = index;
+                } else {
+                    break;
+                }
             }
+            if (liveIndex >= 0) setReplayFrameIndex(liveIndex);
+            setReplayMinute(minute);
         } else {
             setReplayMinute(94);
             if (spatialHistory.length) setReplayFrameIndex(spatialHistory.length - 1);
