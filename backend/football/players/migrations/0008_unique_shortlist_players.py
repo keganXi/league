@@ -65,4 +65,3 @@ class Migration(migrations.Migration):
             unique_together={("shortlist", "player", "window", "season_start")},
         ),
     ]
-}
