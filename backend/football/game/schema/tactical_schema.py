@@ -58,6 +58,10 @@ class PlayerTacticalInstructions(TacticalModel):
         "inside_forward",
         "target_forward",
         "sweeper_keeper",
+        "attacking_fullback",
+        "underlapping_fullback",
+        "inverted_fullback",
+        "defensive_fullback",
     ] = "none"
     pressing: Literal["standard", "press_more", "hold_position"] = "standard"
     attacking_movement: Literal[
