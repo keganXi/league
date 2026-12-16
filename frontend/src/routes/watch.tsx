@@ -161,7 +161,7 @@ const Watch: React.FC = () => {
                         }
                     }
 
-                }, 60);
+                }, 200);
                 break;
             }
         }
