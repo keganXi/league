@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
-from players.scouting import _fee, _potential_proxy, _realistic_target, _role_overall
+from players.scouting import MAX_SHORTLIST_SIZE, _fee, _potential_proxy, _realistic_target, _role_overall
 
 
 class Rating:
@@ -26,6 +26,9 @@ def player_with(**attributes):
 
 
 class ScoutingScoringTests(SimpleTestCase):
+    def test_shortlist_has_eleven_player_limit(self):
+        self.assertEqual(MAX_SHORTLIST_SIZE, 11)
+
     def test_striker_fit_prioritises_finishing_over_passing(self):
         finisher = player_with(finishing=9, shooting=8, positioning=8)
         passer = player_with(finishing=5, shooting=5, positioning=5, passing=10)
@@ -84,7 +87,7 @@ class ScoutingScoringTests(SimpleTestCase):
         )
         profile = {"player": player, "ratings": {"ST": 9.2}, "fee": 10_000_000}
 
-        self.assertTrue(_realistic_target(profile, buyer, 7.0, 20_000_000))
+        self.assertTrue(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
     def test_not_for_sale_status_adds_existing_twenty_million_premium(self):
         player = SimpleNamespace(value=50_000_000, transfer_status="Not For Sale")
