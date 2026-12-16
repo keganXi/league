@@ -111,6 +111,9 @@ const Shortlists: React.FC = () => {
             </span>
           </header>
           <div className="divide-y divide-zinc-800">
+            {shortlist.recommendations.length === 0 && (
+              <p className="p-4 text-sm text-zinc-500">No suitable targets identified for this window.</p>
+            )}
             {shortlist.recommendations.map((item) => (
               <article key={item.id} className="p-4 flex gap-4">
                 <img
