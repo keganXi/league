@@ -108,6 +108,15 @@ class ScoutingScoringTests(SimpleTestCase):
         self.assertGreater(estimated_potential(7.0, 18), 7.0)
         self.assertEqual(estimated_potential(7.0, 27), 7.0)
 
+    def test_prime_age_players_receive_stronger_market_baseline(self):
+        age_24 = base_market_value(7.0, 24)
+        age_28 = base_market_value(7.0, 28)
+        age_29 = base_market_value(7.0, 29)
+
+        self.assertEqual(age_24, age_28)
+        self.assertGreater(age_24, age_29)
+        self.assertAlmostEqual(age_28 / age_29, 1.12 / 0.85, places=2)
+
     def test_same_age_and_overall_produce_same_baseline_independent_of_stored_value(self):
         expensive_record = SimpleNamespace(age=season_year()["start"] - 25, value=90_000_000, transfer_status="Transfer Listed")
         cheap_record = SimpleNamespace(age=season_year()["start"] - 25, value=100_000, transfer_status="Transfer Listed")
