@@ -254,8 +254,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             width={Math.max(1, maxX - minX)}
                                             height={Math.max(1, maxY - minY)}
                                             rx="2"
-                                            fill={team.isHome ? "rgba(16,185,129,0.07)" : "rgba(56,189,248,0.07)"}
-                                            stroke={team.isHome ? "#34d399" : "#7dd3fc"}
+                                            fill={team.isHome ? "rgba(245,158,11,0.09)" : "rgba(167,139,250,0.09)"}
+                                            stroke={team.isHome ? "#fbbf24" : "#c4b5fd"}
                                             strokeOpacity="0.7"
                                             strokeDasharray="2 2"
                                             strokeWidth="0.45"
@@ -350,7 +350,13 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     }
                     // Spatial coordinates already include each team's attacking direction.
                     // Manager-only fallback snapshots use the mirrored formation layout.
-                    const x = team.snapshot.spatial ? player.x : (team.isHome ? shapedX : 100 - shapedX);
+                    const firstHalf = replayMinute < 45;
+                    const x = team.snapshot.spatial
+                        ? player.x
+                        : (team.isHome
+                            ? (firstHalf ? shapedX : 100 - shapedX)
+                            : (firstHalf ? 100 - shapedX : shapedX));
+                    const isHalftimeSwap = replayMinute >= 45 && replayMinute < 46;
                     const substitutionJustHappened = latestSubstitution
                         && replayMinute - latestSubstitution.min <= 0.5
                         && latestSubstitution.manager_event?.player_on === player.name;
@@ -358,13 +364,13 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         <div
                             key={team.club + player.id}
                             title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
-                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-white ${team.isHome ? "bg-emerald-700" : "bg-sky-700"} ${substitutionJustHappened ? "ring-4 ring-emerald-300 scale-125" : ""}`}
+                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-amber-400" : "bg-violet-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
                                 top: `calc(${player.y}% - 10px)`,
                                 width: "20px",
                                 height: "20px",
-                                transition: "left 650ms ease, top 650ms ease, transform 250ms ease"
+                                transition: isHalftimeSwap ? "none" : "left 650ms ease, top 650ms ease, transform 250ms ease"
                             }}
                         >
                             {player.position || "•"}
@@ -380,7 +386,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     {overlayVisibility.defensiveLine && <span><span className="text-yellow-300">┆</span> Defensive line / offside trap</span>}
                     {overlayVisibility.supportRuns && <span><span className="text-cyan-300">↗</span> Support runs</span>}
                     {overlayVisibility.coverShadows && <span><span className="text-sky-300">◌</span> Cover shadows</span>}
-                    {overlayVisibility.defensiveShape && <span><span className="text-emerald-300">▱</span> Defensive shape</span>}
+                    {overlayVisibility.defensiveShape && <span><span className="text-amber-300">▱</span> Defensive shape</span>}
                     {overlayVisibility.ballAndPass && <span><span className="text-white">●</span> Ball / pass path</span>}
                 </div>
             )}
