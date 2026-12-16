@@ -545,3 +545,43 @@ if __name__ == "__main__":
         )
         movements = [item["movement"] for item in snapshot["teams"][1]["players"]]
         self.assertGreaterEqual(movements.count("press"), 3)
+
+
+    def test_pressing_stamina_cost_is_rate_limited_by_match_minute(self):
+        home_player = SimpleNamespace(
+            id=1, full_name="Home Striker", match_position="ST", club="Home FC",
+            stamina=8.0, fitness=4.0,
+        )
+        away_player = SimpleNamespace(
+            id=2, full_name="Away Midfielder", match_position="CM", club="Away FC",
+            stamina=8.0, fitness=4.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[home_player],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[away_player], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        first_press = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=kickoff
+        )
+        stamina_after_first_press = away_player.stamina
+        repeated_press = build_spatial_snapshot(
+            match, home, away, "ST", 10.6, previous_snapshot=first_press
+        )
+
+        self.assertLess(stamina_after_first_press, 8.0)
+        self.assertEqual(away_player.stamina, stamina_after_first_press)
+
+        build_spatial_snapshot(
+            match, home, away, "ST", 11.3, previous_snapshot=repeated_press
+        )
+        self.assertLess(away_player.stamina, stamina_after_first_press)
