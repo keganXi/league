@@ -98,7 +98,7 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
                         <div
                             key={team.club + player.id}
                             title={player.name + " · " + player.position}
-                            className={`absolute z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[7px] font-bold text-slate-950 shadow-lg ${home ? "bg-emerald-400" : "bg-sky-400"}`}
+                            className={`absolute z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[7px] font-bold text-slate-950 shadow-lg ${home ? "bg-amber-400" : "bg-violet-400"}`}
                             style={{
                                 left: `calc(${player.x}% - 10px)`,
                                 top: `calc(${player.y}% - 10px)`,
@@ -119,8 +119,8 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
                 )}
                 {goalReached && (
                     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/20">
-                        <div className="rounded-xl border border-emerald-300/60 bg-slate-950/90 px-8 py-4 text-center shadow-2xl">
-                            <p className="text-2xl font-black tracking-widest text-emerald-300">GOAL!</p>
+                        <div className="rounded-xl border border-violet-300/50 bg-violet-950/80 px-8 py-4 text-center shadow-2xl">
+                            <p className="text-2xl font-black tracking-widest text-violet-200">GOAL!</p>
                             <p className="mt-1 text-xs font-semibold text-white">{highlight.scorer?.full_name}</p>
                         </div>
                     </div>
@@ -129,7 +129,7 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
             <div className="flex items-center justify-between gap-3 text-[10px] text-slate-300">
                 <span>{highlight.scorer?.club} · {Math.floor(highlight.minute)}'</span>
                 <span>{goalReached ? "Goal scored" : `Build-up · ${frameIndex + 1}/${frames.length}`}</span>
-                <button type="button" onClick={replay} className="rounded-full border border-emerald-300/40 px-3 py-1 font-semibold text-emerald-200 hover:bg-emerald-300/10">
+                <button type="button" onClick={replay} className="rounded-full border border-violet-300/30 px-3 py-1 font-semibold text-violet-200 hover:bg-violet-300/10">
                     Replay
                 </button>
                 <button type="button" onClick={() => setPlaying(value => !value)} className="rounded-full border border-white/15 px-3 py-1 hover:bg-white/10">
@@ -137,7 +137,7 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
                 </button>
             </div>
             <div className="h-1 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full bg-emerald-300 transition-all duration-300" style={{ width: String(goalReached ? 100 : (frameIndex / (frames.length || 1)) * 100) + "%" }} />
+                <div className="h-full bg-violet-300 transition-all duration-300" style={{ width: String(goalReached ? 100 : (frameIndex / (frames.length || 1)) * 100) + "%" }} />
             </div>
         </div>
     );
