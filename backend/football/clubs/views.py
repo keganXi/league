@@ -1235,28 +1235,34 @@ class PlayMatchAPI(APIView):
                 for item in away_goalkeeper
             ]
 
-        # Run the two seasonal scouting rounds only after every fixture in the
-        # relevant league/gameweek has been completed. The ScoutingRun record
-        # makes this safe if the final match endpoint is requested again.
-        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY and fixture_qs.gw in (18, 19):
-            gameweek_fixtures = self.model_class.objects.filter(
-                league=fixture_qs.league,
+        # A single match request can simulate the rest of its gameweek across
+        # several leagues. Check every completed league round so each league
+        # receives its own scouting report exactly once.
+        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY:
+            completed_rounds = self.model_class.objects.filter(
                 start=fixture_qs.start,
-                gw=fixture_qs.gw,
-            )
-            if gameweek_fixtures.exists() and not gameweek_fixtures.filter(played=False).exists():
-                window = "JANUARY" if fixture_qs.gw == 18 else "SUMMER"
+                gw__in=(18, 19),
+            ).values_list("league", "gw").distinct()
+            for league, gameweek in completed_rounds:
+                round_fixtures = self.model_class.objects.filter(
+                    league=league,
+                    start=fixture_qs.start,
+                    gw=gameweek,
+                )
+                if not round_fixtures.exists() or round_fixtures.filter(played=False).exists():
+                    continue
+                window = "JANUARY" if gameweek == 18 else "SUMMER"
                 try:
                     run_scouting(
                         window=window,
-                        league=fixture_qs.league,
+                        league=league,
                         season_start=fixture_qs.start,
-                        gameweek=fixture_qs.gw,
+                        gameweek=gameweek,
                     )
                 except Exception:
                     logger.exception(
                         "Scouting round failed for %s season %s GW%s",
-                        fixture_qs.league, fixture_qs.start, fixture_qs.gw,
+                        league, fixture_qs.start, gameweek,
                     )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
