@@ -25,7 +25,7 @@ const GoalSpatialReplay: React.FC<Props> = ({ match, highlight }) => {
     }, [highlight.minute, highlight.scorer?.id]);
 
     useEffect(() => {
-        if (!playing || frames.length < 2) return;
+        if (!playing || frames.length < 1) return;
         const timer = window.setInterval(() => {
             setFrameIndex(current => {
                 if (current >= frames.length) {
