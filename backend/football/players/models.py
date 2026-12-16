@@ -697,3 +697,17 @@ class ShortlistRecommendation(models.Model):
 
     def __str__(self):
         return f"{self.player} - {self.target_position} ({self.window})"
+
+
+class ScoutingRun(models.Model):
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.IntegerField()
+    window = models.CharField(max_length=10, choices=ShortlistRecommendation.WINDOW_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("league", "season_start", "gameweek")
+
+    def __str__(self):
+        return f"{self.league} GW{self.gameweek} {self.window}"
