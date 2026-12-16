@@ -194,13 +194,35 @@ export interface ManagerEvent {
     tactical_snapshot?: TacticalSnapshot
 }
 
+export interface GoalHighlightPlayer {
+    id: string;
+    full_name: string;
+    image?: string;
+    club: string;
+    position?: string;
+}
+
+export interface GoalHighlightAction {
+    minute: number;
+    commentary: string;
+    player: GoalHighlightPlayer;
+}
+
+export interface GoalHighlight {
+    minute: number;
+    scorer: GoalHighlightPlayer;
+    assist?: GoalHighlightPlayer | null;
+    actions: GoalHighlightAction[];
+}
+
 export interface Timeline {
     commentary: string ,
     min: number,
     home_score: number,
     away_score: number,
     player: PlayerMatchStats,
-    manager_event?: ManagerEvent
+    manager_event?: ManagerEvent,
+    goal_highlight?: GoalHighlight
 }
 
 
