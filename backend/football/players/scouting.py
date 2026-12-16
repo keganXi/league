@@ -143,12 +143,13 @@ def _need_reason(position, count, gap, ageing, target):
     return f"The {position} group is being monitored for future depth."
 
 
-def _needs(club, manager, year):
-    squad = list(club.player_club.select_related(
-        "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
-        "finishing", "heading", "interceptions", "tackling", "speed", "fitness",
-        "stamina", "crossing", "physicality",
-    ).prefetch_related("alt_position", "form"))
+def _needs(club, manager, year, squad=None):
+    if squad is None:
+        squad = list(club.player_club.select_related(
+            "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
+            "finishing", "heading", "interceptions", "tackling", "speed", "fitness",
+            "stamina", "crossing", "physicality",
+        ).prefetch_related("alt_position"))
     target = _quality_target(club, manager)
     needs = []
     for position, accepted in POSITION_GROUPS.items():
@@ -199,12 +200,12 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 
 
 @transaction.atomic
-def scout_club(club, window, season_start, market_index=None):
+def scout_club(club, window, season_start, market_index=None, squad=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
     manager = club.manager_club.select_related("player_development", "recruitment", "tactical_awareness").first()
     year = season_start or season_year()["start"]
-    needs = _needs(club, manager, year)
+    needs = _needs(club, manager, year, squad)
     shortlist, _ = Shortlist.objects.get_or_create(club=club)
     shortlist.recommendations.filter(window=window, season_start=year).delete()
     if not any(need["priority"] != "LOW" for need in needs):
@@ -212,7 +213,7 @@ def scout_club(club, window, season_start, market_index=None):
             season_start=year
         ).values_list("player_id", flat=True).distinct())
         return 0, needs
-    own_ids = {player.id for player in club.player_club.all()}
+    own_ids = {player.id for player in (squad if squad is not None else club.player_club.all())}
     if market_index is None:
         market_index = _build_market_index()
     recommendations = []
@@ -316,20 +317,39 @@ def run_scouting(window, league, season_start, gameweek):
     if not created:
         return 0
 
-    clubs = list(Club.objects.filter(league=league).order_by("name").prefetch_related("player_club"))
+    attribute_fields = (
+        "gk", "passing", "control", "vision", "positioning", "dribbling",
+        "shooting", "finishing", "heading", "interceptions", "tackling",
+        "speed", "fitness", "stamina", "crossing", "physicality",
+    )
+    squad_queryset = Player.objects.select_related(*attribute_fields).prefetch_related("alt_position")
+    clubs = list(Club.objects.filter(league=league).order_by("name").prefetch_related(
+        Prefetch("player_club", queryset=squad_queryset)
+    ))
     market_index = _build_market_index()
-    summaries = []
+    club_results = []
     for club in clubs:
-        count, needs = scout_club(club, window, season_start, market_index)
+        squad = list(club.player_club.all())
+        count, needs = scout_club(club, window, season_start, market_index, squad)
+        club_results.append((club, count, needs))
+
+    targets_by_club = {}
+    target_rows = ShortlistRecommendation.objects.filter(
+        shortlist__club__league=league,
+        window=window,
+        season_start=season_start,
+    ).select_related("player", "shortlist__club").order_by(
+        "shortlist__club_id", "-fit_score"
+    )
+    for item in target_rows:
+        club_targets = targets_by_club.setdefault(item.shortlist.club_id, [])
+        if len(club_targets) < 3:
+            club_targets.append(f"{item.player.full_name} ({item.target_position})")
+
+    summaries = []
+    for club, count, needs in club_results:
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
-        targets = ShortlistRecommendation.objects.filter(
-            shortlist__club=club,
-            window=window,
-            season_start=season_start,
-        ).select_related("player").order_by("-fit_score")[:3]
-        target_names = ", ".join(
-            f"{item.player.full_name} ({item.target_position})" for item in targets
-        )
+        target_names = ", ".join(targets_by_club.get(club.id, []))
         summary = f"{club.name}: {count} players identified"
         if focus:
             summary += f", with focus on {focus}"
