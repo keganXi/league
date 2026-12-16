@@ -291,7 +291,7 @@ def run_scouting(window, league, season_start, gameweek):
         f"Clubs in {league} have completed their {window_label} scouting review after gameweek {gameweek}. "
         "Recruitment teams assessed squad depth, manager role fit, current ability, youth development upside, "
         "recent form and estimated transfer costs. These are scouting shortlists only; no bids or transfers "
-        "have been made. " + " ".join(summaries[:12])
+        "have been made. " + " ".join(summaries)
     )
     News.objects.create(
         title=title,
