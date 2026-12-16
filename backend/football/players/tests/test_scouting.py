@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
-from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
 
 
 class Rating:
@@ -99,12 +99,24 @@ class ScoutingScoringTests(SimpleTestCase):
             with self.subTest(form=form):
                 self.assertEqual(_valuation_adjustments(form, 6.5)[0], premium)
 
-    def test_overall_and_form_premiums_are_added_to_base_value(self):
-        player = SimpleNamespace(value=50_000_000, transfer_status="Transfer Listed")
+    def test_base_market_value_uses_ability_age_and_estimated_potential(self):
+        young = base_market_value(7.0, 18)
+        older = base_market_value(7.0, 27)
+        self.assertGreater(young, older)
+        self.assertGreater(estimated_potential(7.0, 18), 7.0)
+        self.assertEqual(estimated_potential(7.0, 27), 7.0)
+
+    def test_same_age_and_overall_produce_same_baseline_independent_of_stored_value(self):
+        self.assertEqual(base_market_value(8.0, 25), base_market_value(8.0, 25))
+        self.assertNotEqual(base_market_value(8.0, 25), 0)
+
+    def test_overall_and_form_premiums_are_added_to_derived_base_value(self):
+        player = SimpleNamespace(age=2000, value=50_000_000, transfer_status="Transfer Listed")
+        base = base_market_value(8.5, 26)
 
         # 8.4 form (+25%) and 8.5 overall (+25%) yield a 50% total uplift.
-        self.assertEqual(_fee(player, 8.4, 8.5), 75_000_000)
-        self.assertEqual(_fee(player, 6.5, 6.5), 50_000_000)
+        self.assertEqual(_fee(player, 8.4, 8.5), int(base * 1.5))
+        self.assertEqual(_fee(player, 6.5, 6.5), base_market_value(6.5, 26))
         self.assertLess(_fee(player, 5.5, 6.5), _fee(player, 6.5, 6.5))
 
     def test_primary_position_overall_uses_preloaded_role_rating(self):
@@ -145,6 +157,7 @@ class ScoutingScoringTests(SimpleTestCase):
         self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
     def test_not_for_sale_status_adds_existing_twenty_million_premium(self):
-        player = SimpleNamespace(value=50_000_000, transfer_status="Not For Sale")
+        player = SimpleNamespace(age=2000, value=50_000_000, transfer_status="Not For Sale")
+        expected_base = base_market_value(5.0, 26)
 
-        self.assertEqual(_fee(player, 6.5), 70_000_000)
+        self.assertEqual(_fee(player, 6.5), expected_base + 20_000_000)
