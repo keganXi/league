@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
-from players.scouting import _fee, _potential_proxy, _role_overall
+from players.scouting import _fee, _potential_proxy, _realistic_target, _role_overall
 
 
 class Rating:
@@ -63,6 +63,28 @@ class ScoutingScoringTests(SimpleTestCase):
 
         self.assertGreater(_fee(player, 9.0), _fee(player, 6.5))
         self.assertLess(_fee(player, 5.5), _fee(player, 6.5))
+
+    def test_elite_unavailable_player_at_influential_club_is_not_realistic_for_small_club(self):
+        seller = SimpleNamespace(influence=9.5)
+        buyer = SimpleNamespace(influence=4.5)
+        player = SimpleNamespace(
+            club=seller,
+            transfer_status="Not For Sale",
+        )
+        profile = {"player": player, "ratings": {"ST": 9.2}, "fee": 80_000_000}
+
+        self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000))
+
+    def test_listed_player_can_be_considered_despite_selling_club_influence(self):
+        seller = SimpleNamespace(influence=9.5)
+        buyer = SimpleNamespace(influence=4.5)
+        player = SimpleNamespace(
+            club=seller,
+            transfer_status="Transfer Listed",
+        )
+        profile = {"player": player, "ratings": {"ST": 9.2}, "fee": 10_000_000}
+
+        self.assertTrue(_realistic_target(profile, buyer, 7.0, 20_000_000))
 
     def test_not_for_sale_status_adds_existing_twenty_million_premium(self):
         player = SimpleNamespace(value=50_000_000, transfer_status="Not For Sale")
