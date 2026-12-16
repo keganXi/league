@@ -318,6 +318,58 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(away_players[1]["movement"], "press")
 
 
+    def test_individual_pressing_instructions_control_press_selection(self):
+        def player(player_id, name, role, club):
+            return SimpleNamespace(
+                id=player_id, full_name=name, match_position=role, club=club
+            )
+
+        home_striker = player(11, "Home Striker", "ST", "Home FC")
+        hold_midfielder = player(12, "Hold Midfielder", "CM", "Away FC")
+        press_more_defender = player(13, "Pressing Defender", "CB", "Away FC")
+        standard_midfielder = player(14, "Standard Midfielder", "CM", "Away FC")
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[home_striker],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[press_more_defender],
+            midfield=[hold_midfielder, standard_midfielder], attack=[],
+            tactics=SimpleNamespace(
+                out_of_possession=SimpleNamespace(
+                    pressing_intensity="low",
+                    pressing_trigger="standard",
+                    defensive_line="standard",
+                    block="mid",
+                    defensive_width="balanced",
+                    marking="zonal",
+                    defensive_compactness="standard",
+                    offside_trap=False,
+                ),
+                transitions=SimpleNamespace(after_possession_lost="regroup"),
+                player_instructions={
+                    "12": {"pressing": "hold_position"},
+                    "13": {"pressing": "press_more"},
+                },
+            ),
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        advanced = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, previous_snapshot=kickoff
+        )
+        away_players = {
+            player["id"]: player for player in advanced["teams"][1]["players"]
+        }
+
+        self.assertEqual(away_players["13"]["movement"], "press")
+        self.assertNotEqual(away_players["12"]["movement"], "press")
+
     def test_narrow_defensive_compactness_compresses_player_positions(self):
         defender = SimpleNamespace(
             id=61, full_name="Home Fullback", match_position="LB", club="Home FC"
