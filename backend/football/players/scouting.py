@@ -157,7 +157,7 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 def scout_club(club, window):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
-    manager = club.manager_club.select_related("player_development", "recruitment").first()
+    manager = club.manager_club.select_related("player_development", "recruitment", "tactical_awareness").first()
     year = season_year()["start"]
     needs = _needs(club, manager, year)
     shortlist, _ = Shortlist.objects.get_or_create(club=club)
