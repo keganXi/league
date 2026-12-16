@@ -148,7 +148,7 @@ const Clubs: React.FC = () => {
         <td className="text-center text-sm">{props.overall}</td>
         <td className="text-center text-sm">
           <div className="font-medium">
-            &pound;{(props.market_value ?? props.value).toLocaleString()}
+            &pound;{(props.market_value ?? 0).toLocaleString()}
           </div>
           {props.value_change_percent !== undefined && props.value_change_percent !== 0 && (
             <div className={`text-[11px] font-semibold ${props.value_change_percent > 0 ? "text-green-400" : "text-red-400"}`}>
