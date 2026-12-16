@@ -753,6 +753,9 @@ def through_ball_outcome(
         if goal_target.target():
             match_form.assist(through_ball_by)
             match_form.scored()
+            through_ball_by.__dict__["assists_stat"] = int(
+                getattr(through_ball_by, "assists_stat", 0) or 0
+            ) + 1
 
             # update player goals.
             player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
