@@ -49,24 +49,29 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
 
     useEffect(() => {
         if (minute < 94) {
-            // playMatch returns the complete simulated match up front; the
-            // frontend then advances the match clock. Select only the latest
-            // spatial frame reached by that clock, rather than jumping to the
-            // final frame as soon as playback starts.
-            let liveIndex = -1;
+            // The complete simulation is returned before the frontend clock
+            // starts. Work out how far the live clock has reached, then consume
+            // every eligible frame in order instead of jumping straight to the
+            // last frame for that timestamp (many actions share a rounded minute).
+            let targetFrameIndex = -1;
             for (let index = 0; index < spatialHistory.length; index += 1) {
                 if (spatialHistory[index].minute <= minute + 0.001) {
-                    liveIndex = index;
+                    targetFrameIndex = index;
                 } else {
                     break;
                 }
             }
-            if (liveIndex >= 0) setReplayFrameIndex(liveIndex);
             setReplayMinute(minute);
-        } else {
-            setReplayMinute(94);
-            if (spatialHistory.length) setReplayFrameIndex(spatialHistory.length - 1);
+            if (targetFrameIndex < 0 || replayFrameIndex >= targetFrameIndex) return;
+
+            const timer = window.setInterval(() => {
+                setReplayFrameIndex(current => Math.min(targetFrameIndex, current + 1));
+            }, 40);
+            return () => window.clearInterval(timer);
         }
+
+        setReplayMinute(94);
+        if (spatialHistory.length) setReplayFrameIndex(spatialHistory.length - 1);
     }, [minute, spatialHistory]);
 
     useEffect(() => {
@@ -105,7 +110,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             return;
         }
         setBallPosition(path.start);
-        const timer = window.setTimeout(() => setBallPosition(path.end), 30);
+        const timer = window.setTimeout(() => setBallPosition(path.end), 10);
         return () => window.clearTimeout(timer);
     }, [spatialSnapshot]);
 
@@ -446,7 +451,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         style={{
                             left: String((ballPosition || spatialSnapshot.ball).x) + "%",
                             top: String((ballPosition || spatialSnapshot.ball).y) + "%",
-                            transition: "left 500ms linear, top 500ms linear"
+                            transition: minute < 94 ? "left 80ms linear, top 80ms linear" : "left 500ms linear, top 500ms linear"
                         }}
                     />
                 )}
@@ -483,7 +488,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 top: `calc(${player.y}% - 10px)`,
                                 width: "20px",
                                 height: "20px",
-                                transition: isHalftimeSwap ? "none" : "left 500ms cubic-bezier(0.22, 1, 0.36, 1), top 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
+                                transition: isHalftimeSwap ? "none" : minute < 94 ? "left 80ms linear, top 80ms linear, transform 80ms ease" : "left 500ms cubic-bezier(0.22, 1, 0.36, 1), top 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
                             }}
                         >
                             {player.position || "•"}
