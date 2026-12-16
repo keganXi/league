@@ -271,7 +271,7 @@ class SpatialGeometryTests(unittest.TestCase):
                 midfield=[], attack=[],
                 tactics=SimpleNamespace(
                     out_of_possession=SimpleNamespace(
-                        pressing_intensity="low", pressing_trigger="standard",
+                        pressing_intensity="low", pressing_trigger="goalkeeper",
                         defensive_line="standard", defensive_width="balanced",
                         defensive_compactness=compactness, marking="zonal",
                         offside_trap=False, block="mid",
@@ -318,7 +318,7 @@ class SpatialGeometryTests(unittest.TestCase):
             midfield=[], attack=[],
             tactics=SimpleNamespace(
                 out_of_possession=SimpleNamespace(
-                    pressing_intensity="low", pressing_trigger="standard",
+                    pressing_intensity="low", pressing_trigger="goalkeeper",
                     defensive_line="standard", defensive_width="balanced",
                     defensive_compactness="standard", marking="man_to_man",
                     offside_trap=False, block="mid",
@@ -364,7 +364,7 @@ class SpatialGeometryTests(unittest.TestCase):
                 midfield=[], attack=[],
                 tactics=SimpleNamespace(
                     out_of_possession=SimpleNamespace(
-                        pressing_intensity="low", pressing_trigger="standard",
+                        pressing_intensity="low", pressing_trigger="goalkeeper",
                         defensive_line="standard", defensive_width="balanced",
                         defensive_compactness="standard", marking="zonal",
                         offside_trap=enabled, block="mid",
@@ -410,7 +410,7 @@ class SpatialGeometryTests(unittest.TestCase):
             midfield=[midfielder], attack=[],
             tactics=SimpleNamespace(
                 out_of_possession=SimpleNamespace(
-                    pressing_intensity="low", pressing_trigger="standard",
+                    pressing_intensity="low", pressing_trigger="goalkeeper",
                     defensive_line="standard", defensive_width="balanced",
                     defensive_compactness="standard", marking="zonal",
                     offside_trap=False, block="mid",
