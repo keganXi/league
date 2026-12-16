@@ -82,6 +82,28 @@ class TacticalSettingsTests(unittest.TestCase):
                 out_of_possession={"defensive_compactness": "very_narrow"}
             )
 
+    def test_specialist_player_roles_are_validated(self):
+        tactics = TacticalSettings(
+            player_instructions={
+                "101": {"role": "ball_playing_defender"},
+                "102": {"role": "deep_lying_playmaker"},
+                "103": {"role": "inside_forward"},
+            }
+        )
+        self.assertEqual(
+            tactics.player_instructions["101"].role, "ball_playing_defender"
+        )
+        self.assertEqual(
+            tactics.player_instructions["102"].role, "deep_lying_playmaker"
+        )
+        self.assertEqual(
+            tactics.player_instructions["103"].role, "inside_forward"
+        )
+        with self.assertRaises(ValidationError):
+            TacticalSettings(
+                player_instructions={"104": {"role": "false_nine"}}
+            )
+
     def test_player_instructions_are_keyed_by_player_identifier(self):
         tactics = TacticalSettings(
             player_instructions={
