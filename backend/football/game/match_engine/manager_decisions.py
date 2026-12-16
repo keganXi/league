@@ -539,7 +539,7 @@ class ManagerDecisionEngine:
     @classmethod
     def _role_suitability(cls, player, role):
         weights = {
-            "ball_playing_defender": {"passing": .30, "vision": .25, "control": .20, "positioning": .15, "composure": .10},
+            "ball_playing_defender": {"passing": .30, "vision": .25, "control": .20, "positioning": .15, "interceptions": .10},
             "no_nonsense_centre_back": {"tackling": .30, "interceptions": .25, "positioning": .20, "physicality": .15, "heading": .10},
             "deep_lying_playmaker": {"passing": .30, "vision": .30, "control": .15, "positioning": .15, "interceptions": .10},
             "box_to_box_midfielder": {"stamina": .25, "speed": .15, "passing": .20, "tackling": .15, "positioning": .15, "physicality": .10},
@@ -617,7 +617,10 @@ class ManagerDecisionEngine:
             if candidates:
                 player = max(candidates, key=lambda p: cls._role_suitability(p, "target_forward"))
                 current = instructions.get(str(player.id))
-                if current and current.role != "target_forward":
+                if current is None:
+                    current = PlayerTacticalInstructions()
+                    instructions[str(player.id)] = current
+                if current.role != "target_forward":
                     current.role = "target_forward"
                     current.attacking_movement = "get_forward"
                     changes.append(f"{player.full_name} is now being used as a Target Forward")
@@ -626,7 +629,10 @@ class ManagerDecisionEngine:
             if candidates:
                 player = max(candidates, key=lambda p: cls._role_suitability(p, "deep_lying_playmaker"))
                 current = instructions.get(str(player.id))
-                if current and current.role != "deep_lying_playmaker":
+                if current is None:
+                    current = PlayerTacticalInstructions()
+                    instructions[str(player.id)] = current
+                if current.role != "deep_lying_playmaker":
                     current.role = "deep_lying_playmaker"
                     current.attacking_movement = "balanced"
                     current.defensive_duty = "stay_back"
