@@ -55,8 +55,7 @@ const Shortlists: React.FC = () => {
             priorityRank[a.priority] - priorityRank[b.priority] ||
             b.fit_score - a.fit_score,
         ),
-      }))
-      ,
+      })),
     [shortlists],
   );
 
