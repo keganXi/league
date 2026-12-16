@@ -5,11 +5,10 @@ import { mediaUrl } from "../../utils/utils";
 
 interface CardProps {
     highlight: GoalHighlight;
-    compact?: boolean;
     onReplay?: () => void;
 }
 
-const GoalHighlightCard: React.FC<CardProps> = ({ highlight, compact = false, onReplay }) => {
+const GoalHighlightCard: React.FC<CardProps> = ({ highlight, onReplay }) => {
     return (
         <article className="overflow-hidden rounded-xl border border-amber-300/20 bg-gradient-to-br from-amber-300/[0.08] to-slate-950/70">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
@@ -71,7 +70,6 @@ const GoalHighlights: React.FC<{ highlights: GoalHighlight[]; match?: Match }> =
                         <GoalHighlightCard
                             key={String(highlight.minute) + "-" + String(highlight.scorer?.id || index)}
                             highlight={highlight}
-                            compact
                             onReplay={() => setSelectedHighlight(highlight)}
                         />
                     ))
