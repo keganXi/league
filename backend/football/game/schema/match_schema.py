@@ -40,8 +40,12 @@ class PlayerMatchStats(Player):
     form_stat: float = 6.5
     saves_stat: int = 0
     shots_stat: int = 0
+    xg_stat: float = 0.0
+    xa_stat: float = 0.0
     dribbles_stat: int = 0
     dribble_completion: int = 0
+    progressive_carries_stat: int = 0
+    progressive_passes_stat: int = 0
     interceptions_stat: int = 0
     tackles_stat: int = 0
     goals_stat: int = 0
@@ -108,6 +112,8 @@ class Stats(BaseModel):
     crosses: TotalAndCompletion
     chance_creation: TotalAndCompletion
     shots: int
+    xg: float = 0.0
+    xa: float = 0.0
     assists: List
     scorers: List
 

@@ -55,13 +55,16 @@ export const playMatch = async (
   preMatchData: Match | undefined,
   watchToken: string | undefined = undefined,
 ) => {
-  const toJSON = JSON.stringify(preMatchData);
-  const apiData =
-    watchToken !== undefined
-      ? `clubs/fixtures/play/?pre_match=${toJSON}&watch_token=${watchToken}`
-      : `clubs/fixtures/play/?pre_match=${toJSON}`;
-
-  const res = await fetch(apiUrl.concat(apiData));
+  const res = await fetch(apiUrl.concat("clubs/fixtures/play/"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      pre_match: preMatchData,
+      watch_token: watchToken,
+    }),
+  });
   const data = res.json();
   return data;
 };

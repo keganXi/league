@@ -482,8 +482,15 @@ class PlayMatchAPI(APIView):
     model_class = SeasonFixture
 
     def get(self, request, format=None):
-        pre_match_data = request.GET.get("pre_match")
-        wt = request.GET.get("watch_token", None)
+        return self._play(request, format)
+
+    def post(self, request, format=None):
+        return self._play(request, format)
+
+    def _play(self, request, format=None):
+        payload = request.data if request.method == "POST" else request.GET
+        pre_match_data = payload.get("pre_match")
+        wt = payload.get("watch_token", None)
 
         ts = season_year()  # timestamp (current season)
 
@@ -882,7 +889,11 @@ class PlayMatchAPI(APIView):
                         for item in away_goalkeeper
                     ]
 
-        convert_to_obj = json.loads(pre_match_data)
+        convert_to_obj = (
+            json.loads(pre_match_data)
+            if isinstance(pre_match_data, str)
+            else pre_match_data
+        )
         match = Match(**dict(convert_to_obj))
         post_match_stats = match_engine(
             match.stats.home.squad, match.stats.away.squad, timeline=match

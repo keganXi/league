@@ -42,6 +42,29 @@ const Stats: React.FC<{stats: HomeAndAway | undefined }> = (props) => {
                     <span>{ props.stats?.away.shots }</span>
                 </div>
             </div>
+            <div className="flex text-center text-sm">
+                <div className="w-full">
+                    <span>{ (props.stats?.home.xg || 0).toFixed(2) }</span>
+                </div>
+                <div className="w-full">
+                    <span>Expected Goals (xG)</span>
+                </div>
+                <div className="w-full">
+                    <span>{ (props.stats?.away.xg || 0).toFixed(2) }</span>
+                </div>
+            </div>
+
+            <div className="flex text-center text-sm">
+                <div className="w-full">
+                    <span>{ (props.stats?.home.xa || 0).toFixed(2) }</span>
+                </div>
+                <div className="w-full">
+                    <span>Expected Assists (xA)</span>
+                </div>
+                <div className="w-full">
+                    <span>{ (props.stats?.away.xa || 0).toFixed(2) }</span>
+                </div>
+            </div>
 
             <div className="flex text-center text-sm">
                 <div className="w-full">

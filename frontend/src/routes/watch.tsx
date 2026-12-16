@@ -11,6 +11,7 @@ import StadiumBackground from "../components/StadiumBackground";
 
 // screens
 import Timeline from "../components/watch-screens/Timeline";
+import MatchReport from "../components/watch-screens/MatchReport";
 
 // api
 import { fetchFixture, playMatch, preMatch } from "../api/clubs";
@@ -87,6 +88,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
+    const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
     const [ minuteState, setMinuteState] = useState<number>(0);
     const [ timelineState, setTimelineState ] = useState<Array<TimelineType | undefined>>();
     const [ scoreboardState, setScoreboardState ] = useState<scoreboardType>(
@@ -96,6 +98,10 @@ const Watch: React.FC = () => {
         }
     );
     const fullTime = 94;
+
+    useEffect(() => {
+        if (minuteState >= fullTime && playState) setShowMatchReport(true);
+    }, [minuteState, playState]);
     const params = useParams(); // router
     const store = useStore(); // zustand store
 
@@ -215,6 +221,9 @@ const Watch: React.FC = () => {
                          <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Play</button> : null}
 
                         {minuteState === 94?
+                         <button className="mr-3 rounded-full border border-white/20 px-5 py-2 text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => setShowMatchReport(true)}>Match report</button> : null}
+
+                        {minuteState === 94?
                          <Link to="/">
                              <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Done</button>
                          </Link> : null}
@@ -223,6 +232,15 @@ const Watch: React.FC = () => {
 
                 </div>
             </div>
+
+            {showMatchReport && minuteState >= fullTime && store.match.at(0) && (
+                <MatchReport
+                    match={store.match.at(0)!}
+                    homeImage={store.fixture.at(0)?.home_image}
+                    awayImage={store.fixture.at(0)?.away_image}
+                    onClose={() => setShowMatchReport(false)}
+                />
+            )}
 
             {/* Stadium Background */}
             <StadiumBackground />
