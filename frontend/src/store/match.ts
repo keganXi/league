@@ -46,6 +46,8 @@ export interface PlayerMatchStats{
     saves_stat: number,
     match_position: string,
     shots_stat: number,
+    xg_stat: number,
+    xa_stat: number,
     dribbles_stat: number,
     dribble_completion: number,
     progressive_carries_stat: number,
@@ -139,6 +141,8 @@ export interface Stats {
     crosses: TotalAndCompletion,
     chance_creation: TotalAndCompletion,
     shots: number,
+    xg: number,
+    xa: number,
     assists: [],
     scorers: []
 }
