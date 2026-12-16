@@ -154,10 +154,45 @@ def _valuation_adjustments(form, overall):
     return form_adjustment, overall_adjustment
 
 
+def estimated_potential(overall, age):
+    """Estimate a player's ceiling from current ability and age; no stored potential field exists."""
+    development_room = (
+        1.6 if age <= 18 else
+        1.3 if age <= 20 else
+        0.9 if age <= 22 else
+        0.45 if age <= 24 else
+        0.0
+    )
+    return round(min(10.0, max(float(overall), float(overall) + development_room)), 2)
+
+
+def base_market_value(overall, age, potential=None):
+    """Create a consistent ability/age/potential baseline without reading Player.value."""
+    ability = max(0.0, min(10.0, float(overall or 0)))
+    age = max(15, int(age or 15))
+    potential = max(ability, min(10.0, float(potential if potential is not None else estimated_potential(ability, age))))
+    # A small share of projected upside is priced in, without treating every young
+    # player as a future star. The exponential curve reflects elite-player scarcity.
+    priced_ability = min(10.0, ability + (potential - ability) * 0.20)
+    ability_value = 200_000 * (4 ** max(0.0, priced_ability - 5.0))
+    age_factor = (
+        1.25 if age <= 18 else
+        1.20 if age <= 20 else
+        1.12 if age <= 22 else
+        1.05 if age <= 24 else
+        1.00 if age <= 28 else
+        0.85 if age <= 30 else
+        0.70 if age <= 32 else
+        0.55
+    )
+    return int(max(25_000, ability_value * age_factor))
+
+
 def _fee(player, form, overall=5.0):
-    base_value = float(player.value or 0)
+    age = _age(player, season_year()["start"])
+    base_value = base_market_value(overall, age)
     form_adjustment, overall_adjustment = _valuation_adjustments(form, overall)
-    # Both premiums are additive to base value, not compounded against each other.
+    # Both premiums are additive to the derived baseline, not compounded against each other.
     multiplier = max(.70, min(1.50, 1.0 + form_adjustment + overall_adjustment))
     fee = base_value * multiplier
     if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
@@ -397,14 +432,15 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 reason += " Strong recent form increases the estimated asking price."
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
-            base_value = int(player.value or 0)
+            player_age = _age(player, year)
+            base_value = base_market_value(profile["overall"], player_age)
             form_adjustment, overall_adjustment = _valuation_adjustments(form, profile["overall"])
             value_adjustment = int(base_value * (form_adjustment + overall_adjustment))
             status_premium = fee - base_value - value_adjustment
             reason += (
-                f" Base value £{base_value:,}; form ({form:.2f}) and overall "
-                f"({profile['overall']:.2f}) adjust the base valuation by "
-                f"£{value_adjustment:+,}."
+                f" Derived base value £{base_value:,} (ability {profile['overall']:.2f}/10, "
+                f"age {player_age}, estimated potential {estimated_potential(profile['overall'], player_age):.2f}/10); "
+                f"form and ability adjustments change the valuation by £{value_adjustment:+,}."
             )
             if status_premium:
                 reason += f" Transfer-status premium: £{status_premium:,}."
