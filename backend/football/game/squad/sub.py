@@ -170,10 +170,10 @@ class Sub:
             f"stamina has dropped to {player_off.stamina:.1f}. "
             f"{player_on.full_name} comes on to replace them."
         )
-        if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0:
+        if int(getattr(player_on, "age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0:
             description += (
                 f" The manager also sees this as a useful opportunity to give "
-                f"the {player_on.player_age}-year-old prospect valuable minutes."
+                f"the {player_on.age}-year-old prospect valuable minutes."
             )
         cls._make_substitution(
             players, player_off, player_on, "fatigue", description
@@ -234,7 +234,7 @@ class Sub:
         if int(getattr(player_on, "player_age", 99) or 99) <= 22 and float(manager.get("player_development", 5.0)) >= 6.0 and match_importance < 0.85:
             description += (
                 f" The manager is also using the opportunity to give the "
-                f"{player_on.player_age}-year-old prospect valuable first-team minutes."
+                f"{player_on.age}-year-old prospect valuable first-team minutes."
             )
         cls._make_substitution(
             players, player_off, player_on, "tactical", description
