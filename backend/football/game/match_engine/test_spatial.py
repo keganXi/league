@@ -442,8 +442,6 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(snapshot["ball_path"]["start"], {"x": 40.0, "y": 50.0})
         self.assertEqual(snapshot["ball_path"]["end"], {"x": 70.0, "y": 40.0})
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_tactical_pressing_intensity_controls_number_of_pressers(self):
@@ -585,3 +583,7 @@ if __name__ == "__main__":
             match, home, away, "ST", 11.3, previous_snapshot=repeated_press
         )
         self.assertLess(away_player.stamina, stamina_after_first_press)
+
+
+if __name__ == "__main__":
+    unittest.main()
