@@ -427,13 +427,25 @@ def build_spatial_snapshot(
                     "had_previous": previous_player is not None,
                 })
 
+        # Prefer the exact receiver/carrier selected by the match engine.
+        # Role-only matching can animate a different player when several
+        # players share a positional bucket.
         carrier = next(
             (
                 entry for entry in player_entries
-                if in_possession and entry["position"] == role
+                if in_possession and ball_carrier_id
+                and str(entry["id"]) == str(ball_carrier_id)
             ),
             None,
         )
+        if carrier is None:
+            carrier = next(
+                (
+                    entry for entry in player_entries
+                    if in_possession and entry["position"] == role
+                ),
+                None,
+            )
         player_instructions = getattr(
             getattr(squad, "tactics", None), "player_instructions", {}
         ) or {}
