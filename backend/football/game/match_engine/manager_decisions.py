@@ -569,6 +569,17 @@ class ManagerDecisionEngine:
             "defence": [("ball_playing_defender", ("CB", "LCB", "RCB")), ("no_nonsense_centre_back", ("CB", "LCB", "RCB"))],
             "midfield": [("deep_lying_playmaker", ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM", "CAM")), ("box_to_box_midfielder", ("CM", "LCM", "RCM"))],
             "attack": [("inside_forward", ("LW", "RW", "LM", "RM", "LAM", "RAM")), ("target_forward", ("ST", "LS", "RS"))],
+            # Prepare substitutes too, so a player entering later already has
+            # a role selected for their natural position and attributes.
+            "subs": [
+                ("sweeper_keeper", ("GK",)),
+                ("ball_playing_defender", ("CB", "LCB", "RCB")),
+                ("no_nonsense_centre_back", ("CB", "LCB", "RCB")),
+                ("deep_lying_playmaker", ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM", "CAM")),
+                ("box_to_box_midfielder", ("CM", "LCM", "RCM")),
+                ("inside_forward", ("LW", "RW", "LM", "RM", "LAM", "RAM")),
+                ("target_forward", ("ST", "LS", "RS")),
+            ],
         }
         movements = {
             "ball_playing_defender": ("balanced", "stay_back"),
