@@ -173,7 +173,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             <div className="rounded-lg border border-white/10 bg-g-dark-blue/80 p-3 space-y-2" aria-label="Live possession">
                 <div className="flex items-center justify-between gap-3 text-[11px]">
                     <div className="min-w-0 text-left">
-                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-amber-300" : "text-gray-300"}>{teams[0]?.club}</p>
+                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-emerald-300" : "text-gray-300"}>{teams[0]?.club}</p>
                         <p className="text-sm font-semibold tabular-nums">{possessionTotals.home}%</p>
                     </div>
                     <div className="text-center shrink-0">
@@ -186,8 +186,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     </div>
                 </div>
                 <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-700" role="img" aria-label={teams[0]?.club + " " + possessionTotals.home + " percent, " + teams[1]?.club + " " + possessionTotals.away + " percent possession"}>
-                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-amber-400" : "bg-amber-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
-                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-violet-400" : "bg-violet-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-emerald-400" : "bg-emerald-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-sky-400" : "bg-sky-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
                 </div>
             </div>
             <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
@@ -290,8 +290,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             width={Math.max(1, maxX - minX)}
                                             height={Math.max(1, maxY - minY)}
                                             rx="2"
-                                            fill={team.isHome ? "rgba(245,158,11,0.09)" : "rgba(167,139,250,0.09)"}
-                                            stroke={team.isHome ? "#fbbf24" : "#c4b5fd"}
+                                            fill={team.isHome ? "rgba(52,211,153,0.09)" : "rgba(56,189,248,0.09)"}
+                                            stroke={team.isHome ? "#34d399" : "#7dd3fc"}
                                             strokeOpacity="0.7"
                                             strokeDasharray="2 2"
                                             strokeWidth="0.45"
@@ -405,7 +405,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         <div
                             key={team.club + player.id}
                             title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
-                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-amber-400" : "bg-violet-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
+                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-emerald-400" : "bg-sky-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
                                 top: `calc(${player.y}% - 10px)`,
@@ -427,7 +427,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     {overlayVisibility.defensiveLine && <span><span className="text-yellow-300">┆</span> Defensive line / offside trap</span>}
                     {overlayVisibility.supportRuns && <span><span className="text-cyan-300">↗</span> Support runs</span>}
                     {overlayVisibility.coverShadows && <span><span className="text-sky-300">◌</span> Cover shadows</span>}
-                    {overlayVisibility.defensiveShape && <span><span className="text-amber-300">▱</span> Defensive shape</span>}
+                    {overlayVisibility.defensiveShape && <span><span className="text-emerald-300">▱</span> Defensive shape</span>}
                     {overlayVisibility.ballAndPass && <span><span className="text-white">●</span> Ball / pass path</span>}
                 </div>
             )}
@@ -440,7 +440,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <div key={team.club} className="rounded-md bg-g-dark-blue p-2">
                         <p className="font-semibold truncate">{team.club}</p>
                         <p className="text-gray-300">Formation: {formationLabel}</p>
-                        <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-amber-300"}>
+                        <p className={team.snapshot.player_count === 11 ? "text-emerald-300" : "text-emerald-300"}>
                             {team.snapshot.player_count}/11 players
                         </p>
                         <p className="text-gray-300 truncate">{team.snapshot.defensive_shape}</p>
