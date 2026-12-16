@@ -567,17 +567,49 @@ class ManagerDecisionEngine:
 
         # One fullback is the primary attacking outlet. The opposite side
         # balances that run by stepping into midfield or holding the back line.
-        attacking = max(
-            fullbacks,
-            key=lambda player: cls._role_suitability(player, "attacking_fullback"),
+        attacking_options = []
+        for player in fullbacks:
+            position = str(getattr(player, "match_position", "") or getattr(player, "position", "")).upper()
+            winger_position = "RW" if position in ("RB", "RWB") else "LW"
+            winger = next(
+                (
+                    item for item in getattr(squad, "attack", [])
+                    if str(getattr(item, "match_position", "") or getattr(item, "position", "")).upper()
+                    in (winger_position, "RM" if winger_position == "RW" else "LM")
+                ),
+                None,
+            )
+            winger_instruction = instructions.get(str(getattr(winger, "id", ""))) if winger else None
+            winger_role = (
+                winger_instruction.get("role", "none")
+                if isinstance(winger_instruction, dict)
+                else getattr(winger_instruction, "role", "none")
+            )
+            preferred_role = (
+                "attacking_fullback"
+                if winger_role == "inside_forward"
+                else max(
+                    ("attacking_fullback", "underlapping_fullback"),
+                    key=lambda role: cls._role_suitability(player, role),
+                )
+            )
+            attacking_options.append((
+                player,
+                preferred_role,
+                cls._role_suitability(player, preferred_role),
+            ))
+
+        attacking, attacking_role, attacking_score = max(
+            attacking_options, key=lambda item: item[2]
         )
-        attacking_score = cls._role_suitability(attacking, "attacking_fullback")
         if attacking_score >= threshold:
             instructions[str(getattr(attacking, "id", ""))] = {
-                "role": "attacking_fullback",
+                "role": attacking_role,
                 "pressing": "press_more" if cls._attribute(attacking, "stamina") >= 7.5 else "standard",
                 "attacking_movement": "balanced",
-                "defensive_duty": "join_attack",
+                "defensive_duty": (
+                    "join_attack" if attacking_role == "attacking_fullback" else "balanced"
+                ),
             }
 
         supporting = [player for player in fullbacks if player is not attacking]
