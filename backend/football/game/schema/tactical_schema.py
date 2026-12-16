@@ -37,6 +37,8 @@ class OutOfPossessionInstructions(TacticalModel):
         "standard", "back_pass", "poor_touch", "wide_area", "goalkeeper"
     ] = "standard"
     marking: Literal["zonal", "man_to_man"] = "zonal"
+    defensive_compactness: Literal["narrow", "standard", "wide"] = "standard"
+    offside_trap: bool = False
     block: Literal["low", "mid", "high"] = "mid"
 
 
