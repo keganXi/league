@@ -665,6 +665,67 @@ def _build_goal_highlight(
     }
 
 
+def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> float:
+    """Estimate whether a shot location can realistically produce a goal."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        # Older/synthetic matches without spatial data retain conservative
+        # baseline behaviour rather than being hard-blocked.
+        return 0.65
+
+    snapshot = snapshots[-1]
+    shooter_id = str(getattr(shooter, "id", ""))
+    attacking_team = next(
+        (
+            team for team in snapshot.get("teams", [])
+            if any(str(player.get("id")) == shooter_id for player in team.get("players", []))
+        ),
+        None,
+    )
+    if attacking_team is None:
+        return 0.5
+
+    shooter_position = next(
+        (
+            player for player in attacking_team.get("players", [])
+            if str(player.get("id")) == shooter_id
+        ),
+        None,
+    )
+    if shooter_position is None:
+        return 0.5
+
+    attacks_right = bool(attacking_team.get("attacks_right", True))
+    goal_x = 100.0 if attacks_right else 0.0
+    dx = abs(goal_x - float(shooter_position.get("x", 50.0)))
+    dy = abs(50.0 - float(shooter_position.get("y", 50.0)))
+    distance_to_goal = sqrt((dx * dx) + (dy * dy))
+
+    # Beyond roughly 40% of pitch length, goals become vanishingly unlikely.
+    # Shots from the shooter's own half are effectively ruled out.
+    if distance_to_goal >= 50.0:
+        return 0.0
+    if distance_to_goal >= 42.0:
+        distance_factor = 0.002
+    elif distance_to_goal >= 35.0:
+        distance_factor = 0.008
+    elif distance_to_goal >= 28.0:
+        distance_factor = 0.035
+    elif distance_to_goal >= 22.0:
+        distance_factor = 0.12
+    elif distance_to_goal >= 16.0:
+        distance_factor = 0.32
+    elif distance_to_goal >= 10.0:
+        distance_factor = 0.62
+    else:
+        distance_factor = 0.82
+
+    # Very acute angles reduce the chance further, even at close range.
+    angle_ratio = dy / max(1.0, distance_to_goal)
+    angle_factor = max(0.12, 1.0 - (angle_ratio * 1.35))
+    return max(0.0, min(0.85, distance_factor * angle_factor))
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -701,7 +762,9 @@ def shoot(
     match_form = MatchForm(player_a=player_a, player_b=gk_b)
 
     goal_target = GoalTarget(
-        shooting_a, attribute_overall(positioning_b, goalkeeping_b)
+        shooting_a,
+        attribute_overall(positioning_b, goalkeeping_b),
+        shot_probability=_shot_location_probability(timeline, player_a),
     )
 
     if goal_target.target():
@@ -830,7 +893,9 @@ def through_ball_outcome(
 
         minute += 1
         goal_target = GoalTarget(
-            finishing_a, attribute_overall(positioning_b, goalkeeping_b)
+            finishing_a,
+            attribute_overall(positioning_b, goalkeeping_b),
+            shot_probability=_shot_location_probability(timeline, player_a),
         )
         if goal_target.target():
             match_form.assist(through_ball_by)
@@ -906,22 +971,56 @@ def pass_decision(
     team=None,
 ):
     pass_modifier = spatial_action_modifier(timeline, player_a, player_b, "pass")
-    # Vision helps identify a viable lane before defenders can close it.
+    # Vision and manager awareness improve the quality of the decision, but
+    # cannot erase a blocked lane or poor execution.
     vision = max(0.0, min(10.0, float(getattr(player_a, "vision", 5.0) or 0.0)))
-    awareness_modifier = (vision - 5.0) * 0.075
+    awareness_modifier = (vision - 5.0) * 0.07
+    manager_awareness = 5.0
+    tactics = getattr(team, "tactics", None) if team is not None else None
     if team is not None:
         manager = getattr(team, "manager", {}) or {}
-        manager_awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+        manager_awareness = (
+            manager.get("tactical_awareness", 5.0)
+            if isinstance(manager, dict)
+            else getattr(manager, "tactical_awareness", 5.0)
+        )
         manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
-        tactics = getattr(team, "tactics", None)
+        instructions = getattr(tactics, "in_possession", None)
         identity = getattr(tactics, "identity", "balanced")
-        directness = getattr(getattr(tactics, "in_possession", None), "passing_directness", "mixed")
+        directness = getattr(instructions, "passing_directness", "mixed")
+        tempo = getattr(instructions, "tempo", "standard")
+        build_up = getattr(instructions, "build_up", "mixed")
+
+        # A composed possession identity and a manager who can read the game
+        # improve selection. Direct play accepts more risk; short build-up
+        # prioritises secure outlets instead of hopeful forward balls.
+        awareness_modifier += (manager_awareness - 5.0) * 0.04
         if identity in ("possession", "positional_play"):
-            awareness_modifier += (manager_awareness - 5.0) * 0.035 + 0.18
+            awareness_modifier += 0.12 + ((manager_awareness - 5.0) * 0.015)
+        elif identity == "direct_play":
+            awareness_modifier -= 0.04
         if directness == "short":
-            awareness_modifier += 0.12
-    pass_modifier += max(-0.55, min(0.75, awareness_modifier))
-    pass_a = attribute_overall(player_a.passing - 0.4 + pass_modifier, player_a.passing + pass_modifier)
+            awareness_modifier += 0.16
+        elif directness == "direct":
+            awareness_modifier -= 0.12
+        if tempo == "slow":
+            awareness_modifier += 0.05
+        elif tempo == "fast":
+            awareness_modifier -= 0.08
+        if build_up == "play_out" and getattr(player_a, "match_position", None) in (
+            PositionChoices.GK, PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB
+        ):
+            awareness_modifier += 0.08
+        elif build_up == "long_kick" and getattr(player_a, "match_position", None) in (
+            PositionChoices.GK, PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB
+        ):
+            awareness_modifier -= 0.08
+
+    pass_modifier += max(-0.4, min(0.55, awareness_modifier))
+    pass_a = attribute_overall(
+        player_a.passing - 0.4 + pass_modifier,
+        player_a.passing + pass_modifier,
+    )
 
     positioning_b = round(
         random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
@@ -955,6 +1054,12 @@ def pass_decision(
             pass_completion = timeline.stats.away.passes.completion + 1
             timeline.stats.away.passes.__dict__.update({"completion": pass_completion})
 
+        timeline.__dict__["_spatial_last_action"] = {
+            "type": "pass_completed",
+            "player_id": str(getattr(player_a, "id", "")),
+            "player_name": player_a.full_name,
+            "minute": round(float(minute), 1),
+        }
         timeline.timeline.append(
             Timeline(
                 **{
@@ -969,6 +1074,14 @@ def pass_decision(
     else:  # player_a pass intercepted by player b.
         match_form.intercepted()
         player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1})
+        timeline.__dict__["_spatial_last_action"] = {
+            "type": "pass_intercepted",
+            "player_id": str(getattr(player_a, "id", "")),
+            "player_name": player_a.full_name,
+            "target_player_id": str(getattr(player_b, "id", "")),
+            "target_player_name": player_b.full_name,
+            "minute": round(float(minute), 1),
+        }
         timeline.timeline.append(
             Timeline(
                 **{

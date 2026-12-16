@@ -25,9 +25,12 @@ class OnTargetChoices(Enum):
 class GoalTarget:
     
     
-    def __init__(self, rating_a: float, rating_b: float):
+    def __init__(
+        self, rating_a: float, rating_b: float, shot_probability: float = 1.0
+    ):
         self.rating_a = rating_a
-        self.rating_b = rating_b 
+        self.rating_b = rating_b
+        self.shot_probability = max(0.0, min(1.0, float(shot_probability))) 
 
         # list of targets
         self.OFF_TARGET: List[None] = [None for _ in range(19)]
@@ -80,6 +83,12 @@ class GoalTarget:
             NOTE:
                 ...description
         """
+        # Distance and angle are resolved by the match engine before this
+        # target selection. A poor location can still produce a shot event,
+        # but should almost never produce a goal.
+        if random.random() > self.shot_probability:
+            return False
+
         result = random.choices(
             [*self.OFF_TARGET, *self.ON_TARGET],
             weights=[*self.OFF_TARGET_WEIGHTS, *self.ON_TARGET_WEIGHTS])[0]

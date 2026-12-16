@@ -495,6 +495,12 @@ def match_engine(
                 f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
             )
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
@@ -624,6 +630,12 @@ def match_engine(
                 def_b, player_b_position
             )  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
@@ -771,6 +783,12 @@ def match_engine(
                 mid_b, PositionChoices.CDM
             )  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
@@ -911,6 +929,12 @@ def match_engine(
             player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
@@ -1030,6 +1054,12 @@ def match_engine(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
@@ -1159,6 +1189,12 @@ def match_engine(
                 att_b, player_b_position
             )  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
 
             if THROUGH_BALL and player_a.match_position in [
                 PositionChoices.LWB,
@@ -1305,6 +1341,12 @@ def match_engine(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
             decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            TIMELINE.__dict__["_spatial_last_action"] = {
+                "type": str(decision).lower(),
+                "player_id": str(getattr(player_a, "id", "")),
+                "player_name": player_a.full_name,
+                "minute": round(float(MINUTE), 1),
+            }
             MINUTE += 0.1
 
             # reduce stamina
