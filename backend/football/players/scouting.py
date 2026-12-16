@@ -398,14 +398,19 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
             base_value = int(player.value or 0)
-            valuation_change = fee - base_value
-            valuation_direction = "premium" if valuation_change >= 0 else "discount"
+            form_adjustment, overall_adjustment = _valuation_adjustments(form, profile["overall"])
+            value_adjustment = int(base_value * (form_adjustment + overall_adjustment))
+            status_premium = fee - base_value - value_adjustment
             reason += (
                 f" Base value £{base_value:,}; form ({form:.2f}) and overall "
-                f"({profile['overall']:.2f}) produce an estimated {valuation_direction} "
-                f"of £{abs(valuation_change):,}. Estimated fee £{fee:,}; estimated "
-                f"initial instalment £{upfront:,} (35%), with the remaining 65% "
-                f"paid in staged instalments."
+                f"({profile['overall']:.2f}) adjust the base valuation by "
+                f"£{value_adjustment:+,}."
+            )
+            if status_premium:
+                reason += f" Transfer-status premium: £{status_premium:,}."
+            reason += (
+                f" Estimated fee £{fee:,}; estimated initial instalment "
+                f"£{upfront:,} (35%), with the remaining 65% paid in staged instalments."
             )
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
