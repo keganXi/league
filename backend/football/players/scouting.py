@@ -200,6 +200,14 @@ def _market_valuation(overall, age, form):
     }
 
 
+UPFRONT_MARKET_VALUE_RATE = 0.55
+
+
+def _estimated_upfront(market_value):
+    """Initial instalment is 55% of market value, separate from asking-price premiums."""
+    return int(max(0, market_value) * UPFRONT_MARKET_VALUE_RATE)
+
+
 def _fee(player, form, overall=5.0):
     age = _age(player, season_year()["start"])
     fee = _market_valuation(overall, age, form)["market_value"]
@@ -414,9 +422,11 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             current = fit
             form = profile["form"]
             fee = profile["fee"]
+            player_age = _age(player, year)
+            market_value = _market_valuation(profile["overall"], player_age, form)["market_value"]
             ceiling = _potential_proxy(player, current, manager, year)
             score = _score(player, position, fit, manager, club, current, ceiling, fee, form, year, available_budget, window)
-            upfront = int(fee * .35)
+            upfront = _estimated_upfront(market_value)
             if not available_budget or upfront > available_budget * .55 or fee > available_budget * 1.45:
                 score -= 12
             pool.append((score, player, fit, current, ceiling, form, fee, upfront, False))
@@ -465,7 +475,8 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 reason += f" Transfer-status premium: £{status_premium:,}."
             reason += (
                 f" Estimated fee £{fee:,}; estimated initial instalment "
-                f"£{upfront:,} (35%), with the remaining 65% paid in staged instalments."
+                f"£{upfront:,} (55% of the £{valuation['market_value']:,} market value), "
+                f"with the remaining transfer balance paid in staged instalments."
             )
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
