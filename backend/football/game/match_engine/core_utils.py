@@ -831,6 +831,16 @@ def crossing_decision(
             "chance_creation": player_a.chance_creation + 1,
             "chance_creation_completion": player_a.chance_creation_completion + 1,
         })
+        if player_a.club == timeline.stats.home.name:
+            timeline.stats.home.chance_creation.__dict__.update({
+                "total": timeline.stats.home.chance_creation.total + 1,
+                "completion": timeline.stats.home.chance_creation.completion + 1,
+            })
+        else:
+            timeline.stats.away.chance_creation.__dict__.update({
+                "total": timeline.stats.away.chance_creation.total + 1,
+                "completion": timeline.stats.away.chance_creation.completion + 1,
+            })
 
         if player_a.club == timeline.stats.home.name:  # crosses completion
             cross_completion = timeline.stats.home.crosses.completion + 1
