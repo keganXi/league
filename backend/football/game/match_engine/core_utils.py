@@ -627,6 +627,21 @@ def _build_goal_highlight(
 
     actions.reverse()
 
+    # Spatial snapshots are recorded once per simulated action. Keep the most
+    # recent continuous possession sequence so the frontend can replay the
+    # actual player and ball positions that led to the goal.
+    spatial_snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    replay_end_index = len(spatial_snapshots) - 1
+    replay_start_index = replay_end_index
+    if replay_end_index >= 0:
+        lower_bound = max(-1, replay_end_index - 18)
+        for index in range(replay_end_index, lower_bound, -1):
+            if str(spatial_snapshots[index].get("possession_club") or "") != scorer_club:
+                break
+            replay_start_index = index
+        if replay_start_index == replay_end_index:
+            replay_start_index = max(0, replay_end_index - 8)
+
     def player_payload(player):
         if player is None:
             return None
@@ -643,6 +658,10 @@ def _build_goal_highlight(
         "scorer": player_payload(scorer),
         "assist": player_payload(assist_by),
         "actions": actions,
+        "spatial_replay": {
+            "start_index": max(0, replay_start_index),
+            "end_index": replay_end_index,
+        } if replay_end_index >= 0 else None,
     }
 
 
