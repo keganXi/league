@@ -125,6 +125,22 @@ class PossessionTacticalBehaviourTests(unittest.TestCase):
         self.assertGreater(target_forward[1], neutral[1])
         self.assertLess(target_forward[2], neutral[2])
 
+    def test_specialist_roles_change_pass_target_preferences(self):
+        ordinary = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CM, None
+        )
+        target_forward = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CM, None,
+            player_role="target_forward",
+        )
+        ball_playing_defender = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CB, None,
+            player_role="ball_playing_defender",
+        )
+
+        self.assertGreater(target_forward[0], ordinary[0])
+        self.assertGreater(ball_playing_defender[3], ordinary[3])
+
     def test_counter_transition_increases_direct_attacking_decisions(self):
         counter = SimpleNamespace(after_possession_won="counter")
         hold = SimpleNamespace(after_possession_won="hold_shape")
