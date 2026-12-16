@@ -1,9 +1,11 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from game.match_engine.core_utils import (
     _apply_in_possession_decision_weights,
     _apply_in_possession_pass_weights,
+    pass_to,
 )
 from game.schema.player_schema import PositionChoices
 
@@ -88,6 +90,19 @@ class PossessionTacticalBehaviourTests(unittest.TestCase):
             [1.0] * 5, PositionChoices.CM, tactics
         )
         self.assertLess(weights[0], weights[1])
+
+    def test_goalkeeper_distribution_changes_pass_target_weights(self):
+        short = SimpleNamespace(goalkeeper_distribution="short")
+        long = SimpleNamespace(goalkeeper_distribution="long")
+        with patch("game.match_engine.core_utils.random.choices", side_effect=lambda options, weights: [options[0]]) as chooser:
+            pass_to(PositionChoices.GK, transitions=short)
+            short_weights = chooser.call_args.kwargs["weights"]
+            pass_to(PositionChoices.GK, transitions=long)
+            long_weights = chooser.call_args.kwargs["weights"]
+
+        self.assertGreater(short_weights[3], long_weights[3])
+        self.assertGreater(long_weights[0], short_weights[0])
+        self.assertGreater(long_weights[1], short_weights[1])
 
     def test_fast_tempo_increases_direct_actions(self):
         fast = SimpleNamespace(
