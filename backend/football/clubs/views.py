@@ -55,6 +55,7 @@ def manager_match_profile(manager, club_name, match_importance=0.5):
         "club": club_name,
         "formation": manager.formation,
         "game_management": rating("game_management"),
+        "man_management": rating("man_management"),
         "tactical_awareness": rating("tactical_awareness"),
         "influence": rating("influence"),
         "player_development": rating("player_development"),

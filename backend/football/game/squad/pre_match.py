@@ -1,6 +1,7 @@
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats
 from game.match_engine.manager_decisions import ManagerDecisionEngine
+from game.match_analysis import build_match_analysis
 
 
 def player_match_stats(players: list[str, any], sub: bool=False):
@@ -115,5 +116,8 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     # Managers select specialist roles from the starting XI before kickoff.
     for stats in (match.stats.home, match.stats.away):
         ManagerDecisionEngine.prepare(stats.squad)
+    analysis = build_match_analysis(match.stats.home, match.stats.away)
+    match.manager_impact = analysis["manager_impact"]
+    match.win_probability = analysis["win_probability"]
     return match
         

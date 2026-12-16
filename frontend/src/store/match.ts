@@ -255,11 +255,30 @@ export interface SpatialSnapshot {
     teams: Array<SpatialTeamSnapshot>
 }
 
+export interface ManagerImpactEstimate {
+    manager_name: string,
+    rating: number,
+    output_change_pct: number
+}
+
+export interface ManagerImpact {
+    home: ManagerImpactEstimate,
+    away: ManagerImpactEstimate
+}
+
+export interface WinProbability {
+    home_win: number,
+    draw: number,
+    away_win: number
+}
+
 export interface Match {
     timeline: Array<Timeline>,
     scoreboard: Scoreboard,
     stats: HomeAndAway,
     tactical_snapshots?: Array<TacticalSnapshot>,
-    spatial_snapshots?: Array<SpatialSnapshot>
+    spatial_snapshots?: Array<SpatialSnapshot>,
+    manager_impact?: ManagerImpact,
+    win_probability?: WinProbability
 }
 
