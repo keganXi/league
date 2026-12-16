@@ -22,6 +22,7 @@ def make_player(player_id, position, **attributes):
         "interceptions": 5.0,
         "tackling": 5.0,
         "speed": 5.0,
+        "crossing": 5.0,
         "stamina": 5.0,
         "physicality": 5.0,
         "gk": 5.0,
@@ -157,6 +158,70 @@ class ManagerRoleSelectionTests(unittest.TestCase):
         self.assertEqual(
             squad.tactics.player_instructions["40"].role,
             "target_forward",
+        )
+
+
+    def test_manager_selects_complementary_fullback_roles_from_attributes(self):
+        overlapping = make_player(
+            50, "RB", stamina=9.0, speed=9.0, crossing=9.5,
+            positioning=8.0, dribbling=8.5,
+        )
+        balancing = make_player(
+            51, "LB", passing=9.0, vision=8.5, control=9.0,
+            positioning=8.5, interceptions=8.0, tackling=7.0,
+        )
+        squad = make_squad(
+            {"tactical_awareness": 9.0, "player_development": 9.0, "game_management": 9.0},
+            defence=[overlapping, balancing],
+        )
+
+        ManagerDecisionEngine.prepare(squad)
+        roles = squad.tactics.player_instructions
+
+        self.assertEqual(roles["50"].role, "attacking_fullback")
+        self.assertEqual(roles["50"].defensive_duty, "join_attack")
+        self.assertEqual(roles["51"].role, "inverted_fullback")
+        self.assertEqual(roles["51"].defensive_duty, "stay_back")
+
+    def test_manager_pushes_fullback_forward_when_chasing(self):
+        fullback = make_player(
+            60, "RB", stamina=9.0, speed=9.0, crossing=9.0,
+            positioning=8.0, dribbling=8.0,
+        )
+        squad = make_squad(
+            {"full_name": "Tactical Manager", "club": "Home FC"},
+            defence=[fullback],
+        )
+        match = SimpleNamespace(tactical_snapshots=[], timeline=[])
+
+        ManagerDecisionEngine._adapt_roles_to_match_state(
+            squad, match, squad.manager, score_difference=-1,
+            minute=70.0, awareness=8.0,
+        )
+
+        self.assertEqual(
+            squad.tactics.player_instructions["60"].role,
+            "attacking_fullback",
+        )
+        self.assertEqual(len(match.timeline), 1)
+        self.assertIn("attacking fullback", match.timeline[0].commentary)
+
+
+    def test_manager_can_select_underlapping_fullback(self):
+        fullback = make_player(
+            70, "RB", stamina=9.0, speed=8.0, crossing=5.0,
+            positioning=8.0, dribbling=9.0, passing=9.0,
+        )
+        squad = make_squad(
+            {"tactical_awareness": 9.0, "player_development": 9.0, "game_management": 9.0},
+            defence=[fullback],
+        )
+
+        ManagerDecisionEngine.prepare(squad)
+
+        self.assertEqual(
+            squad.tactics.player_instructions["70"].role,
+            "underlapping_fullback",
         )
 
 
