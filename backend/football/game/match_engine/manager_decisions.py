@@ -1,4 +1,5 @@
 from game.schema.match_schema import Match, Squad, Timeline
+from game.match_engine.player_utils import effective_attribute
 from game.match_engine.spatial import role_coordinates
 from game.schema.tactical_schema import PlayerTacticalInstructions
 
@@ -532,7 +533,7 @@ class ManagerDecisionEngine:
     @staticmethod
     def _attribute(player, name):
         try:
-            return max(0.0, min(10.0, float(getattr(player, name, 0.0) or 0.0)))
+            return max(0.0, min(10.0, effective_attribute(player, name)))
         except (TypeError, ValueError):
             return 0.0
 
