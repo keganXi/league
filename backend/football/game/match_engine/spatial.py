@@ -545,9 +545,9 @@ def build_spatial_snapshot(
                     clamp(anchor[0] + direction * line_risk * 4.0),
                     anchor[1],
                 )
-                line_step = 2.5 if profile.get("offside_trap") else 1.0
+                line_step = 2.5 if offside_trap_active else 1.0
                 current_point = move_towards(previous_point, target, line_step)
-                movement = "offside_trap" if profile.get("offside_trap") else "defensive_line"
+                movement = "offside_trap" if offside_trap_active else "defensive_line"
             else:
                 current_point = move_towards(previous_point, anchor, 0.7)
 
