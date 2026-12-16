@@ -17,7 +17,6 @@ from players.serializers import (
     PlayerTableSerializer,
     ShortlistSerializer,
 )
-from players.shortlist import ShortlistPlayers
 from utilities.utils import season_year
 
 # Create your views here.
@@ -119,14 +118,14 @@ balondor_api = BalondorAPI.as_view()
 
 class ShortlistAPI(APIView):
     def get(self, request, format=None):
-        shortlist_p = ShortlistPlayers()
-        shortlist_p.scout()
-        shortlist_p.group_club_by_influence()
-        shortlist_p.club_by_position_depth()
-        # result = shortlist_p.get_clubs_in_market()
-        shortlist_p.set_shortlist()
-        shortlist = Shortlist.objects.prefetch_related("players").all()
-        serializer = ShortlistSerializer(shortlist, many=True)
+        queryset = Shortlist.objects.select_related("club").prefetch_related(
+            "players",
+            "recommendations__player",
+        )
+        league = request.query_params.get("league")
+        if league:
+            queryset = queryset.filter(club__league=league)
+        serializer = ShortlistSerializer(queryset, many=True)
         return Response(data=serializer.data, status=status.HTTP_200_OK)
 
 
