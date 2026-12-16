@@ -204,7 +204,8 @@ def _development_selection_score(player, manager, match_importance, opponent_str
 
 
 def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
-                           manager, match_importance, opponent_strength, team_strength):
+                           manager, match_importance, opponent_strength, team_strength,
+                           formation):
     """Guarantee that every selected player occupies exactly one matchday slot."""
     roster_by_key = {}
     for player in roster:
@@ -691,4 +692,5 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
         att_xi, mid_xi, def_xi,
         {"match_position": PositionChoices.GK, "players": gk_xi[:1]},
         subs, players, manager, match_importance, opponent_strength, team_strength,
+        formation,
     )
