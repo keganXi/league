@@ -96,13 +96,15 @@ def build_market_index():
         if "RB" in ratings:
             wingback_ratings["RB"] = _role_overall(player, "RB", back_three)
         form = _form(player)
+        overall = _player_overall(player, ratings)
         index.append({
             "player": player,
             "positions": positions,
             "ratings": ratings,
             "wingback_ratings": wingback_ratings,
             "form": form,
-            "fee": _fee(player, form),
+            "overall": overall,
+            "fee": _fee(player, form, overall),
         })
     by_position = {position: [] for position in POSITION_GROUPS}
     for profile in index:
@@ -115,13 +117,49 @@ def build_market_index():
     return {"by_position": by_position, "elite_thresholds": elite_thresholds}
 
 
-def _fee(player, form):
-    multiplier = 1.0
-    if form >= 8.5:
-        multiplier = min(1.18, 1.0 + (form - 8.5) * .10)
+def _player_overall(player, ratings):
+    """Use the already-loaded primary-position rating; no extra ORM query."""
+    for position, accepted in POSITION_GROUPS.items():
+        if player.position in accepted and position in ratings:
+            return ratings[position]
+    return round(mean(ratings.values()), 2) if ratings else 5.0
+
+
+def _valuation_adjustments(form, overall):
+    """Return additive form and ability premiums as fractions of base value."""
+    if form >= 8.4:
+        form_adjustment = .25
+    elif form >= 8.0:
+        form_adjustment = .18
+    elif form >= 7.6:
+        form_adjustment = .12
+    elif form >= 7.2:
+        form_adjustment = .06
     elif form <= 6.0:
-        multiplier = max(.86, 1.0 - (6.0 - form) * .07)
-    fee = float(player.value or 0) * multiplier
+        form_adjustment = max(-.14, (form - 6.0) * .07)
+    else:
+        form_adjustment = 0.0
+
+    if overall >= 8.5:
+        overall_adjustment = .25
+    elif overall >= 8.0:
+        overall_adjustment = .18
+    elif overall >= 7.5:
+        overall_adjustment = .12
+    elif overall >= 7.0:
+        overall_adjustment = .06
+    else:
+        overall_adjustment = 0.0
+
+    return form_adjustment, overall_adjustment
+
+
+def _fee(player, form, overall=5.0):
+    base_value = float(player.value or 0)
+    form_adjustment, overall_adjustment = _valuation_adjustments(form, overall)
+    # Both premiums are additive to base value, not compounded against each other.
+    multiplier = max(.70, min(1.50, 1.0 + form_adjustment + overall_adjustment))
+    fee = base_value * multiplier
     if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
         fee += 20_000_000
     return int(max(0, fee))
@@ -359,7 +397,16 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 reason += " Strong recent form increases the estimated asking price."
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
-            reason += f" Estimated fee £{fee:,}; estimated initial instalment £{upfront:,} (35%), with the remaining 65% paid in staged instalments."
+            base_value = int(player.value or 0)
+            valuation_change = fee - base_value
+            valuation_direction = "premium" if valuation_change >= 0 else "discount"
+            reason += (
+                f" Base value £{base_value:,}; form ({form:.2f}) and overall "
+                f"({profile['overall']:.2f}) produce an estimated {valuation_direction} "
+                f"of £{abs(valuation_change):,}. Estimated fee £{fee:,}; estimated "
+                f"initial instalment £{upfront:,} (35%), with the remaining 65% "
+                f"paid in staged instalments."
+            )
             recommendations.append(ShortlistRecommendation(
                 shortlist=shortlist, player=player, target_position=position,
                 window=window, season_start=year, priority=need["priority"], fit_score=score,
