@@ -546,8 +546,63 @@ class ManagerDecisionEngine:
             "inside_forward": {"dribbling": .25, "finishing": .25, "speed": .20, "shooting": .15, "control": .15},
             "target_forward": {"physicality": .25, "heading": .25, "finishing": .20, "positioning": .15, "control": .15},
             "sweeper_keeper": {"gk": .35, "passing": .20, "vision": .15, "speed": .15, "positioning": .15},
+            "attacking_fullback": {"stamina": .25, "speed": .20, "crossing": .25, "positioning": .15, "dribbling": .15},
+            "underlapping_fullback": {"stamina": .20, "speed": .20, "dribbling": .20, "passing": .20, "positioning": .20},
+            "inverted_fullback": {"passing": .25, "vision": .20, "control": .20, "positioning": .20, "interceptions": .15},
+            "defensive_fullback": {"tackling": .25, "interceptions": .20, "positioning": .25, "stamina": .10, "physicality": .10, "speed": .10},
         }
         return sum(cls._attribute(player, key) * weight for key, weight in weights[role].items())
+
+
+    @classmethod
+    def _assign_fullback_roles(cls, squad, instructions, threshold):
+        """Choose complementary fullback roles rather than pushing both forward by default."""
+        fullbacks = [
+            player for player in getattr(squad, "defence", [])
+            if str(getattr(player, "match_position", "") or getattr(player, "position", "")).upper()
+            in ("LB", "RB", "LWB", "RWB")
+        ]
+        if not fullbacks:
+            return
+
+        # One fullback is the primary attacking outlet. The opposite side
+        # balances that run by stepping into midfield or holding the back line.
+        attacking = max(
+            fullbacks,
+            key=lambda player: cls._role_suitability(player, "attacking_fullback"),
+        )
+        attacking_score = cls._role_suitability(attacking, "attacking_fullback")
+        if attacking_score >= threshold:
+            instructions[str(getattr(attacking, "id", ""))] = {
+                "role": "attacking_fullback",
+                "pressing": "press_more" if cls._attribute(attacking, "stamina") >= 7.5 else "standard",
+                "attacking_movement": "balanced",
+                "defensive_duty": "join_attack",
+            }
+
+        supporting = [player for player in fullbacks if player is not attacking]
+        if supporting:
+            balancing_player = max(
+                supporting,
+                key=lambda player: max(
+                    cls._role_suitability(player, "inverted_fullback"),
+                    cls._role_suitability(player, "defensive_fullback"),
+                ),
+            )
+            inverted_score = cls._role_suitability(balancing_player, "inverted_fullback")
+            defensive_score = cls._role_suitability(balancing_player, "defensive_fullback")
+            balancing_role = (
+                "inverted_fullback"
+                if inverted_score >= defensive_score
+                else "defensive_fullback"
+            )
+            if max(inverted_score, defensive_score) >= threshold:
+                instructions[str(getattr(balancing_player, "id", ""))] = {
+                    "role": balancing_role,
+                    "pressing": "standard",
+                    "attacking_movement": "balanced",
+                    "defensive_duty": "stay_back",
+                }
 
     @classmethod
     def prepare(cls, squad):
@@ -579,6 +634,10 @@ class ManagerDecisionEngine:
                 ("box_to_box_midfielder", ("CM", "LCM", "RCM")),
                 ("inside_forward", ("LW", "RW", "LM", "RM", "LAM", "RAM")),
                 ("target_forward", ("ST", "LS", "RS")),
+                ("attacking_fullback", ("LB", "RB", "LWB", "RWB")),
+                ("underlapping_fullback", ("LB", "RB", "LWB", "RWB")),
+                ("inverted_fullback", ("LB", "RB", "LWB", "RWB")),
+                ("defensive_fullback", ("LB", "RB", "LWB", "RWB")),
             ],
         }
         movements = {
@@ -589,6 +648,10 @@ class ManagerDecisionEngine:
             "inside_forward": ("cut_inside", "balanced"),
             "target_forward": ("balanced", "balanced"),
             "sweeper_keeper": ("balanced", "balanced"),
+            "attacking_fullback": ("balanced", "join_attack"),
+            "underlapping_fullback": ("balanced", "balanced"),
+            "inverted_fullback": ("balanced", "stay_back"),
+            "defensive_fullback": ("balanced", "stay_back"),
         }
         for group, options in role_groups.items():
             for player in getattr(squad, group, []):
@@ -611,6 +674,7 @@ class ManagerDecisionEngine:
                     "attacking_movement": attacking_movement,
                     "defensive_duty": defensive_duty,
                 }
+        cls._assign_fullback_roles(squad, instructions, threshold)
         squad.tactics.player_instructions = {
             player_id: PlayerTacticalInstructions(**instruction)
             for player_id, instruction in instructions.items()
@@ -648,6 +712,44 @@ class ManagerDecisionEngine:
                     current.attacking_movement = "balanced"
                     current.defensive_duty = "stay_back"
                     changes.append(f"{player.full_name} is dropping into a Deep-Lying Playmaker role")
+        # Fullback roles respond to the game state too. When chasing, use the
+        # best available runner as an extra outlet; when protecting a lead,
+        # restore the advanced fullback to a more conservative role.
+        fullbacks = [
+            player for player in getattr(squad, "defence", [])
+            if str(getattr(player, "match_position", "") or getattr(player, "position", "")).upper()
+            in ("LB", "RB", "LWB", "RWB")
+        ]
+        if score_difference < 0 and minute >= 65 and fullbacks:
+            runner = max(fullbacks, key=lambda player: cls._role_suitability(player, "attacking_fullback"))
+            current = instructions.get(str(runner.id))
+            if current is None:
+                current = PlayerTacticalInstructions()
+                instructions[str(runner.id)] = current
+            if current.role != "attacking_fullback":
+                current.role = "attacking_fullback"
+                current.attacking_movement = "balanced"
+                current.defensive_duty = "join_attack"
+                changes.append(f"{runner.full_name} is pushing forward as an attacking fullback")
+        elif score_difference > 0 and minute >= 70:
+            advanced = [
+                player for player in fullbacks
+                if getattr(instructions.get(str(player.id)), "role", "none") == "attacking_fullback"
+            ]
+            if advanced:
+                player = max(advanced, key=lambda item: cls._role_suitability(item, "defensive_fullback"))
+                current = instructions[str(player.id)]
+                safer_role = (
+                    "inverted_fullback"
+                    if cls._role_suitability(player, "inverted_fullback")
+                    >= cls._role_suitability(player, "defensive_fullback")
+                    else "defensive_fullback"
+                )
+                current.role = safer_role
+                current.attacking_movement = "balanced"
+                current.defensive_duty = "stay_back"
+                changes.append(f"{player.full_name} is holding a more conservative fullback position")
+
         if not changes:
             return
         situation = "chasing the game" if score_difference < 0 else "protecting its lead"
