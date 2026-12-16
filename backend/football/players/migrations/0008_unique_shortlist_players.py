@@ -22,13 +22,15 @@ def merge_duplicate_recommendations(apps, schema_editor):
             .order_by("-fit_score", "estimated_fee")
         )
         keeper = rows[0]
+        priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+        keeper.priority = min((row.priority for row in rows), key=lambda value: priority_rank.get(value, 4))
         positions = []
         for row in rows:
             for position in row.target_position.split(" / "):
                 if position not in positions:
                     positions.append(position)
         keeper.target_position = " / ".join(positions)[:30]
-        keeper.save(update_fields=["target_position"])
+        keeper.save(update_fields=["target_position", "priority"])
         Recommendation.objects.using(db).filter(
             id__in=[row.id for row in rows[1:]]
         ).delete()
