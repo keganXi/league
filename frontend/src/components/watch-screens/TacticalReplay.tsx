@@ -53,7 +53,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
         if (!isPlaying || minute < 94) return;
         const timer = window.setInterval(() => {
             setReplayMinute(current => Math.min(94, current + 1));
-        }, 650);
+        }, 900);
         return () => window.clearInterval(timer);
     }, [isPlaying, minute]);
 
@@ -189,6 +189,18 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-amber-400" : "bg-amber-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
                     <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-violet-400" : "bg-violet-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
                 </div>
+                {spatialSnapshot?.last_action && (
+                    <p className="pt-1 text-[10px] text-gray-300" aria-live="polite">
+                        <span className="font-semibold text-violet-200">
+                            {spatialSnapshot.last_action.type === "pass_completed" ? "Completed pass" :
+                                spatialSnapshot.last_action.type === "pass_intercepted" ? "Pass intercepted" : "Match action"}
+                        </span>
+                        {spatialSnapshot.last_action.player_name ? " · " + spatialSnapshot.last_action.player_name : ""}
+                        {spatialSnapshot.last_action.target_player_name
+                            ? (spatialSnapshot.last_action.type === "pass_intercepted" ? " → intercepted by " : " → ") + spatialSnapshot.last_action.target_player_name
+                            : ""}
+                    </p>
+                )}
             </div>
             <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-gray-200 hover:text-white">
@@ -371,7 +383,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 {overlayVisibility.ballAndPass && spatialSnapshot?.ball && (
                     <div
                         aria-label="Football"
-                        className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none"
+                        className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none transition-[left,top] duration-700 ease-out"
                         style={{
                             left: String(spatialSnapshot.ball.x) + "%",
                             top: String(spatialSnapshot.ball.y) + "%"
@@ -411,7 +423,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 top: `calc(${player.y}% - 10px)`,
                                 width: "20px",
                                 height: "20px",
-                                transition: isHalftimeSwap ? "none" : "left 650ms ease, top 650ms ease, transform 250ms ease"
+                                transition: isHalftimeSwap ? "none" : "left 1100ms cubic-bezier(0.22, 1, 0.36, 1), top 1100ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
                             }}
                         >
                             {player.position || "•"}
