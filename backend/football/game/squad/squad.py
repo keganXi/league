@@ -289,6 +289,7 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
         "def_xi": def_xi,
         "gk_xi": {"match_position": PositionChoices.GK, "players": goalkeeper},
         "subs": unique_subs,
+        "formation": formation,
     }
 
 
