@@ -757,9 +757,11 @@ def pass_decision(
         timeline.stats.away.passes.__dict__.update({"total": passes})
 
     match_form = MatchForm(player_a=player_a, player_b=player_b)
+    player_a.__dict__.update({"passes_stat": player_a.passes_stat + 1})
 
     if pass_a > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by a pass from player_a.
         match_form.passed()
+        player_a.__dict__.update({"pass_completion": player_a.pass_completion + 1})
         if player_a.club == timeline.stats.home.name:  # passes completion
             pass_completion = timeline.stats.home.passes.completion + 1
             timeline.stats.home.passes.__dict__.update({"completion": pass_completion})
@@ -780,6 +782,7 @@ def pass_decision(
 
     else:  # player_a pass intercepted by player b.
         match_form.intercepted()
+        player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1, "tackles_stat": player_b.tackles_stat + 1})
         timeline.timeline.append(
             Timeline(
                 **{
@@ -824,6 +827,11 @@ def crossing_decision(
 
     if crossing_a > defensive_tactical_score(player_b, positioning_b, intercept_b):  # player_b beaten by cross from player_a
         match_form.key_pass()  # successfully key pass, increase form (player a)
+        player_a.__dict__.update({
+            "progressive_passes_stat": player_a.progressive_passes_stat + 1,
+            "chance_creation": player_a.chance_creation + 1,
+            "chance_creation_completion": player_a.chance_creation_completion + 1,
+        })
 
         if player_a.club == timeline.stats.home.name:  # crosses completion
             cross_completion = timeline.stats.home.crosses.completion + 1
@@ -849,6 +857,7 @@ def crossing_decision(
 
     else:  # player_a cross intercepted by player b.
         match_form.intercepted()  # successfully interception of key pass, increase form (player b)
+        player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1, "tackles_stat": player_b.tackles_stat + 1})
 
         timeline.timeline.append(
             Timeline(
@@ -968,9 +977,10 @@ def dribble_decision(
     match_form = MatchForm(player_a=player_a, player_b=player_b)
     dribble_modifier = spatial_action_modifier(timeline, player_a, player_b, "dribble")
     if attribute_overall(dribbling_a + dribble_modifier, speed_a + dribble_modifier) > tackling_b:
-        player_a.__dict__.update(
-            {"dribble_completion": player_a.dribble_completion+1}
-        ) # update dribble stat
+        player_a.__dict__.update({
+            "dribble_completion": player_a.dribble_completion + 1,
+            "progressive_carries_stat": player_a.progressive_carries_stat + 1,
+        })
         match_form.dribbling()
         timeline.timeline.append(
             Timeline(
@@ -991,6 +1001,7 @@ def dribble_decision(
         return True
 
     else:
+        player_b.__dict__.update({"tackles_stat": player_b.tackles_stat + 1})
         match_form.tackling()
         timeline.timeline.append(
             Timeline(
