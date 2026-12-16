@@ -64,7 +64,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     }, [minute, spatialHistory]);
 
     useEffect(() => {
-        if (replayMinute >= 94 && isPlaying && replayFrameIndex >= spatialHistory.length - 1) {
+        if (isPlaying && replayFrameIndex >= spatialHistory.length - 1) {
             setIsPlaying(false);
         }
     }, [replayMinute, replayFrameIndex, spatialHistory.length, isPlaying]);
