@@ -213,6 +213,7 @@ export interface GoalHighlight {
     scorer: GoalHighlightPlayer;
     assist?: GoalHighlightPlayer | null;
     actions: GoalHighlightAction[];
+    spatial_replay?: { start_index: number; end_index: number } | null;
 }
 
 export interface Timeline {
