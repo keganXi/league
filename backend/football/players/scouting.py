@@ -94,7 +94,11 @@ def _need_reason(position, count, gap, ageing, target):
 
 
 def _needs(club, manager, year):
-    squad = list(club.player_club.prefetch_related("alt_position", "form"))
+    squad = list(club.player_club.select_related(
+        "gk", "passing", "control", "vision", "positioning", "dribbling", "shooting",
+        "finishing", "heading", "interceptions", "tackling", "speed", "fitness",
+        "stamina", "crossing", "physicality",
+    ).prefetch_related("alt_position", "form"))
     target = _quality_target(club, manager)
     needs = []
     for position, accepted in POSITION_GROUPS.items():
