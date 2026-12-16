@@ -250,7 +250,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     >
                         <defs>
                             <marker id="tactical-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                                <path d="M0,0 L5,2.5 L0,5" fill="#facc15" />
+                                <path d="M0,0 L5,2.5 L0,5" fill="#34d399" />
                             </marker>
                         </defs>
                         {teams.map(team => {
@@ -326,7 +326,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                         <line
                                             x1={lineX} y1={Math.max(2, minY - 4)}
                                             x2={lineX} y2={Math.min(98, maxY + 4)}
-                                            stroke={trapPlayers.length ? "#facc15" : "#e2e8f0"}
+                                            stroke={trapPlayers.length ? "#34d399" : "#e2e8f0"}
                                             strokeWidth={trapPlayers.length ? "1.1" : "0.65"}
                                             strokeDasharray={trapPlayers.length ? "3 1.5" : "1.5 1.5"}
                                             strokeOpacity="0.9"
@@ -346,7 +346,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             x1={player.x} y1={player.y}
                                             x2={Math.max(2, Math.min(98, player.x + (spatial?.attacks_right ? 6 : -6)))}
                                             y2={player.y}
-                                            stroke={spatial?.transition === "counter_attack" ? "#facc15" : "#67e8f9"}
+                                            stroke={spatial?.transition === "counter_attack" ? "#34d399" : "#67e8f9"}
                                             strokeWidth={spatial?.transition === "counter_attack" ? "1" : "0.55"}
                                             strokeOpacity={spatial?.transition === "counter_attack" ? "1" : "0.65"}
                                             markerEnd={spatial?.transition === "counter_attack" ? "url(#tactical-arrow)" : undefined}
@@ -424,7 +424,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-300">
                     {overlayVisibility.pressing && <span><span className="text-orange-400">━━</span> Pressing</span>}
                     {overlayVisibility.marking && <span><span className="text-violet-300">┄┄</span> Marking link</span>}
-                    {overlayVisibility.defensiveLine && <span><span className="text-yellow-300">┆</span> Defensive line / offside trap</span>}
+                    {overlayVisibility.defensiveLine && <span><span className="text-emerald-300">┆</span> Defensive line / offside trap</span>}
                     {overlayVisibility.supportRuns && <span><span className="text-cyan-300">↗</span> Support runs</span>}
                     {overlayVisibility.coverShadows && <span><span className="text-sky-300">◌</span> Cover shadows</span>}
                     {overlayVisibility.defensiveShape && <span><span className="text-emerald-300">▱</span> Defensive shape</span>}
