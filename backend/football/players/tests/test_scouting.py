@@ -89,6 +89,17 @@ class ScoutingScoringTests(SimpleTestCase):
 
         self.assertTrue(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
+    def test_listed_player_still_respects_buyers_affordability_ceiling(self):
+        seller = SimpleNamespace(influence=9.5)
+        buyer = SimpleNamespace(influence=4.5)
+        player = SimpleNamespace(
+            club=seller,
+            transfer_status="Transfer Listed",
+        )
+        profile = {"player": player, "ratings": {"ST": 8.0}, "fee": 100_000_000}
+
+        self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
+
     def test_not_for_sale_status_adds_existing_twenty_million_premium(self):
         player = SimpleNamespace(value=50_000_000, transfer_status="Not For Sale")
 
