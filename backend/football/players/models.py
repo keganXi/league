@@ -660,3 +660,40 @@ class Shortlist(models.Model):
     def save(self, *args, **kwargs):
         self.slug = f"{self.club.name} shortlist".replace(" ", "-").lower()
         super(Shortlist, self).save(*args, **kwargs)
+
+
+class ShortlistRecommendation(models.Model):
+    WINDOW_CHOICES = [
+        ("JANUARY", "January window"),
+        ("SUMMER", "Summer window"),
+    ]
+    PRIORITY_CHOICES = [
+        ("CRITICAL", "Critical"),
+        ("HIGH", "High"),
+        ("MEDIUM", "Medium"),
+        ("LOW", "Low"),
+    ]
+
+    shortlist = models.ForeignKey(
+        to=Shortlist, on_delete=models.CASCADE, related_name="recommendations"
+    )
+    player = models.ForeignKey(
+        to=Player, on_delete=models.CASCADE, related_name="shortlist_recommendations"
+    )
+    target_position = models.CharField(max_length=5, choices=PositionChoices.choices)
+    window = models.CharField(max_length=10, choices=WINDOW_CHOICES)
+    priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default="MEDIUM")
+    fit_score = models.FloatField(default=0.0)
+    current_overall = models.FloatField(default=0.0)
+    projected_ceiling = models.FloatField(default=0.0)
+    estimated_fee = models.BigIntegerField(default=0)
+    estimated_upfront = models.BigIntegerField(default=0)
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-fit_score", "estimated_fee")
+        unique_together = ("shortlist", "player", "target_position", "window")
+
+    def __str__(self):
+        return f"{self.player} - {self.target_position} ({self.window})"
