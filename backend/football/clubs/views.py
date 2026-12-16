@@ -29,6 +29,7 @@ from players.scouting import (
     POSITION_GROUPS,
     PROFILES,
     _valuation_adjustments,
+    base_market_value,
     build_market_index,
     run_scouting,
 )
@@ -96,8 +97,8 @@ def attach_market_valuations(player_rows):
         if len(values) < 5:
             values.append(float(form))
 
+    season_start = season_year()["start"]
     for row in rows:
-        base_value = int(row.get("value") or 0)
         recent = recent_forms.get(row["id"], [])
         form_rating = round(sum(recent) / len(recent), 2) if recent else 6.5
 
@@ -118,6 +119,8 @@ def attach_market_valuations(player_rows):
         else:
             overall = float(row.get("overall") or 5.0)
 
+        player_age = max(15, season_start - int(row.get("age") or season_start - 15))
+        base_value = base_market_value(overall, player_age)
         form_adjustment, overall_adjustment = _valuation_adjustments(
             form_rating, overall
         )
