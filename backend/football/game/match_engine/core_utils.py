@@ -1,4 +1,5 @@
 import random
+from math import atan2, exp, sqrt
 from typing import List
 
 from game.match_engine.commentary import Commentary
@@ -518,6 +519,54 @@ def through_to():
     return random.choices(POSITIONS, weights=WEIGHTS)[0]
 
 
+def _record_shot_xg(timeline: Match, shooter: PlayerMatchStats, creator: PlayerMatchStats = None, chance_type: str = "open_play") -> float:
+    """Estimate shot quality from the latest spatial ball location and credit xA to the shot creator."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    snapshot = snapshots[-1] if snapshots else {}
+    ball = snapshot.get("ball") or {}
+
+    team_snapshot = next(
+        (team for team in snapshot.get("teams", []) if team.get("club") == str(shooter.club)),
+        None,
+    )
+    attacks_right = (
+        bool(team_snapshot.get("attacks_right"))
+        if team_snapshot is not None and "attacks_right" in team_snapshot
+        else (str(shooter.club) == str(timeline.stats.home.name))
+    )
+
+    # If a spatial ball point is unavailable, use a conservative central attacking-third estimate.
+    x = float(ball.get("x", 82.0))
+    y = float(ball.get("y", 50.0))
+    if not attacks_right:
+        x = 100.0 - x
+
+    x = max(0.0, min(100.0, x))
+    y = max(0.0, min(100.0, y))
+    goal_distance_x = max(1.0, (100.0 - x) * 1.05)
+    lateral_distance = (y - 50.0) * 0.68
+    distance = sqrt(goal_distance_x ** 2 + lateral_distance ** 2)
+    goal_angle = abs(atan2(7.32 * goal_distance_x,
+                           goal_distance_x ** 2 + lateral_distance ** 2 - (3.66 ** 2)))
+    goal_angle = min(1.4, goal_angle)
+
+    # A through-ball chance receives a modest contextual bonus; finishing and keeper skill
+    # affect the outcome, not the underlying chance-quality estimate.
+    context_bonus = 0.45 if chance_type == "through_ball" else 0.0
+    log_odds = 1.45 + (0.095 * distance) - (1.35 * goal_angle) - context_bonus
+    xg = max(0.01, min(0.95, 1.0 / (1.0 + exp(log_odds))))
+
+    team = timeline.stats.home if str(shooter.club) == str(timeline.stats.home.name) else timeline.stats.away
+    shooter.__dict__["xg_stat"] = round(float(getattr(shooter, "xg_stat", 0.0)) + xg, 3)
+    team.__dict__["xg"] = round(float(getattr(team, "xg", 0.0)) + xg, 3)
+
+    if creator is not None:
+        creator.__dict__["xa_stat"] = round(float(getattr(creator, "xa_stat", 0.0)) + xg, 3)
+        team.__dict__["xa"] = round(float(getattr(team, "xa", 0.0)) + xg, 3)
+
+    return round(xg, 3)
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -536,6 +585,7 @@ def shoot(
 
     # update player shots taken.
     player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
+    _record_shot_xg(timeline, player_a)
 
     commentary = Commentary(player_a, gk_b)
 
@@ -641,6 +691,7 @@ def through_ball_outcome(
 
         # update player shots taken.
         player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
+        _record_shot_xg(timeline, player_a, creator=through_ball_by, chance_type="through_ball")
 
         on_target = random.choices([True, False], weights=[65, 35])[0]
         if not on_target:
