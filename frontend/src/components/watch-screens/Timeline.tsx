@@ -222,9 +222,12 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
         {
             id: 5,
             title: "Highlights",
-            screen: <GoalHighlights highlights={(props.match?.timeline || [])
-                .filter(item => item.goal_highlight)
-                .map(item => item.goal_highlight!)} />
+            screen: <GoalHighlights
+                match={props.match}
+                highlights={(props.match?.timeline || [])
+                    .filter(item => item.goal_highlight)
+                    .map(item => item.goal_highlight!)}
+            />
         },
     ];
 
