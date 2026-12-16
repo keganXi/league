@@ -213,7 +213,8 @@ class SpatialGeometryTests(unittest.TestCase):
         snapshot = build_spatial_snapshot(match, home, away, "LW", 10.0)
         player = snapshot["teams"][0]["players"][0]
 
-        self.assertLess(player["y"], 15.0)
+        self.assertGreater(player["y"], 15.0)
+        self.assertLess(player["y"], 50.0)
         self.assertEqual(player["role"], "inside_forward")
 
     def test_spatial_snapshot_switches_attacking_directions_after_halftime(self):
