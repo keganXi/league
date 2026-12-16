@@ -178,9 +178,7 @@ def base_market_value(overall, age, potential=None):
     age_factor = (
         1.25 if age <= 18 else
         1.20 if age <= 20 else
-        1.12 if age <= 22 else
-        1.05 if age <= 24 else
-        1.00 if age <= 28 else
+        1.12 if age <= 28 else
         0.85 if age <= 30 else
         0.70 if age <= 32 else
         0.55
