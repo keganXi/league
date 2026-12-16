@@ -3,7 +3,7 @@ from statistics import mean
 from django.db import transaction
 from clubs.models import Club
 from news.models import News
-from players.models import Player, Shortlist, ShortlistRecommendation, TransferStatusChoices
+from players.models import Player, ScoutingRun, Shortlist, ShortlistRecommendation, TransferStatusChoices
 from utilities.utils import season_year
 
 POSITION_GROUPS = {
@@ -197,27 +197,42 @@ def scout_club(club, window):
 
 
 @transaction.atomic
-def run_scouting(window, league=None):
+def run_scouting(window, league, season_start, gameweek):
+    """Run one league's scouting round once after its trigger gameweek completes."""
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
-    clubs = Club.objects.all().order_by("name")
-    if league:
-        clubs = clubs.filter(league=league)
+    run, created = ScoutingRun.objects.get_or_create(
+        league=league,
+        season_start=season_start,
+        gameweek=gameweek,
+        defaults={"window": window},
+    )
+    if not created:
+        return 0
+
+    clubs = Club.objects.filter(league=league).order_by("name")
     summaries = []
     season = season_year()
     for club in clubs:
         count, needs = scout_club(club, window)
         focus = ", ".join(n["position"] for n in needs if n["priority"] in ("CRITICAL", "HIGH"))
         summaries.append(f"{club.name}: {count} players identified" + (f", with focus on {focus}." if focus else "."))
-    title = "January scouting reports completed" if window == "JANUARY" else "Summer transfer scouting reports completed"
+    window_label = WINDOWS[window]
+    title = (
+        f"{league}: January scouting reports completed"
+        if window == "JANUARY"
+        else f"{league}: summer scouting reports completed"
+    )
     content = (
-        f"Clubs have completed their {WINDOWS[window]} scouting review. Recruitment teams assessed squad depth, "
-        "managerial role fit, current ability, youth development upside, recent form and estimated transfer costs. "
-        "These are scouting shortlists only; no bids or transfers have been made. "
-        + " ".join(summaries[:12])
+        f"Clubs in {league} have completed their {window_label} scouting review after gameweek {gameweek}. "
+        "Recruitment teams assessed squad depth, manager role fit, current ability, youth development upside, "
+        "recent form and estimated transfer costs. These are scouting shortlists only; no bids or transfers "
+        "have been made. " + " ".join(summaries[:12])
     )
     News.objects.create(
-        title=title, content=content, news_type="SCOUTING",
-        season=f"{season['start']}/{season['end']}",
+        title=title,
+        content=content,
+        news_type="SCOUTING",
+        season=f"{season_start}/{season_start + 1}",
     )
     return len(summaries)
