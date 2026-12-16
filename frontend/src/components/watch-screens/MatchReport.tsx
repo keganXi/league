@@ -71,6 +71,9 @@ const buildAnalysis = (match: Match, home: Stats, away: Stats, homeScore: number
     const awayChances = away.chance_creation?.total || 0;
     const homeShots = home.shots || 0;
     const awayShots = away.shots || 0;
+    const homeXg = Number(home.xg || 0);
+    const awayXg = Number(away.xg || 0);
+    const xgLine = homeXg === awayXg ? "The expected-goals figures were level" : homeXg > awayXg ? home.name + " generated the higher-quality shot opportunities (" + homeXg.toFixed(2) + " xG to " + awayXg.toFixed(2) + ")" : away.name + " generated the higher-quality shot opportunities (" + awayXg.toFixed(2) + " xG to " + homeXg.toFixed(2) + ")";
     const winner = homeScore === awayScore ? "The points were shared" : homeScore > awayScore ? home.name + " took the result" : away.name + " took the result";
     const dominant = homePossession === awayPossession ? "Possession was evenly split" : homePossession > awayPossession ? home.name + " had more of the ball (" + homePossession + "%)" : away.name + " had more of the ball (" + awayPossession + "%)";
     const threat = homeChances === awayChances ? "Both sides created a similar number of recorded openings" : homeChances > awayChances ? home.name + " created more recorded openings (" + homeChances + " to " + awayChances + ")" : away.name + " created more recorded openings (" + awayChances + " to " + homeChances + ")";
@@ -105,7 +108,7 @@ const buildAnalysis = (match: Match, home: Stats, away: Stats, homeScore: number
     return {
         analyst,
         headline: winner + ".",
-        paragraphs: [dominant + ". " + threat + ".", shotLine + ". " + tacticalTake, turningPoint + " " + tacticalLine],
+        paragraphs: [dominant + ". " + threat + ". " + xgLine + ".", shotLine + ". " + tacticalTake, turningPoint + " " + tacticalLine],
     };
 };
 
