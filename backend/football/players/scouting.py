@@ -47,8 +47,16 @@ def _positions(player):
     return {player.position, *(position.title for position in player.alt_position.all())}
 
 
-def _role_overall(player, position):
-    return round(sum(_rating(player, key) * weight for key, weight in PROFILES[position].items()), 2)
+def _role_overall(player, position, manager=None):
+    profile = dict(PROFILES[position])
+    # Back-three systems ask their wide defenders to behave as wing-backs;
+    # four-back systems place more weight on defensive reliability.
+    if position in ("LB", "RB") and manager and manager.formation in (343, 3241):
+        profile = {
+            "stamina": .20, "speed": .18, "crossing": .20, "dribbling": .14,
+            "positioning": .12, "tackling": .08, "passing": .08,
+        }
+    return round(sum(_rating(player, key) * weight for key, weight in profile.items()), 2)
 
 
 def _form(player):
@@ -104,7 +112,7 @@ def _needs(club, manager, year):
     needs = []
     for position, accepted in POSITION_GROUPS.items():
         eligible = [p for p in squad if _positions(p).intersection(accepted)]
-        ratings = [_role_overall(p, position) for p in eligible]
+        ratings = [_role_overall(p, position, manager) for p in eligible]
         gap = max(0.0, target - max(ratings, default=0.0))
         ageing = any(_age(p, year) >= 31 for p in eligible)
         count = len(eligible)
@@ -131,7 +139,7 @@ def _needs(club, manager, year):
 
 
 def _score(player, position, manager, club, current, ceiling, fee, form, year):
-    fit = _role_overall(player, position)
+    fit = _role_overall(player, position, manager)
     recruitment = _rating(manager, "recruitment") if manager else 5.0
     age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
@@ -172,7 +180,7 @@ def scout_club(club, window):
         for player in market:
             if not _positions(player).intersection(POSITION_GROUPS[position]):
                 continue
-            fit = _role_overall(player, position)
+            fit = _role_overall(player, position, manager)
             current = fit
             form = _form(player)
             fee = _fee(player, form)
@@ -194,7 +202,7 @@ def scout_club(club, window):
             if elite_targets:
                 surprise_target = max(elite_targets, key=lambda item: item[0])
                 pool[pool.index(surprise_target)] = (
-                    surprise_target[0] + 15.0, *surprise_target[1:-1], True
+                    min(100.0, surprise_target[0] + 15.0), *surprise_target[1:-1], True
                 )
                 surprise_available = False
         pool.sort(key=lambda item: (-item[0], item[6]))
