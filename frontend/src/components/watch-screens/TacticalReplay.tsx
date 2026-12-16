@@ -177,10 +177,14 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                 player.group === "defence" || player.group === "midfield"
                             );
                             const trapPlayers = players.filter(player => player.movement === "offside_trap");
+                            const defensiveLinePlayers = players.filter(player =>
+                                player.movement === "defensive_line" || player.movement === "offside_trap"
+                            );
                             const pressers = players.filter(player => player.movement === "press");
                             const markers = players.filter(player =>
                                 player.movement === "man_mark" || player.movement === "mark"
                             );
+                            const coverPlayers = players.filter(player => player.movement === "cover_shadow");
                             const supportRuns = players.filter(player =>
                                 player.movement === "support_run" || player.movement === "build_up_support"
                             );
@@ -190,8 +194,9 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                             const maxX = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.x)) : 0;
                             const minY = defensivePlayers.length ? Math.min(...defensivePlayers.map(player => player.y)) : 0;
                             const maxY = defensivePlayers.length ? Math.max(...defensivePlayers.map(player => player.y)) : 0;
-                            const lineX = trapPlayers.length
-                                ? trapPlayers.reduce((sum, player) => sum + player.x, 0) / trapPlayers.length
+                            const linePlayers = trapPlayers.length ? trapPlayers : defensiveLinePlayers;
+                            const lineX = linePlayers.length
+                                ? linePlayers.reduce((sum, player) => sum + player.x, 0) / linePlayers.length
                                 : 0;
                             return (
                                 <g key={team.club}>
@@ -234,22 +239,34 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             />
                                         ) : null;
                                     })}
-                                    {trapPlayers.length > 1 && (
+                                    {defensiveLinePlayers.length > 2 && (
                                         <line
                                             x1={lineX} y1={Math.max(2, minY - 4)}
                                             x2={lineX} y2={Math.min(98, maxY + 4)}
-                                            stroke="#facc15" strokeWidth="1.1"
-                                            strokeDasharray="3 1.5"
+                                            stroke={trapPlayers.length ? "#facc15" : "#e2e8f0"}
+                                            strokeWidth={trapPlayers.length ? "1.1" : "0.65"}
+                                            strokeDasharray={trapPlayers.length ? "3 1.5" : "1.5 1.5"}
+                                            strokeOpacity="0.9"
                                         />
                                     )}
-                                    {spatial?.transition === "counter_attack" && supportRuns.map(player => (
+                                    {coverPlayers.map(player => (
+                                        <circle
+                                            key={player.id + "-cover"}
+                                            cx={player.x} cy={player.y} r="2.3"
+                                            fill="none" stroke="#38bdf8" strokeWidth="0.7"
+                                            strokeDasharray="1 1"
+                                        />
+                                    ))}
+                                    {supportRuns.map(player => (
                                         <line
-                                            key={player.id + "-counter"}
+                                            key={player.id + "-support"}
                                             x1={player.x} y1={player.y}
-                                            x2={Math.max(2, Math.min(98, player.x + (spatial.attacks_right ? 8 : -8)))}
+                                            x2={Math.max(2, Math.min(98, player.x + (spatial?.attacks_right ? 6 : -6)))}
                                             y2={player.y}
-                                            stroke="#facc15" strokeWidth="0.8"
-                                            markerEnd="url(#tactical-arrow)"
+                                            stroke={spatial?.transition === "counter_attack" ? "#facc15" : "#67e8f9"}
+                                            strokeWidth={spatial?.transition === "counter_attack" ? "1" : "0.55"}
+                                            strokeOpacity={spatial?.transition === "counter_attack" ? "1" : "0.65"}
+                                            markerEnd={spatial?.transition === "counter_attack" ? "url(#tactical-arrow)" : undefined}
                                         />
                                     ))}
                                     {spatialSnapshot.ball_path && spatialSnapshot.possession_club === team.club && (
