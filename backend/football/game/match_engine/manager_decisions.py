@@ -1,5 +1,6 @@
 from game.schema.match_schema import Match, Squad, Timeline
 from game.match_engine.spatial import role_coordinates
+from game.schema.tactical_schema import PlayerTacticalInstructions
 
 
 class ManagerDecisionEngine:
@@ -599,7 +600,10 @@ class ManagerDecisionEngine:
                     "attacking_movement": attacking_movement,
                     "defensive_duty": defensive_duty,
                 }
-        squad.tactics.player_instructions = instructions
+        squad.tactics.player_instructions = {
+            player_id: PlayerTacticalInstructions(**instruction)
+            for player_id, instruction in instructions.items()
+        }
         squad.__dict__["_manager_roles_prepared"] = True
 
     @classmethod
