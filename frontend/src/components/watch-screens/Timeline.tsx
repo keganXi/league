@@ -11,6 +11,7 @@ import Commentary from "../watch-screens/Commentary";
 import Stats from "../watch-screens/Stats";
 import TacticalReplay from "../watch-screens/TacticalReplay";
 import TacticalSetup from "../watch-screens/TacticalSetup";
+import GoalHighlights from "../watch-screens/GoalHighlights";
 
 
 
@@ -34,7 +35,7 @@ interface TeamTypes {
 
 interface TimelineNavTypes {
     id: number,
-    title: "Commentary" | "Stats" | "Tactics" | "Manager",
+    title: "Commentary" | "Stats" | "Tactics" | "Manager" | "Highlights",
     screen: JSX.Element
 }
 
@@ -218,6 +219,13 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
             title: "Manager",
             screen: <TacticalSetup match={props.match}/>
         },
+        {
+            id: 5,
+            title: "Highlights",
+            screen: <GoalHighlights highlights={(props.match?.timeline || [])
+                .filter(item => item.goal_highlight)
+                .map(item => item.goal_highlight!)} />
+        },
     ];
 
 
@@ -236,7 +244,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 {/* timeline navigation */}
                 <div className="justify-center flex text-sm space-x-2">
                     {timelineNav
-                        .filter(item => item.id !== 2 || props.minute === 94)
+                        .filter(item => (item.id !== 2 && item.id !== 5) || props.minute === 94)
                         .map(item => (
                             <button
                                 className={`py-2 px-4 rounded-full duration-200 ${idState === item.id ? "bg-white text-g-black" : "bg-g-black hover:bg-white hover:text-g-black"}`}
