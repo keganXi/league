@@ -202,6 +202,9 @@ def _defensive_profile(squad):
         "pressing": max(0.0, min(1.8, base_pressing + manager_pressing - 0.15)),
         "pressing_intensity": intensity,
         "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
+        "marking": getattr(instructions, "marking", "zonal"),
+        "defensive_compactness": getattr(instructions, "defensive_compactness", "standard"),
+        "offside_trap": bool(getattr(instructions, "offside_trap", False)),
         "block": block,
         "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
         "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
@@ -330,9 +333,28 @@ def build_spatial_snapshot(
                             # Hold shape: keep the first phase compact instead of
                             # sending every line immediately beyond its normal anchor.
                             anchor = (clamp(anchor[0] - (direction * 1.0)), anchor[1])
-                if not in_possession and group in ("defence", "midfield"):
-                    block_shift = float(profile.get("line_risk", 0.0)) * 5.0
-                    anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
+                if not in_possession:
+                    compactness = profile.get("defensive_compactness", "standard")
+                    lateral_scale = {"narrow": 0.68, "standard": 1.0, "wide": 1.25}.get(compactness, 1.0)
+                    anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * lateral_scale)))
+                    if group in ("defence", "midfield"):
+                        block_shift = float(profile.get("line_risk", 0.0)) * 5.0
+                        anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
+                    if group == "defence" and profile.get("offside_trap"):
+                        ball_in_opponent_half = (
+                            ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0
+                        )
+                        if ball_in_opponent_half:
+                            anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
+                    player_instruction = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
+                    individual = player_instruction.get(identity, {})
+                    defensive_duty = (
+                        individual.get("defensive_duty", "balanced")
+                        if isinstance(individual, dict)
+                        else getattr(individual, "defensive_duty", "balanced")
+                    )
+                    if defensive_duty == "stay_back" and group in ("defence", "midfield"):
+                        anchor = (clamp(anchor[0] - (direction * 3.0)), anchor[1])
                 previous_player = previous_players.get(identity)
                 previous_point = (
                     (previous_player["x"], previous_player["y"])
@@ -474,9 +496,19 @@ def build_spatial_snapshot(
                     ),
                 )
                 threat_point = (nearest_threat["x"], nearest_threat["y"])
-                if distance(previous_point, threat_point) <= 22.0:
-                    current_point = move_towards(previous_point, threat_point, 1.2)
-                    movement = "mark"
+                marking_mode = profile.get("marking", "zonal")
+                player_instruction = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
+                individual = player_instruction.get(entry["id"], {})
+                defensive_duty = (
+                    individual.get("defensive_duty", "balanced")
+                    if isinstance(individual, dict)
+                    else getattr(individual, "defensive_duty", "balanced")
+                )
+                marking_distance = 30.0 if defensive_duty == "mark_tighter" else 22.0
+                if marking_mode == "man_to_man" or distance(previous_point, threat_point) <= marking_distance:
+                    mark_step = 1.8 if marking_mode == "man_to_man" or defensive_duty == "mark_tighter" else 1.2
+                    current_point = move_towards(previous_point, threat_point, mark_step)
+                    movement = "man_mark" if marking_mode == "man_to_man" else "mark"
                 else:
                     target = (
                         clamp(anchor[0] + direction * line_risk * 4.0),
@@ -484,6 +516,18 @@ def build_spatial_snapshot(
                     )
                     current_point = move_towards(previous_point, target, 1.0)
                     movement = "defensive_line"
+            elif not in_possession and entry["group"] == "midfield" and marking_targets:
+                nearest_threat = min(
+                    marking_targets,
+                    key=lambda target: distance(ball_point, (target["x"], target["y"]))
+                )
+                threat_point = (nearest_threat["x"], nearest_threat["y"])
+                screen_point = (
+                    (ball_point[0] * 0.58) + (threat_point[0] * 0.42),
+                    (ball_point[1] * 0.58) + (threat_point[1] * 0.42),
+                )
+                current_point = move_towards(previous_point, screen_point, 0.9)
+                movement = "cover_shadow"
             elif not in_possession and entry["group"] == "defence":
                 target = (
                     clamp(anchor[0] + direction * line_risk * 4.0),
@@ -517,6 +561,11 @@ def build_spatial_snapshot(
                 else None
             ),
             "goalkeeper_distribution": transition_profile.get("goalkeeper_distribution", "mixed"),
+            "defensive_shape": {
+                "marking": profile.get("marking", "zonal"),
+                "compactness": profile.get("defensive_compactness", "standard"),
+                "offside_trap": bool(profile.get("offside_trap", False)),
+            },
             "players": players,
         })
 
