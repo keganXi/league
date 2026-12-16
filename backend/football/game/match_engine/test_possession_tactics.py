@@ -1,0 +1,110 @@
+import unittest
+from types import SimpleNamespace
+
+from game.match_engine.core_utils import (
+    _apply_in_possession_decision_weights,
+    _apply_in_possession_pass_weights,
+)
+from game.schema.player_schema import PositionChoices
+
+
+class PossessionTacticalBehaviourTests(unittest.TestCase):
+    def test_short_passing_prefers_central_support_targets(self):
+        tactics = SimpleNamespace(
+            passing_directness="short",
+            attacking_width="balanced",
+            build_up="mixed",
+        )
+        weights = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CM, tactics
+        )
+        self.assertGreater(weights[3], weights[0])
+        self.assertGreater(weights[5], weights[0])
+
+    def test_direct_passing_prefers_forward_targets(self):
+        tactics = SimpleNamespace(
+            passing_directness="direct",
+            attacking_width="balanced",
+            build_up="mixed",
+        )
+        weights = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CB, tactics
+        )
+        self.assertGreater(weights[0], weights[3])
+        self.assertGreater(weights[1], weights[3])
+
+    def test_wide_attacking_width_prefers_wide_targets(self):
+        tactics = SimpleNamespace(
+            passing_directness="mixed",
+            attacking_width="wide",
+            build_up="mixed",
+        )
+        weights = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.CM, tactics
+        )
+        self.assertGreater(weights[1], weights[3])
+        self.assertGreater(weights[2], weights[3])
+
+    def test_play_out_build_up_prefers_defensive_and_midfield_outlets(self):
+        tactics = SimpleNamespace(
+            passing_directness="mixed",
+            attacking_width="balanced",
+            build_up="play_out",
+        )
+        weights = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.GK, tactics
+        )
+        self.assertGreater(weights[5], weights[0])
+        self.assertGreater(weights[8], weights[0])
+
+    def test_long_kick_build_up_prefers_striker_and_wingers(self):
+        tactics = SimpleNamespace(
+            passing_directness="mixed",
+            attacking_width="balanced",
+            build_up="long_kick",
+        )
+        weights = _apply_in_possession_pass_weights(
+            [1.0] * 10, PositionChoices.GK, tactics
+        )
+        self.assertGreater(weights[0], weights[3])
+        self.assertGreater(weights[1], weights[3])
+
+    def test_shoot_on_sight_increases_shooting_intent(self):
+        tactics = SimpleNamespace(
+            passing_directness="mixed", tempo="standard",
+            chance_creation="shoot_on_sight",
+        )
+        weights = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CAM, tactics
+        )
+        self.assertGreater(weights[0], weights[1])
+
+    def test_work_ball_into_box_reduces_non_striker_shooting(self):
+        tactics = SimpleNamespace(
+            passing_directness="mixed", tempo="standard",
+            chance_creation="work_ball_into_box",
+        )
+        weights = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CM, tactics
+        )
+        self.assertLess(weights[0], weights[1])
+
+    def test_fast_tempo_increases_direct_actions(self):
+        fast = SimpleNamespace(
+            passing_directness="mixed", tempo="fast", chance_creation="mixed"
+        )
+        slow = SimpleNamespace(
+            passing_directness="mixed", tempo="slow", chance_creation="mixed"
+        )
+        fast_weights = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CM, fast
+        )
+        slow_weights = _apply_in_possession_decision_weights(
+            [1.0] * 5, PositionChoices.CM, slow
+        )
+        self.assertGreater(fast_weights[2], slow_weights[2])
+        self.assertGreater(fast_weights[3], slow_weights[3])
+
+
+if __name__ == "__main__":
+    unittest.main()
