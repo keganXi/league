@@ -10,13 +10,13 @@ interface CardProps {
 
 const GoalHighlightCard: React.FC<CardProps> = ({ highlight, onReplay }) => {
     return (
-        <article className="overflow-hidden rounded-xl border border-emerald-300/20 bg-gradient-to-br from-emerald-300/[0.08] to-slate-950/70">
+        <article className="overflow-hidden rounded-xl border border-violet-300/20 bg-gradient-to-br from-violet-400/[0.12] via-violet-950/30 to-slate-950/70 backdrop-blur-md">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
                 <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Goal · {Math.floor(highlight.minute)}'</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200">Goal · {Math.floor(highlight.minute)}'</p>
                     <p className="mt-0.5 text-sm font-semibold text-white">{highlight.scorer?.club}</p>
                 </div>
-                <span className="rounded-full bg-emerald-300/10 px-3 py-1 text-[10px] font-bold text-emerald-200">GOAL</span>
+                <span className="rounded-full bg-violet-300/10 px-3 py-1 text-[10px] font-bold text-violet-100">GOAL</span>
             </div>
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 p-4">
@@ -30,7 +30,7 @@ const GoalHighlightCard: React.FC<CardProps> = ({ highlight, onReplay }) => {
                         <p className="text-[10px] text-slate-400">{highlight.scorer?.position || ""}</p>
                     </div>
                 </div>
-                <div className="text-center text-xl font-black text-emerald-300">⚽</div>
+                <div className="text-center text-xl font-black text-violet-200">⚽</div>
                 <div className="flex min-w-0 items-center justify-end gap-2 text-right">
                     <div className="min-w-0">
                         <p className="text-[9px] uppercase tracking-wide text-slate-400">Assist</p>
@@ -45,7 +45,7 @@ const GoalHighlightCard: React.FC<CardProps> = ({ highlight, onReplay }) => {
 
             {onReplay && (
                 <div className="px-4 pt-3">
-                    <button type="button" onClick={onReplay} className="w-full rounded-lg bg-emerald-300 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-200">
+                    <button type="button" onClick={onReplay} className="w-full rounded-lg bg-violet-300/15 px-4 py-2 text-xs font-bold text-violet-100 ring-1 ring-inset ring-violet-200/20 transition hover:bg-violet-300/25">
                         Watch pitch replay
                     </button>
                 </div>
@@ -97,7 +97,7 @@ export const GoalHighlightModal: React.FC<{
     onClose: () => void;
 }> = ({ highlight, match, onClose }) => (
     <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-sm">
-        <section role="dialog" aria-modal="true" aria-label="Goal spatial replay" className="my-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-emerald-300/20 bg-[#0b1420] p-3 text-white shadow-2xl sm:p-4">
+        <section role="dialog" aria-modal="true" aria-label="Goal spatial replay" className="my-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-violet-300/25 bg-violet-950/40 backdrop-blur-xl p-3 text-white shadow-2xl sm:p-4">
             <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Goal replay · {Math.floor(highlight.minute)}'</p>
@@ -110,7 +110,7 @@ export const GoalHighlightModal: React.FC<{
             <div className="mt-4">
                 <GoalHighlightCard highlight={highlight} />
             </div>
-            <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg bg-emerald-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-200">Continue match</button>
+            <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg bg-violet-300/15 px-4 py-2.5 text-sm font-bold text-violet-100 ring-1 ring-inset ring-violet-200/20 transition hover:bg-violet-300/25">Continue match</button>
         </section>
     </div>
 );
