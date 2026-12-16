@@ -21,6 +21,7 @@ import {
   transferBudget,
 } from "../../utils/utils";
 import PlayerStatsCard from "../PlayerStatsCard";
+import Shortlists from "./Shortlists";
 import { fetchNews } from "../../api/news";
 
 const SkyNews: React.FC = () => {
@@ -272,7 +273,7 @@ const Transfers: React.FC = () => {
 
 const Overview: React.FC = () => {
   const [overviewState, setOverviewState] = useState<
-    "Sky News" | "Clubs" | "Transfers"
+    "Sky News" | "Clubs" | "Transfers" | "Shortlists"
   >("Clubs");
   const buttonStyle = "w-[94px] py-3 hover:bg-g-black italic duration-200";
   const store = useStore();
@@ -284,6 +285,9 @@ const Overview: React.FC = () => {
 
       case "Transfers":
         return <Transfers />;
+
+      case "Shortlists":
+        return <Shortlists />;
 
       case "Sky News":
         return <SkyNews />;
@@ -310,6 +314,13 @@ const Overview: React.FC = () => {
           onClick={() => setOverviewState("Transfers")}
         >
           Transfers
+        </button>
+
+        <button
+          className={buttonStyle}
+          onClick={() => setOverviewState("Shortlists")}
+        >
+          Shortlists
         </button>
 
         <button
