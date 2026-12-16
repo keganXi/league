@@ -262,6 +262,11 @@ def _needs(club, manager, year, squad=None):
     return needs
 
 
+def _is_unattached(player):
+    """A free-agent status only means unattached when the player has no club."""
+    return getattr(player, "club_id", None) is None and getattr(player, "club", None) is None
+
+
 def _realistic_target(profile, buyer, target_quality, budget, position):
     """Reject targets whose quality and selling-club standing make a move implausible."""
     player = profile["player"]
@@ -271,7 +276,6 @@ def _realistic_target(profile, buyer, target_quality, budget, position):
     if profile["fee"] > max(budget * 2.5, 25_000_000):
         return False
     if seller is None or player.transfer_status in (
-        TransferStatusChoices.FREE_AGENT,
         TransferStatusChoices.TRANSFER_LISTED,
         TransferStatusChoices.LOAN_LISTED,
     ):
@@ -296,10 +300,10 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
     score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
     score += (tactical_awareness - 5.0) * .45
     if window == "JANUARY":
-        score += 4 if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED else 3 if player.transfer_status == TransferStatusChoices.FREE_AGENT else -5 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
+        score += 4 if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED else 3 if player.transfer_status == TransferStatusChoices.FREE_AGENT and _is_unattached(player) else -5 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
         score += 1.5 if form <= 6.0 else 0
     else:
-        score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
+        score += 2 if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED or (player.transfer_status == TransferStatusChoices.FREE_AGENT and _is_unattached(player)) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
     fee_limit = max(float(available_budget) * 1.45, 15_000_000)
     score += 4 if fee <= fee_limit else -min(18, (fee/fee_limit-1)*18)
     score += 2 if age <= 23 else 0
