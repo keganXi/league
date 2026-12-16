@@ -39,6 +39,7 @@ def make_squad(manager, **groups):
         defence=groups.get("defence", []),
         midfield=groups.get("midfield", []),
         attack=groups.get("attack", []),
+        subs=groups.get("subs", []),
     )
 
 
@@ -139,6 +140,24 @@ class ManagerRoleSelectionTests(unittest.TestCase):
         )
         self.assertEqual(len(match.timeline), 1)
         self.assertIn("chasing the game", match.timeline[0].commentary)
+
+
+    def test_substitutes_receive_role_assignments_before_kickoff(self):
+        substitute = make_player(
+            40, "ST", physicality=9.0, heading=9.0, finishing=8.5,
+            positioning=8.0, control=8.0,
+        )
+        squad = make_squad(
+            {"tactical_awareness": 9, "player_development": 9, "game_management": 9},
+            subs=[substitute],
+        )
+
+        ManagerDecisionEngine.prepare(squad)
+
+        self.assertEqual(
+            squad.tactics.player_instructions["40"].role,
+            "target_forward",
+        )
 
 
 if __name__ == "__main__":
