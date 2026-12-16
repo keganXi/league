@@ -236,7 +236,7 @@ def build_spatial_snapshot(
                 if not attacks_right:
                     anchor = mirror_point(anchor)
                 if not in_possession and group in ("defence", "midfield"):
-                    block_shift = -float(profile.get("line_risk", 0.0)) * 5.0
+                    block_shift = float(profile.get("line_risk", 0.0)) * 5.0
                     anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
                 previous_player = previous_players.get(identity)
                 previous_point = (
