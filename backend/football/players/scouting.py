@@ -138,14 +138,14 @@ def _needs(club, manager, year):
     return needs
 
 
-def _score(player, position, manager, club, current, ceiling, fee, form, year):
+def _score(player, position, manager, club, current, ceiling, fee, form, year, available_budget):
     fit = _role_overall(player, position, manager)
     recruitment = _rating(manager, "recruitment") if manager else 5.0
     age = _age(player, year)
     score = fit * 7 + current * 2 + max(0, ceiling-current) * 3
     score += max(-3, min(3, (form-6.5)*.8)) + (recruitment-5)*.7
     score += 2 if player.transfer_status in (TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.FREE_AGENT) else -1 if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE else 0
-    fee_limit = max(float(club.transfer_budget or 0) * 1.45, 15_000_000)
+    fee_limit = max(float(available_budget) * 1.45, 15_000_000)
     score += 4 if fee <= fee_limit else -min(18, (fee/fee_limit-1)*18)
     score += 2 if age <= 23 else 0
     return round(max(0, min(100, score)), 2)
@@ -174,6 +174,9 @@ def scout_club(club, window):
         and club.influence >= top_influence - .75
         and random.random() < .035
     )
+    urgent_count = sum(1 for need in needs if need["priority"] in ("CRITICAL", "HIGH"))
+    reserve_ratio = min(.45, max(0, urgent_count - 1) * .10)
+    available_budget = budget * (1.0 - reserve_ratio)
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         position = need["position"]
         pool = []
@@ -185,9 +188,9 @@ def scout_club(club, window):
             form = _form(player)
             fee = _fee(player, form)
             ceiling = _potential_proxy(player, current, manager, year)
-            score = _score(player, position, manager, club, current, ceiling, fee, form, year)
+            score = _score(player, position, manager, club, current, ceiling, fee, form, year, available_budget)
             upfront = int(fee * .35)
-            if not budget or upfront > budget * .55 or fee > budget * 1.75:
+            if not available_budget or upfront > available_budget * .55 or fee > available_budget * 1.45:
                 score -= 12
             pool.append((score, player, fit, current, ceiling, form, fee, upfront, False))
         # Define a top signing relative to the positional market, with an
