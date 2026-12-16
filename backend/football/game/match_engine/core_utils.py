@@ -906,22 +906,56 @@ def pass_decision(
     team=None,
 ):
     pass_modifier = spatial_action_modifier(timeline, player_a, player_b, "pass")
-    # Vision helps identify a viable lane before defenders can close it.
+    # Vision and manager awareness improve the quality of the decision, but
+    # cannot erase a blocked lane or poor execution.
     vision = max(0.0, min(10.0, float(getattr(player_a, "vision", 5.0) or 0.0)))
-    awareness_modifier = (vision - 5.0) * 0.075
+    awareness_modifier = (vision - 5.0) * 0.07
+    manager_awareness = 5.0
+    tactics = getattr(team, "tactics", None) if team is not None else None
     if team is not None:
         manager = getattr(team, "manager", {}) or {}
-        manager_awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+        manager_awareness = (
+            manager.get("tactical_awareness", 5.0)
+            if isinstance(manager, dict)
+            else getattr(manager, "tactical_awareness", 5.0)
+        )
         manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
-        tactics = getattr(team, "tactics", None)
+        instructions = getattr(tactics, "in_possession", None)
         identity = getattr(tactics, "identity", "balanced")
-        directness = getattr(getattr(tactics, "in_possession", None), "passing_directness", "mixed")
+        directness = getattr(instructions, "passing_directness", "mixed")
+        tempo = getattr(instructions, "tempo", "standard")
+        build_up = getattr(instructions, "build_up", "mixed")
+
+        # A composed possession identity and a manager who can read the game
+        # improve selection. Direct play accepts more risk; short build-up
+        # prioritises secure outlets instead of hopeful forward balls.
+        awareness_modifier += (manager_awareness - 5.0) * 0.04
         if identity in ("possession", "positional_play"):
-            awareness_modifier += (manager_awareness - 5.0) * 0.035 + 0.18
+            awareness_modifier += 0.12 + ((manager_awareness - 5.0) * 0.015)
+        elif identity == "direct_play":
+            awareness_modifier -= 0.04
         if directness == "short":
-            awareness_modifier += 0.12
-    pass_modifier += max(-0.55, min(0.75, awareness_modifier))
-    pass_a = attribute_overall(player_a.passing - 0.4 + pass_modifier, player_a.passing + pass_modifier)
+            awareness_modifier += 0.16
+        elif directness == "direct":
+            awareness_modifier -= 0.12
+        if tempo == "slow":
+            awareness_modifier += 0.05
+        elif tempo == "fast":
+            awareness_modifier -= 0.08
+        if build_up == "play_out" and getattr(player_a, "match_position", None) in (
+            PositionChoices.GK, PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB
+        ):
+            awareness_modifier += 0.08
+        elif build_up == "long_kick" and getattr(player_a, "match_position", None) in (
+            PositionChoices.GK, PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB
+        ):
+            awareness_modifier -= 0.08
+
+    pass_modifier += max(-0.4, min(0.55, awareness_modifier))
+    pass_a = attribute_overall(
+        player_a.passing - 0.4 + pass_modifier,
+        player_a.passing + pass_modifier,
+    )
 
     positioning_b = round(
         random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
@@ -955,6 +989,14 @@ def pass_decision(
             pass_completion = timeline.stats.away.passes.completion + 1
             timeline.stats.away.passes.__dict__.update({"completion": pass_completion})
 
+        timeline.__dict__["_spatial_last_action"] = {
+            "type": "pass_completed",
+            "player_id": str(getattr(player_a, "id", "")),
+            "player_name": player_a.full_name,
+            "target_player_id": str(getattr(player_b, "id", "")),
+            "target_player_name": player_b.full_name,
+            "minute": round(float(minute), 1),
+        }
         timeline.timeline.append(
             Timeline(
                 **{
@@ -969,6 +1011,14 @@ def pass_decision(
     else:  # player_a pass intercepted by player b.
         match_form.intercepted()
         player_b.__dict__.update({"interceptions_stat": player_b.interceptions_stat + 1})
+        timeline.__dict__["_spatial_last_action"] = {
+            "type": "pass_intercepted",
+            "player_id": str(getattr(player_a, "id", "")),
+            "player_name": player_a.full_name,
+            "target_player_id": str(getattr(player_b, "id", "")),
+            "target_player_name": player_b.full_name,
+            "minute": round(float(minute), 1),
+        }
         timeline.timeline.append(
             Timeline(
                 **{
