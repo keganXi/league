@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 // zustand
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
-import { Timeline as TimelineType } from "../store/match";
+import { GoalHighlight, Timeline as TimelineType } from "../store/match";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -12,6 +12,7 @@ import StadiumBackground from "../components/StadiumBackground";
 // screens
 import Timeline from "../components/watch-screens/Timeline";
 import MatchReport from "../components/watch-screens/MatchReport";
+import GoalHighlightModal from "../components/watch-screens/GoalHighlights";
 
 // api
 import { fetchFixture, playMatch, preMatch } from "../api/clubs";
@@ -89,6 +90,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
     const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
+    const [ activeGoalHighlight, setActiveGoalHighlight ] = useState<GoalHighlight | null>(null);
     const [ minuteState, setMinuteState] = useState<number>(0);
     const [ timelineState, setTimelineState ] = useState<Array<TimelineType | undefined>>();
     const [ scoreboardState, setScoreboardState ] = useState<scoreboardType>(
@@ -137,8 +139,9 @@ const Watch: React.FC = () => {
                     const commentary = currentTimeline?.commentary || "";
                     // console.log(commentary)
 
-                    if(commentary.includes("GOAL") || commentary.includes("beautifuly")) {
-                        alert(commentary)
+                    if (currentTimeline?.goal_highlight) {
+                        setActiveGoalHighlight(currentTimeline.goal_highlight);
+                        setPlayState(false);
                     }
 
                     if (currentTimeline?.manager_event || commentary.includes("GOAL!!!") || commentary.includes("EXQUISITE") || commentary.includes("SENSATIONAL") || commentary.includes("get's away") || commentary.includes("fails to get") || commentary.includes("dribbles") || commentary.includes("shot away") || commentary.includes("Quick") || commentary.includes("Wonderful") || commentary.includes("ball through") || commentary.includes("Sub") || commentary.includes("SAVED") || commentary.includes("CUT BACK") || commentary.includes("EARLY CROSS")){
@@ -239,6 +242,16 @@ const Watch: React.FC = () => {
                     homeImage={store.fixture.at(0)?.home_image}
                     awayImage={store.fixture.at(0)?.away_image}
                     onClose={() => setShowMatchReport(false)}
+                />
+            )}
+
+            {activeGoalHighlight && (
+                <GoalHighlightModal
+                    highlight={activeGoalHighlight}
+                    onClose={() => {
+                        setActiveGoalHighlight(null);
+                        if (minuteState < fullTime) setPlayState(true);
+                    }}
                 />
             )}
 
