@@ -236,6 +236,43 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 
 
 @transaction.atomic
+
+def _consolidate_recommendations(recommendations):
+    """Merge multi-position candidates and enforce one 11-player club shortlist."""
+    priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    grouped = {}
+    for item in recommendations:
+        existing = grouped.get(item.player_id)
+        if existing is None:
+            item._target_positions = [item.target_position]
+            grouped[item.player_id] = item
+            continue
+        if item.target_position not in existing._target_positions:
+            existing._target_positions.append(item.target_position)
+        best_priority = min(
+            (existing.priority, item.priority),
+            key=lambda value: priority_rank.get(value, 4),
+        )
+        if (item.fit_score, -item.estimated_fee) > (existing.fit_score, -existing.estimated_fee):
+            item._target_positions = existing._target_positions
+            item.priority = best_priority
+            grouped[item.player_id] = item
+        else:
+            existing.priority = best_priority
+
+    selected = sorted(
+        grouped.values(),
+        key=lambda item: (
+            priority_rank.get(item.priority, 4),
+            -item.fit_score,
+            item.estimated_fee,
+        ),
+    )[:MAX_SHORTLIST_SIZE]
+    for item in selected:
+        item.target_position = " / ".join(item._target_positions)[:30]
+    return selected
+
+
 def scout_club(club, window, season_start, market_index=None, squad=None, top_influence=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
@@ -329,36 +366,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 current_overall=current, projected_ceiling=ceiling,
                 estimated_fee=fee, estimated_upfront=upfront, reason=reason,
             ))
-    grouped = {}
-    for item in recommendations:
-        existing = grouped.get(item.player_id)
-        if existing is None:
-            item._target_positions = [item.target_position]
-            grouped[item.player_id] = item
-            continue
-        if item.target_position not in existing._target_positions:
-            existing._target_positions.append(item.target_position)
-        priority_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-        best_priority = min(
-            (existing.priority, item.priority),
-            key=lambda value: priority_rank.get(value, 4),
-        )
-        if (item.fit_score, -item.estimated_fee) > (existing.fit_score, -existing.estimated_fee):
-            item._target_positions = existing._target_positions
-            item.priority = best_priority
-            grouped[item.player_id] = item
-        else:
-            existing.priority = best_priority
-    unique_recommendations = sorted(
-        grouped.values(),
-        key=lambda item: (
-            {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}.get(item.priority, 4),
-            -item.fit_score,
-            item.estimated_fee,
-        ),
-    )[:MAX_SHORTLIST_SIZE]
-    for item in unique_recommendations:
-        item.target_position = " / ".join(item._target_positions)[:30]
+    unique_recommendations = _consolidate_recommendations(recommendations)
     ShortlistRecommendation.objects.bulk_create(unique_recommendations, ignore_conflicts=True)
     # Keep the legacy players relation populated for existing consumers.
     shortlist.players.set(shortlist.recommendations.filter(
