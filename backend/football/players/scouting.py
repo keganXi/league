@@ -186,13 +186,23 @@ def base_market_value(overall, age, potential=None):
     return int(max(25_000, ability_value * age_factor))
 
 
-def _fee(player, form, overall=5.0):
-    age = _age(player, season_year()["start"])
+def _market_valuation(overall, age, form):
+    """Return the same form/ability-adjusted market value used across the game."""
     base_value = base_market_value(overall, age)
     form_adjustment, overall_adjustment = _valuation_adjustments(form, overall)
-    # Both premiums are additive to the derived baseline, not compounded against each other.
     multiplier = max(.70, min(1.50, 1.0 + form_adjustment + overall_adjustment))
-    fee = base_value * multiplier
+    market_value = int(max(0, base_value * multiplier))
+    value_change = market_value - base_value
+    return {
+        "market_value": market_value,
+        "value_change_amount": value_change,
+        "value_change_percent": round(value_change / base_value * 100, 1) if base_value else 0.0,
+    }
+
+
+def _fee(player, form, overall=5.0):
+    age = _age(player, season_year()["start"])
+    fee = _market_valuation(overall, age, form)["market_value"]
     if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
         fee += 20_000_000
     return int(max(0, fee))
@@ -435,10 +445,10 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
             elif form <= 6.0:
                 reason += " Poor recent form may create a more favourable valuation."
             player_age = _age(player, year)
+            valuation = _market_valuation(profile["overall"], player_age, form)
             base_value = base_market_value(profile["overall"], player_age)
-            form_adjustment, overall_adjustment = _valuation_adjustments(form, profile["overall"])
-            value_adjustment = int(base_value * (form_adjustment + overall_adjustment))
-            status_premium = fee - base_value - value_adjustment
+            value_adjustment = valuation["value_change_amount"]
+            status_premium = fee - valuation["market_value"]
             reason += (
                 f" Derived base value £{base_value:,} (ability {profile['overall']:.2f}/10, "
                 f"age {player_age}, estimated potential {estimated_potential(profile['overall'], player_age):.2f}/10); "
@@ -454,7 +464,11 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
                 shortlist=shortlist, player=player, target_position=position,
                 window=window, season_start=year, priority=need["priority"], fit_score=score,
                 current_overall=current, projected_ceiling=ceiling,
-                estimated_fee=fee, estimated_upfront=upfront, reason=reason,
+                estimated_fee=fee, estimated_upfront=upfront,
+                market_value=valuation["market_value"],
+                value_change_amount=valuation["value_change_amount"],
+                value_change_percent=valuation["value_change_percent"],
+                reason=reason,
             ))
     unique_recommendations = _consolidate_recommendations(recommendations)
     ShortlistRecommendation.objects.bulk_create(unique_recommendations, ignore_conflicts=True)
