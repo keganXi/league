@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 
 from utilities.utils import season_year
 
-from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _is_unattached, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
 
 
 class Rating:
@@ -149,6 +149,25 @@ class ScoutingScoringTests(SimpleTestCase):
         )
         profile = {"player": player, "ratings": {"ST": 9.2}, "fee": 80_000_000}
 
+        self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
+
+    def test_free_agent_status_does_not_make_contracted_player_unattached(self):
+        seller = SimpleNamespace(influence=9.5)
+        buyer = SimpleNamespace(influence=4.5)
+        contracted_player = SimpleNamespace(
+            club=seller,
+            club_id=123,
+            transfer_status="Free Agent",
+        )
+        free_agent = SimpleNamespace(
+            club=None,
+            club_id=None,
+            transfer_status="Free Agent",
+        )
+
+        self.assertFalse(_is_unattached(contracted_player))
+        self.assertTrue(_is_unattached(free_agent))
+        profile = {"player": contracted_player, "ratings": {"ST": 9.2}, "fee": 10_000_000}
         self.assertFalse(_realistic_target(profile, buyer, 7.0, 20_000_000, "ST"))
 
     def test_listed_player_can_be_considered_despite_selling_club_influence(self):
