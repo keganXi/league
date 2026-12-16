@@ -344,18 +344,56 @@ def _apply_pass_instruction(weights, instruction, strength=1.0):
     return adjusted
 
 
-def _apply_in_possession_pass_weights(weights, passer, tactics, strength=1.0):
-    """Bias target roles to reflect directness, width and goalkeeper build-up."""
-    if tactics is None:
-        return weights
+def _apply_in_possession_pass_weights(weights, passer, tactics, strength=1.0, player_role="none"):
+    """Bias target roles from team instructions and the passer's specialist role."""
+    adjusted = list(weights)
+    influence = max(0.5, min(1.5, float(strength)))
     positions = [
         PositionChoices.ST, PositionChoices.LW, PositionChoices.RW,
         PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM,
         PositionChoices.RB, PositionChoices.LB, PositionChoices.CB,
         PositionChoices.GK,
     ]
-    adjusted = list(weights)
-    influence = max(0.5, min(1.5, float(strength)))
+
+    role_targets = {
+        "ball_playing_defender": {
+            PositionChoices.CM: 1.25, PositionChoices.CAM: 1.3,
+            PositionChoices.CDM: 1.3, PositionChoices.ST: 0.7,
+        },
+        "no_nonsense_centre_back": {
+            PositionChoices.ST: 1.55, PositionChoices.LW: 1.25,
+            PositionChoices.RW: 1.25, PositionChoices.CM: 0.75,
+            PositionChoices.CDM: 0.75,
+        },
+        "deep_lying_playmaker": {
+            PositionChoices.ST: 1.15, PositionChoices.LW: 1.15,
+            PositionChoices.RW: 1.15, PositionChoices.CAM: 1.5,
+            PositionChoices.CM: 1.25,
+        },
+        "box_to_box_midfielder": {
+            PositionChoices.ST: 1.2, PositionChoices.CAM: 1.2,
+            PositionChoices.CDM: 0.75,
+        },
+        "inside_forward": {
+            PositionChoices.ST: 1.35, PositionChoices.CAM: 1.2,
+            PositionChoices.LW: 1.1, PositionChoices.RW: 1.1,
+        },
+        "target_forward": {
+            PositionChoices.ST: 1.9, PositionChoices.LW: 1.2,
+            PositionChoices.RW: 1.2, PositionChoices.CAM: 1.15,
+        },
+        "sweeper_keeper": {
+            PositionChoices.CB: 1.25, PositionChoices.CDM: 1.2,
+            PositionChoices.ST: 0.7,
+        },
+    }
+    for target, multiplier in role_targets.get(player_role, {}).items():
+        index = positions.index(target)
+        adjusted[index] *= 1.0 + ((multiplier - 1.0) * influence)
+
+    if tactics is None:
+        return adjusted
+
     directness = getattr(tactics, "passing_directness", "mixed")
     width = getattr(tactics, "attacking_width", "balanced")
     build_up = getattr(tactics, "build_up", "mixed")
@@ -384,7 +422,7 @@ def _apply_in_possession_pass_weights(weights, passer, tactics, strength=1.0):
     return adjusted
 
 
-def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0, tactics=None, transitions=None):
+def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0, tactics=None, transitions=None, player_role: str = "none"):
     """
     NOTE:
         pass_to(), chooses between a weighted list of positions to pass to
@@ -417,27 +455,27 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
 
     if position == PositionChoices.ST:
         WEIGHTS = [20, 20, 20, 10, 10, 5, 5, 5, 3, 2]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position in [PositionChoices.LW, PositionChoices.RW]:
         WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.CM]:
         WEIGHTS = [8, 12, 12, 18, 20, 10, 5, 5, 5, 5]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position == PositionChoices.CDM:
         WEIGHTS = [5, 5, 5, 15, 12, 15, 10, 10, 15, 8]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position == PositionChoices.CB:
         WEIGHTS = [3, 5, 5, 8, 8, 12, 15, 15, 15, 14]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [4, 17, 17, 13, 13, 14, 5, 5, 13, 3]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength, player_role))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [3, 5, 5, 5, 5, 12, 13, 13, 34, 0]
@@ -449,7 +487,7 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
                 WEIGHTS = [24, 18, 18, 3, 5, 4, 8, 8, 19, 0]
         adjusted = _apply_in_possession_pass_weights(
             _apply_pass_instruction(WEIGHTS, instruction, strength),
-            position, tactics, strength
+            position, tactics, strength, player_role
         )
         return random.choices(POSITIONS, weights=adjusted)[0]
 
