@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from players.scouting import _age, _market_valuation, _role_overall, POSITION_GROUPS
+from players.scouting import _age, _estimated_upfront, _market_valuation, _role_overall, POSITION_GROUPS
 from utilities.utils import season_year
 
 # models
@@ -64,7 +64,9 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
             age = _age(player, instance.season_start or season_year()["start"])
             forms = [item.form for item in list(player.form.all())[:5]]
             form = round(sum(forms) / len(forms), 2) if forms else 6.5
-            data.update(_market_valuation(overall, age, form))
+            valuation = _market_valuation(overall, age, form)
+            data.update(valuation)
+            data["estimated_upfront"] = _estimated_upfront(valuation["market_value"])
         return data
 
 
