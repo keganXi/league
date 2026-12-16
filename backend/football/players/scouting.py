@@ -1,5 +1,6 @@
 """Manager-led scouting: squad need, tactical fit, ability, upside, form and affordability."""
 from statistics import mean
+from heapq import nlargest
 from types import SimpleNamespace
 import random
 from django.db import transaction
@@ -29,7 +30,8 @@ PROFILES = {
     "ST": {"shooting": .20, "positioning": .18, "finishing": .28, "speed": .10, "heading": .10, "physicality": .08, "control": .06},
 }
 WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
-MAX_PER_POSITION = 5
+MAX_SHORTLIST_SIZE = 25
+MAX_PER_POSITION = 8
 
 
 def _rating(player, name):
@@ -103,7 +105,15 @@ def build_market_index():
             "form": form,
             "fee": _fee(player, form),
         })
-    return index
+    by_position = {position: [] for position in POSITION_GROUPS}
+    for profile in index:
+        for position in profile["ratings"]:
+            by_position[position].append(profile)
+    elite_thresholds = {}
+    for position, profiles in by_position.items():
+        qualities = sorted(profile["ratings"][position] for profile in profiles)
+        elite_thresholds[position] = max(8.0, qualities[min(len(qualities)-1, int((len(qualities)-1)*.90))]) if qualities else 8.0
+    return {"by_position": by_position, "elite_thresholds": elite_thresholds}
 
 
 def _fee(player, form):
@@ -200,7 +210,7 @@ def _score(player, position, fit, manager, club, current, ceiling, fee, form, ye
 
 
 @transaction.atomic
-def scout_club(club, window, season_start, market_index=None, squad=None):
+def scout_club(club, window, season_start, market_index=None, squad=None, top_influence=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
     manager = club.manager_club.select_related("player_development", "recruitment", "tactical_awareness").first()
@@ -218,7 +228,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
         market_index = build_market_index()
     recommendations = []
     budget = max(0, int(club.transfer_budget or 0))
-    top_influence = Club.objects.filter(league=club.league).order_by("-influence").values_list("influence", flat=True).first() or club.influence
+    top_influence = top_influence if top_influence is not None else (Club.objects.filter(league=club.league).order_by("-influence").values_list("influence", flat=True).first() or club.influence)
     surprise_available = (
         club.influence < top_influence
         and club.influence >= top_influence - .75
@@ -230,22 +240,23 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
 
     # Cache candidate ratings, form and valuation once; a player may be
     # considered for multiple positions but should not repeat relation work.
-    candidate_profiles = [
-        profile for profile in market_index
-        if profile["player"].club_id != club.id
-        and profile["player"].id not in own_ids
-    ]
+    if isinstance(market_index, list):
+        market_index = build_market_index()
+    position_index = market_index["by_position"]
+    elite_thresholds = market_index["elite_thresholds"]
 
     for need in sorted(needs, key=lambda item: item["score"], reverse=True):
         if need["priority"] == "LOW":
             continue
         position = need["position"]
         pool = []
-        for profile in candidate_profiles:
+        for profile in position_index.get(position, ()):
+            player = profile["player"]
+            if player.club_id == club.id or player.id in own_ids:
+                continue
             role_ratings = profile["wingback_ratings"] if manager and manager.formation in (343, 3241) else profile["ratings"]
             if position not in role_ratings:
                 continue
-            player = profile["player"]
             fit = role_ratings[position]
             current = fit
             form = profile["form"]
@@ -258,11 +269,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
             pool.append((score, player, fit, current, ceiling, form, fee, upfront, False))
         # Define a top signing relative to the positional market, with an
         # absolute floor so a weak market cannot make an ordinary player elite.
-        market_qualities = sorted((item[3] for item in pool))
-        elite_threshold = max(
-            8.0,
-            market_qualities[min(len(market_qualities) - 1, int((len(market_qualities) - 1) * .90))]
-        ) if market_qualities else 8.0
+        elite_threshold = elite_thresholds.get(position, 8.0)
         if surprise_available:
             elite_targets = [item for item in pool if item[3] >= elite_threshold]
             if elite_targets:
@@ -271,8 +278,9 @@ def scout_club(club, window, season_start, market_index=None, squad=None):
                     min(100.0, surprise_target[0] + 15.0), *surprise_target[1:-1], True
                 )
                 surprise_available = False
-        pool.sort(key=lambda item: (-item[0], item[6]))
-        for score, player, fit, current, ceiling, form, fee, upfront, surprise in pool[:(4 if window == "JANUARY" else MAX_PER_POSITION)]:
+        limit = MAX_PER_POSITION
+        top_candidates = nlargest(limit, pool, key=lambda item: (item[0], -item[6]))
+        for score, player, fit, current, ceiling, form, fee, upfront, surprise in top_candidates:
             if score < 35:
                 continue
             reason = need["reason"] + f" Manager role fit: {fit:.1f}/10."
