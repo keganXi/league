@@ -192,8 +192,14 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 {spatialSnapshot?.last_action && (
                     <p className="pt-1 text-[10px] text-gray-300" aria-live="polite">
                         <span className="font-semibold text-violet-200">
-                            {spatialSnapshot.last_action.type === "pass_completed" ? "Completed pass" :
-                                spatialSnapshot.last_action.type === "pass_intercepted" ? "Pass intercepted" : "Match action"}
+                            {({
+                                pass_completed: "Completed pass",
+                                pass_intercepted: "Pass intercepted",
+                                shoot: "Shot",
+                                dribble: "Dribble",
+                                through: "Through ball",
+                                crossing: "Cross"
+                            } as Record<string, string>)[spatialSnapshot.last_action.type] || "Match action"}
                         </span>
                         {spatialSnapshot.last_action.player_name ? " · " + spatialSnapshot.last_action.player_name : ""}
                         {spatialSnapshot.last_action.target_player_name
