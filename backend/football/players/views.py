@@ -1,4 +1,4 @@
-from django.db.models import Avg, Case, F, When, Q
+from django.db.models import Avg, Case, F, When, Q, Prefetch
 from django.db.models.functions import Round
 from django.shortcuts import render
 from rest_framework import generics, status
@@ -9,7 +9,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 
 # models
-from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, Transfer, TransferStatus, PlayerForm
+from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, ShortlistRecommendation, Transfer, TransferStatus, PlayerForm
 
 # serializers
 from players.serializers import (
@@ -118,13 +118,19 @@ balondor_api = BalondorAPI.as_view()
 
 class ShortlistAPI(APIView):
     def get(self, request, format=None):
-        queryset = Shortlist.objects.select_related("club").prefetch_related(
-            "players",
-            "recommendations__player",
-        )
+        queryset = Shortlist.objects.select_related("club").prefetch_related("players")
         league = request.query_params.get("league")
+        window = request.query_params.get("window")
         if league:
             queryset = queryset.filter(club__league=league)
+        recommendations = ShortlistRecommendation.objects.select_related(
+            "player", "player__club"
+        )
+        if window:
+            recommendations = recommendations.filter(window=window.upper())
+        queryset = queryset.prefetch_related(
+            Prefetch("recommendations", queryset=recommendations)
+        )
         serializer = ShortlistSerializer(queryset, many=True)
         return Response(data=serializer.data, status=status.HTTP_200_OK)
 
