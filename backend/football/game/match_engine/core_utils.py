@@ -381,7 +381,7 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
 
     if position == PositionChoices.ST:
         WEIGHTS = [20, 20, 20, 10, 10, 5, 5, 5, 3, 2]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength), position, tactics))[0]
+        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
 
     elif position in [PositionChoices.LW, PositionChoices.RW]:
         WEIGHTS = [8, 18, 18, 6, 19, 6, 10, 10, 2, 2]
