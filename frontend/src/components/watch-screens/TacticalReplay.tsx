@@ -284,7 +284,9 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                             shapedX = Math.max(10, shapedX - 8);
                         }
                     }
-                    const x = team.isHome ? shapedX : 100 - shapedX;
+                    // Spatial coordinates already include each team's attacking direction.
+                    // Manager-only fallback snapshots use the mirrored formation layout.
+                    const x = team.snapshot.spatial ? player.x : (team.isHome ? shapedX : 100 - shapedX);
                     const substitutionJustHappened = latestSubstitution
                         && replayMinute - latestSubstitution.min <= 0.5
                         && latestSubstitution.manager_event?.player_on === player.name;
