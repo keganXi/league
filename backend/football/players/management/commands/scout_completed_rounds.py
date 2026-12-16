@@ -4,6 +4,7 @@ from django.db.models import Count, Q
 from clubs.models import SeasonFixture
 from players.models import ScoutingRun
 from players.scouting import run_scouting
+from utilities.utils import season_year
 
 
 class Command(BaseCommand):
@@ -11,7 +12,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         rounds = (
-            SeasonFixture.objects.filter(gw__in=(18, 19))
+            SeasonFixture.objects.filter(start=season_year()["start"], gw__in=(18, 19))
             .values("league", "start", "gw")
             .annotate(
                 fixture_count=Count("id"),
