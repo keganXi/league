@@ -12,7 +12,7 @@ import StadiumBackground from "../components/StadiumBackground";
 // screens
 import Timeline from "../components/watch-screens/Timeline";
 import MatchReport from "../components/watch-screens/MatchReport";
-import GoalHighlightModal from "../components/watch-screens/GoalHighlights";
+import { GoalHighlightModal } from "../components/watch-screens/GoalHighlights";
 
 // api
 import { fetchFixture, playMatch, preMatch } from "../api/clubs";
