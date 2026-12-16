@@ -6,6 +6,7 @@ from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
 from game.match_engine.spatial import spatial_action_modifier, spatial_interception_modifier
+from game.match_engine.player_utils import effective_attribute
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -824,7 +825,7 @@ def shoot(
     #     "player": player_a,
     # }))
 
-    shooting_a = attribute_overall(player_a.shooting - 0.4, player_a.shooting)
+    shooting_a = attribute_overall(effective_attribute(player_a, "shooting") - 0.4, effective_attribute(player_a, "shooting"))
 
     positioning_b = round(random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1)
     goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
@@ -911,14 +912,14 @@ def through_ball_outcome(
         target_player_id=target_player_id,
     )  # get player_a by position.
     positioning_a = round(
-        random.uniform(player_a.positioning - 0.4, player_a.positioning), 1
+        random.uniform(effective_attribute(player_a, "positioning") - 0.4, effective_attribute(player_a, "positioning")), 1
     )
-    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+    speed_a = round(random.uniform(effective_attribute(player_a, "speed") - 0.4, effective_attribute(player_a, "speed")), 1)
 
     player_b = search_by_position(
         def_b, PositionChoices.CB
     )  # get player_b by position.
-    positioning_b = attribute_overall(player_b.positioning - 0.4, player_b.positioning)
+    positioning_b = attribute_overall(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning"))
 
     match_form = MatchForm(player_a=player_a, player_b=gk_b)
 
@@ -959,7 +960,7 @@ def through_ball_outcome(
         goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
 
         # player_a finishing
-        finishing_a = attribute_overall(player_a.finishing - 0.4, player_a.finishing)
+        finishing_a = attribute_overall(effective_attribute(player_a, "finishing") - 0.4, effective_attribute(player_a, "finishing"))
 
         minute += 1
         goal_target = GoalTarget(
@@ -1088,15 +1089,15 @@ def pass_decision(
 
     pass_modifier += max(-0.4, min(0.55, awareness_modifier))
     pass_a = attribute_overall(
-        player_a.passing - 0.4 + pass_modifier,
-        player_a.passing + pass_modifier,
+        effective_attribute(player_a, "passing") - 0.4 + pass_modifier,
+        effective_attribute(player_a, "passing") + pass_modifier,
     )
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1171,13 +1172,13 @@ def crossing_decision(
     minute: float,
 ):
     cross_modifier = spatial_action_modifier(timeline, player_a, player_b, "cross")
-    crossing_a = attribute_overall(player_a.crossing - 0.4 + cross_modifier, player_a.crossing + cross_modifier)
+    crossing_a = attribute_overall(effective_attribute(player_a, "crossing") - 0.4 + cross_modifier, effective_attribute(player_a, "crossing") + cross_modifier)
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1252,14 +1253,14 @@ def crossing_decision(
 def through_decision(
     player_a: PlayerMatchStats, player_b: Player, timeline: Match, minute: float
 ):
-    pass_a = round(random.uniform(player_a.passing - 0.4, player_a.passing), 1)
-    vision_a = round(random.uniform(player_a.vision - 0.4, player_a.vision), 1)
+    pass_a = round(random.uniform(effective_attribute(player_a, "passing") - 0.4, effective_attribute(player_a, "passing")), 1)
+    vision_a = round(random.uniform(effective_attribute(player_a, "vision") - 0.4, effective_attribute(player_a, "vision")), 1)
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1349,13 +1350,13 @@ def dribble_decision(
     player_a.__dict__.update(
         {"dribbles_stat": player_a.dribbles_stat+1}
     ) # update dribble stat
-    dribbling_a = round(random.uniform(player_a.dribbling - 0.4, player_a.dribbling), 1)
-    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+    dribbling_a = round(random.uniform(effective_attribute(player_a, "dribbling") - 0.4, effective_attribute(player_a, "dribbling")), 1)
+    speed_a = round(random.uniform(effective_attribute(player_a, "speed") - 0.4, effective_attribute(player_a, "speed")), 1)
 
     pressing_bonus = float(getattr(player_b, "manager_pressing_bonus", 0.0))
     tackling_b = attribute_overall(
-        max(0.0, player_b.tackling - 0.4 + pressing_bonus),
-        max(0.0, player_b.tackling + pressing_bonus),
+        max(0.0, effective_attribute(player_b, "tackling") - 0.4 + pressing_bonus),
+        max(0.0, effective_attribute(player_b, "tackling") + pressing_bonus),
     )
 
     commentary = Commentary(player_a, player_b)
