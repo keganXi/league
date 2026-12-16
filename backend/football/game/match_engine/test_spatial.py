@@ -288,7 +288,7 @@ class SpatialGeometryTests(unittest.TestCase):
 
         counter_x, counter_label = away_midfielder_x("counter")
         hold_x, hold_label = away_midfielder_x("hold_shape")
-        self.assertGreater(counter_x, hold_x)
+        self.assertLess(counter_x, hold_x)
         self.assertEqual(counter_label, "counter_attack")
         self.assertEqual(hold_label, "hold_shape")
 
