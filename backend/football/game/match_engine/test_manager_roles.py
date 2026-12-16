@@ -39,7 +39,6 @@ def make_squad(manager, **groups):
         defence=groups.get("defence", []),
         midfield=groups.get("midfield", []),
         attack=groups.get("attack", []),
-        __dict__={},
     )
 
 
