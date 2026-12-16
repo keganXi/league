@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 
 from utilities.utils import season_year
 
-from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _fee, _is_unattached, _market_valuation, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
+from players.scouting import MAX_SHORTLIST_SIZE, _consolidate_recommendations, _estimated_upfront, _fee, _is_unattached, _market_valuation, _player_overall, _potential_proxy, _realistic_target, _role_overall, _valuation_adjustments, base_market_value, estimated_potential
 
 
 class Rating:
@@ -94,6 +94,11 @@ class ScoutingScoringTests(SimpleTestCase):
             _potential_proxy(young, 7.0, manager, 2026),
             _potential_proxy(veteran, 7.0, manager, 2026),
         )
+
+    def test_upfront_instalment_is_55_percent_of_market_value(self):
+        market_value = 100_000_000
+        self.assertEqual(_estimated_upfront(market_value), 55_000_000)
+        self.assertEqual(_estimated_upfront(0), 0)
 
     def test_market_valuation_matches_base_plus_adjustment_and_percentage(self):
         valuation = _market_valuation(8.5, 26, 8.4)
