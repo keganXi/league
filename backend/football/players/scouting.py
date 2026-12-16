@@ -75,7 +75,7 @@ def build_market_index():
         "shooting", "finishing", "heading", "interceptions", "tackling",
         "speed", "fitness", "stamina", "crossing", "physicality",
     )
-    players = list(Player.objects.select_related(*attribute_fields).prefetch_related(
+    players = list(Player.objects.select_related(*attribute_fields, "club").prefetch_related(
         "alt_position",
         Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),
     ))
