@@ -173,7 +173,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             <div className="rounded-lg border border-white/10 bg-g-dark-blue/80 p-3 space-y-2" aria-label="Live possession">
                 <div className="flex items-center justify-between gap-3 text-[11px]">
                     <div className="min-w-0 text-left">
-                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-emerald-300" : "text-gray-300"}>{teams[0]?.club}</p>
+                        <p className={spatialSnapshot?.possession_club === teams[0]?.club ? "font-bold text-amber-300" : "text-gray-300"}>{teams[0]?.club}</p>
                         <p className="text-sm font-semibold tabular-nums">{possessionTotals.home}%</p>
                     </div>
                     <div className="text-center shrink-0">
@@ -186,8 +186,8 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     </div>
                 </div>
                 <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-700" role="img" aria-label={teams[0]?.club + " " + possessionTotals.home + " percent, " + teams[1]?.club + " " + possessionTotals.away + " percent possession"}>
-                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-emerald-400" : "bg-emerald-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
-                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-sky-400" : "bg-sky-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[0]?.club ? "bg-amber-400" : "bg-amber-400/60")} style={{ width: String(possessionTotals.home) + "%" }} />
+                    <div className={"h-full transition-all duration-300 " + (spatialSnapshot?.possession_club === teams[1]?.club ? "bg-violet-400" : "bg-violet-400/60")} style={{ width: String(possessionTotals.away) + "%" }} />
                 </div>
             </div>
             <details className="rounded-lg border border-white/10 bg-g-dark-blue/70 text-xs">
