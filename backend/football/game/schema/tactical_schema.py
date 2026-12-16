@@ -49,6 +49,16 @@ class TransitionInstructions(TacticalModel):
 
 
 class PlayerTacticalInstructions(TacticalModel):
+    role: Literal[
+        "none",
+        "ball_playing_defender",
+        "no_nonsense_centre_back",
+        "deep_lying_playmaker",
+        "box_to_box_midfielder",
+        "inside_forward",
+        "target_forward",
+        "sweeper_keeper",
+    ] = "none"
     pressing: Literal["standard", "press_more", "hold_position"] = "standard"
     attacking_movement: Literal[
         "balanced", "stay_wide", "cut_inside", "get_forward", "roam"
