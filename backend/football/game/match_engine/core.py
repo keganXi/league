@@ -431,7 +431,7 @@ def match_engine(
     # A change of possession invalidates it; a successful pass refreshes it.
     if POSSESSION_JUST_WON:
         TIMELINE.__dict__.pop("_pending_assist_player_id", None)
-    elif PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
+    elif PASS_FROM_PLAYER_ID:
         TIMELINE.__dict__["_pending_assist_player_id"] = str(PASS_FROM_PLAYER_ID)
 
     TIMELINE.spatial_snapshots.append(
