@@ -129,6 +129,9 @@ const Shortlists: React.FC = () => {
                     <span className={`text-[10px] uppercase tracking-wide px-2 py-1 rounded ${priorityStyle[item.priority]}`}>
                       {item.priority}
                     </span>
+                    {item.season_start - item.player.age <= 22 && item.projected_ceiling - item.current_overall >= 0.7 && (
+                      <span className="text-[10px] uppercase tracking-wide px-2 py-1 rounded bg-sky-900/70 text-sky-200">Development prospect</span>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-300 mt-2">
                     <span>Role fit <b>{item.fit_score.toFixed(1)}</b></span>
