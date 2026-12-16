@@ -348,7 +348,7 @@ def _apply_in_possession_pass_weights(weights, passer, tactics, strength=1.0):
     return adjusted
 
 
-def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0, tactics=None):
+def pass_to(position: PositionChoices, instruction: str = "balanced", strength: float = 1.0, tactics=None, transitions=None):
     """
     NOTE:
         pass_to(), chooses between a weighted list of positions to pass to
@@ -405,7 +405,17 @@ def pass_to(position: PositionChoices, instruction: str = "balanced", strength: 
 
     elif position == PositionChoices.GK:
         WEIGHTS = [3, 5, 5, 5, 5, 12, 13, 13, 34, 0]
-        return random.choices(POSITIONS, weights=_apply_in_possession_pass_weights(_apply_pass_instruction(WEIGHTS, instruction, strength), position, tactics, strength))[0]
+        if transitions is not None:
+            distribution = getattr(transitions, "goalkeeper_distribution", "mixed")
+            if distribution == "short":
+                WEIGHTS = [1, 3, 3, 16, 10, 20, 15, 15, 17, 0]
+            elif distribution == "long":
+                WEIGHTS = [24, 18, 18, 3, 5, 4, 8, 8, 19, 0]
+        adjusted = _apply_in_possession_pass_weights(
+            _apply_pass_instruction(WEIGHTS, instruction, strength),
+            position, tactics, strength
+        )
+        return random.choices(POSITIONS, weights=adjusted)[0]
 
 
 def through_to():
