@@ -140,6 +140,82 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(snapshot["teams"][0]["players"][0]["x"], 25.0)
 
 
+    def test_specialist_midfield_roles_change_spatial_lanes(self):
+        midfielder = SimpleNamespace(
+            id=91, full_name="Central Midfielder", match_position="CM",
+            club="Home FC",
+        )
+        opponent = SimpleNamespace(
+            id=92, full_name="Opposition Striker", match_position="ST",
+            club="Away FC",
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+
+        def midfielder_x(role):
+            home = SimpleNamespace(
+                manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+                midfield=[midfielder], attack=[],
+                tactics=SimpleNamespace(
+                    in_possession=SimpleNamespace(
+                        attacking_width="balanced", tempo="standard",
+                        build_up="mixed", wide_support="balanced",
+                    ),
+                    player_instructions={"91": {"role": role}},
+                ),
+            )
+            away = SimpleNamespace(
+                manager={"club": "Away FC"}, goalkeeper=[], defence=[],
+                midfield=[], attack=[opponent],
+            )
+            snapshot = build_spatial_snapshot(match, home, away, "CM", 10.0)
+            return snapshot["teams"][0]["players"][0]["x"]
+
+        self.assertLess(
+            midfielder_x("deep_lying_playmaker"),
+            midfielder_x("none"),
+        )
+        self.assertGreater(
+            midfielder_x("box_to_box_midfielder"),
+            midfielder_x("none"),
+        )
+
+    def test_inside_forward_role_moves_wide_attacker_towards_centre(self):
+        winger = SimpleNamespace(
+            id=93, full_name="Inside Forward", match_position="LW",
+            club="Home FC",
+        )
+        opponent = SimpleNamespace(
+            id=94, full_name="Opposition Fullback", match_position="RB",
+            club="Away FC",
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+            midfield=[], attack=[winger],
+            tactics=SimpleNamespace(
+                in_possession=SimpleNamespace(
+                    attacking_width="balanced", tempo="standard",
+                    build_up="mixed", wide_support="balanced",
+                ),
+                player_instructions={"93": {"role": "inside_forward"}},
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=[opponent],
+            midfield=[], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        snapshot = build_spatial_snapshot(match, home, away, "LW", 10.0)
+        player = snapshot["teams"][0]["players"][0]
+
+        self.assertLess(player["y"], 15.0)
+        self.assertEqual(player["role"], "inside_forward")
+
     def test_spatial_snapshot_switches_attacking_directions_after_halftime(self):
         player = SimpleNamespace(
             id=1, full_name="Home Striker", match_position="ST", club="Home FC"
