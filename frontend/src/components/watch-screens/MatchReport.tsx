@@ -117,8 +117,12 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
     const homePlayers = playersFor(home);
     const awayPlayers = playersFor(away);
     const allPlayers = [...homePlayers, ...awayPlayers];
+    const appearedAsSub = new Set([
+        ...(home.squad.sub_changes || []).map(change => change.on),
+        ...(away.squad.sub_changes || []).map(change => change.on),
+    ]);
     const manOfTheMatch = allPlayers
-        .filter(player => !player.sub || Number(player.minutes_played || 0) > 0)
+        .filter(player => !player.sub || appearedAsSub.has(player.full_name))
         .sort((a, b) => rating(b) - rating(a))[0] || allPlayers[0];
     const awards = [
         bestAward(allPlayers, "Progressive carries", "Successful dribble actions (carry proxy)", player => player.progressive_carries_stat || 0),
