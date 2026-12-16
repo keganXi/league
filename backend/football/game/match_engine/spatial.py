@@ -354,15 +354,15 @@ def build_spatial_snapshot(
                         # Manager-selected specialist roles take precedence over
                         # the legacy team-wide wide_support instruction.
                         if specialist_role == "attacking_fullback":
-                            anchor = (clamp(anchor[0] + (direction * 8.0)), anchor[1])
+                            anchor = (clamp(anchor[0] + (direction * 28.0)), anchor[1])
                         elif specialist_role == "underlapping_fullback":
                             anchor = (
-                                clamp(anchor[0] + (direction * 5.0)),
+                                clamp(anchor[0] + (direction * 17.0)),
                                 50.0 + ((anchor[1] - 50.0) * 0.58),
                             )
                         elif specialist_role == "inverted_fullback":
                             anchor = (
-                                clamp(anchor[0] + (direction * 3.0)),
+                                clamp(anchor[0] + (direction * 18.0)),
                                 50.0 + ((anchor[1] - 50.0) * 0.42),
                             )
                         elif specialist_role == "defensive_fullback":
