@@ -99,7 +99,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     ["LB", "RB", "CB", "LCB", "RCB", "LWB", "RWB"].includes(player.match_position) ? "defence" :
                     ["ST", "LS", "RS", "LW", "RW"].includes(player.match_position) ? "attack" : "midfield";
                 const [x, y] = roleCoordinates(player.match_position, group);
-                return { id: String(player.id), name: player.full_name, position: player.match_position, group, x, y };
+                return { id: String(player.id), name: player.full_name, position: player.match_position, group, role: squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none", x, y };
             });
             // Never use the final post-match squad as a live fallback: it
             // already contains players who entered later as substitutes.
@@ -357,7 +357,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                     return (
                         <div
                             key={team.club + player.id}
-                            title={player.name + " · " + player.position}
+                            title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
                             className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-white ${team.isHome ? "bg-emerald-700" : "bg-sky-700"} ${substitutionJustHappened ? "ring-4 ring-emerald-300 scale-125" : ""}`}
                             style={{
                                 left: `calc(${x}% - 10px)`,
