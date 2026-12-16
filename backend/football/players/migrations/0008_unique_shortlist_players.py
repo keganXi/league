@@ -44,7 +44,7 @@ def merge_duplicate_recommendations(apps, schema_editor):
             season_start=group["season_start"],
         ))
         rows.sort(key=lambda row: (priority_rank.get(row.priority, 4), -row.fit_score, row.estimated_fee))
-        Recommendation.objects.using(db).filter(id__in=[row.id for row in rows[25:]]).delete()
+        Recommendation.objects.using(db).filter(id__in=[row.id for row in rows[11:]]).delete()
 
 
 class Migration(migrations.Migration):
