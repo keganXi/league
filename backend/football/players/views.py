@@ -121,6 +121,7 @@ class ShortlistAPI(APIView):
         queryset = Shortlist.objects.select_related("club").prefetch_related("players")
         league = request.query_params.get("league")
         window = request.query_params.get("window")
+        season_start = request.query_params.get("season_start", season_year()["start"])
         if league:
             queryset = queryset.filter(club__league=league)
         recommendations = ShortlistRecommendation.objects.select_related(
@@ -134,6 +135,7 @@ class ShortlistAPI(APIView):
             "player__traits", "player__alt_position", "player__form",
             "player__awards", "player__career_stats",
         )
+        recommendations = recommendations.filter(season_start=season_start)
         if window:
             recommendations = recommendations.filter(window=window.upper())
         queryset = queryset.prefetch_related(
