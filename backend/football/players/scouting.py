@@ -193,6 +193,8 @@ def scout_club(club, window):
                 estimated_fee=fee, estimated_upfront=upfront, reason=reason,
             ))
     ShortlistRecommendation.objects.bulk_create(recommendations, ignore_conflicts=True)
+    # Keep the legacy players relation populated for existing consumers.
+    shortlist.players.set([item.player_id for item in recommendations])
     return len(recommendations), needs
 
 
