@@ -334,7 +334,16 @@ def build_spatial_snapshot(
                         else getattr(manager, "tactical_awareness", 5.0)
                     )
                     awareness = max(0.0, min(10.0, float(awareness or 0.0)))
-                    tactical_execution = 0.85 + (awareness * 0.03)
+                    player_speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+                    player_positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
+                    player_stamina = max(0.0, min(10.0, float(getattr(player, "stamina", 5.0) or 0.0)))
+                    line_attribute = (
+                        (player_speed * 0.55 + player_positioning * 0.45)
+                        if group == "defence"
+                        else (player_stamina * 0.45 + player_positioning * 0.55)
+                    )
+                    player_execution = 0.88 + (line_attribute * 0.012)
+                    tactical_execution = (0.85 + (awareness * 0.03)) * player_execution
                     anchor = (
                         clamp(anchor[0] + (direction * (line_shift + block_shift) * tactical_execution)),
                         anchor[1],
@@ -597,16 +606,30 @@ def build_spatial_snapshot(
                     forward_push += 2.0
                 elif possession_just_won and transition == "explosive_counter":
                     tempo_scale = max(tempo_scale, 1.85)
-                    forward_push += {"attack": 10.0, "midfield": 8.0, "defence": 0.0}.get(entry["group"], 0.0)
+                    base_push = {"attack": 10.0, "midfield": 8.0, "defence": 0.0}.get(entry["group"], 0.0)
                     if entry["group"] == "defence" and entry["position"] in ("LB", "RB", "LWB", "RWB"):
-                        forward_push += 12.0
+                        base_push += 12.0
+                    runner = entry["player"]
+                    speed = max(0.0, min(10.0, float(getattr(runner, "speed", 5.0) or 0.0)))
+                    stamina = max(0.0, min(10.0, float(getattr(runner, "stamina", 5.0) or 0.0)))
+                    if entry["group"] == "attack":
+                        technical = max(0.0, min(10.0, float(getattr(runner, "dribbling", 5.0) or 0.0)))
+                    elif entry["group"] == "defence":
+                        technical = max(0.0, min(10.0, float(getattr(runner, "crossing", 5.0) or 0.0)))
+                    else:
+                        technical = max(0.0, min(10.0, float(getattr(runner, "passing", 5.0) or 0.0)))
+                    runner_quality = 0.82 + ((speed * 0.4 + stamina * 0.3 + technical * 0.3) * 0.036)
+                    manager = getattr(squad, "manager", {}) or {}
+                    awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+                    counter_execution = 0.85 + (max(0.0, min(10.0, float(awareness or 0.0))) * 0.03)
+                    forward_push += base_push * runner_quality * counter_execution
                 elif possession_just_won and transition == "hold_shape":
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
                 movement_step = 1.8 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":
-                    movement_step = min(5.0, movement_step + 1.2)
+                    movement_step = min(5.0, movement_step + 1.2) * runner_quality
                 current_point = move_towards(previous_point, target, movement_step)
                 movement = "support_run" if entry["group"] != "defence" else "build_up_support"
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
