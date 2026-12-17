@@ -848,15 +848,18 @@ def shoot(
         shot_probability=_shot_location_probability(timeline, player_a),
     )
 
-    if goal_target.target():
+    scored = goal_target.target()
+    # A shot consumes the pending pass, whether or not it scores.
+    pending_assist = _pending_goal_assist(timeline, player_a) if scored else None
+    timeline.__dict__.pop("_pending_assist_player_id", None)
+
+    if scored:
         match_form.scored()
 
         # Credit the last successful teammate pass when one directly created the goal.
-        assist_by = _pending_goal_assist(timeline, player_a)
+        assist_by = pending_assist
         if assist_by is not None:
             assist_by.__dict__["assists_stat"] = int(getattr(assist_by, "assists_stat", 0) or 0) + 1
-        # A completed shot consumes the pending pass, whether or not it scores.
-        timeline.__dict__.pop("_pending_assist_player_id", None)
 
         # update player goals.
         player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
@@ -958,6 +961,7 @@ def through_ball_outcome(
 
         on_target = random.choices([True, False], weights=[65, 35])[0]
         if not on_target:
+            timeline.__dict__.pop("_pending_assist_player_id", None)
             timeline.timeline.append(
                 Timeline(
                     **{
@@ -984,7 +988,9 @@ def through_ball_outcome(
             attribute_overall(positioning_b, goalkeeping_b),
             shot_probability=_shot_location_probability(timeline, player_a),
         )
-        if goal_target.target():
+        scored = goal_target.target()
+        timeline.__dict__.pop("_pending_assist_player_id", None)
+        if scored:
             match_form.scored()
             if assist_by is not None:
                 match_form.assist(assist_by)
