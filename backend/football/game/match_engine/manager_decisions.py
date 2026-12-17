@@ -540,7 +540,7 @@ class ManagerDecisionEngine:
     @classmethod
     def _role_suitability(cls, player, role):
         weights = {
-            "ball_playing_defender": {"passing": .30, "vision": .25, "control": .20, "positioning": .15, "interceptions": .10},
+            "ball_playing_defender": {"passing": .25, "vision": .20, "control": .15, "positioning": .15, "interceptions": .10, "composure": .10, "speed": .05},
             "no_nonsense_centre_back": {"tackling": .30, "interceptions": .25, "positioning": .20, "physicality": .15, "heading": .10},
             "deep_lying_playmaker": {"passing": .30, "vision": .30, "control": .15, "positioning": .15, "interceptions": .10},
             "box_to_box_midfielder": {"stamina": .25, "speed": .15, "passing": .20, "tackling": .15, "positioning": .15, "physicality": .10},
@@ -564,6 +564,39 @@ class ManagerDecisionEngine:
             in ("LB", "RB", "LWB", "RWB")
         ]
         if not fullbacks:
+            return
+
+        identity = getattr(getattr(squad, "tactics", None), "identity", "balanced")
+        if identity == "park_the_bus":
+            for player in fullbacks:
+                role = max(
+                    ("defensive_fullback", "inverted_fullback"),
+                    key=lambda candidate: cls._role_suitability(player, candidate),
+                )
+                if cls._role_suitability(player, role) >= threshold:
+                    instructions[str(getattr(player, "id", ""))] = {
+                        "role": role,
+                        "pressing": "standard",
+                        "attacking_movement": "balanced",
+                        "defensive_duty": "stay_back",
+                    }
+            return
+
+        if identity in ("counter_attack", "explosive_counter"):
+            for player in fullbacks:
+                role = max(
+                    ("attacking_fullback", "underlapping_fullback"),
+                    key=lambda candidate: cls._role_suitability(player, candidate),
+                )
+                score = cls._role_suitability(player, role)
+                stamina = cls._attribute(player, "stamina")
+                if score >= threshold and stamina >= 5.5:
+                    instructions[str(getattr(player, "id", ""))] = {
+                        "role": role,
+                        "pressing": "press_more" if stamina >= 7.5 else "standard",
+                        "attacking_movement": "balanced",
+                        "defensive_duty": "join_attack" if identity == "explosive_counter" else "balanced",
+                    }
             return
 
         # One fullback is the primary attacking outlet. The opposite side
