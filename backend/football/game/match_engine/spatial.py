@@ -235,7 +235,7 @@ def _defensive_profile(squad):
 
 
 
-def _run_in_behind_target(entry, carrier, opponent_snapshot, direction):
+def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_last_x=None):
     """Find a short, onside run target for an advanced attacker."""
     if not carrier or entry.get("group") != "attack":
         return None
@@ -257,8 +257,9 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction):
     progress = carrier_point[0] if direction > 0 else 100.0 - carrier_point[0]
     if progress < 36.0:
         return None
-    ordered = sorted(opponents, key=lambda p: float(p.get("x", 50.0)), reverse=direction > 0)
-    second_last_x = float(ordered[1].get("x", carrier_point[0]))
+    if second_last_x is None:
+        ordered = sorted(opponents, key=lambda p: float(p.get("x", 50.0)), reverse=direction > 0)
+        second_last_x = float(ordered[1].get("x", carrier_point[0]))
     offside_reference = max(carrier_point[0], second_last_x) if direction > 0 else min(carrier_point[0], second_last_x)
     speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
     positioning = max(0.0, min(10.0, float(getattr(entry["player"], "positioning", 5.0) or 0.0)))
@@ -347,7 +348,29 @@ def build_spatial_snapshot(
         players = []
         seen = set()
         player_entries = []
+        player_instructions = getattr(
+            getattr(squad, "tactics", None), "player_instructions", {}
+        ) or {}
+        manager = getattr(squad, "manager", {}) or {}
+        awareness = (
+            manager.get("tactical_awareness", 5.0)
+            if isinstance(manager, dict)
+            else getattr(manager, "tactical_awareness", 5.0)
+        )
+        awareness = max(0.0, min(10.0, float(awareness or 0.0)))
         for group in ("goalkeeper", "defence", "midfield", "attack"):
+            line_height = profile.get("defensive_line", "standard")
+            block_height = profile.get("block", "mid")
+            line_shift = {
+                "deep": {"defence": -5.0, "midfield": -3.5},
+                "standard": {"defence": 0.0, "midfield": 0.0},
+                "high": {"defence": 8.0, "midfield": 7.0},
+            }.get(line_height, {}).get(group, 0.0)
+            block_shift = {
+                "low": {"defence": -1.5, "midfield": -1.0},
+                "mid": {"defence": 0.0, "midfield": 0.0},
+                "high": {"defence": 2.0, "midfield": 2.0},
+            }.get(block_height, {}).get(group, 0.0)
             for player in getattr(squad, group, []):
                 player_id = getattr(player, "id", None)
                 identity = str(
@@ -359,8 +382,7 @@ def build_spatial_snapshot(
                 seen.add(identity)
                 player_position = getattr(player, "match_position", "") or getattr(player, "position", "")
                 base_position = str(getattr(player_position, "value", player_position)).upper()
-                instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
-                player_instruction = instructions.get(identity, {})
+                player_instruction = player_instructions.get(identity, {})
                 phase_key = "in_possession_position" if in_possession else "out_of_possession_position"
                 phase_position = (
                     player_instruction.get(phase_key)
@@ -377,25 +399,6 @@ def build_spatial_snapshot(
                 # an out-of-possession pressing modifier. Keep the defence and
                 # midfield connected to the forwards in either phase.
                 if group in ("defence", "midfield"):
-                    line_height = profile.get("defensive_line", "standard")
-                    block_height = profile.get("block", "mid")
-                    line_shift = {
-                        "deep": {"defence": -5.0, "midfield": -3.5},
-                        "standard": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 8.0, "midfield": 7.0},
-                    }.get(line_height, {}).get(group, 0.0)
-                    block_shift = {
-                        "low": {"defence": -1.5, "midfield": -1.0},
-                        "mid": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 2.0, "midfield": 2.0},
-                    }.get(block_height, {}).get(group, 0.0)
-                    manager = getattr(squad, "manager", {}) or {}
-                    awareness = (
-                        manager.get("tactical_awareness", 5.0)
-                        if isinstance(manager, dict)
-                        else getattr(manager, "tactical_awareness", 5.0)
-                    )
-                    awareness = max(0.0, min(10.0, float(awareness or 0.0)))
                     player_speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
                     player_positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
                     player_stamina = max(0.0, min(10.0, float(getattr(player, "stamina", 5.0) or 0.0)))
@@ -560,9 +563,19 @@ def build_spatial_snapshot(
                 ),
                 None,
             )
-        player_instructions = getattr(
-            getattr(squad, "tactics", None), "player_instructions", {}
-        ) or {}
+        # The second-last defender is shared by every potential runner in
+        # this snapshot. Sort the opponent line once instead of once per runner.
+        opponent_players = opponent_snapshot.get("players", [])
+        second_last_opponent_x = None
+        if carrier and len(opponent_players) >= 2 and carrier.get("previous"):
+            ordered_opponents = sorted(
+                opponent_players,
+                key=lambda player: float(player.get("x", 50.0)),
+                reverse=direction > 0,
+            )
+            second_last_opponent_x = float(
+                ordered_opponents[1].get("x", carrier["previous"][0])
+            )
 
         def individual_pressing(entry):
             instruction = player_instructions.get(entry["id"], {})
@@ -689,7 +702,10 @@ def build_spatial_snapshot(
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
-                run_target = _run_in_behind_target(entry, carrier, opponent_snapshot, direction)
+                run_target = _run_in_behind_target(
+                    entry, carrier, opponent_snapshot, direction,
+                    second_last_x=second_last_opponent_x,
+                )
                 if run_target and not possession_just_won:
                     target = run_target
                 movement_step = 1.8 * tempo_scale
