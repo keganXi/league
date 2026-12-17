@@ -38,6 +38,8 @@ class ForwardInvolvementTests(unittest.TestCase):
         self.assertIsNotNone(target)
         self.assertGreater(target[0], entry["previous"][0])
         self.assertLess(target[0], 80.0)
+        self.assertGreaterEqual(target[1], 28.0)
+        self.assertLessEqual(target[1], 72.0)
 
     def test_attacking_midfielder_can_make_a_run_in_behind(self):
         entry = self.make_entry("midfield", "CAM", (63.0, 50.0), (62.0, 50.0))
