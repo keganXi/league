@@ -48,33 +48,35 @@ def search_player(name: str, players: list[PlayerMatchStats]):
 
 def search_by_position(
     players: list[PlayerMatchStats], position: PositionChoices, exclude: str = "",
-    target_player_id: str = None,
+    target_player_id: str = None, exclude_player_id: str = None,
 ):
+    """Select a player without ever reintroducing an explicitly excluded creator."""
+    excluded_id = str(exclude_player_id) if exclude_player_id is not None else None
+
+    def eligible(player):
+        player_id = str(getattr(player, "id", ""))
+        return player.full_name != exclude and (
+            excluded_id is None or player_id != excluded_id
+        )
+
     if target_player_id is not None:
         targeted = next(
-            (player for player in players if str(getattr(player, "id", "")) == str(target_player_id)),
+            (player for player in players
+             if str(getattr(player, "id", "")) == str(target_player_id)),
             None,
         )
-        if targeted is not None and targeted.full_name != exclude:
+        if targeted is not None and eligible(targeted):
             return targeted
 
-    result: list[PlayerMatchStats] = []
-    for player in players:
-        if exclude != player.full_name:
-            if player.match_position in find_position(position):
-                result.append(player)
+    result = [
+        player for player in players
+        if eligible(player) and player.match_position in find_position(position)
+    ]
+    if not result:
+        result = [player for player in players if eligible(player)]
 
-    print(f"\n\n\n\nPRE-PLAYER: {result}\n\n\n\n")
-    if len(result) == 0:
-        for player in players:
-            if exclude != player.full_name:
-                result.append(player)
-
-    print(f"\n\n\n\nPLAYER: {result}\n\n\n\n")
-    if len(result) == 0:
-        result = players
-
-    return random.choice(result)
+    # No valid receiver is preferable to accidentally selecting the passer.
+    return random.choice(result) if result else None
 
 
 def defensive_tactical_score(player, positioning, interceptions):
@@ -586,8 +588,21 @@ def _record_shot_xg(timeline: Match, shooter: PlayerMatchStats, creator: PlayerM
     return round(xg, 3)
 
 
+def _valid_goal_assist(scorer: PlayerMatchStats, candidate: PlayerMatchStats = None):
+    """Return a genuine teammate creator, never the scorer themselves."""
+    if candidate is None:
+        return None
+    scorer_id = str(getattr(scorer, "id", ""))
+    candidate_id = str(getattr(candidate, "id", ""))
+    if not scorer_id or not candidate_id or scorer_id == candidate_id:
+        return None
+    if str(getattr(candidate, "club", "")) != str(getattr(scorer, "club", "")):
+        return None
+    return candidate
+
+
 def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
-    """Resolve the last completed pass creator, if they are a teammate of the scorer."""
+    """Resolve the last completed pass creator, if they are a teammate other than the scorer."""
     passer_id = timeline.__dict__.get("_pending_assist_player_id")
     if not passer_id:
         return None
@@ -595,13 +610,8 @@ def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
     for side in (timeline.stats.home, timeline.stats.away):
         for group in ("attack", "midfield", "defence", "goalkeeper", "subs"):
             for player in getattr(side.squad, group, []) or []:
-                if str(getattr(player, "id", "")) != str(passer_id):
-                    continue
-                if str(getattr(player, "club", "")) != str(getattr(scorer, "club", "")):
-                    return None
-                if str(getattr(player, "id", "")) == str(getattr(scorer, "id", "")):
-                    return None
-                return player
+                if str(getattr(player, "id", "")) == str(passer_id):
+                    return _valid_goal_assist(scorer, player)
     return None
 
 
@@ -845,6 +855,8 @@ def shoot(
         assist_by = _pending_goal_assist(timeline, player_a)
         if assist_by is not None:
             assist_by.__dict__["assists_stat"] = int(getattr(assist_by, "assists_stat", 0) or 0) + 1
+        # A completed shot consumes the pending pass, whether or not it scores.
+        timeline.__dict__.pop("_pending_assist_player_id", None)
 
         # update player goals.
         player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
@@ -908,9 +920,13 @@ def through_ball_outcome(
     target_player_id: str = None,
 ):
     player_a = search_by_position(
-        players_a, position, exclude=through_ball_by.full_name,
+        players_a, position,
         target_player_id=target_player_id,
-    )  # get player_a by position.
+        exclude_player_id=getattr(through_ball_by, "id", None),
+    )  # The receiver must be a different player from the through-ball creator.
+    if player_a is None:
+        return False
+    assist_by = _valid_goal_assist(player_a, through_ball_by)
     positioning_a = round(
         random.uniform(effective_attribute(player_a, "positioning") - 0.4, effective_attribute(player_a, "positioning")), 1
     )
@@ -938,7 +954,7 @@ def through_ball_outcome(
 
         # update player shots taken.
         player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
-        _record_shot_xg(timeline, player_a, creator=through_ball_by, chance_type="through_ball")
+        _record_shot_xg(timeline, player_a, creator=assist_by, chance_type="through_ball")
 
         on_target = random.choices([True, False], weights=[65, 35])[0]
         if not on_target:
@@ -969,11 +985,12 @@ def through_ball_outcome(
             shot_probability=_shot_location_probability(timeline, player_a),
         )
         if goal_target.target():
-            match_form.assist(through_ball_by)
             match_form.scored()
-            through_ball_by.__dict__["assists_stat"] = int(
-                getattr(through_ball_by, "assists_stat", 0) or 0
-            ) + 1
+            if assist_by is not None:
+                match_form.assist(assist_by)
+                assist_by.__dict__["assists_stat"] = int(
+                    getattr(assist_by, "assists_stat", 0) or 0
+                ) + 1
 
             # update player goals.
             player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
@@ -982,25 +999,27 @@ def through_ball_outcome(
                 score = timeline.scoreboard.home_score + 1
                 timeline.scoreboard.__dict__.update({"home_score": score})
                 timeline.stats.home.scorers.append(player_a.full_name)
-                timeline.stats.home.assists.append(through_ball_by.full_name)
+                if assist_by is not None:
+                    timeline.stats.home.assists.append(assist_by.full_name)
             else:
                 score = timeline.scoreboard.away_score + 1
                 timeline.scoreboard.__dict__.update({"away_score": score})
                 timeline.stats.away.scorers.append(player_a.full_name)
-                timeline.stats.away.assists.append(through_ball_by.full_name)
+                if assist_by is not None:
+                    timeline.stats.away.assists.append(assist_by.full_name)
 
             timeline.timeline.append(
                 Timeline(
                     **{
                         "min": round(minute, 1),
                         "commentary": commentary.goal_text(
-                            assist_by=through_ball_by, is_assist=True
+                            assist_by=assist_by, is_assist=assist_by is not None
                         ),
                         "player": player_a,
                         "home_score": timeline.scoreboard.home_score,
                         "away_score": timeline.scoreboard.away_score,
                         "goal_highlight": _build_goal_highlight(
-                            timeline, player_a, assist_by=through_ball_by, minute=minute
+                            timeline, player_a, assist_by=assist_by, minute=minute
                         ),
                     }
                 )
