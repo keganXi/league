@@ -235,14 +235,20 @@ def _defensive_profile(squad):
 
 def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_last_x=None):
     """Find a short, onside run target for an advanced attacker."""
-    if not carrier or entry.get("group") != "attack":
+    if not carrier or entry.get("group") not in ("attack", "midfield"):
         return None
     position, role = entry.get("position"), entry.get("role", "none")
     movement_instruction = entry.get("movement_instruction", "balanced")
+    advanced_positions = (
+        "ST", "LS", "RS", "LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"
+    )
     run_intent = (
-        position in ("ST", "LS", "RS")
-        or role in ("target_forward", "inside_forward")
-        or movement_instruction == "get_forward"
+        position in advanced_positions
+        or role in ("target_forward", "inside_forward", "box_to_box_midfielder")
+        or (
+            movement_instruction == "get_forward"
+            and entry.get("group") in ("attack", "midfield")
+        )
     )
     if not run_intent:
         return None
@@ -264,11 +270,21 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     run_distance = 5.5 + (speed * 0.4) + (positioning * 0.15)
     if role in ("target_forward", "inside_forward") or movement_instruction == "get_forward":
         run_distance += 1.5
+    elif position in ("LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"):
+        run_distance += 0.75
     target_x = entry["anchor"][0] + direction * run_distance
     target_x = min(target_x, offside_reference - 1.5) if direction > 0 else max(target_x, offside_reference + 1.5)
     if (target_x - entry["previous"][0]) * direction < 1.0:
         return None
-    return clamp_point((target_x, entry["anchor"][1]))
+
+    # Wide attackers make diagonal channel runs; central attacking midfielders
+    # attack the space between the lines rather than remaining static behind play.
+    target_y = entry["anchor"][1]
+    if position in ("LW", "RW", "LM", "RM"):
+        target_y = 50.0 + ((target_y - 50.0) * 0.82)
+    elif position in ("CAM", "LAM", "RAM"):
+        target_y = 50.0 + ((target_y - 50.0) * 0.72)
+    return clamp_point((target_x, target_y))
 
 
 def build_spatial_snapshot(
