@@ -176,7 +176,7 @@ class MatchForm:
     def saved(cls):
         # Increase form
         cls.player_b.__dict__.update(
-            {"form_stat": round(cls.player_b.form_stat + 0.3, 1)}
+            {"form_stat": round(cls.player_b.form_stat + 0.2, 1)}
         )
 
         # Decrease form
