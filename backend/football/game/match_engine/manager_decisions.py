@@ -725,6 +725,17 @@ class ManagerDecisionEngine:
                 candidates = [(role, cls._role_suitability(player, role)) for role, positions in options if position in positions]
                 if not candidates:
                     continue
+                identity = getattr(getattr(squad, "tactics", None), "identity", "balanced")
+                if group == "defence" and identity == "park_the_bus":
+                    candidates = [
+                        (role, score + (0.45 if role == "no_nonsense_centre_back" else -0.10))
+                        for role, score in candidates
+                    ]
+                elif group == "defence" and identity in ("counter_attack", "explosive_counter"):
+                    candidates = [
+                        (role, score + (0.30 if role == "ball_playing_defender" else 0.0))
+                        for role, score in candidates
+                    ]
                 role, score = max(candidates, key=lambda item: item[1])
                 if score < threshold:
                     continue
