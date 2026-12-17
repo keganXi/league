@@ -166,14 +166,15 @@ def _transition_profile(squad):
     """Read the team's immediate reaction to either possession change."""
     tactics = getattr(squad, "tactics", None)
     transitions = getattr(tactics, "transitions", None)
-    identity = getattr(getattr(squad, "tactics", None), "identity", "balanced")
+    manager_profile = getattr(squad, "_manager_defensive_profile", {}) or {}
+    identity = manager_profile.get("identity") or getattr(getattr(squad, "tactics", None), "identity", "balanced")
     if transitions is None:
         after_lost, after_won, distribution = "regroup", "hold_shape", "mixed"
     else:
         after_lost = getattr(transitions, "after_possession_lost", "regroup")
         after_won = getattr(transitions, "after_possession_won", "hold_shape")
         distribution = getattr(transitions, "goalkeeper_distribution", "mixed")
-    if identity == "counter_attack" and after_won == "hold_shape":
+    if identity in ("counter_attack", "park_the_bus") and after_won == "hold_shape":
         after_won = "counter"
     elif identity == "explosive_counter" and after_won == "hold_shape":
         after_won = "explosive_counter"
@@ -191,7 +192,7 @@ def _defensive_profile(squad):
     tactics = getattr(squad, "tactics", None)
     instructions = getattr(tactics, "out_of_possession", None)
     transitions = getattr(tactics, "transitions", None)
-    identity = getattr(tactics, "identity", "balanced")
+    identity = profile.get("identity") or getattr(tactics, "identity", "balanced")
     if instructions is None:
         return {
             **profile,
@@ -222,9 +223,9 @@ def _defensive_profile(squad):
         "marking": getattr(instructions, "marking", "zonal"),
         "defensive_compactness": "narrow" if identity == "park_the_bus" else getattr(instructions, "defensive_compactness", "standard"),
         "offside_trap": bool(getattr(instructions, "offside_trap", False)),
-        "block": "low" if getattr(tactics, "identity", "balanced") == "park_the_bus" else block,
-        "defensive_line": "deep" if getattr(tactics, "identity", "balanced") == "park_the_bus" else line,
-        "identity": getattr(tactics, "identity", "balanced"),
+        "block": "low" if identity == "park_the_bus" else block,
+        "defensive_line": "deep" if identity == "park_the_bus" else line,
+        "identity": identity,
         "defensive_line_setting": line,
         "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
         "after_possession_lost": "regroup" if identity == "park_the_bus" else getattr(transitions, "after_possession_lost", "regroup"),
