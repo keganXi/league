@@ -85,7 +85,8 @@ from players.models import (
     Position,
     Shortlist,
     PlayerForm,
-    PlayerAwards
+    PlayerAwards,
+    ShortlistRecommendation
 )
 
 ALL_PLAYERS_DATA = [
@@ -178,6 +179,7 @@ class Command(BaseCommand):
         PlayerSeasonStats.objects.all().delete()
         PlayerForm.objects.all().delete()
         PlayerAwards.objects.all().delete()
+        ShortlistRecommendation.objects.all().delete()
 
         if Club.objects.all().count() > 0:
             for players in all_players:
