@@ -232,16 +232,56 @@ def _defensive_profile(squad):
     }
 
 
+
+def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_last_x=None):
+    """Find a short, onside run target for an advanced attacker."""
+    if not carrier or entry.get("group") != "attack":
+        return None
+    position, role = entry.get("position"), entry.get("role", "none")
+    movement_instruction = entry.get("movement_instruction", "balanced")
+    run_intent = (
+        position in ("ST", "LS", "RS")
+        or role in ("target_forward", "inside_forward")
+        or movement_instruction == "get_forward"
+    )
+    if not run_intent:
+        return None
+    opponents = opponent_snapshot.get("players", [])
+    if len(opponents) < 2:
+        return None
+    carrier_point = carrier.get("previous")
+    if not carrier_point:
+        return None
+    progress = carrier_point[0] if direction > 0 else 100.0 - carrier_point[0]
+    if progress < 36.0:
+        return None
+    if second_last_x is None:
+        ordered = sorted(opponents, key=lambda p: float(p.get("x", 50.0)), reverse=direction > 0)
+        second_last_x = float(ordered[1].get("x", carrier_point[0]))
+    offside_reference = max(carrier_point[0], second_last_x) if direction > 0 else min(carrier_point[0], second_last_x)
+    speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
+    positioning = max(0.0, min(10.0, float(getattr(entry["player"], "positioning", 5.0) or 0.0)))
+    run_distance = 5.5 + (speed * 0.4) + (positioning * 0.15)
+    if role in ("target_forward", "inside_forward") or movement_instruction == "get_forward":
+        run_distance += 1.5
+    target_x = entry["anchor"][0] + direction * run_distance
+    target_x = min(target_x, offside_reference - 1.5) if direction > 0 else max(target_x, offside_reference + 1.5)
+    if (target_x - entry["previous"][0]) * direction < 1.0:
+        return None
+    return clamp_point((target_x, entry["anchor"][1]))
+
+
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
     ball_carrier_id=None, pass_type=None, interception=None,
 ):
-    """Advance a lightweight spatial state without influencing match outcomes.
+    """Advance the spatial state used by match decisions and pitch rendering.
 
-    The role anchor is the tactical destination. Players move toward it over
-    successive match actions; the carrier advances, teammates make support
-    runs, and the defending side's closest outfield players press the ball.
+    Role anchors shape player movement; the carrier advances, teammates create
+    support options and runs in behind, and defenders press or hold their line.
+    This state informs receiver and carry selection, while action success is
+    still resolved by the match engine.
     """
     previous_snapshot = previous_snapshot or {}
     home_club = str(match.stats.home.name)
@@ -302,11 +342,38 @@ def build_spatial_snapshot(
             str(player.get("id")): player
             for player in previous_team.get("players", [])
         }
+        # Resolve the opponent's previous snapshot before attacking movement
+        # uses it to calculate the shared offside reference.
+        opponent_squad = team_b if index == 0 else team_a
+        opponent_club = _squad_club(opponent_squad)
+        opponent_snapshot = previous_teams.get(opponent_club, {})
 
         players = []
         seen = set()
         player_entries = []
+        player_instructions = getattr(
+            getattr(squad, "tactics", None), "player_instructions", {}
+        ) or {}
+        manager = getattr(squad, "manager", {}) or {}
+        awareness = (
+            manager.get("tactical_awareness", 5.0)
+            if isinstance(manager, dict)
+            else getattr(manager, "tactical_awareness", 5.0)
+        )
+        awareness = max(0.0, min(10.0, float(awareness or 0.0)))
         for group in ("goalkeeper", "defence", "midfield", "attack"):
+            line_height = profile.get("defensive_line", "standard")
+            block_height = profile.get("block", "mid")
+            line_shift = {
+                "deep": {"defence": -5.0, "midfield": -3.5},
+                "standard": {"defence": 0.0, "midfield": 0.0},
+                "high": {"defence": 8.0, "midfield": 7.0},
+            }.get(line_height, {}).get(group, 0.0)
+            block_shift = {
+                "low": {"defence": -1.5, "midfield": -1.0},
+                "mid": {"defence": 0.0, "midfield": 0.0},
+                "high": {"defence": 2.0, "midfield": 2.0},
+            }.get(block_height, {}).get(group, 0.0)
             for player in getattr(squad, group, []):
                 player_id = getattr(player, "id", None)
                 identity = str(
@@ -318,6 +385,7 @@ def build_spatial_snapshot(
                 seen.add(identity)
                 player_position = getattr(player, "match_position", "") or getattr(player, "position", "")
                 player_position = str(getattr(player_position, "value", player_position)).upper()
+                player_instruction = player_instructions.get(identity, {})
                 anchor = role_coordinates(player_position, group)
                 if not attacks_right:
                     anchor = mirror_point(anchor)
@@ -326,25 +394,6 @@ def build_spatial_snapshot(
                 # an out-of-possession pressing modifier. Keep the defence and
                 # midfield connected to the forwards in either phase.
                 if group in ("defence", "midfield"):
-                    line_height = profile.get("defensive_line", "standard")
-                    block_height = profile.get("block", "mid")
-                    line_shift = {
-                        "deep": {"defence": -5.0, "midfield": -3.5},
-                        "standard": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 8.0, "midfield": 7.0},
-                    }.get(line_height, {}).get(group, 0.0)
-                    block_shift = {
-                        "low": {"defence": -1.5, "midfield": -1.0},
-                        "mid": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 2.0, "midfield": 2.0},
-                    }.get(block_height, {}).get(group, 0.0)
-                    manager = getattr(squad, "manager", {}) or {}
-                    awareness = (
-                        manager.get("tactical_awareness", 5.0)
-                        if isinstance(manager, dict)
-                        else getattr(manager, "tactical_awareness", 5.0)
-                    )
-                    awareness = max(0.0, min(10.0, float(awareness or 0.0)))
                     player_speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
                     player_positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
                     player_stamina = max(0.0, min(10.0, float(getattr(player, "stamina", 5.0) or 0.0)))
@@ -367,8 +416,6 @@ def build_spatial_snapshot(
                         anchor[1],
                     )
 
-                instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
-                player_instruction = instructions.get(identity, {})
                 movement_instruction = (
                     player_instruction.get("attacking_movement", "balanced")
                     if isinstance(player_instruction, dict)
@@ -484,6 +531,7 @@ def build_spatial_snapshot(
                     "name": getattr(player, "full_name", "Player"),
                     "position": player_position,
                     "role": specialist_role,
+                    "movement_instruction": movement_instruction,
                     "group": group,
                     "anchor": anchor,
                     "previous": previous_point,
@@ -509,9 +557,19 @@ def build_spatial_snapshot(
                 ),
                 None,
             )
-        player_instructions = getattr(
-            getattr(squad, "tactics", None), "player_instructions", {}
-        ) or {}
+        # The second-last defender is shared by every potential runner in
+        # this snapshot. Sort the opponent line once instead of once per runner.
+        opponent_players = opponent_snapshot.get("players", [])
+        second_last_opponent_x = None
+        if carrier and len(opponent_players) >= 2 and carrier.get("previous"):
+            ordered_opponents = sorted(
+                opponent_players,
+                key=lambda player: float(player.get("x", 50.0)),
+                reverse=direction > 0,
+            )
+            second_last_opponent_x = float(
+                ordered_opponents[1].get("x", carrier["previous"][0])
+            )
 
         def individual_pressing(entry):
             instruction = player_instructions.get(entry["id"], {})
@@ -592,6 +650,17 @@ def build_spatial_snapshot(
             player for player in opponent_snapshot.get("players", [])
             if player.get("group") in ("attack", "midfield")
         ]
+        # Every defending midfielder screens the same ball-to-threat lane.
+        # Resolve that shared nearest threat once for this snapshot.
+        nearest_midfield_threat = (
+            min(
+                marking_targets,
+                key=lambda target: distance(
+                    ball_point, (target["x"], target["y"])
+                ),
+            )
+            if marking_targets else None
+        )
 
         for entry in player_entries:
             anchor = entry["anchor"]
@@ -638,11 +707,20 @@ def build_spatial_snapshot(
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
+                run_target = _run_in_behind_target(
+                    entry, carrier, opponent_snapshot, direction,
+                    second_last_x=second_last_opponent_x,
+                )
+                if run_target and not possession_just_won:
+                    target = run_target
                 movement_step = 1.8 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":
                     movement_step = min(5.0, movement_step + 1.2) * runner_quality
+                elif run_target and not possession_just_won:
+                    speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
+                    movement_step = min(3.2, 1.6 + (speed * 0.16))
                 current_point = move_towards(previous_point, target, movement_step)
-                movement = "support_run" if entry["group"] != "defence" else "build_up_support"
+                movement = ("run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
                 current_point = move_towards(previous_point, anchor, 2.2)
                 movement = "regroup"
@@ -688,12 +766,11 @@ def build_spatial_snapshot(
                     line_step = 2.5 if offside_trap_active else 1.0
                     current_point = move_towards(previous_point, target, line_step)
                     movement = "offside_trap" if offside_trap_active else "defensive_line"
-            elif not in_possession and entry["group"] == "midfield" and marking_targets:
-                nearest_threat = min(
-                    marking_targets,
-                    key=lambda target: distance(ball_point, (target["x"], target["y"]))
+            elif not in_possession and entry["group"] == "midfield" and nearest_midfield_threat:
+                threat_point = (
+                    nearest_midfield_threat["x"],
+                    nearest_midfield_threat["y"],
                 )
-                threat_point = (nearest_threat["x"], nearest_threat["y"])
                 screen_point = (
                     (ball_point[0] * 0.58) + (threat_point[0] * 0.42),
                     (ball_point[1] * 0.58) + (threat_point[1] * 0.42),
@@ -947,12 +1024,24 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 0.12 + (manager_awareness * 0.006)
             )
             through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
+            movement = position.get("movement", "")
+            run_bonus = 3.5 if movement == "run_in_behind" else 0.0
+            offside_penalty = 0.0
+            if opposition and forward_progress > 0:
+                ordered_opponents = sorted(opposition, key=lambda point: point[0], reverse=direction > 0)
+                second_last_x = ordered_opponents[1][0] if len(ordered_opponents) > 1 else ordered_opponents[0][0]
+                offside_reference = max(passer_point[0], second_last_x) if direction > 0 else min(passer_point[0], second_last_x)
+                if (point[0] - offside_reference) * direction > -0.5:
+                    # Keep a fallback receiver available if every option is
+                    # beyond the line, but strongly prefer legal passing options.
+                    offside_penalty = 20.0 if through_ball else 14.0
             score = (
-                role_bonus
+                role_bonus + run_bonus
                 + min(nearest_opponent, 18.0) * openness_weight
                 + through_bonus
                 - separation * distance_weight
                 - pressure_penalty
+                - offside_penalty
             )
             candidates.append((score, bucket, str(getattr(player, "id", ""))))
 
@@ -967,6 +1056,39 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
 def consume_spatial_receiver_id(timeline):
     """Consume the unique receiver selected by the immediately preceding role choice."""
     return timeline.__dict__.pop("_spatial_pending_receiver_id", None)
+
+
+
+def spatial_carry_opportunity(timeline, carrier):
+    """Score open forward space so the carrier can advance before recycling."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return 0.0
+    match = _snapshot_player(snapshots[-1], carrier)
+    if not match or str(getattr(carrier, "match_position", "")).upper() == "GK":
+        return 0.0
+    carrier_entry, team = match
+    point = (carrier_entry["x"], carrier_entry["y"])
+    direction = 1.0 if team.get("attacks_right", True) else -1.0
+    opponents = [
+        (player["x"], player["y"])
+        for other in snapshots[-1].get("teams", [])
+        if other.get("club") != team.get("club")
+        for player in other.get("players", [])
+    ]
+    if not opponents:
+        return 0.0
+    forward_cone = [p for p in opponents if (p[0] - point[0]) * direction > 1.5 and abs(p[1] - point[1]) <= 10.0]
+    nearest = min((distance(point, p) for p in forward_cone), default=18.0)
+    pressure = min((distance(point, p) for p in opponents), default=18.0)
+    space_score = max(0.0, min(1.0, (nearest - 3.0) / 12.0))
+    pressure_score = max(0.0, min(1.0, (pressure - 2.5) / 8.0))
+    progress = point[0] if direction > 0 else 100.0 - point[0]
+    final_third_scale = 0.45 if progress >= 78.0 else 1.0
+    dribbling = max(0.0, min(10.0, float(getattr(carrier, "dribbling", 5.0) or 0.0)))
+    speed = max(0.0, min(10.0, float(getattr(carrier, "speed", 5.0) or 0.0)))
+    player_execution = 0.7 + (dribbling * 0.03) + (speed * 0.02)
+    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale * player_execution)), 3)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):

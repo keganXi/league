@@ -17,6 +17,7 @@ from django.urls import path
 
 # views
 import clubs.views as club_views
+from clubs.skip_simulation import skip_simulation_api
 
 
 urlpatterns = [
@@ -31,4 +32,5 @@ urlpatterns = [
     path("fixtures/all/", view=club_views.all_fixtures_api, name="all-fixtures-api"),
     path("fixtures/create/all/", view=club_views.create_all_fixtures_api, name="create-all-fixtures-api"),
     path("fixtures/play/", view=club_views.play_match_api, name="play-match-api"),
+    path("fixtures/skip/", view=skip_simulation_api, name="skip-simulation-api"),
 ]

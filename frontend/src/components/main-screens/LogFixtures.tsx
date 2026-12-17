@@ -12,6 +12,7 @@ import { Player } from "../../store/player";
 
 // components
 import { SelectPlayerStats } from "../Select";
+import SkipSimulation from "./SkipSimulation";
 
 // utils
 import {
@@ -514,6 +515,15 @@ const LogFixtures: React.FC = () => {
           </div>
         )}
       </div>
+
+      {tableAndFixtureState === "Fixtures" && (
+        <SkipSimulation
+          onComplete={async () => {
+            const data = await fetchAllFixtures(gwState, leagueState);
+            store.loadFixture(data);
+          }}
+        />
+      )}
 
       <div className="space-y-6 pt-12">{screen()}</div>
     </div>

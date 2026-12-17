@@ -81,6 +81,24 @@ export const fetchAllFixtures = async (
   return data;
 };
 
+export const skipSimulationRound = async (throughGW: number, wholeSeason = false) => {
+  const res = await fetch(apiUrl.concat("clubs/fixtures/skip/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ through_gw: throughGW, whole_season: wholeSeason }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Unable to skip fixtures.");
+  }
+  return data as {
+    completed: boolean;
+    simulated_gw?: number;
+    through_gw?: number;
+    total_rounds: number;
+  };
+};
+
 export const fetchGwFixtures = async (league: string) => {
   const res = await fetch(
     apiUrl.concat(`clubs/fixtures/gw/?league=${encodeURIComponent(league)}`),

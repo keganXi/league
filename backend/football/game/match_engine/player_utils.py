@@ -1,16 +1,22 @@
 from dataclasses import dataclass
+from functools import lru_cache
 
 from game.schema.match_schema import PlayerMatchStats
 
 
+@lru_cache(maxsize=1024)
+def _fatigue_penalty_for_stamina(stamina):
+    fatigue = max(0.0, min(1.0, (6.0 - stamina) / 6.0))
+    return round((fatigue ** 2) * 2.5, 3)
+
+
 def fatigue_penalty(stamina):
-    """Return a temporary attribute penalty based on current match stamina."""
+    """Return a cached, temporary attribute penalty for the current stamina."""
     try:
         stamina = max(0.0, min(10.0, float(stamina)))
     except (TypeError, ValueError):
         stamina = 10.0
-    fatigue = max(0.0, min(1.0, (6.0 - stamina) / 6.0))
-    return round((fatigue ** 2) * 2.5, 3)
+    return _fatigue_penalty_for_stamina(stamina)
 
 
 def effective_attribute(player, attribute):
@@ -24,15 +30,20 @@ def effective_attribute(player, attribute):
     return max(0.0, min(10.0, value - fatigue_penalty(getattr(player, "stamina", 10.0))))
 
 
+_ACTION_INTENSITY = {
+    "SHOOT": 0.9,
+    "PASS": 0.65,
+    "THROUGH": 0.85,
+    "DRIBBLE": 1.4,
+    "CROSSING": 1.0,
+}
+
+
 def action_intensity(decision):
     """Relative physical cost of the player's match action."""
-    return {
-        "SHOOT": 0.9,
-        "PASS": 0.65,
-        "THROUGH": 0.85,
-        "DRIBBLE": 1.4,
-        "CROSSING": 1.0,
-    }.get(str(getattr(decision, "value", decision)).upper(), 0.75)
+    return _ACTION_INTENSITY.get(
+        str(getattr(decision, "value", decision)).upper(), 0.75
+    )
 
 
 @dataclass

@@ -13,6 +13,15 @@ class MatchForm:
     player_a: PlayerMatchStats
     player_b: PlayerMatchStats
 
+    @staticmethod
+    def _set_form(player: PlayerMatchStats, value: float):
+        """Keep the live match form rating within its 10.0 ceiling."""
+        player.__dict__["form_stat"] = min(10.0, round(float(value), 1))
+
+    @classmethod
+    def _adjust_form(cls, player: PlayerMatchStats, change: float):
+        cls._set_form(player, player.form_stat + change)
+
     def passed(cls):
         # Increase form
         if cls.player_a.position in [
@@ -26,9 +35,7 @@ class MatchForm:
             PositionChoices.LW,
             PositionChoices.ST,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.1)
 
         if cls.player_b.position in [
             PositionChoices.CB,
@@ -40,9 +47,7 @@ class MatchForm:
             PositionChoices.LW,
             PositionChoices.CAM,
         ]:
-            cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat - 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_b, -0.1)
 
     def key_pass(cls):
         if cls.player_a.position in [
@@ -54,18 +59,12 @@ class MatchForm:
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.3, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.3)
 
         else:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.1)
 
-        cls.player_b.__dict__.update(
-            {"form_stat": round(cls.player_a.form_stat - 0.1, 1)}
-        )
+        cls._set_form(cls.player_b, cls.player_a.form_stat - 0.1)
 
     def intercepted(cls):
         # Increase form
@@ -76,9 +75,7 @@ class MatchForm:
             PositionChoices.CDM,
             PositionChoices.CM,
         ]:
-            cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat + 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_b, +0.1)
 
         # Decrease form
         if cls.player_a.position in [
@@ -86,9 +83,7 @@ class MatchForm:
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat - 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_a, -0.1)
 
     def dribbling(cls):
         # Increase form
@@ -99,23 +94,17 @@ class MatchForm:
             PositionChoices.LM,
             PositionChoices.ST,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.4, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.4)
 
         elif cls.player_a.position in [PositionChoices.CAM, PositionChoices.CM]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.2, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.2)
 
         elif cls.player_a.position in [
             PositionChoices.CDM,
             PositionChoices.RB,
             PositionChoices.LB,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_a, +0.1)
 
         # Decrease form
         if cls.player_b.position in [
@@ -124,9 +113,7 @@ class MatchForm:
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
-            cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat - 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_b, -0.1)
 
     def tackling(cls):
         # Increase form
@@ -138,9 +125,7 @@ class MatchForm:
             PositionChoices.ST,
             PositionChoices.CAM,
         ]:
-            cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat + 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_b, +0.1)
 
         elif cls.player_b.position in [
             PositionChoices.CB,
@@ -149,9 +134,7 @@ class MatchForm:
             PositionChoices.CM,
             PositionChoices.CDM,
         ]:
-            cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat + 0.2, 1)}
-            )
+            cls._adjust_form(cls.player_b, +0.2)
 
         # Decrease form
         if cls.player_a.position in [
@@ -160,29 +143,21 @@ class MatchForm:
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
-            cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat - 0.1, 1)}
-            )
+            cls._adjust_form(cls.player_a, -0.1)
 
     def scored(cls):
         # Increase form
-        cls.player_a.__dict__.update({"form_stat": 9.0})
+        cls._set_form(cls.player_a, 9.0)
 
         # Decrease form
-        cls.player_b.__dict__.update(
-            {"form_stat": round(cls.player_b.form_stat - 0.2, 1)}
-        )
+        cls._adjust_form(cls.player_b, -0.2)
 
     def saved(cls):
         # Increase form
-        cls.player_b.__dict__.update(
-            {"form_stat": round(cls.player_b.form_stat + 0.1, 1)}
-        )
+        cls._adjust_form(cls.player_b, +0.1)
 
         # Decrease form
-        cls.player_a.__dict__.update(
-            {"form_stat": round(cls.player_a.form_stat - 0.1, 1)}
-        )
+        cls._adjust_form(cls.player_a, -0.1)
 
     def assist(cls, assist: PlayerMatchStats):
-        assist.__dict__.update({"form_stat": round(assist.form_stat + 0.7, 1)})
+        MatchForm._adjust_form(assist, 0.7)

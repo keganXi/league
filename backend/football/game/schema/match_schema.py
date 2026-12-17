@@ -37,7 +37,7 @@ class Scoreboard(BaseModel):
 class PlayerMatchStats(Player):
     model_config = ConfigDict(extra="allow")
     match_position: str = ""
-    form_stat: float = 6.5
+    form_stat: float = Field(default=6.5, le=10.0)
     saves_stat: int = 0
     shots_stat: int = 0
     xg_stat: float = 0.0
