@@ -116,7 +116,7 @@ class PlayerForm(SeasonTimeStamp):
     gw = models.IntegerField(default=0)
 
     def save(self, *args, **kwargs):
-        self.form = min(float(self.form), 10.0)
+        self.form = min(10.0, float(self.form))
         super().save(*args, **kwargs)
 
     def __str__(self):
