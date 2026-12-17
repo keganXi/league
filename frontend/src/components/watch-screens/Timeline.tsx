@@ -35,7 +35,7 @@ interface TeamTypes {
 
 interface TimelineNavTypes {
     id: number,
-    title: "Commentary" | "Stats" | "Tactics" | "Manager" | "Highlights",
+    title: "Stats" | "Tactics" | "Manager" | "Highlights",
     screen: JSX.Element
 }
 
