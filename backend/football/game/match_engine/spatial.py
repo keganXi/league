@@ -984,18 +984,22 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
             through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
             movement = position.get("movement", "")
             run_bonus = 3.5 if movement == "run_in_behind" else 0.0
+            offside_penalty = 0.0
             if opposition and forward_progress > 0:
                 ordered_opponents = sorted(opposition, key=lambda point: point[0], reverse=direction > 0)
                 second_last_x = ordered_opponents[1][0] if len(ordered_opponents) > 1 else ordered_opponents[0][0]
                 offside_reference = max(passer_point[0], second_last_x) if direction > 0 else min(passer_point[0], second_last_x)
                 if (point[0] - offside_reference) * direction > -0.5:
-                    continue
+                    # Keep a fallback receiver available if every option is
+                    # beyond the line, but strongly prefer legal passing options.
+                    offside_penalty = 20.0 if through_ball else 14.0
             score = (
                 role_bonus + run_bonus
                 + min(nearest_opponent, 18.0) * openness_weight
                 + through_bonus
                 - separation * distance_weight
                 - pressure_penalty
+                - offside_penalty
             )
             candidates.append((score, bucket, str(getattr(player, "id", ""))))
 
