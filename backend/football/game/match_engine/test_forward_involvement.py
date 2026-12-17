@@ -126,8 +126,8 @@ class ForwardInvolvementTests(unittest.TestCase):
 
     def test_shot_frequency_modifier_reduces_baseline_shooting_weight(self):
         weights = self.capture_decision_weights(PositionChoices.ST, [])
-        # The baseline striker shoot weight is 7, scaled by the 0.85 modifier.
-        self.assertAlmostEqual(weights[0], 7.0 * 0.85)
+        # The rebased striker shoot weight is 4.5, then scaled by 0.85.
+        self.assertAlmostEqual(weights[0], 4.5 * 0.85)
 
     def test_striker_on_target_weight_is_reduced_and_wide_roles_receive_share(self):
         striker = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.ST)
