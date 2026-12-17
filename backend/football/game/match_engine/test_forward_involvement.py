@@ -129,10 +129,17 @@ class ForwardInvolvementTests(unittest.TestCase):
         # The baseline striker shoot weight is 7, scaled by the 0.85 modifier.
         self.assertAlmostEqual(weights[0], 7.0 * 0.85)
 
-    def test_on_target_weight_is_increased_relative_to_off_target(self):
-        target = GoalTarget(rating_a=6.0, rating_b=7.0)
-        self.assertAlmostEqual(target.ON_TARGET_WEIGHTS[0], 0.2 * 1.35)
-        self.assertAlmostEqual(target.OFF_TARGET_WEIGHTS[0], 1.1)
+    def test_striker_on_target_weight_is_reduced_and_wide_roles_receive_share(self):
+        striker = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.ST)
+        wide_forward = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.LW)
+        advanced_midfielder = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.CAM)
+        baseline = GoalTarget(rating_a=8.0, rating_b=7.0)
+
+        self.assertAlmostEqual(striker.ON_TARGET_WEIGHTS[0], 2.5 * 0.85)
+        self.assertAlmostEqual(wide_forward.ON_TARGET_WEIGHTS[0], 2.5 * 1.75)
+        self.assertAlmostEqual(advanced_midfielder.ON_TARGET_WEIGHTS[0], 2.5 * 1.65)
+        self.assertAlmostEqual(baseline.ON_TARGET_WEIGHTS[0], 2.5)
+        self.assertAlmostEqual(striker.OFF_TARGET_WEIGHTS[0], 1.1)
 
 
 if __name__ == "__main__":
