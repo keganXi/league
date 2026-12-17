@@ -847,6 +847,7 @@ def shoot(
         shooting_a,
         attribute_overall(positioning_b, goalkeeping_b),
         shot_probability=shot_probability,
+        position=getattr(player_a, "match_position", None),
     )
 
     scored = goal_target.target()
@@ -994,6 +995,7 @@ def through_ball_outcome(
                 _shot_location_probability(timeline, player_a)
                 + (0.015 if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []) else 0.0),
             ),
+            position=getattr(player_a, "match_position", None),
         )
         scored = goal_target.target()
         timeline.__dict__.pop("_pending_assist_player_id", None)
