@@ -100,7 +100,7 @@ class MatchForm:
             PositionChoices.ST,
         ]:
             cls.player_a.__dict__.update(
-                {"form_stat": round(cls.player_a.form_stat + 0.5, 1)}
+                {"form_stat": round(cls.player_a.form_stat + 0.4, 1)}
             )
 
         elif cls.player_a.position in [PositionChoices.CAM, PositionChoices.CM]:
@@ -150,7 +150,7 @@ class MatchForm:
             PositionChoices.CDM,
         ]:
             cls.player_b.__dict__.update(
-                {"form_stat": round(cls.player_b.form_stat + 0.3, 1)}
+                {"form_stat": round(cls.player_b.form_stat + 0.2, 1)}
             )
 
         # Decrease form
@@ -176,7 +176,7 @@ class MatchForm:
     def saved(cls):
         # Increase form
         cls.player_b.__dict__.update(
-            {"form_stat": round(cls.player_b.form_stat + 0.2, 1)}
+            {"form_stat": round(cls.player_b.form_stat + 0.1, 1)}
         )
 
         # Decrease form
