@@ -98,7 +98,7 @@ export interface PlayerTacticalInstructions {
 }
 
 export interface TeamTactics {
-    identity: "balanced" | "gegenpress" | "possession" | "counter_attack" | "park_the_bus" | "positional_play" | "direct_play";
+    identity: "balanced" | "gegenpress" | "possession" | "counter_attack" | "explosive_counter" | "park_the_bus" | "positional_play" | "direct_play";
     in_possession: {
         passing_directness: "short" | "mixed" | "direct";
         tempo: "slow" | "standard" | "fast";
@@ -119,7 +119,7 @@ export interface TeamTactics {
     };
     transitions: {
         after_possession_lost: "counter_press" | "regroup";
-        after_possession_won: "counter" | "hold_shape";
+        after_possession_won: "counter" | "explosive_counter" | "hold_shape";
         goalkeeper_distribution: "short" | "mixed" | "long";
     };
     player_instructions: Record<string, PlayerTacticalInstructions>;
