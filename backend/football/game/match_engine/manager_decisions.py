@@ -607,6 +607,19 @@ class ManagerDecisionEngine:
         instruction.out_of_possession_position = out_position if out_position != base else None
 
     @classmethod
+    def _refresh_phase_positions(cls, squad):
+        instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
+        players = {
+            str(getattr(player, "id", "")): player
+            for group in ("goalkeeper", "defence", "midfield", "attack", "subs")
+            for player in getattr(squad, group, [])
+        }
+        for player_id, instruction in instructions.items():
+            player = players.get(str(player_id))
+            if player is not None:
+                cls._set_phase_positions(instruction, player)
+
+    @classmethod
     def _assign_fullback_roles(cls, squad, instructions, threshold):
         """Choose complementary fullback roles rather than pushing both forward by default."""
         fullbacks = [
@@ -935,6 +948,7 @@ class ManagerDecisionEngine:
 
         squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         cls._apply_formation(squad, match, manager, instruction, awareness, minute)
+        cls._refresh_phase_positions(squad)
         cls._apply_defensive_setup(
             squad, match, manager, score_difference, minute, performance,
             squad.__dict__["tactical_strength"],
@@ -945,6 +959,7 @@ class ManagerDecisionEngine:
 
         squad.__dict__["tactical_instruction"] = instruction
         cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
+        cls._refresh_phase_positions(squad)
         if not title:
             return
 
