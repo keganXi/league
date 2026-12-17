@@ -700,6 +700,13 @@ def build_spatial_snapshot(
             else:
                 current_point = move_towards(previous_point, anchor, 0.7)
 
+            if profile.get("identity") == "park_the_bus" and not in_possession and entry["group"] != "goalkeeper":
+                current_point = (
+                    min(50.0, current_point[0]) if attacks_right
+                    else max(50.0, current_point[0]),
+                    current_point[1],
+                )
+
             players.append({
                 "id": entry["id"],
                 "name": entry["name"],
