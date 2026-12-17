@@ -656,6 +656,17 @@ def build_spatial_snapshot(
             player for player in opponent_snapshot.get("players", [])
             if player.get("group") in ("attack", "midfield")
         ]
+        # Every defending midfielder screens the same ball-to-threat lane.
+        # Resolve that shared nearest threat once for this snapshot.
+        nearest_midfield_threat = (
+            min(
+                marking_targets,
+                key=lambda target: distance(
+                    ball_point, (target["x"], target["y"])
+                ),
+            )
+            if marking_targets else None
+        )
 
         for entry in player_entries:
             anchor = entry["anchor"]
@@ -761,12 +772,11 @@ def build_spatial_snapshot(
                     line_step = 2.5 if offside_trap_active else 1.0
                     current_point = move_towards(previous_point, target, line_step)
                     movement = "offside_trap" if offside_trap_active else "defensive_line"
-            elif not in_possession and entry["group"] == "midfield" and marking_targets:
-                nearest_threat = min(
-                    marking_targets,
-                    key=lambda target: distance(ball_point, (target["x"], target["y"]))
+            elif not in_possession and entry["group"] == "midfield" and nearest_midfield_threat:
+                threat_point = (
+                    nearest_midfield_threat["x"],
+                    nearest_midfield_threat["y"],
                 )
-                threat_point = (nearest_threat["x"], nearest_threat["y"])
                 screen_point = (
                     (ball_point[0] * 0.58) + (threat_point[0] * 0.42),
                     (ball_point[1] * 0.58) + (threat_point[1] * 0.42),
