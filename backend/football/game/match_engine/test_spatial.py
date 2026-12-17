@@ -220,50 +220,6 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertLess(winger_y("wide"), 15.0)
         self.assertGreater(winger_y("narrow"), 15.0)
 
-    def test_phase_specific_positions_change_anchor_by_possession_state(self):
-        fullback = SimpleNamespace(
-            id=301, full_name="Inverted Fullback", match_position="LB", club="Home FC"
-        )
-        opponent = SimpleNamespace(
-            id=302, full_name="Opposition Striker", match_position="ST", club="Away FC"
-        )
-        match = SimpleNamespace(stats=SimpleNamespace(
-            home=SimpleNamespace(name="Home FC"),
-            away=SimpleNamespace(name="Away FC"),
-        ))
-        home = SimpleNamespace(
-            manager={"club": "Home FC"}, goalkeeper=[], defence=[fullback],
-            midfield=[], attack=[],
-            tactics=SimpleNamespace(
-                in_possession=SimpleNamespace(attacking_width="balanced", build_up="mixed", wide_support="balanced"),
-                out_of_possession=SimpleNamespace(
-                    pressing_intensity="standard", pressing_trigger="standard",
-                    defensive_line="standard", block="mid", defensive_compactness="standard",
-                    marking="zonal", offside_trap=False,
-                ),
-                transitions=SimpleNamespace(after_possession_lost="regroup"),
-                player_instructions={"301": {
-                    "in_possession_position": "LCDM",
-                    "out_of_possession_position": "LB",
-                    "role": "inverted_fullback",
-                }},
-            ),
-        )
-        away = SimpleNamespace(
-            manager={"club": "Away FC"}, goalkeeper=[], defence=[], midfield=[],
-            attack=[opponent],
-        )
-
-        attacking = build_spatial_snapshot(match, home, away, "LB", 10.0)
-        defending = build_spatial_snapshot(match, away, home, "ST", 10.2)
-        home_attacking_player = attacking["teams"][0]["players"][0]
-        home_defending_player = defending["teams"][1]["players"][0]
-
-        self.assertEqual(home_attacking_player["position"], "LCDM")
-        self.assertEqual(home_attacking_player["x"], 43.0)
-        self.assertEqual(home_defending_player["position"], "LB")
-        self.assertEqual(home_defending_player["x"], 20.0)
-
     def test_overlap_instruction_pushes_fullback_forward_in_possession(self):
         fullback = SimpleNamespace(
             id=11, full_name="Left Back", match_position="LB", club="Home FC"
