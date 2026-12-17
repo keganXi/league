@@ -6,6 +6,7 @@ from game.match_engine.commentary import Commentary
 from game.match_engine.goal_target import GoalTarget
 from game.match_engine.match_form import MatchForm
 from game.match_engine.spatial import spatial_action_modifier, spatial_interception_modifier
+from game.match_engine.player_utils import effective_attribute
 
 # schema
 from game.schema.match_schema import Match, Player, PlayerMatchStats, Timeline
@@ -47,33 +48,35 @@ def search_player(name: str, players: list[PlayerMatchStats]):
 
 def search_by_position(
     players: list[PlayerMatchStats], position: PositionChoices, exclude: str = "",
-    target_player_id: str = None,
+    target_player_id: str = None, exclude_player_id: str = None,
 ):
+    """Select a player without ever reintroducing an explicitly excluded creator."""
+    excluded_id = str(exclude_player_id) if exclude_player_id is not None else None
+
+    def eligible(player):
+        player_id = str(getattr(player, "id", ""))
+        return player.full_name != exclude and (
+            excluded_id is None or player_id != excluded_id
+        )
+
     if target_player_id is not None:
         targeted = next(
-            (player for player in players if str(getattr(player, "id", "")) == str(target_player_id)),
+            (player for player in players
+             if str(getattr(player, "id", "")) == str(target_player_id)),
             None,
         )
-        if targeted is not None and targeted.full_name != exclude:
+        if targeted is not None and eligible(targeted):
             return targeted
 
-    result: list[PlayerMatchStats] = []
-    for player in players:
-        if exclude != player.full_name:
-            if player.match_position in find_position(position):
-                result.append(player)
+    result = [
+        player for player in players
+        if eligible(player) and player.match_position in find_position(position)
+    ]
+    if not result:
+        result = [player for player in players if eligible(player)]
 
-    print(f"\n\n\n\nPRE-PLAYER: {result}\n\n\n\n")
-    if len(result) == 0:
-        for player in players:
-            if exclude != player.full_name:
-                result.append(player)
-
-    print(f"\n\n\n\nPLAYER: {result}\n\n\n\n")
-    if len(result) == 0:
-        result = players
-
-    return random.choice(result)
+    # No valid receiver is preferable to accidentally selecting the passer.
+    return random.choice(result) if result else None
 
 
 def defensive_tactical_score(player, positioning, interceptions):
@@ -178,12 +181,29 @@ def _apply_in_possession_decision_weights(weights, position, tactics, strength=1
     return [max(0.1, weight) for weight in adjusted]
 
 
-def _apply_transition_decision_weights(weights, position, transitions, transition_active, strength=1.0):
-    """Bias the first on-ball decision after winning possession."""
-    if transitions is None or not transition_active:
-        return weights
-    transition = getattr(transitions, "after_possession_won", "hold_shape")
+def _apply_transition_decision_weights(
+    weights, position, transitions, transition_active, strength=1.0,
+    shot_opportunity=0.0,
+):
+    """Apply situational shot intent and bias the first post-turnover decision."""
     adjusted = list(weights)
+    opportunity = max(0.0, min(1.0, float(shot_opportunity or 0.0)))
+    if opportunity:
+        forward_positions = (
+            PositionChoices.ST, PositionChoices.RS, PositionChoices.LS,
+            PositionChoices.LW, PositionChoices.RW, PositionChoices.LM,
+            PositionChoices.RM, PositionChoices.CAM, PositionChoices.LAM,
+            PositionChoices.RAM,
+        )
+        forward_factor = 1.2 if position in forward_positions else 1.0
+        # At a clear chance, forwards should strongly favour the shot rather
+        # than repeatedly recycling possession. Other roles still respond,
+        # but remain more conservative.
+        adjusted[0] *= 1.0 + (7.0 * opportunity * forward_factor)
+
+    if transitions is None or not transition_active:
+        return [max(0.1, weight) for weight in adjusted]
+    transition = getattr(transitions, "after_possession_won", "hold_shape")
     influence = max(0.5, min(1.5, float(strength)))
     # Decision order: SHOOT, PASS, THROUGH, DRIBBLE, CROSSING.
     if transition == "counter":
@@ -206,6 +226,7 @@ def player_decision(
     transitions=None,
     transition_active: bool = False,
     player_role: str = "none",
+    shot_opportunity: float = 0.0,
 ):
     """
     NOTE:
@@ -230,7 +251,7 @@ def player_decision(
             18,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -245,7 +266,7 @@ def player_decision(
             23,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.RWB, PositionChoices.LWB]:
         WEIGHTS = [
@@ -255,7 +276,7 @@ def player_decision(
             19,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
@@ -265,7 +286,7 @@ def player_decision(
             16,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
         WEIGHTS = [
@@ -275,7 +296,7 @@ def player_decision(
             14.5,  # dribble
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]  # crossing
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
         WEIGHTS = [
@@ -285,11 +306,11 @@ def player_decision(
             10,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
         WEIGHTS = [1, 95, 1, 2, 1]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [
@@ -299,11 +320,11 @@ def player_decision(
             15,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [0.1, 90, 1, 0.1, 0.5]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength))[0]
+        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
 
 def foul_tackle():  # TODO (not proper implementation)
@@ -567,8 +588,21 @@ def _record_shot_xg(timeline: Match, shooter: PlayerMatchStats, creator: PlayerM
     return round(xg, 3)
 
 
+def _valid_goal_assist(scorer: PlayerMatchStats, candidate: PlayerMatchStats = None):
+    """Return a genuine teammate creator, never the scorer themselves."""
+    if candidate is None:
+        return None
+    scorer_id = str(getattr(scorer, "id", ""))
+    candidate_id = str(getattr(candidate, "id", ""))
+    if not scorer_id or not candidate_id or scorer_id == candidate_id:
+        return None
+    if str(getattr(candidate, "club", "")) != str(getattr(scorer, "club", "")):
+        return None
+    return candidate
+
+
 def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
-    """Resolve the last completed pass creator, if they are a teammate of the scorer."""
+    """Resolve the last completed pass creator, if they are a teammate other than the scorer."""
     passer_id = timeline.__dict__.get("_pending_assist_player_id")
     if not passer_id:
         return None
@@ -576,13 +610,8 @@ def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
     for side in (timeline.stats.home, timeline.stats.away):
         for group in ("attack", "midfield", "defence", "goalkeeper", "subs"):
             for player in getattr(side.squad, group, []) or []:
-                if str(getattr(player, "id", "")) != str(passer_id):
-                    continue
-                if str(getattr(player, "club", "")) != str(getattr(scorer, "club", "")):
-                    return None
-                if str(getattr(player, "id", "")) == str(getattr(scorer, "id", "")):
-                    return None
-                return player
+                if str(getattr(player, "id", "")) == str(passer_id):
+                    return _valid_goal_assist(scorer, player)
     return None
 
 
@@ -663,6 +692,58 @@ def _build_goal_highlight(
             "end_index": replay_end_index,
         } if replay_end_index >= 0 else None,
     }
+
+
+def _shot_opportunity_score(timeline: Match, shooter: PlayerMatchStats) -> float:
+    """Score how attractive the current player's position is for taking a shot."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return 0.0
+
+    snapshot = snapshots[-1]
+    shooter_id = str(getattr(shooter, "id", ""))
+    attacking_team = next(
+        (
+            team for team in snapshot.get("teams", [])
+            if any(str(player.get("id")) == shooter_id for player in team.get("players", []))
+        ),
+        None,
+    )
+    if attacking_team is None:
+        return 0.0
+
+    shooter_position = next(
+        (
+            player for player in attacking_team.get("players", [])
+            if str(player.get("id")) == shooter_id
+        ),
+        None,
+    )
+    if shooter_position is None:
+        return 0.0
+
+    goal_x = 100.0 if attacking_team.get("attacks_right", True) else 0.0
+    dx = abs(goal_x - float(shooter_position.get("x", 50.0)))
+    dy = abs(50.0 - float(shooter_position.get("y", 50.0)))
+    distance_to_goal = sqrt((dx * dx) + (dy * dy))
+
+    # The shooting bias begins around the edge of the final third and rises
+    # sharply inside the penalty area. Distance is measured to goal centre.
+    if distance_to_goal >= 32.0:
+        return 0.0
+    if distance_to_goal >= 27.0:
+        proximity = 0.12
+    elif distance_to_goal >= 22.0:
+        proximity = 0.28
+    elif distance_to_goal >= 17.0:
+        proximity = 0.52
+    elif distance_to_goal >= 12.0:
+        proximity = 0.78
+    else:
+        proximity = 1.0
+
+    angle_quality = max(0.2, 1.0 - ((dy / max(1.0, distance_to_goal)) * 1.25))
+    return max(0.0, min(1.0, proximity * angle_quality))
 
 
 def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> float:
@@ -754,7 +835,7 @@ def shoot(
     #     "player": player_a,
     # }))
 
-    shooting_a = attribute_overall(player_a.shooting - 0.4, player_a.shooting)
+    shooting_a = attribute_overall(effective_attribute(player_a, "shooting") - 0.4, effective_attribute(player_a, "shooting"))
 
     positioning_b = round(random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1)
     goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
@@ -767,11 +848,16 @@ def shoot(
         shot_probability=_shot_location_probability(timeline, player_a),
     )
 
-    if goal_target.target():
+    scored = goal_target.target()
+    # A shot consumes the pending pass, whether or not it scores.
+    pending_assist = _pending_goal_assist(timeline, player_a) if scored else None
+    timeline.__dict__.pop("_pending_assist_player_id", None)
+
+    if scored:
         match_form.scored()
 
         # Credit the last successful teammate pass when one directly created the goal.
-        assist_by = _pending_goal_assist(timeline, player_a)
+        assist_by = pending_assist
         if assist_by is not None:
             assist_by.__dict__["assists_stat"] = int(getattr(assist_by, "assists_stat", 0) or 0) + 1
 
@@ -837,18 +923,22 @@ def through_ball_outcome(
     target_player_id: str = None,
 ):
     player_a = search_by_position(
-        players_a, position, exclude=through_ball_by.full_name,
+        players_a, position,
         target_player_id=target_player_id,
-    )  # get player_a by position.
+        exclude_player_id=getattr(through_ball_by, "id", None),
+    )  # The receiver must be a different player from the through-ball creator.
+    if player_a is None:
+        return False
+    assist_by = _valid_goal_assist(player_a, through_ball_by)
     positioning_a = round(
-        random.uniform(player_a.positioning - 0.4, player_a.positioning), 1
+        random.uniform(effective_attribute(player_a, "positioning") - 0.4, effective_attribute(player_a, "positioning")), 1
     )
-    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+    speed_a = round(random.uniform(effective_attribute(player_a, "speed") - 0.4, effective_attribute(player_a, "speed")), 1)
 
     player_b = search_by_position(
         def_b, PositionChoices.CB
     )  # get player_b by position.
-    positioning_b = attribute_overall(player_b.positioning - 0.4, player_b.positioning)
+    positioning_b = attribute_overall(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning"))
 
     match_form = MatchForm(player_a=player_a, player_b=gk_b)
 
@@ -867,10 +957,11 @@ def through_ball_outcome(
 
         # update player shots taken.
         player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
-        _record_shot_xg(timeline, player_a, creator=through_ball_by, chance_type="through_ball")
+        _record_shot_xg(timeline, player_a, creator=assist_by, chance_type="through_ball")
 
         on_target = random.choices([True, False], weights=[65, 35])[0]
         if not on_target:
+            timeline.__dict__.pop("_pending_assist_player_id", None)
             timeline.timeline.append(
                 Timeline(
                     **{
@@ -889,7 +980,7 @@ def through_ball_outcome(
         goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
 
         # player_a finishing
-        finishing_a = attribute_overall(player_a.finishing - 0.4, player_a.finishing)
+        finishing_a = attribute_overall(effective_attribute(player_a, "finishing") - 0.4, effective_attribute(player_a, "finishing"))
 
         minute += 1
         goal_target = GoalTarget(
@@ -897,12 +988,15 @@ def through_ball_outcome(
             attribute_overall(positioning_b, goalkeeping_b),
             shot_probability=_shot_location_probability(timeline, player_a),
         )
-        if goal_target.target():
-            match_form.assist(through_ball_by)
+        scored = goal_target.target()
+        timeline.__dict__.pop("_pending_assist_player_id", None)
+        if scored:
             match_form.scored()
-            through_ball_by.__dict__["assists_stat"] = int(
-                getattr(through_ball_by, "assists_stat", 0) or 0
-            ) + 1
+            if assist_by is not None:
+                match_form.assist(assist_by)
+                assist_by.__dict__["assists_stat"] = int(
+                    getattr(assist_by, "assists_stat", 0) or 0
+                ) + 1
 
             # update player goals.
             player_a.__dict__.update({"goals_stat": player_a.goals_stat + 1})
@@ -911,25 +1005,27 @@ def through_ball_outcome(
                 score = timeline.scoreboard.home_score + 1
                 timeline.scoreboard.__dict__.update({"home_score": score})
                 timeline.stats.home.scorers.append(player_a.full_name)
-                timeline.stats.home.assists.append(through_ball_by.full_name)
+                if assist_by is not None:
+                    timeline.stats.home.assists.append(assist_by.full_name)
             else:
                 score = timeline.scoreboard.away_score + 1
                 timeline.scoreboard.__dict__.update({"away_score": score})
                 timeline.stats.away.scorers.append(player_a.full_name)
-                timeline.stats.away.assists.append(through_ball_by.full_name)
+                if assist_by is not None:
+                    timeline.stats.away.assists.append(assist_by.full_name)
 
             timeline.timeline.append(
                 Timeline(
                     **{
                         "min": round(minute, 1),
                         "commentary": commentary.goal_text(
-                            assist_by=through_ball_by, is_assist=True
+                            assist_by=assist_by, is_assist=assist_by is not None
                         ),
                         "player": player_a,
                         "home_score": timeline.scoreboard.home_score,
                         "away_score": timeline.scoreboard.away_score,
                         "goal_highlight": _build_goal_highlight(
-                            timeline, player_a, assist_by=through_ball_by, minute=minute
+                            timeline, player_a, assist_by=assist_by, minute=minute
                         ),
                     }
                 )
@@ -1018,15 +1114,15 @@ def pass_decision(
 
     pass_modifier += max(-0.4, min(0.55, awareness_modifier))
     pass_a = attribute_overall(
-        player_a.passing - 0.4 + pass_modifier,
-        player_a.passing + pass_modifier,
+        effective_attribute(player_a, "passing") - 0.4 + pass_modifier,
+        effective_attribute(player_a, "passing") + pass_modifier,
     )
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1101,13 +1197,13 @@ def crossing_decision(
     minute: float,
 ):
     cross_modifier = spatial_action_modifier(timeline, player_a, player_b, "cross")
-    crossing_a = attribute_overall(player_a.crossing - 0.4 + cross_modifier, player_a.crossing + cross_modifier)
+    crossing_a = attribute_overall(effective_attribute(player_a, "crossing") - 0.4 + cross_modifier, effective_attribute(player_a, "crossing") + cross_modifier)
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1182,14 +1278,14 @@ def crossing_decision(
 def through_decision(
     player_a: PlayerMatchStats, player_b: Player, timeline: Match, minute: float
 ):
-    pass_a = round(random.uniform(player_a.passing - 0.4, player_a.passing), 1)
-    vision_a = round(random.uniform(player_a.vision - 0.4, player_a.vision), 1)
+    pass_a = round(random.uniform(effective_attribute(player_a, "passing") - 0.4, effective_attribute(player_a, "passing")), 1)
+    vision_a = round(random.uniform(effective_attribute(player_a, "vision") - 0.4, effective_attribute(player_a, "vision")), 1)
 
     positioning_b = round(
-        random.uniform(player_b.positioning - 0.4, player_b.positioning), 1
+        random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
     )
     intercept_b = round(
-        random.uniform(player_b.interceptions - 0.4, player_b.interceptions), 1
+        random.uniform(effective_attribute(player_b, "interceptions") - 0.4, effective_attribute(player_b, "interceptions")), 1
     )
     interception_bonus = spatial_interception_modifier(timeline, player_a, player_b)
     positioning_b += interception_bonus
@@ -1279,13 +1375,13 @@ def dribble_decision(
     player_a.__dict__.update(
         {"dribbles_stat": player_a.dribbles_stat+1}
     ) # update dribble stat
-    dribbling_a = round(random.uniform(player_a.dribbling - 0.4, player_a.dribbling), 1)
-    speed_a = round(random.uniform(player_a.speed - 0.4, player_a.speed), 1)
+    dribbling_a = round(random.uniform(effective_attribute(player_a, "dribbling") - 0.4, effective_attribute(player_a, "dribbling")), 1)
+    speed_a = round(random.uniform(effective_attribute(player_a, "speed") - 0.4, effective_attribute(player_a, "speed")), 1)
 
     pressing_bonus = float(getattr(player_b, "manager_pressing_bonus", 0.0))
     tackling_b = attribute_overall(
-        max(0.0, player_b.tackling - 0.4 + pressing_bonus),
-        max(0.0, player_b.tackling + pressing_bonus),
+        max(0.0, effective_attribute(player_b, "tackling") - 0.4 + pressing_bonus),
+        max(0.0, effective_attribute(player_b, "tackling") + pressing_bonus),
     )
 
     commentary = Commentary(player_a, player_b)

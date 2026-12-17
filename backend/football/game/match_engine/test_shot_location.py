@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from game.match_engine.core_utils import _shot_location_probability
+from game.match_engine.core_utils import _shot_location_probability, _shot_opportunity_score, player_decision
+from game.schema.player_schema import PositionChoices
 from game.match_engine.goal_target import GoalTarget
 
 
@@ -42,6 +43,33 @@ class ShotLocationTests(unittest.TestCase):
     def test_attacking_direction_is_respected(self):
         match, shooter = self.match_at(60.0, attacks_right=False)
         self.assertEqual(_shot_location_probability(match, shooter), 0.0)
+
+    def test_close_position_has_a_strong_shooting_opportunity_score(self):
+        close_match, shooter = self.match_at(90.0)
+        distant_match, _ = self.match_at(65.0)
+        self.assertGreater(_shot_opportunity_score(close_match, shooter), 0.8)
+        self.assertEqual(_shot_opportunity_score(distant_match, shooter), 0.0)
+
+    def test_wide_angle_reduces_shooting_opportunity(self):
+        central_match, shooter = self.match_at(84.0, 50.0)
+        wide_match, _ = self.match_at(84.0, 90.0)
+        self.assertGreater(
+            _shot_opportunity_score(central_match, shooter),
+            _shot_opportunity_score(wide_match, shooter),
+        )
+
+    def test_close_opportunity_increases_forward_shooting_weight(self):
+        captured_weights = []
+
+        def capture_choice(options, weights):
+            captured_weights.append(list(weights))
+            return ["SHOOT"]
+
+        with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
+            player_decision(PositionChoices.ST, [], shot_opportunity=0.0)
+            player_decision(PositionChoices.ST, [], shot_opportunity=1.0)
+
+        self.assertGreater(captured_weights[1][0], captured_weights[0][0])
 
     def test_zero_shot_probability_never_scores(self):
         target = GoalTarget(10.0, 0.0, shot_probability=0.0)

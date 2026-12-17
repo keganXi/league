@@ -206,6 +206,7 @@ def _defensive_profile(squad):
         "defensive_compactness": getattr(instructions, "defensive_compactness", "standard"),
         "offside_trap": bool(getattr(instructions, "offside_trap", False)),
         "block": block,
+        "defensive_line": line,
         "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
         "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
     }
@@ -301,6 +302,27 @@ def build_spatial_snapshot(
                 if not attacks_right:
                     anchor = mirror_point(anchor)
 
+                # A high defensive line is a team-shape instruction, not just
+                # an out-of-possession pressing modifier. Keep the defence and
+                # midfield connected to the forwards in either phase.
+                if group in ("defence", "midfield"):
+                    line_height = profile.get("defensive_line", "standard")
+                    block_height = profile.get("block", "mid")
+                    line_shift = {
+                        "deep": {"defence": -4.0, "midfield": -2.5},
+                        "standard": {"defence": 0.0, "midfield": 0.0},
+                        "high": {"defence": 5.0, "midfield": 3.5},
+                    }.get(line_height, {}).get(group, 0.0)
+                    block_shift = {
+                        "low": {"defence": -1.5, "midfield": -1.0},
+                        "mid": {"defence": 0.0, "midfield": 0.0},
+                        "high": {"defence": 1.5, "midfield": 1.0},
+                    }.get(block_height, {}).get(group, 0.0)
+                    anchor = (
+                        clamp(anchor[0] + (direction * (line_shift + block_shift))),
+                        anchor[1],
+                    )
+
                 instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
                 player_instruction = instructions.get(identity, {})
                 movement_instruction = (
@@ -389,9 +411,6 @@ def build_spatial_snapshot(
                     compactness = profile.get("defensive_compactness", "standard")
                     lateral_scale = {"narrow": 0.68, "standard": 1.0, "wide": 1.25}.get(compactness, 1.0)
                     anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * lateral_scale)))
-                    if group in ("defence", "midfield"):
-                        block_shift = float(profile.get("line_risk", 0.0)) * 5.0
-                        anchor = (clamp(anchor[0] + (direction * block_shift)), anchor[1])
                     if group == "defence" and offside_trap_active:
                         ball_in_opponent_half = (
                             ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0

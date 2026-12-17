@@ -1,50 +1,63 @@
 from dataclasses import dataclass
 
-# schema
-from game.schema.match_schema import PlayerMatchStats, PlayerAction
+from game.schema.match_schema import PlayerMatchStats
 
+
+def fatigue_penalty(stamina):
+    """Return a temporary attribute penalty based on current match stamina."""
+    try:
+        stamina = max(0.0, min(10.0, float(stamina)))
+    except (TypeError, ValueError):
+        stamina = 10.0
+    fatigue = max(0.0, min(1.0, (6.0 - stamina) / 6.0))
+    return round((fatigue ** 2) * 2.5, 3)
+
+
+def effective_attribute(player, attribute):
+    """Read an attribute with temporary fatigue applied; never mutate its base value."""
+    try:
+        value = float(getattr(player, attribute, 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    if attribute in {"stamina", "fitness"}:
+        return value
+    return max(0.0, min(10.0, value - fatigue_penalty(getattr(player, "stamina", 10.0))))
+
+
+def action_intensity(decision):
+    """Relative physical cost of the player's match action."""
+    return {
+        "SHOOT": 0.9,
+        "PASS": 0.65,
+        "THROUGH": 0.85,
+        "DRIBBLE": 1.4,
+        "CROSSING": 1.0,
+    }.get(str(getattr(decision, "value", decision)).upper(), 0.75)
 
 
 @dataclass
 class PlayerAttributes:
     player: PlayerMatchStats
 
+    def match_stamina(self, minute=None, activity=1.0):
+        """
+        Apply stamina loss for elapsed simulated match time plus a small action cost.
+        Fitness reduces the baseline drain; pressing adds a controlled extra cost.
+        """
+        player = self.player
+        current_minute = max(0.0, float(minute or 0.0))
+        last_minute = float(player.__dict__.get("_fatigue_last_minute", 0.0))
+        elapsed = max(0.0, current_minute - last_minute)
+        fitness = max(0.0, min(10.0, float(getattr(player, "fitness", 5.0) or 0.0)))
+        fitness_factor = 1.2 - (fitness * 0.025)
+        pressing = max(0.0, min(1.0, float(getattr(player, "manager_pressing_bonus", 0.0) or 0.0)))
+        pressing_factor = 1.0 + (pressing * 0.3)
+        activity = max(0.0, min(2.0, float(activity or 0.0)))
 
-    def _decrease_attribute(cls):
-        decrease_by=0
-        if (cls.player.stamina > 5.0) and (cls.player.stamina < 6.0):
-            decrease_by=0.1
-
-        elif (cls.player.stamina > 4.0) and (cls.player.stamina < 5.0):
-            decrease_by=0.2
-
-        elif (cls.player.stamina > 2.0) and (cls.player.stamina < 4.0):
-            decrease_by=0.25
-        
-        elif cls.player.stamina < 2.0:
-            decrease_by=0.4
-
-        cls.player.__dict__.update({
-            "positioning": cls.player.positioning-decrease_by,
-            "passing": cls.player.passing-decrease_by,
-            "dribbling": cls.player.dribbling-decrease_by,
-            "speed": cls.player.speed-decrease_by,
-            "shooting": cls.player.shooting-decrease_by,
-            "tackling": cls.player.tackling-decrease_by,
-            "interceptions": cls.player.interceptions-decrease_by,
-            "vision": cls.player.vision-decrease_by,
-            "physicality": cls.player.physicality-decrease_by,
-            "finishing": cls.player.finishing-decrease_by,
+        time_cost = elapsed * 0.025 * fitness_factor * pressing_factor
+        action_cost = 0.012 * activity * (1.0 + pressing * 0.25)
+        stamina = max(0.0, float(getattr(player, "stamina", 10.0)) - time_cost - action_cost)
+        player.__dict__.update({
+            "stamina": round(stamina, 2),
+            "_fatigue_last_minute": current_minute,
         })
-
-
-    def match_stamina(cls):
-        """
-            NOTE:
-                reduce player stamina.
-        """
-        subtract = (cls.player.stamina / cls.player.fitness) / 2.7 # the lower the less stamina
-        cls.player.__dict__.update({"stamina": round(cls.player.stamina-subtract, 1)})
-        cls._decrease_attribute() # player fatigue
-
-        

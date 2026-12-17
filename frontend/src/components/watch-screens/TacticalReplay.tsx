@@ -389,7 +389,13 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 {overlayVisibility.ballAndPass && spatialSnapshot?.ball && (
                     <div
                         aria-label="Football"
-                        className="absolute z-[8] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow-[0_0_3px_rgba(255,255,255,0.9)] pointer-events-none transition-[left,top] duration-700 ease-out"
+                        className={`absolute z-[20] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white pointer-events-none transition-[left,top] duration-700 ease-out ${
+                            spatialSnapshot.possession_club === teams[0]?.club
+                                ? "border-amber-400 shadow-[0_0_7px_2px_rgba(251,191,36,0.85)]"
+                                : spatialSnapshot.possession_club === teams[1]?.club
+                                    ? "border-violet-400 shadow-[0_0_7px_2px_rgba(167,139,250,0.85)]"
+                                    : "border-slate-900 shadow-[0_0_3px_rgba(255,255,255,0.9)]"
+                        }`}
                         style={{
                             left: String(spatialSnapshot.ball.x) + "%",
                             top: String(spatialSnapshot.ball.y) + "%"

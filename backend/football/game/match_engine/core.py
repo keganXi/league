@@ -12,11 +12,12 @@ from game.match_engine.core_utils import (
     player_decision,
     search_by_position,
     shoot,
+    _shot_opportunity_score,
     through_ball_outcome,
     through_decision,
     through_to,
 )
-from game.match_engine.player_utils import PlayerAttributes
+from game.match_engine.player_utils import PlayerAttributes, action_intensity
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
@@ -169,7 +170,7 @@ class MatchEngine:
         )
         self.decision = player_decision(player_a.match_position, player_a.traits)
         # reduce stamina
-        PlayerAttributes(self.player_a).match_stamina()
+        PlayerAttributes(self.player_a).match_stamina(minute=self.minute, activity=action_intensity(self.decision))
 
     def _in_possession(self):
         if self.ball_to == PositionChoices.ST:
@@ -494,7 +495,7 @@ def match_engine(
             print(
                 f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
             )
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -504,7 +505,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 outcome = shoot(player_a, gk_b, TIMELINE, MINUTE)
@@ -629,7 +630,7 @@ def match_engine(
             player_b = search_by_position(
                 def_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -639,7 +640,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -782,7 +783,7 @@ def match_engine(
             player_b = search_by_position(
                 mid_b, PositionChoices.CDM
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -792,7 +793,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -928,7 +929,7 @@ def match_engine(
 
             player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -938,7 +939,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1053,7 +1054,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -1063,7 +1064,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1188,7 +1189,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, player_b_position
             )  # get player_b by position.
-            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -1220,7 +1221,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
                 # shot blocked 50/50.
@@ -1340,7 +1341,7 @@ def match_engine(
             player_b = search_by_position(
                 att_b, PositionChoices.ST
             )  # get player_b by position.
-            decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a))
+            decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
                 "player_id": str(getattr(player_a, "id", "")),
@@ -1350,7 +1351,7 @@ def match_engine(
             MINUTE += 0.1
 
             # reduce stamina
-            PlayerAttributes(player_a).match_stamina()
+            PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             MINUTE += _passing_scan_delay(team_a, player_a)
             outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
