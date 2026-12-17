@@ -706,6 +706,16 @@ def _build_goal_highlight(
     }
 
 
+def _find_spatial_player(snapshot, player_id):
+    """Find a player and their team in one pass through the current snapshot."""
+    target_id = str(player_id)
+    for team in snapshot.get("teams", []):
+        for player in team.get("players", []):
+            if str(player.get("id")) == target_id:
+                return team, player
+    return None, None
+
+
 def _shot_opportunity_score(timeline: Match, shooter: PlayerMatchStats) -> float:
     """Score how attractive the current player's position is for taking a shot."""
     snapshots = getattr(timeline, "spatial_snapshots", []) or []
@@ -714,24 +724,8 @@ def _shot_opportunity_score(timeline: Match, shooter: PlayerMatchStats) -> float
 
     snapshot = snapshots[-1]
     shooter_id = str(getattr(shooter, "id", ""))
-    attacking_team = next(
-        (
-            team for team in snapshot.get("teams", [])
-            if any(str(player.get("id")) == shooter_id for player in team.get("players", []))
-        ),
-        None,
-    )
-    if attacking_team is None:
-        return 0.0
-
-    shooter_position = next(
-        (
-            player for player in attacking_team.get("players", [])
-            if str(player.get("id")) == shooter_id
-        ),
-        None,
-    )
-    if shooter_position is None:
+    attacking_team, shooter_position = _find_spatial_player(snapshot, shooter_id)
+    if attacking_team is None or shooter_position is None:
         return 0.0
 
     goal_x = 100.0 if attacking_team.get("attacks_right", True) else 0.0
@@ -768,24 +762,8 @@ def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> fl
 
     snapshot = snapshots[-1]
     shooter_id = str(getattr(shooter, "id", ""))
-    attacking_team = next(
-        (
-            team for team in snapshot.get("teams", [])
-            if any(str(player.get("id")) == shooter_id for player in team.get("players", []))
-        ),
-        None,
-    )
-    if attacking_team is None:
-        return 0.5
-
-    shooter_position = next(
-        (
-            player for player in attacking_team.get("players", [])
-            if str(player.get("id")) == shooter_id
-        ),
-        None,
-    )
-    if shooter_position is None:
+    attacking_team, shooter_position = _find_spatial_player(snapshot, shooter_id)
+    if attacking_team is None or shooter_position is None:
         return 0.5
 
     attacks_right = bool(attacking_team.get("attacks_right", True))
