@@ -26,7 +26,8 @@ class GoalTarget:
     
     
     def __init__(
-        self, rating_a: float, rating_b: float, shot_probability: float = 1.0
+        self, rating_a: float, rating_b: float, shot_probability: float = 1.0,
+        position=None,
     ):
         self.rating_a = rating_a
         self.rating_b = rating_b
@@ -41,9 +42,20 @@ class GoalTarget:
         self.OFF_TARGET_WEIGHTS: List[float] = [1.1 for _ in range(19)] # 1.1 x 19 = 20.9
 
         self._rank_weights()
-        # Improve shot accuracy by increasing on-target odds relative to
-        # off-target outcomes, without changing goalkeeper shot-stopping.
-        self.ON_TARGET_WEIGHTS = [weight * 1.35 for weight in self.ON_TARGET_WEIGHTS]
+        # Rebalance finishing influence by role: reduce striker conversion
+        # dominance and give wide forwards / advanced midfielders more share.
+        position_value = str(getattr(position, "value", position) or "").upper()
+        if position_value in {"ST", "LS", "RS"}:
+            accuracy_multiplier = 0.85
+        elif position_value in {"LW", "RW", "LM", "RM"}:
+            accuracy_multiplier = 1.75
+        elif position_value in {"CAM", "LAM", "RAM"}:
+            accuracy_multiplier = 1.65
+        else:
+            accuracy_multiplier = 1.0
+        self.ON_TARGET_WEIGHTS = [
+            weight * accuracy_multiplier for weight in self.ON_TARGET_WEIGHTS
+        ]
     
 
     def _rank_weights(self):
