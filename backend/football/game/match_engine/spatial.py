@@ -344,6 +344,11 @@ def build_spatial_snapshot(
             str(player.get("id")): player
             for player in previous_team.get("players", [])
         }
+        # Resolve the opponent's previous snapshot before attacking movement
+        # uses it to calculate the shared offside reference.
+        opponent_squad = team_b if index == 0 else team_a
+        opponent_club = _squad_club(opponent_squad)
+        opponent_snapshot = previous_teams.get(opponent_club, {})
 
         players = []
         seen = set()
