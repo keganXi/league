@@ -41,6 +41,9 @@ class GoalTarget:
         self.OFF_TARGET_WEIGHTS: List[float] = [1.1 for _ in range(19)] # 1.1 x 19 = 20.9
 
         self._rank_weights()
+        # Improve shot accuracy by increasing on-target odds relative to
+        # off-target outcomes, without changing goalkeeper shot-stopping.
+        self.ON_TARGET_WEIGHTS = [weight * 1.35 for weight in self.ON_TARGET_WEIGHTS]
     
 
     def _rank_weights(self):
