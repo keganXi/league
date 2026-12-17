@@ -1,8 +1,10 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from game.match_engine.core_utils import _shot_opportunity_score
+from game.match_engine.core_utils import _shot_opportunity_score, player_decision
 from game.match_engine.spatial import _run_in_behind_target
+from game.schema.player_schema import PositionChoices, TraitChoices
 
 
 class ForwardInvolvementTests(unittest.TestCase):
@@ -77,6 +79,36 @@ class ForwardInvolvementTests(unittest.TestCase):
 
         self.assertGreater(opportunity, 0.1)
         self.assertLessEqual(opportunity, 1.0)
+
+    def capture_decision_weights(self, position, traits):
+        with patch(
+            "game.match_engine.core_utils.random.choices",
+            side_effect=lambda population, weights: [population[0]],
+        ) as chooser:
+            player_decision(position, traits)
+        return chooser.call_args.kwargs["weights"]
+
+    def test_goal_machine_increases_forward_shooting_intent(self):
+        normal = self.capture_decision_weights(PositionChoices.LW, [])
+        goal_machine = self.capture_decision_weights(
+            PositionChoices.LW, [TraitChoices.GOAL_MACHINE]
+        )
+
+        self.assertGreater(
+            goal_machine[0] / sum(goal_machine),
+            normal[0] / sum(normal),
+        )
+
+    def test_creative_machine_increases_attacking_creation_intent(self):
+        normal = self.capture_decision_weights(PositionChoices.CAM, [])
+        creative_machine = self.capture_decision_weights(
+            PositionChoices.CAM, [TraitChoices.CREATIVE_MACHINE]
+        )
+
+        self.assertGreater(
+            creative_machine[2] / sum(creative_machine),
+            normal[2] / sum(normal),
+        )
 
 
 if __name__ == "__main__":
