@@ -260,8 +260,8 @@ def player_decision(
 
     if position in [PositionChoices.ST, PositionChoices.RS, PositionChoices.LS]:
         WEIGHTS = [
-            16 if TraitChoices.GOAL_MACHINE in traits else 7,
-            60 if TraitChoices.GOAL_MACHINE in traits else 66,
+            9 if TraitChoices.GOAL_MACHINE in traits else 4.5,
+            67 if TraitChoices.GOAL_MACHINE in traits else 68.5,
             17 if TraitChoices.CREATIVE_MACHINE in traits else 4,
             18,
             15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
@@ -275,8 +275,8 @@ def player_decision(
         PositionChoices.RM,
     ]:
         WEIGHTS = [
-            16 if TraitChoices.GOAL_MACHINE in traits else 6,
-            58 if TraitChoices.GOAL_MACHINE in traits else 64,
+            19.5 if TraitChoices.GOAL_MACHINE in traits else 7.25,
+            54.5 if TraitChoices.GOAL_MACHINE in traits else 62.75,
             18 if TraitChoices.CREATIVE_MACHINE in traits else 8.412,
             23,
             14 if TraitChoices.CREATIVE_MACHINE in traits else 7,
@@ -295,8 +295,8 @@ def player_decision(
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
-            15 if TraitChoices.GOAL_MACHINE in traits else 5,
-            61 if TraitChoices.GOAL_MACHINE in traits else 69,
+            18.5 if TraitChoices.GOAL_MACHINE in traits else 6.25,
+            57.5 if TraitChoices.GOAL_MACHINE in traits else 67.75,
             20 if TraitChoices.CREATIVE_MACHINE in traits else 8,
             16,
             11 if TraitChoices.CREATIVE_MACHINE in traits else 5,
@@ -832,7 +832,7 @@ def shoot(
 
     shooting_a = attribute_overall(effective_attribute(player_a, "shooting") - 0.4, effective_attribute(player_a, "shooting"))
     if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
-        shooting_a = min(10.0, shooting_a + 0.35)
+        shooting_a = min(10.0, shooting_a + 0.15)
 
     positioning_b = round(random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1)
     goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
@@ -841,7 +841,7 @@ def shoot(
 
     shot_probability = _shot_location_probability(timeline, player_a)
     if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
-        shot_probability = min(0.9, shot_probability + 0.04)
+        shot_probability = min(0.9, shot_probability + 0.015)
 
     goal_target = GoalTarget(
         shooting_a,
@@ -983,7 +983,7 @@ def through_ball_outcome(
         # player_a finishing
         finishing_a = attribute_overall(effective_attribute(player_a, "finishing") - 0.4, effective_attribute(player_a, "finishing"))
         if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
-            finishing_a = min(10.0, finishing_a + 0.35)
+            finishing_a = min(10.0, finishing_a + 0.15)
 
         minute += 1
         goal_target = GoalTarget(
@@ -992,7 +992,7 @@ def through_ball_outcome(
             shot_probability=min(
                 0.9,
                 _shot_location_probability(timeline, player_a)
-                + (0.04 if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []) else 0.0),
+                + (0.015 if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []) else 0.0),
             ),
         )
         scored = goal_target.target()
