@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 
 // icons
 import Timer from "../../assets/icons/timer.svg";
+import { serverUrl } from "../../utils/utils";
 
 // zustand
 import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../store/match";
