@@ -113,6 +113,17 @@ class ForwardInvolvementTests(unittest.TestCase):
             normal[2] / sum(normal),
         )
 
+    def test_normal_wide_forward_matches_advanced_midfielder_through_ball_probability(self):
+        wide_forward = self.capture_decision_weights(PositionChoices.LW, [])
+        advanced_midfielder = self.capture_decision_weights(PositionChoices.CAM, [])
+
+        wide_through_probability = wide_forward[2] / sum(wide_forward)
+        midfielder_through_probability = advanced_midfielder[2] / sum(advanced_midfielder)
+
+        self.assertAlmostEqual(
+            wide_through_probability, midfielder_through_probability, places=4
+        )
+
     def test_shot_frequency_modifier_reduces_baseline_shooting_weight(self):
         weights = self.capture_decision_weights(PositionChoices.ST, [])
         # The baseline striker shoot weight is 7, scaled by the 0.85 modifier.
