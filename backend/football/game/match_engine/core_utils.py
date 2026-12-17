@@ -277,7 +277,7 @@ def player_decision(
         WEIGHTS = [
             16 if TraitChoices.GOAL_MACHINE in traits else 6,
             58 if TraitChoices.GOAL_MACHINE in traits else 64,
-            18 if TraitChoices.CREATIVE_MACHINE in traits else 4,
+            18 if TraitChoices.CREATIVE_MACHINE in traits else 8.412,
             23,
             14 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
