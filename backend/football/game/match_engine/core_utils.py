@@ -260,8 +260,8 @@ def player_decision(
 
     if position in [PositionChoices.ST, PositionChoices.RS, PositionChoices.LS]:
         WEIGHTS = [
-            7.5 if TraitChoices.GOAL_MACHINE in traits else 4.5,
-            68.5 if TraitChoices.GOAL_MACHINE in traits else 68.5,
+            6.0 if TraitChoices.GOAL_MACHINE in traits else 4.5,
+            68.5,
             17 if TraitChoices.CREATIVE_MACHINE in traits else 4,
             18,
             15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
