@@ -302,7 +302,24 @@ class ManagerDecisionEngine:
     @classmethod
     def _apply_defensive_setup(cls, squad, match, manager, score_difference, minute, performance, strength):
         """Set a pressing/block profile and expose its trade-offs to defensive duels."""
-        if score_difference < 0 and minute >= 55:
+        manager_awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+        game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+        parks_the_bus = (
+            score_difference >= 2
+            and minute >= 78
+            and manager_awareness >= 5.5
+            and game_management >= 6.5
+        )
+
+        if parks_the_bus:
+            pressing, line, label = 0.05, -0.95, "Parking the bus"
+            explanation = (
+                "With a two-goal cushion late in the match, the manager orders a deep, "
+                "narrow defensive shell. The forwards drop into their own half, the "
+                "midfield screens the space in front of the defence, and the team "
+                "prioritises protecting its lead."
+            )
+        elif score_difference < 0 and minute >= 55:
             pressing, line, label = 0.75, 0.65, "High press and high line"
             explanation = (
                 "The side is chasing the game, so the manager pushes the press higher "
@@ -337,6 +354,7 @@ class ManagerDecisionEngine:
             "pressing": round(pressing * strength, 2),
             "line_risk": round(line, 2),
             "label": label,
+            "identity": "park_the_bus" if parks_the_bus else None,
         }
         previous = squad.__dict__.get("_manager_defensive_profile")
         squad.__dict__["_manager_defensive_profile"] = profile
