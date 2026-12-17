@@ -191,13 +191,23 @@ def _defensive_profile(squad):
     tactics = getattr(squad, "tactics", None)
     instructions = getattr(tactics, "out_of_possession", None)
     transitions = getattr(tactics, "transitions", None)
+    identity = getattr(tactics, "identity", "balanced")
     if instructions is None:
-        return profile
+        return {
+            **profile,
+            "identity": identity,
+            "block": "low" if identity == "park_the_bus" else "mid",
+            "defensive_line": "deep" if identity == "park_the_bus" else "standard",
+            "defensive_compactness": "narrow" if identity == "park_the_bus" else "standard",
+            "pressing_intensity": "low",
+        }
 
     intensity = getattr(instructions, "pressing_intensity", "standard")
     intensity_values = {"low": 0.45, "standard": 0.8, "high": 1.15, "maximum": 1.4}
     block = getattr(instructions, "block", "mid")
     line = getattr(instructions, "defensive_line", "standard")
+    if identity == "park_the_bus":
+        intensity, block, line = "low", "low", "deep"
     block_depth = {"low": -4.0, "mid": 0.0, "high": 3.0}
     line_depth = {"deep": -2.0, "standard": 0.0, "high": 2.0}
     base_pressing = intensity_values.get(intensity, 0.8)
@@ -210,14 +220,14 @@ def _defensive_profile(squad):
         "pressing_intensity": intensity,
         "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
         "marking": getattr(instructions, "marking", "zonal"),
-        "defensive_compactness": getattr(instructions, "defensive_compactness", "standard"),
+        "defensive_compactness": "narrow" if identity == "park_the_bus" else getattr(instructions, "defensive_compactness", "standard"),
         "offside_trap": bool(getattr(instructions, "offside_trap", False)),
         "block": "low" if getattr(tactics, "identity", "balanced") == "park_the_bus" else block,
         "defensive_line": "deep" if getattr(tactics, "identity", "balanced") == "park_the_bus" else line,
         "identity": getattr(tactics, "identity", "balanced"),
         "defensive_line_setting": line,
         "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
-        "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
+        "after_possession_lost": "regroup" if identity == "park_the_bus" else getattr(transitions, "after_possession_lost", "regroup"),
     }
 
 
