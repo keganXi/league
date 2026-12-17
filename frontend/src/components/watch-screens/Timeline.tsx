@@ -2,12 +2,12 @@ import React, { useEffect, useState } from "react";
 
 // icons
 import Timer from "../../assets/icons/timer.svg";
+import { serverUrl } from "../../utils/utils";
 
 // zustand
 import { Match, Squad, Timeline as TimelineType, PlayerMatchStats} from "../../store/match";
 
 // components
-import Commentary from "../watch-screens/Commentary";
 import Stats from "../watch-screens/Stats";
 import TacticalReplay from "../watch-screens/TacticalReplay";
 import TacticalSetup from "../watch-screens/TacticalSetup";
@@ -35,7 +35,7 @@ interface TeamTypes {
 
 interface TimelineNavTypes {
     id: number,
-    title: "Commentary" | "Stats" | "Tactics" | "Manager" | "Highlights",
+    title: "Stats" | "Tactics" | "Manager" | "Highlights",
     screen: JSX.Element
 }
 
@@ -198,12 +198,24 @@ const Team: React.FC<TimelineTypes> = (props) => {
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
     const [ idState, setIDState ] = useState<number>(3);
+    const [ toastVisible, setToastVisible ] = useState(false);
+    const latestCommentary = props.timeline?.[0];
+
+    useEffect(() => {
+        if (!latestCommentary) return;
+        setToastVisible(true);
+        const text = latestCommentary.commentary || "";
+        const isImportant = Boolean(
+            latestCommentary.manager_event ||
+            /goal|red card|sent off|injur|substitution|penalty/i.test(text)
+        );
+        const timeout = window.setTimeout(
+            () => setToastVisible(false),
+            isImportant ? 8500 : 5200
+        );
+        return () => window.clearTimeout(timeout);
+    }, [latestCommentary]);
     const timelineNav: Array<TimelineNavTypes> = [
-        {
-            id: 1,
-            title: "Commentary",
-            screen: <Commentary timeline={props.timeline} />
-        },
         {
             id: 2,
             title: "Stats",
@@ -234,6 +246,52 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
     return(
         <div className="flex h-[400px]">
+
+            {toastVisible && latestCommentary && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed right-6 top-6 z-[100] flex w-[min(360px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-xl border border-violet-300/30 bg-[#171426]/95 p-3 text-left text-white shadow-2xl shadow-black/40 backdrop-blur-md animate-commentary-toast"
+                >
+                    {latestCommentary.manager_event?.manager_image ? (
+                        <img
+                            src={serverUrl.concat(latestCommentary.manager_event.manager_image)}
+                            alt={latestCommentary.manager_event.manager_name || "Manager"}
+                            className="h-12 w-10 shrink-0 rounded-md object-cover"
+                        />
+                    ) : latestCommentary.player?.image ? (
+                        <img
+                            src={serverUrl.concat(latestCommentary.player.image)}
+                            alt=""
+                            className="h-12 w-10 shrink-0 rounded-md object-cover"
+                        />
+                    ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-400/15 text-lg text-violet-200">◉</span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-violet-200">
+                            <span>{latestCommentary.min}'</span>
+                            <span>{latestCommentary.manager_event?.title || "Match commentary"}</span>
+                        </div>
+                        {latestCommentary.manager_event && (
+                            <p className="mb-0.5 truncate text-[11px] font-semibold text-white">
+                                {latestCommentary.manager_event.manager_name} · {latestCommentary.manager_event.club}
+                            </p>
+                        )}
+                        <p className="line-clamp-2 text-xs leading-relaxed text-gray-200">
+                            {latestCommentary.manager_event?.description || latestCommentary.commentary}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setToastVisible(false)}
+                        aria-label="Dismiss commentary notification"
+                        className="self-start rounded-md px-1.5 text-lg leading-none text-gray-400 hover:bg-white/10 hover:text-white"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
 
             {/* home team */}
             <div className="w-1/2 text-left">
