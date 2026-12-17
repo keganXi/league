@@ -573,6 +573,52 @@ class ManagerDecisionEngine:
         return sum(cls._attribute(player, key) * weight for key, weight in weights[role].items())
 
 
+    @staticmethod
+    def _set_phase_positions(instruction, player):
+        """Translate a manager-selected role into phase-specific positional slots."""
+        base = str(
+            getattr(player, "match_position", "")
+            or getattr(player, "position", "")
+        ).upper()
+        in_position = base
+        out_position = base
+        side = "L" if base in ("LB", "LWB", "LW", "LM", "LCM", "LCDM", "LS") else "R"
+        role = getattr(instruction, "role", "none")
+
+        if role == "attacking_fullback" and base in ("LB", "RB", "LWB", "RWB"):
+            in_position = "LM" if side == "L" else "RM"
+        elif role == "underlapping_fullback" and base in ("LB", "RB", "LWB", "RWB"):
+            in_position = "LCM" if side == "L" else "RCM"
+        elif role == "inverted_fullback" and base in ("LB", "RB", "LWB", "RWB"):
+            in_position = "LCDM" if side == "L" else "RCDM"
+        elif role == "inside_forward" and base in ("LW", "RW", "LM", "RM"):
+            in_position = "LAM" if side == "L" else "RAM"
+        elif role == "deep_lying_playmaker":
+            if base in ("LCM",):
+                in_position = out_position = "LCDM"
+            elif base in ("RCM",):
+                in_position = out_position = "RCDM"
+            elif base in ("CM", "CAM"):
+                in_position = out_position = "CDM"
+        elif role == "target_forward" and base in ("ST", "LS", "RS"):
+            in_position = "ST"
+
+        instruction.in_possession_position = in_position if in_position != base else None
+        instruction.out_of_possession_position = out_position if out_position != base else None
+
+    @classmethod
+    def _refresh_phase_positions(cls, squad):
+        instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
+        players = {
+            str(getattr(player, "id", "")): player
+            for group in ("goalkeeper", "defence", "midfield", "attack", "subs")
+            for player in getattr(squad, group, [])
+        }
+        for player_id, instruction in instructions.items():
+            player = players.get(str(player_id))
+            if player is not None:
+                cls._set_phase_positions(instruction, player)
+
     @classmethod
     def _assign_fullback_roles(cls, squad, instructions, threshold):
         """Choose complementary fullback roles rather than pushing both forward by default."""
@@ -774,6 +820,15 @@ class ManagerDecisionEngine:
             player_id: PlayerTacticalInstructions(**instruction)
             for player_id, instruction in instructions.items()
         }
+        players_by_id = {
+            str(getattr(player, "id", "")): player
+            for group in ("goalkeeper", "defence", "midfield", "attack", "subs")
+            for player in getattr(squad, group, [])
+        }
+        for player_id, instruction in squad.tactics.player_instructions.items():
+            player = players_by_id.get(player_id)
+            if player is not None:
+                cls._set_phase_positions(instruction, player)
         squad.__dict__["_manager_roles_prepared"] = True
 
     @classmethod
@@ -793,6 +848,7 @@ class ManagerDecisionEngine:
                 if current.role != "target_forward":
                     current.role = "target_forward"
                     current.attacking_movement = "get_forward"
+                    cls._set_phase_positions(current, player)
                     changes.append(f"{player.full_name} is now being used as a Target Forward")
         elif score_difference > 0 and minute >= 70:
             candidates = [p for p in squad.midfield if str(getattr(p, "match_position", "")).upper() in ("CM", "LCM", "RCM", "CDM", "LCDM", "RCDM")]
@@ -806,6 +862,7 @@ class ManagerDecisionEngine:
                     current.role = "deep_lying_playmaker"
                     current.attacking_movement = "balanced"
                     current.defensive_duty = "stay_back"
+                    cls._set_phase_positions(current, player)
                     changes.append(f"{player.full_name} is dropping into a Deep-Lying Playmaker role")
         # Fullback roles respond to the game state too. When chasing, use the
         # best available runner as an extra outlet; when protecting a lead,
@@ -825,6 +882,7 @@ class ManagerDecisionEngine:
                 current.role = "attacking_fullback"
                 current.attacking_movement = "balanced"
                 current.defensive_duty = "join_attack"
+                cls._set_phase_positions(current, runner)
                 changes.append(f"{runner.full_name} is pushing forward as an attacking fullback")
         elif score_difference > 0 and minute >= 70:
             advanced = [
@@ -843,6 +901,7 @@ class ManagerDecisionEngine:
                 current.role = safer_role
                 current.attacking_movement = "balanced"
                 current.defensive_duty = "stay_back"
+                cls._set_phase_positions(current, player)
                 changes.append(f"{player.full_name} is holding a more conservative fullback position")
 
         if not changes:
@@ -889,6 +948,7 @@ class ManagerDecisionEngine:
 
         squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         cls._apply_formation(squad, match, manager, instruction, awareness, minute)
+        cls._refresh_phase_positions(squad)
         cls._apply_defensive_setup(
             squad, match, manager, score_difference, minute, performance,
             squad.__dict__["tactical_strength"],
@@ -899,6 +959,7 @@ class ManagerDecisionEngine:
 
         squad.__dict__["tactical_instruction"] = instruction
         cls._adjust_midfield_role(squad, match, manager, instruction, awareness, minute)
+        cls._refresh_phase_positions(squad)
         if not title:
             return
 
