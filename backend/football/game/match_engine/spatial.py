@@ -416,15 +416,15 @@ def build_spatial_snapshot(
                     # Specialist roles alter the player's actual tactical lane and support position.
                     if not phase_position_override and specialist_role == "ball_playing_defender" and group == "defence":
                         anchor = (clamp(anchor[0] + (direction * 2.5)), anchor[1])
-                    elif specialist_role == "no_nonsense_centre_back" and group == "defence":
+                    elif not phase_position_override and specialist_role == "no_nonsense_centre_back" and group == "defence":
                         anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
-                    elif specialist_role == "deep_lying_playmaker" and group == "midfield":
+                    elif not phase_position_override and specialist_role == "deep_lying_playmaker" and group == "midfield":
                         anchor = (clamp(anchor[0] - (direction * 3.5)), 50.0 + ((anchor[1] - 50.0) * 0.7))
-                    elif specialist_role == "box_to_box_midfielder" and group == "midfield":
+                    elif not phase_position_override and specialist_role == "box_to_box_midfielder" and group == "midfield":
                         anchor = (clamp(anchor[0] + (direction * 3.5)), anchor[1])
-                    elif specialist_role == "inside_forward" and group == "attack":
+                    elif not phase_position_override and specialist_role == "inside_forward" and group == "attack":
                         anchor = (clamp(anchor[0] + (direction * 2.5)), 50.0 + ((anchor[1] - 50.0) * 0.42))
-                    elif specialist_role == "target_forward" and group == "attack":
+                    elif not phase_position_override and specialist_role == "target_forward" and group == "attack":
                         anchor = (clamp(anchor[0] + (direction * 3.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
 
                     if not phase_position_override and group == "defence" and player_position in ("LB", "RB", "LWB", "RWB"):
@@ -432,17 +432,17 @@ def build_spatial_snapshot(
                         # the legacy team-wide wide_support instruction.
                         if specialist_role == "attacking_fullback":
                             anchor = (clamp(anchor[0] + (direction * 28.0)), anchor[1])
-                        elif specialist_role == "underlapping_fullback":
+                        elif not phase_position_override and specialist_role == "underlapping_fullback":
                             anchor = (
                                 clamp(anchor[0] + (direction * 17.0)),
                                 50.0 + ((anchor[1] - 50.0) * 0.58),
                             )
-                        elif specialist_role == "inverted_fullback":
+                        elif not phase_position_override and specialist_role == "inverted_fullback":
                             anchor = (
                                 clamp(anchor[0] + (direction * 18.0)),
                                 50.0 + ((anchor[1] - 50.0) * 0.42),
                             )
-                        elif specialist_role == "defensive_fullback":
+                        elif not phase_position_override and specialist_role == "defensive_fullback":
                             anchor = (clamp(anchor[0] - (direction * 1.0)), anchor[1])
                         else:
                             support = attacking_profile.get("wide_support", "balanced")
@@ -474,13 +474,13 @@ def build_spatial_snapshot(
                             anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
                     if not phase_position_override and specialist_role == "ball_playing_defender" and group == "defence":
                         anchor = (clamp(anchor[0] + (direction * 1.5)), anchor[1])
-                    elif specialist_role == "no_nonsense_centre_back" and group == "defence":
+                    elif not phase_position_override and specialist_role == "no_nonsense_centre_back" and group == "defence":
                         anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
-                    elif specialist_role == "deep_lying_playmaker" and group == "midfield":
+                    elif not phase_position_override and specialist_role == "deep_lying_playmaker" and group == "midfield":
                         anchor = (clamp(anchor[0] - (direction * 2.0)), 50.0 + ((anchor[1] - 50.0) * 0.7))
-                    elif specialist_role == "box_to_box_midfielder" and group == "midfield":
+                    elif not phase_position_override and specialist_role == "box_to_box_midfielder" and group == "midfield":
                         anchor = (clamp(anchor[0] + (direction * 1.5)), anchor[1])
-                    elif specialist_role == "sweeper_keeper" and group == "goalkeeper":
+                    elif not phase_position_override and specialist_role == "sweeper_keeper" and group == "goalkeeper":
                         anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
                     if defensive_duty == "stay_back" and group in ("defence", "midfield"):
                         anchor = (clamp(anchor[0] - (direction * 3.0)), anchor[1])
