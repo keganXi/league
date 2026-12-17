@@ -238,7 +238,13 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction):
     if not carrier or entry.get("group") != "attack":
         return None
     position, role = entry.get("position"), entry.get("role", "none")
-    if position not in ("ST", "LS", "RS", "LW", "RW") and role != "inside_forward":
+    movement_instruction = entry.get("movement_instruction", "balanced")
+    run_intent = (
+        position in ("ST", "LS", "RS")
+        or role in ("target_forward", "inside_forward")
+        or movement_instruction == "get_forward"
+    )
+    if not run_intent:
         return None
     opponents = opponent_snapshot.get("players", [])
     if len(opponents) < 2:
@@ -253,7 +259,11 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction):
     second_last_x = float(ordered[1].get("x", carrier_point[0]))
     offside_reference = max(carrier_point[0], second_last_x) if direction > 0 else min(carrier_point[0], second_last_x)
     speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
-    target_x = entry["anchor"][0] + direction * (6.0 + speed * 0.45)
+    positioning = max(0.0, min(10.0, float(getattr(entry["player"], "positioning", 5.0) or 0.0)))
+    run_distance = 5.5 + (speed * 0.4) + (positioning * 0.15)
+    if role in ("target_forward", "inside_forward") or movement_instruction == "get_forward":
+        run_distance += 1.5
+    target_x = entry["anchor"][0] + direction * run_distance
     target_x = min(target_x, offside_reference - 1.5) if direction > 0 else max(target_x, offside_reference + 1.5)
     if (target_x - entry["previous"][0]) * direction < 1.0:
         return None
@@ -513,6 +523,7 @@ def build_spatial_snapshot(
                     "name": getattr(player, "full_name", "Player"),
                     "position": player_position,
                     "role": specialist_role,
+                    "movement_instruction": movement_instruction,
                     "group": group,
                     "anchor": anchor,
                     "previous": previous_point,
@@ -1043,7 +1054,10 @@ def spatial_carry_opportunity(timeline, carrier):
     pressure_score = max(0.0, min(1.0, (pressure - 2.5) / 8.0))
     progress = point[0] if direction > 0 else 100.0 - point[0]
     final_third_scale = 0.45 if progress >= 78.0 else 1.0
-    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale)), 3)
+    dribbling = max(0.0, min(10.0, float(getattr(carrier, "dribbling", 5.0) or 0.0)))
+    speed = max(0.0, min(10.0, float(getattr(carrier, "speed", 5.0) or 0.0)))
+    player_execution = 0.7 + (dribbling * 0.03) + (speed * 0.02)
+    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale * player_execution)), 3)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):
