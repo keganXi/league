@@ -257,11 +257,11 @@ def player_decision(
 
     if position in [PositionChoices.ST, PositionChoices.RS, PositionChoices.LS]:
         WEIGHTS = [
-            10 if TraitChoices.GOAL_MACHINE in traits else 7,
-            66,
-            12 if TraitChoices.CREATIVE_MACHINE in traits else 4,
+            16 if TraitChoices.GOAL_MACHINE in traits else 7,
+            60 if TraitChoices.GOAL_MACHINE in traits else 66,
+            17 if TraitChoices.CREATIVE_MACHINE in traits else 4,
             18,
-            12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
+            15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
         return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
 
@@ -272,11 +272,11 @@ def player_decision(
         PositionChoices.RM,
     ]:
         WEIGHTS = [
-            12 if TraitChoices.GOAL_MACHINE in traits else 6,
-            64,
-            12 if TraitChoices.CREATIVE_MACHINE in traits else 4,
+            16 if TraitChoices.GOAL_MACHINE in traits else 6,
+            58 if TraitChoices.GOAL_MACHINE in traits else 64,
+            18 if TraitChoices.CREATIVE_MACHINE in traits else 4,
             23,
-            12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
+            14 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
         return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
 
@@ -292,11 +292,11 @@ def player_decision(
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
-            12 if TraitChoices.GOAL_MACHINE in traits else 5,
-            69,
-            14 if TraitChoices.CREATIVE_MACHINE in traits else 8,
+            15 if TraitChoices.GOAL_MACHINE in traits else 5,
+            61 if TraitChoices.GOAL_MACHINE in traits else 69,
+            20 if TraitChoices.CREATIVE_MACHINE in traits else 8,
             16,
-            12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
+            11 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
         return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
 
@@ -730,25 +730,27 @@ def _shot_opportunity_score(timeline: Match, shooter: PlayerMatchStats) -> float
 
     goal_x = 100.0 if attacking_team.get("attacks_right", True) else 0.0
     dx = abs(goal_x - float(shooter_position.get("x", 50.0)))
-    dy = abs(50.0 - float(shooter_position.get("y", 50.0)))
-    distance_to_goal = sqrt((dx * dx) + (dy * dy))
+    # Pitch coordinates are normalized, but the real pitch is longer than it
+    # is wide. Convert lateral distance to the same scale as longitudinal distance.
+    lateral_distance = abs(50.0 - float(shooter_position.get("y", 50.0))) * 0.68
+    distance_to_goal = sqrt((dx * dx) + (lateral_distance * lateral_distance))
 
-    # The shooting bias begins around the edge of the final third and rises
-    # sharply inside the penalty area. Distance is measured to goal centre.
-    if distance_to_goal >= 32.0:
+    # Include the edge of the attacking third so wide forwards and advanced
+    # midfielders can recognise developing shooting opportunities.
+    if distance_to_goal >= 42.0:
         return 0.0
-    if distance_to_goal >= 27.0:
+    if distance_to_goal >= 36.0:
         proximity = 0.12
-    elif distance_to_goal >= 22.0:
+    elif distance_to_goal >= 30.0:
         proximity = 0.28
-    elif distance_to_goal >= 17.0:
+    elif distance_to_goal >= 24.0:
         proximity = 0.52
-    elif distance_to_goal >= 12.0:
+    elif distance_to_goal >= 18.0:
         proximity = 0.78
     else:
         proximity = 1.0
 
-    angle_quality = max(0.2, 1.0 - ((dy / max(1.0, distance_to_goal)) * 1.25))
+    angle_quality = max(0.25, 1.0 - ((lateral_distance / max(1.0, distance_to_goal)) * 0.9))
     return max(0.0, min(1.0, proximity * angle_quality))
 
 
@@ -769,7 +771,7 @@ def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> fl
     attacks_right = bool(attacking_team.get("attacks_right", True))
     goal_x = 100.0 if attacks_right else 0.0
     dx = abs(goal_x - float(shooter_position.get("x", 50.0)))
-    dy = abs(50.0 - float(shooter_position.get("y", 50.0)))
+    dy = abs(50.0 - float(shooter_position.get("y", 50.0))) * 0.68
     distance_to_goal = sqrt((dx * dx) + (dy * dy))
 
     # Beyond roughly 40% of pitch length, goals become vanishingly unlikely.
@@ -826,16 +828,22 @@ def shoot(
     # }))
 
     shooting_a = attribute_overall(effective_attribute(player_a, "shooting") - 0.4, effective_attribute(player_a, "shooting"))
+    if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
+        shooting_a = min(10.0, shooting_a + 0.35)
 
     positioning_b = round(random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1)
     goalkeeping_b = round(random.uniform(gk_b.gk - 0.4, gk_b.gk), 1)
 
     match_form = MatchForm(player_a=player_a, player_b=gk_b)
 
+    shot_probability = _shot_location_probability(timeline, player_a)
+    if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
+        shot_probability = min(0.9, shot_probability + 0.04)
+
     goal_target = GoalTarget(
         shooting_a,
         attribute_overall(positioning_b, goalkeeping_b),
-        shot_probability=_shot_location_probability(timeline, player_a),
+        shot_probability=shot_probability,
     )
 
     scored = goal_target.target()
@@ -971,12 +979,18 @@ def through_ball_outcome(
 
         # player_a finishing
         finishing_a = attribute_overall(effective_attribute(player_a, "finishing") - 0.4, effective_attribute(player_a, "finishing"))
+        if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []):
+            finishing_a = min(10.0, finishing_a + 0.35)
 
         minute += 1
         goal_target = GoalTarget(
             finishing_a,
             attribute_overall(positioning_b, goalkeeping_b),
-            shot_probability=_shot_location_probability(timeline, player_a),
+            shot_probability=min(
+                0.9,
+                _shot_location_probability(timeline, player_a)
+                + (0.04 if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []) else 0.0),
+            ),
         )
         scored = goal_target.target()
         timeline.__dict__.pop("_pending_assist_player_id", None)
@@ -1102,7 +1116,9 @@ def pass_decision(
         ):
             awareness_modifier -= 0.08
 
-    pass_modifier += max(-0.4, min(0.55, awareness_modifier))
+    if TraitChoices.CREATIVE_MACHINE in getattr(player_a, "traits", []):
+        awareness_modifier += 0.25
+    pass_modifier += max(-0.4, min(0.8, awareness_modifier))
     pass_a = attribute_overall(
         effective_attribute(player_a, "passing") - 0.4 + pass_modifier,
         effective_attribute(player_a, "passing") + pass_modifier,
@@ -1268,8 +1284,17 @@ def crossing_decision(
 def through_decision(
     player_a: PlayerMatchStats, player_b: Player, timeline: Match, minute: float
 ):
-    pass_a = round(random.uniform(effective_attribute(player_a, "passing") - 0.4, effective_attribute(player_a, "passing")), 1)
-    vision_a = round(random.uniform(effective_attribute(player_a, "vision") - 0.4, effective_attribute(player_a, "vision")), 1)
+    creative_machine = TraitChoices.CREATIVE_MACHINE in getattr(player_a, "traits", [])
+    creative_passing_bonus = 0.25 if creative_machine else 0.0
+    creative_vision_bonus = 0.45 if creative_machine else 0.0
+    pass_a = round(random.uniform(
+        effective_attribute(player_a, "passing") - 0.4 + creative_passing_bonus,
+        effective_attribute(player_a, "passing") + creative_passing_bonus,
+    ), 1)
+    vision_a = round(random.uniform(
+        effective_attribute(player_a, "vision") - 0.4 + creative_vision_bonus,
+        effective_attribute(player_a, "vision") + creative_vision_bonus,
+    ), 1)
 
     positioning_b = round(
         random.uniform(effective_attribute(player_b, "positioning") - 0.4, effective_attribute(player_b, "positioning")), 1
