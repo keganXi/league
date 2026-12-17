@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from game.match_engine.core_utils import _shot_opportunity_score, player_decision
+from game.match_engine.goal_target import GoalTarget
 from game.match_engine.spatial import _run_in_behind_target
 from game.schema.player_schema import PositionChoices, TraitChoices
 
@@ -111,6 +112,16 @@ class ForwardInvolvementTests(unittest.TestCase):
             creative_machine[2] / sum(creative_machine),
             normal[2] / sum(normal),
         )
+
+    def test_shot_frequency_modifier_reduces_baseline_shooting_weight(self):
+        weights = self.capture_decision_weights(PositionChoices.ST, [])
+        # The baseline striker shoot weight is 7, scaled by the 0.85 modifier.
+        self.assertAlmostEqual(weights[0], 7.0 * 0.85)
+
+    def test_on_target_weight_is_increased_relative_to_off_target(self):
+        target = GoalTarget(rating_a=6.0, rating_b=7.0)
+        self.assertAlmostEqual(target.ON_TARGET_WEIGHTS[0], 0.2 * 1.35)
+        self.assertAlmostEqual(target.OFF_TARGET_WEIGHTS[0], 1.1)
 
 
 if __name__ == "__main__":
