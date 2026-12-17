@@ -492,9 +492,6 @@ def match_engine(
                 def_b, PositionChoices.CB
             )  # get player_b by position.
             # position = player_a.match_position if player_a.match_position else BALL_TO
-            print(
-                f"\n\n\nPLAYER:\t{player_a.match_position} - {player_a.full_name}\n\n\n"
-            )
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
