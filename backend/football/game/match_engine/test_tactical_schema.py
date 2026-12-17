@@ -119,6 +119,25 @@ class TacticalSettingsTests(unittest.TestCase):
                 player_instructions={"104": {"role": "false_nine"}}
             )
 
+    def test_player_instructions_accept_phase_specific_positions(self):
+        tactics = TacticalSettings(
+            player_instructions={
+                "fullback-1": {
+                    "role": "inverted_fullback",
+                    "in_possession_position": "LCDM",
+                    "out_of_possession_position": "LB",
+                }
+            }
+        )
+        instruction = tactics.player_instructions["fullback-1"]
+        self.assertEqual(instruction.in_possession_position, "LCDM")
+        self.assertEqual(instruction.out_of_possession_position, "LB")
+
+        with self.assertRaises(ValidationError):
+            TacticalSettings(
+                player_instructions={"fullback-1": {"in_possession_position": "false_nine"}}
+            )
+
     def test_player_instructions_are_keyed_by_player_identifier(self):
         tactics = TacticalSettings(
             player_instructions={
