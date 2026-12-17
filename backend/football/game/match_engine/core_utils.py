@@ -260,8 +260,8 @@ def player_decision(
 
     if position in [PositionChoices.ST, PositionChoices.RS, PositionChoices.LS]:
         WEIGHTS = [
-            9 if TraitChoices.GOAL_MACHINE in traits else 4.5,
-            67 if TraitChoices.GOAL_MACHINE in traits else 68.5,
+            7.5 if TraitChoices.GOAL_MACHINE in traits else 4.5,
+            68.5 if TraitChoices.GOAL_MACHINE in traits else 68.5,
             17 if TraitChoices.CREATIVE_MACHINE in traits else 4,
             18,
             15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
@@ -275,8 +275,8 @@ def player_decision(
         PositionChoices.RM,
     ]:
         WEIGHTS = [
-            19.5 if TraitChoices.GOAL_MACHINE in traits else 7.25,
-            54.5 if TraitChoices.GOAL_MACHINE in traits else 62.75,
+            12 if TraitChoices.GOAL_MACHINE in traits else 7.25,
+            62 if TraitChoices.GOAL_MACHINE in traits else 62.75,
             18 if TraitChoices.CREATIVE_MACHINE in traits else 8.412,
             23,
             14 if TraitChoices.CREATIVE_MACHINE in traits else 7,
@@ -295,8 +295,8 @@ def player_decision(
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
-            18.5 if TraitChoices.GOAL_MACHINE in traits else 6.25,
-            57.5 if TraitChoices.GOAL_MACHINE in traits else 67.75,
+            11.5 if TraitChoices.GOAL_MACHINE in traits else 6.25,
+            64.5 if TraitChoices.GOAL_MACHINE in traits else 67.75,
             20 if TraitChoices.CREATIVE_MACHINE in traits else 8,
             16,
             11 if TraitChoices.CREATIVE_MACHINE in traits else 5,
