@@ -187,6 +187,9 @@ def _apply_transition_decision_weights(
 ):
     """Apply situational shot intent and bias the first post-turnover decision."""
     adjusted = list(weights)
+    # Slightly favour passing, carrying and creating over speculative shots.
+    # Clear opportunities below still restore a strong shooting preference.
+    adjusted[0] *= 0.85
     opportunity = max(0.0, min(1.0, float(shot_opportunity or 0.0)))
     if opportunity:
         forward_positions = (
