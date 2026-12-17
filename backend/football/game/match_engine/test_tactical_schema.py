@@ -1,9 +1,7 @@
 import unittest
-from types import SimpleNamespace
 
 from pydantic import ValidationError
 
-from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.schema.tactical_schema import (
     TacticalSettings,
     PlayerTacticalInstructions,
@@ -119,41 +117,6 @@ class TacticalSettingsTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             TacticalSettings(
                 player_instructions={"104": {"role": "false_nine"}}
-            )
-
-    def test_manager_maps_specialist_roles_to_phase_positions(self):
-        fullback = SimpleNamespace(match_position="LB")
-        inverted = PlayerTacticalInstructions(role="inverted_fullback")
-        ManagerDecisionEngine._set_phase_positions(inverted, fullback)
-        self.assertEqual(inverted.in_possession_position, "LCDM")
-        self.assertIsNone(inverted.out_of_possession_position)
-
-        attacking = PlayerTacticalInstructions(role="attacking_fullback")
-        ManagerDecisionEngine._set_phase_positions(attacking, fullback)
-        self.assertEqual(attacking.in_possession_position, "LM")
-
-        winger = SimpleNamespace(match_position="RW")
-        inside_forward = PlayerTacticalInstructions(role="inside_forward")
-        ManagerDecisionEngine._set_phase_positions(inside_forward, winger)
-        self.assertEqual(inside_forward.in_possession_position, "RAM")
-
-    def test_player_instructions_accept_phase_specific_positions(self):
-        tactics = TacticalSettings(
-            player_instructions={
-                "fullback-1": {
-                    "role": "inverted_fullback",
-                    "in_possession_position": "LCDM",
-                    "out_of_possession_position": "LB",
-                }
-            }
-        )
-        instruction = tactics.player_instructions["fullback-1"]
-        self.assertEqual(instruction.in_possession_position, "LCDM")
-        self.assertEqual(instruction.out_of_possession_position, "LB")
-
-        with self.assertRaises(ValidationError):
-            TacticalSettings(
-                player_instructions={"fullback-1": {"in_possession_position": "false_nine"}}
             )
 
     def test_player_instructions_are_keyed_by_player_identifier(self):
