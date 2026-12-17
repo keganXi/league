@@ -92,8 +92,6 @@ export type SpecialistRole =
 
 export interface PlayerTacticalInstructions {
     role: SpecialistRole;
-    in_possession_position?: string | null;
-    out_of_possession_position?: string | null;
     pressing: "standard" | "press_more" | "hold_position";
     attacking_movement: "balanced" | "stay_wide" | "cut_inside" | "get_forward" | "roam";
     defensive_duty: "balanced" | "stay_back" | "join_attack" | "mark_tighter";
