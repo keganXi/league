@@ -8,6 +8,7 @@ TacticalIdentity = Literal[
     "gegenpress",
     "possession",
     "counter_attack",
+    "explosive_counter",
     "park_the_bus",
     "positional_play",
     "direct_play",
@@ -44,7 +45,7 @@ class OutOfPossessionInstructions(TacticalModel):
 
 class TransitionInstructions(TacticalModel):
     after_possession_lost: Literal["counter_press", "regroup"] = "regroup"
-    after_possession_won: Literal["counter", "hold_shape"] = "hold_shape"
+    after_possession_won: Literal["counter", "explosive_counter", "hold_shape"] = "hold_shape"
     goalkeeper_distribution: Literal["short", "mixed", "long"] = "mixed"
 
 
