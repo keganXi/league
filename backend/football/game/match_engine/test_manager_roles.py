@@ -45,6 +45,32 @@ def make_squad(manager, **groups):
 
 
 class ManagerRoleSelectionTests(unittest.TestCase):
+    def test_experienced_manager_parks_the_bus_late_with_two_goal_lead(self):
+        manager = {
+            "club": "Home FC",
+            "full_name": "Tactical Manager",
+            "tactical_awareness": 8.0,
+            "game_management": 9.0,
+        }
+        squad = make_squad(manager)
+        match = SimpleNamespace(tactical_snapshots=[], timeline=[])
+
+        ManagerDecisionEngine._apply_defensive_setup(
+            squad, match, manager, score_difference=2, minute=80.0,
+            performance=None, strength=1.0,
+        )
+
+        self.assertEqual(
+            squad.__dict__["_manager_defensive_profile"]["identity"],
+            "park_the_bus",
+        )
+        self.assertEqual(
+            squad.__dict__["_manager_defensive_profile"]["label"],
+            "Parking the bus",
+        )
+        self.assertTrue(match.timeline)
+        self.assertEqual(match.timeline[-1].manager_event["title"], "Parking the bus")
+
     def test_manager_assigns_roles_from_player_attributes(self):
         defender = make_player(
             1, "CB", passing=9.0, vision=9.0, control=8.5,
