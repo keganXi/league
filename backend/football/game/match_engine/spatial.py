@@ -281,7 +281,9 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     # attack the space between the lines rather than remaining static behind play.
     target_y = entry["anchor"][1]
     if position in ("LW", "RW", "LM", "RM"):
-        target_y = 50.0 + ((target_y - 50.0) * 0.82)
+        # Keep wide attackers in the central width of the penalty area on
+        # forward runs, without collapsing them onto the striker's lane.
+        target_y = 50.0 + ((target_y - 50.0) * 0.62)
     elif position in ("CAM", "LAM", "RAM"):
         target_y = 50.0 + ((target_y - 50.0) * 0.72)
     return clamp_point((target_x, target_y))
