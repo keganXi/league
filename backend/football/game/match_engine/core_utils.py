@@ -217,6 +217,17 @@ def _apply_transition_decision_weights(
     return [max(0.1, weight) for weight in adjusted]
 
 
+
+def _apply_carry_decision_weights(weights, opportunity=0.0):
+    """Prefer a progressive carry when the next lane is genuinely open."""
+    adjusted = list(weights)
+    opportunity = max(0.0, min(1.0, float(opportunity or 0.0)))
+    if opportunity:
+        adjusted[1] *= 1.0 - (0.18 * opportunity)
+        adjusted[3] *= 1.0 + (1.6 * opportunity)
+    return [max(0.1, weight) for weight in adjusted]
+
+
 def player_decision(
     position: PositionChoices,
     traits: List[TraitChoices],
@@ -227,6 +238,7 @@ def player_decision(
     transition_active: bool = False,
     player_role: str = "none",
     shot_opportunity: float = 0.0,
+    carry_opportunity: float = 0.0,
 ):
     """
     NOTE:
@@ -251,7 +263,7 @@ def player_decision(
             18,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -266,7 +278,7 @@ def player_decision(
             23,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.RWB, PositionChoices.LWB]:
         WEIGHTS = [
@@ -276,7 +288,7 @@ def player_decision(
             19,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
@@ -286,7 +298,7 @@ def player_decision(
             16,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
         WEIGHTS = [
@@ -296,7 +308,7 @@ def player_decision(
             14.5,  # dribble
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]  # crossing
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
         WEIGHTS = [
@@ -306,11 +318,11 @@ def player_decision(
             10,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
         WEIGHTS = [1, 95, 1, 2, 1]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [
@@ -320,11 +332,11 @@ def player_decision(
             15,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [0.1, 90, 1, 0.1, 0.5]
-        return random.choices(DECISIONS, weights=_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity))[0]
 
 
 def foul_tackle():  # TODO (not proper implementation)
