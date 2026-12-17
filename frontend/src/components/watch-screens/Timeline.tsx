@@ -245,7 +245,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
 
     return(
-        <div className="relative flex h-[400px]">
+        <div className="flex h-[400px]">
 
             {toastVisible && latestCommentary && (
                 <div
