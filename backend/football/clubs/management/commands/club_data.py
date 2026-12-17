@@ -51,6 +51,27 @@ from clubs.data.la_liga import (
     villarreal,
 )
 
+from clubs.data.bundesliga import (
+    bayern_munich,
+    hamburger,
+    leipzig,
+    mainz,
+    stuttgart,
+    dortmund,
+    paderborn,
+    gladbach,
+    bremen,
+    augsburg,
+    schalke,
+    leverkusen,
+    elversberg,
+    hoffenheim,
+    frankfurt,
+    freiburg,
+    koln,
+    berlin,
+)
+
 # club data
 from clubs.data.premier_league import (
     arsenal,
@@ -151,13 +172,34 @@ LA_LIGA_DATA = [
     sevilla.CLUB,
 ]
 
+BUNDESLIGA_DATA = [
+    bayern_munich.CLUB,
+    berlin.CLUB,
+    stuttgart.CLUB,
+    dortmund.CLUB,
+    schalke.CLUB,
+    elversberg.CLUB,
+    leverkusen.CLUB,
+    bremen.CLUB,
+    augsburg.CLUB,
+    paderborn.CLUB,
+    mainz.CLUB,
+    gladbach.CLUB,
+    frankfurt.CLUB,
+    freiburg.CLUB,
+    koln.CLUB,
+    hoffenheim.CLUB,
+    leipzig.CLUB,
+    hamburger.CLUB,
+]
+
 
 class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **kwargs):
         self.stdout.write("Deleting clubs...")
         Club.objects.all().delete()
-        clubs = ALL_CLUB_DATA + CHAMPIONSHIP_DATA + LA_LIGA_DATA
+        clubs = ALL_CLUB_DATA + CHAMPIONSHIP_DATA + LA_LIGA_DATA + BUNDESLIGA_DATA
         for item in clubs:
             with item["image"].open(mode="rb") as file:
                 image = ImageFile(file, name=item["image"].name)

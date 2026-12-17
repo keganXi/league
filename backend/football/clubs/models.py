@@ -126,6 +126,9 @@ class Ligue1Choices(models.TextChoices):
 
 
 class BundesligaChoices(models.TextChoices):
+    ELVERSBERG = "SV Elverberg"
+    PADERBORN = "Paderborn"
+    HAMBURGER = "Hamburger SV"
     BAYERN = "Bayern Munich"
     DORTMUND = "Borussia Dortmund"
     LEIPZIG = "RB Leipzig"
