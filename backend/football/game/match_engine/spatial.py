@@ -265,11 +265,12 @@ def build_spatial_snapshot(
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
     ball_carrier_id=None, pass_type=None, interception=None,
 ):
-    """Advance a lightweight spatial state without influencing match outcomes.
+    """Advance the spatial state used by match decisions and pitch rendering.
 
-    The role anchor is the tactical destination. Players move toward it over
-    successive match actions; the carrier advances, teammates make support
-    runs, and the defending side's closest outfield players press the ball.
+    Role anchors shape player movement; the carrier advances, teammates create
+    support options and runs in behind, and defenders press or hold their line.
+    This state informs receiver and carry selection, while action success is
+    still resolved by the match engine.
     """
     previous_snapshot = previous_snapshot or {}
     home_club = str(match.stats.home.name)
@@ -1018,7 +1019,7 @@ def spatial_carry_opportunity(timeline, carrier):
     if not snapshots:
         return 0.0
     match = _snapshot_player(snapshots[-1], carrier)
-    if not match:
+    if not match or str(getattr(carrier, "match_position", "")).upper() == "GK":
         return 0.0
     carrier_entry, team = match
     point = (carrier_entry["x"], carrier_entry["y"])
