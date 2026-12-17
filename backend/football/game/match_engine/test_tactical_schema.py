@@ -51,6 +51,21 @@ class TacticalSettingsTests(unittest.TestCase):
         self.assertEqual(tactics.out_of_possession.pressing_intensity, "high")
         self.assertEqual(tactics.transitions.after_possession_lost, "counter_press")
 
+    def test_explosive_counter_is_a_valid_identity_and_transition(self):
+        tactics = TacticalSettings(
+            identity="explosive_counter",
+            transitions={"after_possession_won": "explosive_counter"},
+        )
+
+        self.assertEqual(tactics.identity, "explosive_counter")
+        self.assertEqual(
+            tactics.transitions.after_possession_won, "explosive_counter"
+        )
+
+    def test_counter_attack_identity_is_supported(self):
+        tactics = TacticalSettings(identity="counter_attack")
+        self.assertEqual(tactics.identity, "counter_attack")
+
     def test_invalid_tactical_values_are_rejected(self):
         with self.assertRaises(ValidationError):
             TacticalSettings(identity="gegenpressing")

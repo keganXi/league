@@ -158,6 +158,7 @@ def _in_possession_profile(squad):
         "chance_creation": getattr(instructions, "chance_creation", "mixed"),
         "wide_support": getattr(instructions, "wide_support", "balanced"),
         "player_instructions": getattr(tactics, "player_instructions", {}) or {},
+        "identity": getattr(tactics, "identity", "balanced"),
     }
 
 
@@ -165,16 +166,23 @@ def _transition_profile(squad):
     """Read the team's immediate reaction to either possession change."""
     tactics = getattr(squad, "tactics", None)
     transitions = getattr(tactics, "transitions", None)
+    manager_profile = getattr(squad, "_manager_defensive_profile", {}) or {}
+    identity = manager_profile.get("identity") or getattr(getattr(squad, "tactics", None), "identity", "balanced")
     if transitions is None:
-        return {
-            "after_possession_lost": "regroup",
-            "after_possession_won": "hold_shape",
-            "goalkeeper_distribution": "mixed",
-        }
+        after_lost, after_won, distribution = "regroup", "hold_shape", "mixed"
+    else:
+        after_lost = getattr(transitions, "after_possession_lost", "regroup")
+        after_won = getattr(transitions, "after_possession_won", "hold_shape")
+        distribution = getattr(transitions, "goalkeeper_distribution", "mixed")
+    if identity in ("counter_attack", "park_the_bus") and after_won == "hold_shape":
+        after_won = "counter"
+    elif identity == "explosive_counter" and after_won == "hold_shape":
+        after_won = "explosive_counter"
     return {
-        "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
-        "after_possession_won": getattr(transitions, "after_possession_won", "hold_shape"),
-        "goalkeeper_distribution": getattr(transitions, "goalkeeper_distribution", "mixed"),
+        "after_possession_lost": after_lost,
+        "after_possession_won": after_won,
+        "goalkeeper_distribution": distribution,
+        "identity": identity,
     }
 
 
@@ -184,13 +192,23 @@ def _defensive_profile(squad):
     tactics = getattr(squad, "tactics", None)
     instructions = getattr(tactics, "out_of_possession", None)
     transitions = getattr(tactics, "transitions", None)
+    identity = profile.get("identity") or getattr(tactics, "identity", "balanced")
     if instructions is None:
-        return profile
+        return {
+            **profile,
+            "identity": identity,
+            "block": "low" if identity == "park_the_bus" else "mid",
+            "defensive_line": "deep" if identity == "park_the_bus" else "standard",
+            "defensive_compactness": "narrow" if identity == "park_the_bus" else "standard",
+            "pressing_intensity": "low",
+        }
 
     intensity = getattr(instructions, "pressing_intensity", "standard")
     intensity_values = {"low": 0.45, "standard": 0.8, "high": 1.15, "maximum": 1.4}
     block = getattr(instructions, "block", "mid")
     line = getattr(instructions, "defensive_line", "standard")
+    if identity == "park_the_bus":
+        intensity, block, line = "low", "low", "deep"
     block_depth = {"low": -4.0, "mid": 0.0, "high": 3.0}
     line_depth = {"deep": -2.0, "standard": 0.0, "high": 2.0}
     base_pressing = intensity_values.get(intensity, 0.8)
@@ -203,12 +221,14 @@ def _defensive_profile(squad):
         "pressing_intensity": intensity,
         "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
         "marking": getattr(instructions, "marking", "zonal"),
-        "defensive_compactness": getattr(instructions, "defensive_compactness", "standard"),
+        "defensive_compactness": "narrow" if identity == "park_the_bus" else getattr(instructions, "defensive_compactness", "standard"),
         "offside_trap": bool(getattr(instructions, "offside_trap", False)),
-        "block": block,
-        "defensive_line": line,
+        "block": "low" if identity == "park_the_bus" else block,
+        "defensive_line": "deep" if identity == "park_the_bus" else line,
+        "identity": identity,
+        "defensive_line_setting": line,
         "line_risk": max(-1.2, min(1.2, base_line_risk + manager_line_risk)),
-        "after_possession_lost": getattr(transitions, "after_possession_lost", "regroup"),
+        "after_possession_lost": "regroup" if identity == "park_the_bus" else getattr(transitions, "after_possession_lost", "regroup"),
     }
 
 
@@ -309,17 +329,41 @@ def build_spatial_snapshot(
                     line_height = profile.get("defensive_line", "standard")
                     block_height = profile.get("block", "mid")
                     line_shift = {
-                        "deep": {"defence": -4.0, "midfield": -2.5},
+                        "deep": {"defence": -5.0, "midfield": -3.5},
                         "standard": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 5.0, "midfield": 3.5},
+                        "high": {"defence": 8.0, "midfield": 7.0},
                     }.get(line_height, {}).get(group, 0.0)
                     block_shift = {
                         "low": {"defence": -1.5, "midfield": -1.0},
                         "mid": {"defence": 0.0, "midfield": 0.0},
-                        "high": {"defence": 1.5, "midfield": 1.0},
+                        "high": {"defence": 2.0, "midfield": 2.0},
                     }.get(block_height, {}).get(group, 0.0)
+                    manager = getattr(squad, "manager", {}) or {}
+                    awareness = (
+                        manager.get("tactical_awareness", 5.0)
+                        if isinstance(manager, dict)
+                        else getattr(manager, "tactical_awareness", 5.0)
+                    )
+                    awareness = max(0.0, min(10.0, float(awareness or 0.0)))
+                    player_speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+                    player_positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
+                    player_stamina = max(0.0, min(10.0, float(getattr(player, "stamina", 5.0) or 0.0)))
+                    line_attribute = (
+                        (player_speed * 0.55 + player_positioning * 0.45)
+                        if group == "defence"
+                        else (player_stamina * 0.45 + player_positioning * 0.55)
+                    )
+                    player_execution = 0.88 + (line_attribute * 0.012)
+                    tactical_execution = (0.85 + (awareness * 0.03)) * player_execution
                     anchor = (
-                        clamp(anchor[0] + (direction * (line_shift + block_shift))),
+                        clamp(anchor[0] + (direction * (line_shift + block_shift) * tactical_execution)),
+                        anchor[1],
+                    )
+
+                if profile.get("identity") == "park_the_bus" and not in_possession and group != "goalkeeper":
+                    own_half_depth = {"defence": 22.0, "midfield": 35.0, "attack": 46.0}.get(group, 35.0)
+                    anchor = (
+                        5.0 + own_half_depth if attacks_right else 95.0 - own_half_depth,
                         anchor[1],
                     )
 
@@ -571,11 +615,32 @@ def build_spatial_snapshot(
                 if possession_just_won and transition == "counter":
                     tempo_scale = max(tempo_scale, 1.45)
                     forward_push += 2.0
+                elif possession_just_won and transition == "explosive_counter":
+                    tempo_scale = max(tempo_scale, 1.85)
+                    base_push = {"attack": 10.0, "midfield": 8.0, "defence": 0.0}.get(entry["group"], 0.0)
+                    if entry["group"] == "defence" and entry["position"] in ("LB", "RB", "LWB", "RWB"):
+                        base_push += 12.0
+                    runner = entry["player"]
+                    speed = max(0.0, min(10.0, float(getattr(runner, "speed", 5.0) or 0.0)))
+                    stamina = max(0.0, min(10.0, float(getattr(runner, "stamina", 5.0) or 0.0)))
+                    if entry["group"] == "attack":
+                        technical = max(0.0, min(10.0, float(getattr(runner, "dribbling", 5.0) or 0.0)))
+                    elif entry["group"] == "defence":
+                        technical = max(0.0, min(10.0, float(getattr(runner, "crossing", 5.0) or 0.0)))
+                    else:
+                        technical = max(0.0, min(10.0, float(getattr(runner, "passing", 5.0) or 0.0)))
+                    runner_quality = 0.82 + ((speed * 0.4 + stamina * 0.3 + technical * 0.3) * 0.036)
+                    manager = getattr(squad, "manager", {}) or {}
+                    awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+                    counter_execution = 0.85 + (max(0.0, min(10.0, float(awareness or 0.0))) * 0.03)
+                    forward_push += base_push * runner_quality * counter_execution
                 elif possession_just_won and transition == "hold_shape":
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
                 movement_step = 1.8 * tempo_scale
+                if possession_just_won and transition == "explosive_counter":
+                    movement_step = min(5.0, movement_step + 1.2) * runner_quality
                 current_point = move_towards(previous_point, target, movement_step)
                 movement = "support_run" if entry["group"] != "defence" else "build_up_support"
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
@@ -646,6 +711,13 @@ def build_spatial_snapshot(
             else:
                 current_point = move_towards(previous_point, anchor, 0.7)
 
+            if profile.get("identity") == "park_the_bus" and not in_possession and entry["group"] != "goalkeeper":
+                current_point = (
+                    min(50.0, current_point[0]) if attacks_right
+                    else max(50.0, current_point[0]),
+                    current_point[1],
+                )
+
             players.append({
                 "id": entry["id"],
                 "name": entry["name"],
@@ -663,7 +735,8 @@ def build_spatial_snapshot(
             "attacks_right": attacks_right,
             "tactical_instruction": instruction,
             "transition": (
-                "counter_attack" if possession_just_won and transition_profile.get("after_possession_won") == "counter"
+                "explosive_counter" if possession_just_won and transition_profile.get("after_possession_won") == "explosive_counter"
+                else "counter_attack" if possession_just_won and transition_profile.get("after_possession_won") == "counter"
                 else "hold_shape" if possession_just_won
                 else "counter_press" if possession_just_lost and profile.get("after_possession_lost") == "counter_press"
                 else "regroup" if possession_just_lost

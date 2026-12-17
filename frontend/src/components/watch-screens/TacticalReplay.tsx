@@ -364,10 +364,10 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                                             x1={player.x} y1={player.y}
                                             x2={Math.max(2, Math.min(98, player.x + (spatial?.attacks_right ? 6 : -6)))}
                                             y2={player.y}
-                                            stroke={spatial?.transition === "counter_attack" ? "#34d399" : "#67e8f9"}
-                                            strokeWidth={spatial?.transition === "counter_attack" ? "1" : "0.55"}
-                                            strokeOpacity={spatial?.transition === "counter_attack" ? "1" : "0.65"}
-                                            markerEnd={spatial?.transition === "counter_attack" ? "url(#tactical-arrow)" : undefined}
+                                            stroke={(spatial?.transition === "counter_attack" || spatial?.transition === "explosive_counter") ? "#34d399" : "#67e8f9"}
+                                            strokeWidth={(spatial?.transition === "counter_attack" || spatial?.transition === "explosive_counter") ? "1" : "0.55"}
+                                            strokeOpacity={(spatial?.transition === "counter_attack" || spatial?.transition === "explosive_counter") ? "1" : "0.65"}
+                                            markerEnd={(spatial?.transition === "counter_attack" || spatial?.transition === "explosive_counter") ? "url(#tactical-arrow)" : undefined}
                                         />
                                     ))}
                                     {overlayVisibility.ballAndPass && spatialSnapshot.ball_path && spatialSnapshot.possession_club === team.club && (
