@@ -1,4 +1,4 @@
-from typing import Dict, Literal, Optional
+from typing import Dict, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,18 +49,7 @@ class TransitionInstructions(TacticalModel):
     goalkeeper_distribution: Literal["short", "mixed", "long"] = "mixed"
 
 
-PositionSlot = Literal[
-    "GK", "LB", "LWB", "LCB", "CB", "RCB", "RWB", "RB",
-    "LCDM", "CDM", "RCDM", "LM", "LW", "LAM", "LCM", "CM",
-    "CAM", "RCM", "RAM", "RM", "RW", "LS", "ST", "RS",
-]
-
-
 class PlayerTacticalInstructions(TacticalModel):
-    # These are positional destinations, not changes to the player's registered position.
-    # None preserves the existing role/instruction-driven movement behaviour.
-    in_possession_position: Optional[PositionSlot] = None
-    out_of_possession_position: Optional[PositionSlot] = None
     role: Literal[
         "none",
         "ball_playing_defender",
