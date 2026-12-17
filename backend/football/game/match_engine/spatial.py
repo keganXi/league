@@ -232,6 +232,34 @@ def _defensive_profile(squad):
     }
 
 
+
+def _run_in_behind_target(entry, carrier, opponent_snapshot, direction):
+    """Find a short, onside run target for an advanced attacker."""
+    if not carrier or entry.get("group") != "attack":
+        return None
+    position, role = entry.get("position"), entry.get("role", "none")
+    if position not in ("ST", "LS", "RS", "LW", "RW") and role != "inside_forward":
+        return None
+    opponents = opponent_snapshot.get("players", [])
+    if len(opponents) < 2:
+        return None
+    carrier_point = carrier.get("previous")
+    if not carrier_point:
+        return None
+    progress = carrier_point[0] if direction > 0 else 100.0 - carrier_point[0]
+    if progress < 36.0:
+        return None
+    ordered = sorted(opponents, key=lambda p: float(p.get("x", 50.0)), reverse=direction > 0)
+    second_last_x = float(ordered[1].get("x", carrier_point[0]))
+    offside_reference = max(carrier_point[0], second_last_x) if direction > 0 else min(carrier_point[0], second_last_x)
+    speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
+    target_x = entry["anchor"][0] + direction * (6.0 + speed * 0.45)
+    target_x = min(target_x, offside_reference - 1.5) if direction > 0 else max(target_x, offside_reference + 1.5)
+    if (target_x - entry["previous"][0]) * direction < 1.0:
+        return None
+    return clamp_point((target_x, entry["anchor"][1]))
+
+
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
@@ -638,11 +666,17 @@ def build_spatial_snapshot(
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
+                run_target = _run_in_behind_target(entry, carrier, opponent_snapshot, direction)
+                if run_target and not possession_just_won:
+                    target = run_target
                 movement_step = 1.8 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":
                     movement_step = min(5.0, movement_step + 1.2) * runner_quality
+                elif run_target and not possession_just_won:
+                    speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
+                    movement_step = min(3.2, 1.6 + (speed * 0.16))
                 current_point = move_towards(previous_point, target, movement_step)
-                movement = "support_run" if entry["group"] != "defence" else "build_up_support"
+                movement = ("run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
                 current_point = move_towards(previous_point, anchor, 2.2)
                 movement = "regroup"
@@ -947,8 +981,16 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 0.12 + (manager_awareness * 0.006)
             )
             through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
+            movement = position.get("movement", "")
+            run_bonus = 3.5 if movement == "run_in_behind" else 0.0
+            if opposition and forward_progress > 0:
+                ordered_opponents = sorted(opposition, key=lambda point: point[0], reverse=direction > 0)
+                second_last_x = ordered_opponents[1][0] if len(ordered_opponents) > 1 else ordered_opponents[0][0]
+                offside_reference = max(passer_point[0], second_last_x) if direction > 0 else min(passer_point[0], second_last_x)
+                if (point[0] - offside_reference) * direction > -0.5:
+                    continue
             score = (
-                role_bonus
+                role_bonus + run_bonus
                 + min(nearest_opponent, 18.0) * openness_weight
                 + through_bonus
                 - separation * distance_weight
@@ -967,6 +1009,36 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
 def consume_spatial_receiver_id(timeline):
     """Consume the unique receiver selected by the immediately preceding role choice."""
     return timeline.__dict__.pop("_spatial_pending_receiver_id", None)
+
+
+
+def spatial_carry_opportunity(timeline, carrier):
+    """Score open forward space so the carrier can advance before recycling."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return 0.0
+    match = _snapshot_player(snapshots[-1], carrier)
+    if not match:
+        return 0.0
+    carrier_entry, team = match
+    point = (carrier_entry["x"], carrier_entry["y"])
+    direction = 1.0 if team.get("attacks_right", True) else -1.0
+    opponents = [
+        (player["x"], player["y"])
+        for other in snapshots[-1].get("teams", [])
+        if other.get("club") != team.get("club")
+        for player in other.get("players", [])
+    ]
+    if not opponents:
+        return 0.0
+    forward_cone = [p for p in opponents if (p[0] - point[0]) * direction > 1.5 and abs(p[1] - point[1]) <= 10.0]
+    nearest = min((distance(point, p) for p in forward_cone), default=18.0)
+    pressure = min((distance(point, p) for p in opponents), default=18.0)
+    space_score = max(0.0, min(1.0, (nearest - 3.0) / 12.0))
+    pressure_score = max(0.0, min(1.0, (pressure - 2.5) / 8.0))
+    progress = point[0] if direction > 0 else 100.0 - point[0]
+    final_third_scale = 0.45 if progress >= 78.0 else 1.0
+    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale)), 3)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):
