@@ -29,12 +29,14 @@ ROLE_COORDINATES = {
     "RCDM": (43.0, 62.0),
     "LM": (52.0, 15.0),
     "LW": (72.0, 15.0),
+    "LAM": (68.0, 35.0),
     "LCM": (50.0, 38.0),
     "CM": (50.0, 50.0),
     "CAM": (63.0, 50.0),
     "RCM": (50.0, 62.0),
     "RM": (52.0, 85.0),
     "RW": (72.0, 85.0),
+    "RAM": (68.0, 65.0),
     "LS": (78.0, 38.0),
     "ST": (82.0, 50.0),
     "RS": (78.0, 62.0),
@@ -317,7 +319,17 @@ def build_spatial_snapshot(
                     continue
                 seen.add(identity)
                 player_position = getattr(player, "match_position", "") or getattr(player, "position", "")
-                player_position = str(getattr(player_position, "value", player_position)).upper()
+                base_position = str(getattr(player_position, "value", player_position)).upper()
+                instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
+                player_instruction = instructions.get(identity, {})
+                phase_key = "in_possession_position" if in_possession else "out_of_possession_position"
+                phase_position = (
+                    player_instruction.get(phase_key)
+                    if isinstance(player_instruction, dict)
+                    else getattr(player_instruction, phase_key, None)
+                )
+                player_position = str(getattr(phase_position, "value", phase_position) or base_position).upper()
+                phase_position_override = player_position != base_position
                 anchor = role_coordinates(player_position, group)
                 if not attacks_right:
                     anchor = mirror_point(anchor)
@@ -367,8 +379,6 @@ def build_spatial_snapshot(
                         anchor[1],
                     )
 
-                instructions = getattr(getattr(squad, "tactics", None), "player_instructions", {}) or {}
-                player_instruction = instructions.get(identity, {})
                 movement_instruction = (
                     player_instruction.get("attacking_movement", "balanced")
                     if isinstance(player_instruction, dict)
@@ -393,17 +403,18 @@ def build_spatial_snapshot(
                         anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * 0.72)))
                     if defensive_duty == "join_attack" and group in ("defence", "midfield"):
                         anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
-                    if movement_instruction == "stay_wide":
-                        anchor = (anchor[0], 50.0 + ((anchor[1] - 50.0) * 1.25))
-                    elif movement_instruction == "cut_inside":
-                        anchor = (clamp(anchor[0] + (direction * 2.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
-                    elif movement_instruction == "get_forward":
-                        anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
-                    elif movement_instruction == "roam":
-                        anchor = (clamp(anchor[0] + (direction * 1.5)), 50.0 + ((anchor[1] - 50.0) * 0.65))
+                    if not phase_position_override:
+                        if movement_instruction == "stay_wide":
+                            anchor = (anchor[0], 50.0 + ((anchor[1] - 50.0) * 1.25))
+                        elif movement_instruction == "cut_inside":
+                            anchor = (clamp(anchor[0] + (direction * 2.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
+                        elif movement_instruction == "get_forward":
+                            anchor = (clamp(anchor[0] + (direction * 5.0)), anchor[1])
+                        elif movement_instruction == "roam":
+                            anchor = (clamp(anchor[0] + (direction * 1.5)), 50.0 + ((anchor[1] - 50.0) * 0.65))
 
                     # Specialist roles alter the player's actual tactical lane and support position.
-                    if specialist_role == "ball_playing_defender" and group == "defence":
+                    if not phase_position_override and specialist_role == "ball_playing_defender" and group == "defence":
                         anchor = (clamp(anchor[0] + (direction * 2.5)), anchor[1])
                     elif specialist_role == "no_nonsense_centre_back" and group == "defence":
                         anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
@@ -416,7 +427,7 @@ def build_spatial_snapshot(
                     elif specialist_role == "target_forward" and group == "attack":
                         anchor = (clamp(anchor[0] + (direction * 3.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
 
-                    if group == "defence" and player_position in ("LB", "RB", "LWB", "RWB"):
+                    if not phase_position_override and group == "defence" and player_position in ("LB", "RB", "LWB", "RWB"):
                         # Manager-selected specialist roles take precedence over
                         # the legacy team-wide wide_support instruction.
                         if specialist_role == "attacking_fullback":
@@ -461,7 +472,7 @@ def build_spatial_snapshot(
                         )
                         if ball_in_opponent_half:
                             anchor = (clamp(anchor[0] + (direction * 4.0)), anchor[1])
-                    if specialist_role == "ball_playing_defender" and group == "defence":
+                    if not phase_position_override and specialist_role == "ball_playing_defender" and group == "defence":
                         anchor = (clamp(anchor[0] + (direction * 1.5)), anchor[1])
                     elif specialist_role == "no_nonsense_centre_back" and group == "defence":
                         anchor = (clamp(anchor[0] - (direction * 1.5)), anchor[1])
