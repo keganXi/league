@@ -1459,5 +1459,61 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertEqual(cam_state["movement"], "drop_deeper_support")
         self.assertLess(cam_state["x"], 63.0)
 
+    def test_wide_forward_offers_support_when_ball_is_in_own_half(self):
+        centre_back = SimpleNamespace(
+            id=231, full_name="Centre Back", match_position="CB", club="Home FC",
+            passing=7.0, vision=7.0, control=7.0, positioning=7.0,
+        )
+        winger = SimpleNamespace(
+            id=232, full_name="Wide Forward", match_position="LW", club="Home FC",
+            passing=7.0, vision=7.0, control=7.0, positioning=7.0,
+        )
+        opponent = SimpleNamespace(
+            id=233, full_name="Opposition Striker", match_position="ST", club="Away FC",
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[centre_back],
+            midfield=[], attack=[winger],
+            tactics=TacticalSettings(
+                identity="possession",
+                in_possession={"passing_directness": "short", "build_up": "play_out"},
+            ),
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=[], midfield=[],
+            attack=[opponent],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"), away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Home FC",
+            "ball": {"x": 28.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "231", "name": "Centre Back", "group": "defence", "x": 43.0, "y": 50.0},
+                    {"id": "232", "name": "Wide Forward", "group": "attack", "x": 56.0, "y": 15.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "233", "name": "Opposition Striker", "group": "attack", "x": 80.0, "y": 50.0},
+                ]},
+            ],
+        }
+
+        snapshot = build_spatial_snapshot(
+            match, home, away, "CDM", 20.2,
+            previous_snapshot=previous, ball_carrier_id="231",
+        )
+        winger_state = next(
+            player for player in snapshot["teams"][0]["players"]
+            if player["id"] == "232"
+        )
+
+        self.assertEqual(winger_state["movement"], "drop_deeper_support")
+        self.assertLess(winger_state["x"], 56.0)
+        self.assertLess(snapshot["ball"]["x"], 50.0)
+
+
+
 if __name__ == "__main__":
     unittest.main()
