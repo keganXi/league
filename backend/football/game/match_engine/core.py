@@ -84,7 +84,7 @@ class MatchEngine:
     def _action(self, ball_to_a: list[PositionChoices], ball_to_b: list[PositionChoices]):
         if self.decision == "SHOOT":
             if self.ball_to == PositionChoices.ST:
-                shoot(self.player_a, self.gk_b, self.timeline, self.minute)
+                shoot(self.player_a, self.gk_b, self.timeline, self.minute, blocker=self.player_b)
                 self._change_possession()
                 return
 
