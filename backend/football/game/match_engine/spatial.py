@@ -340,6 +340,7 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
     score = (depth_gap * 0.12) + (intelligence * 0.22) + (min(nearest_opponent, 16.0) * 0.18) + tactical_bias
     return (target, score) if score >= 5.0 else None
 
+
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
@@ -656,6 +657,7 @@ def build_spatial_snapshot(
             if drop_candidates:
                 drop_candidates.sort(key=lambda item: item[0], reverse=True)
                 _, drop_support_entry, drop_support_target = drop_candidates[0]
+
         def individual_pressing(entry):
             instruction = player_instructions.get(entry["id"], {})
             if isinstance(instruction, dict):
