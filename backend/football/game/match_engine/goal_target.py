@@ -44,9 +44,9 @@ class GoalTarget:
         if position_value in {"ST", "LS", "RS"}:
             accuracy_multiplier = 1.0
         elif position_value in {"LW", "RW", "LM", "RM"}:
-            accuracy_multiplier = 1.12
+            accuracy_multiplier = 1.35
         elif position_value in {"CAM", "LAM", "RAM"}:
-            accuracy_multiplier = 1.08
+            accuracy_multiplier = 1.25
         else:
             accuracy_multiplier = 1.0
         self.ON_TARGET_WEIGHTS = [
