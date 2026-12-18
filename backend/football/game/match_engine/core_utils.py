@@ -867,6 +867,10 @@ def shoot(
     )
 
     scored = goal_target.target()
+    if goal_target.on_target:
+        player_a.__dict__["shots_on_target_stat"] = (
+            getattr(player_a, "shots_on_target_stat", 0) + 1
+        )
     # A shot consumes the pending pass, whether or not it scores.
     pending_assist = _pending_goal_assist(timeline, player_a) if scored else None
     timeline.__dict__.pop("_pending_assist_player_id", None)
@@ -1014,6 +1018,10 @@ def through_ball_outcome(
             position=getattr(player_a, "match_position", None),
         )
         scored = goal_target.target()
+        if goal_target.on_target:
+            player_a.__dict__["shots_on_target_stat"] = (
+                getattr(player_a, "shots_on_target_stat", 0) + 1
+            )
         timeline.__dict__.pop("_pending_assist_player_id", None)
         if scored:
             match_form.scored()
