@@ -92,7 +92,71 @@ const Bench: React.FC<TimelineTypes> = (props) => {
 
 
 
+type PlayerHeatPoint = { x: number; y: number };
+
+const PlayerPerformanceCard: React.FC<{
+    player: PlayerMatchStats;
+    match?: Match;
+    onClose: () => void;
+}> = ({ player, match, onClose }) => {
+    const heatPoints: PlayerHeatPoint[] = (match?.spatial_snapshots || [])
+        .flatMap(snapshot => (snapshot.teams || []).flatMap(team => team.players || []))
+        .filter(point => String(point.id) === String(player.id))
+        .map(point => ({ x: Math.max(0, Math.min(100, point.x)), y: Math.max(0, Math.min(100, point.y)) }));
+    const stat = (value?: number) => Number(value || 0);
+    const image = player.image ? serverUrl.concat(player.image) : "";
+
+    return (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
+            <section role="dialog" aria-modal="true" aria-label={player.full_name + " match performance"} className="w-full max-w-[390px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b1420] text-white shadow-2xl" onClick={event => event.stopPropagation()}>
+                <div className="flex items-center gap-3 border-b border-white/10 bg-gradient-to-r from-[#142b35] to-[#101c2a] p-3">
+                    {image ? <img src={image} alt={player.full_name} className="h-14 w-12 shrink-0 rounded-lg bg-black/30 object-cover" /> : <div className="flex h-14 w-12 shrink-0 items-center justify-center rounded-lg bg-white/5 text-lg text-slate-500">?</div>}
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold">{player.full_name}</p>
+                        <p className="mt-0.5 text-[10px] uppercase tracking-wider text-emerald-300">{player.match_position || player.position} · Match performance</p>
+                        <p className="mt-1 text-xs text-slate-400">Rating <span className="font-semibold text-white">{stat(player.form_stat).toFixed(1)}</span></p>
+                    </div>
+                    <button type="button" onClick={onClose} aria-label="Close player card" className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 hover:bg-white/10 hover:text-white">×</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 p-3">
+                    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Dribbling</p>
+                        <p className="mt-1 text-xl font-bold tabular-nums">{stat(player.dribbling).toFixed(1)}<span className="ml-1 text-[10px] font-medium text-slate-500">/10</span></p>
+                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.dribble_completion)} successful / {stat(player.dribbles_stat)} attempts</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Shooting</p>
+                        <p className="mt-1 text-xl font-bold tabular-nums">{stat(player.shooting).toFixed(1)}<span className="ml-1 text-[10px] font-medium text-slate-500">/10</span></p>
+                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.goals_stat)} goals · {stat(player.shots_stat)} shots</p>
+                    </div>
+                    <div className="col-span-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400">Expected goals (xG)</span>
+                        <span className="text-sm font-bold tabular-nums">{stat(player.xg_stat).toFixed(2)}</span>
+                    </div>
+                </div>
+                <div className="px-3 pb-3">
+                    <div className="mb-2 flex items-center justify-between">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Position heat map</p>
+                        <span className="text-[9px] text-slate-500">{heatPoints.length ? "Match movement" : "No tracking data"}</span>
+                    </div>
+                    <div className="relative mx-auto aspect-[1.55/1] w-full overflow-hidden rounded-lg border border-white/15 bg-[#17352f]">
+                        <div className="absolute inset-[5%] border border-white/35" />
+                        <div className="absolute bottom-[5%] left-1/2 top-[5%] border-l border-white/30" />
+                        <div className="absolute left-1/2 top-1/2 h-[34%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30" />
+                        <div className="absolute left-[5%] top-[29%] h-[42%] w-[13%] border border-l-0 border-white/30" />
+                        <div className="absolute right-[5%] top-[29%] h-[42%] w-[13%] border border-r-0 border-white/30" />
+                        {heatPoints.map((point, index) => <span key={index} className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/20 blur-[3px]" style={{ left: point.x + "%", top: point.y + "%" }} />)}
+                        {heatPoints.map((point, index) => <span key={"core-" + index} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-200/55" style={{ left: point.x + "%", top: point.y + "%" }} />)}
+                    </div>
+                </div>
+            </section>
+        </div>
+    );
+};
+
+
 const Lineup: React.FC<TimelineTypes> = (props) => {
+    const [selectedPlayer, setSelectedPlayer] = useState<PlayerMatchStats | null>(null);
     const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
     const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
 
@@ -103,7 +167,10 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
             { 
                 props.squad?.goalkeeper.map((item) => (
                 <p key={item.id}>
-                    <span>{item.full_name}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                        {item.full_name}
+                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
+                    </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -116,7 +183,10 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
             { 
                 props.squad?.defence.map((item) => (
                 <p key={item.id}>
-                    <span>{item.full_name}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                        {item.full_name}
+                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
+                    </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -129,7 +199,10 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
             { 
                 props.squad?.midfield.map((item) => (
                 <p key={item.id}>
-                    <span>{item.full_name}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                        {item.full_name}
+                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
+                    </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -142,7 +215,10 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
             { 
                 props.squad?.attack.map((item) => (
                 <div key={item.id}>
-                    <span>{item.full_name}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                        {item.full_name}
+                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
+                    </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
                     <span className={`absolute ${formAlign}`}>
                     {props.minute == 94? item.form_stat : 6.0}
@@ -151,6 +227,7 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
                     <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
                 </div>))
             }
+            {selectedPlayer && props.minute === 94 && <PlayerPerformanceCard player={selectedPlayer} match={props.match} onClose={() => setSelectedPlayer(null)} />}
         </div>
     );
 }
@@ -188,7 +265,7 @@ const Team: React.FC<TimelineTypes> = (props) => {
                 </div>
             </div>
 
-            { navigationState["lineup"]? <Lineup squad={props.squad} isHome={props.isHome} minute={props.minute}/> : <Bench squad={props.squad} isHome={props.isHome} minute={props.minute}/> }  
+            { navigationState["lineup"]? <Lineup squad={props.squad} match={props.match} isHome={props.isHome} minute={props.minute}/> : <Bench squad={props.squad} isHome={props.isHome} minute={props.minute}/> }  
 
         </div>
     );
@@ -295,7 +372,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* home team */}
             <div className="w-1/2 text-left">
-                <Team squad={props.match?.stats.home.squad} isHome={true} minute={props.minute}/>
+                <Team squad={props.match?.stats.home.squad} match={props.match} isHome={true} minute={props.minute}/>
             </div>
             
 
@@ -334,7 +411,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             {/* away team */}
             <div className="w-1/2 text-right">
-                <Team squad={props.match?.stats.away.squad} isHome={false} minute={props.minute}/>
+                <Team squad={props.match?.stats.away.squad} match={props.match} isHome={false} minute={props.minute}/>
             </div>
 
         </div>
