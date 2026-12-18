@@ -187,9 +187,21 @@ def _apply_transition_decision_weights(
 ):
     """Apply situational shot intent and bias the first post-turnover decision."""
     adjusted = list(weights)
-    # Slightly favour passing, carrying and creating over speculative shots.
-    # Clear opportunities below still restore a strong shooting preference.
-    adjusted[0] *= 0.85
+    # Reduce speculative attempts. Clear opportunities still restore a strong
+    # shooting preference through the opportunity multiplier below.
+    if position in (PositionChoices.ST, PositionChoices.RS, PositionChoices.LS):
+        adjusted[0] *= 0.72
+    elif position in (
+        PositionChoices.LW, PositionChoices.RW, PositionChoices.LM, PositionChoices.RM,
+        PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM,
+        PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM,
+    ):
+        # These roles previously had a separate 50/50 pre-resolution block.
+        # With that discarded lottery removed, lower their baseline intent
+        # enough to keep overall shot volume controlled.
+        adjusted[0] *= 0.36
+    else:
+        adjusted[0] *= 0.3
     opportunity = max(0.0, min(1.0, float(shot_opportunity or 0.0)))
     if opportunity:
         forward_positions = (
@@ -866,7 +878,8 @@ def shoot(
         position=getattr(player_a, "match_position", None),
     )
 
-    scored = goal_target.target()
+    shot_outcome = goal_target.resolve()
+    scored = shot_outcome == "goal"
     # A shot consumes the pending pass, whether or not it scores.
     pending_assist = _pending_goal_assist(timeline, player_a) if scored else None
     timeline.__dict__.pop("_pending_assist_player_id", None)
@@ -917,7 +930,7 @@ def shoot(
             )
         )
 
-    else:
+    elif shot_outcome == "saved":
         match_form.saved()
         timeline.timeline.append(
             Timeline(
@@ -925,6 +938,16 @@ def shoot(
                     "min": round(minute, 1),
                     "commentary": f"SAVED! from {gk_b.full_name}.",
                     "player": gk_b,
+                }
+            )
+        )
+    else:
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": f"{player_a.full_name} fires wide.",
+                    "player": player_a,
                 }
             )
         )
@@ -977,20 +1000,6 @@ def through_ball_outcome(
         player_a.__dict__.update({"shots_stat": player_a.shots_stat + 1})
         _record_shot_xg(timeline, player_a, creator=assist_by, chance_type="through_ball")
 
-        on_target = random.choices([True, False], weights=[65, 35])[0]
-        if not on_target:
-            timeline.__dict__.pop("_pending_assist_player_id", None)
-            timeline.timeline.append(
-                Timeline(
-                    **{
-                        "min": round(minute, 1),
-                        "commentary": f"{player_a.full_name} could'nt put it away!!!",
-                        "player": player_a,
-                    }
-                )
-            )
-            return False
-
         # player_b position & gk
         positioning_b = round(
             random.uniform(gk_b.positioning - 0.4, gk_b.positioning), 1
@@ -1013,7 +1022,8 @@ def through_ball_outcome(
             ),
             position=getattr(player_a, "match_position", None),
         )
-        scored = goal_target.target()
+        shot_outcome = goal_target.resolve()
+    scored = shot_outcome == "goal"
         timeline.__dict__.pop("_pending_assist_player_id", None)
         if scored:
             match_form.scored()
@@ -1057,14 +1067,25 @@ def through_ball_outcome(
             )
             return True
 
-        else:
-            # match_form.saved()
+        elif shot_outcome == "saved":
+            match_form.saved()
             timeline.timeline.append(
                 Timeline(
                     **{
                         "min": round(minute, 1),
                         "commentary": f"SAVED! from {gk_b.full_name}.",
                         "player": gk_b,
+                    }
+                )
+            )
+            return False
+        else:
+            timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(minute, 1),
+                        "commentary": f"{player_a.full_name} fires wide.",
+                        "player": player_a,
                     }
                 )
             )
