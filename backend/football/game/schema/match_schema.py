@@ -40,6 +40,7 @@ class PlayerMatchStats(Player):
     form_stat: float = Field(default=6.5, le=10.0)
     saves_stat: int = 0
     shots_stat: int = 0
+    shots_on_target_stat: int = 0
     xg_stat: float = 0.0
     xa_stat: float = 0.0
     dribbles_stat: int = 0
