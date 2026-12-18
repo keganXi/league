@@ -136,8 +136,8 @@ class ForwardInvolvementTests(unittest.TestCase):
         baseline = GoalTarget(rating_a=8.0, rating_b=7.0)
 
         self.assertAlmostEqual(striker.ON_TARGET_WEIGHTS[0], 2.5 * 1.2)
-        self.assertAlmostEqual(wide_forward.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.12)
-        self.assertAlmostEqual(advanced_midfielder.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.08)
+        self.assertAlmostEqual(wide_forward.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.35)
+        self.assertAlmostEqual(advanced_midfielder.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.25)
         self.assertAlmostEqual(baseline.ON_TARGET_WEIGHTS[0], 2.5 * 1.2)
         self.assertAlmostEqual(striker.OFF_TARGET_WEIGHTS[0], 0.85)
 
