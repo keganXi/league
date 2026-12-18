@@ -30,6 +30,9 @@ from players.data.championship import (
     watford,
     west_brom,
 )
+from players.data.bundesliga import (
+    bayern, leipzig, leverkusen, dortmund, freiburg, hoffenheim, koln, hamburger
+)
 from players.data.free_agents import players
 from players.data.la_liga import (
     almeria,
@@ -163,12 +166,22 @@ LA_LIGA_PLAYERS_DATA = [
     sevilla.PLAYERS,
 ]
 
+BUNDESLIGA_PLAYERS_DATA = [
+    bayern.PLAYERS,
+    leipzig.PLAYERS,
+    leverkusen.PLAYERS,
+    dortmund.PLAYERS,
+    freiburg.PLAYERS,
+    hoffenheim.PLAYERS,
+    koln.PLAYERS,
+    hamburger.PLAYERS
+]
 
 class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **kwargs):
         all_players = (
-            CHAMPIONSHIP_PLAYERS_DATA + ALL_PLAYERS_DATA + LA_LIGA_PLAYERS_DATA
+            CHAMPIONSHIP_PLAYERS_DATA + ALL_PLAYERS_DATA + LA_LIGA_PLAYERS_DATA + BUNDESLIGA_PLAYERS_DATA
         )
         self.stdout.write("Deleting Players...")
         Shortlist.objects.all().delete()

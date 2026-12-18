@@ -1095,15 +1095,15 @@ PLAYERS = [
         # Goal Keeping
         "gk": 4.0,
         # Passing
-        "passing": 8.2,
+        "passing": 8.4,
         # Vision
-        "vision": 8.2,
+        "vision": 8.4,
         # Postioning
-        "positioning": 8.1,
+        "positioning": 8.3,
         # Dribbling
-        "dribbling": 7.8,
+        "dribbling": 8.0,
         # Shooting
-        "shooting": 7.6,
+        "shooting": 8.3,
         # Finshing.
         "finishing": 7.1,
         # Interceptions
@@ -1115,7 +1115,8 @@ PLAYERS = [
         # Crossing
         "crossing": 7.7,
         # Physicality
-        "physicality": 7.3,
+        "physicality": 7.5,
+        "fitness": 8.0,
         "traits": [],
         "form": 6.0,
         # Market
