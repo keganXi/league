@@ -97,10 +97,27 @@ class ShotLocationTests(unittest.TestCase):
 
         self.assertGreater(captured_weights[1][0], captured_weights[0][0])
 
-    def test_zero_shot_probability_never_scores(self):
+    def test_zero_shot_probability_never_scores_or_counts_as_on_target(self):
         target = GoalTarget(10.0, 0.0, shot_probability=0.0)
         with patch("game.match_engine.goal_target.random.random", return_value=0.5):
             self.assertFalse(target.target())
+        self.assertFalse(target.on_target)
+
+    def test_saved_on_target_attempt_is_counted_as_on_target(self):
+        target = GoalTarget(5.0, 8.0, shot_probability=1.0)
+        with patch("game.match_engine.goal_target.random.random", return_value=0.0), patch(
+            "game.match_engine.goal_target.random.choices", return_value="TL"
+        ):
+            self.assertFalse(target.target())
+        self.assertTrue(target.on_target)
+
+    def test_off_target_attempt_is_not_counted_as_on_target(self):
+        target = GoalTarget(10.0, 0.0, shot_probability=1.0)
+        with patch("game.match_engine.goal_target.random.random", return_value=0.0), patch(
+            "game.match_engine.goal_target.random.choices", return_value=None
+        ):
+            self.assertFalse(target.target())
+        self.assertFalse(target.on_target)
 
 
 if __name__ == "__main__":
