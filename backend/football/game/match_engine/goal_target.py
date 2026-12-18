@@ -80,6 +80,7 @@ class GoalTarget:
 
     def resolve(self) -> str:
         """Return goal, saved, off_target, or blocked for every recorded attempt."""
+        self.on_target = False
         if self.block_probability and random.random() < self.block_probability:
             return "blocked"
 
@@ -89,6 +90,10 @@ class GoalTarget:
         )[0]
         if result is None:
             return "off_target"
+
+        # The effort was placed inside the goal frame, regardless of whether
+        # the goalkeeper subsequently saves it.
+        self.on_target = True
 
         # Finishing and goalkeeping now create a graded save probability rather
         # than a binary rating comparison. Location affects conversion only
