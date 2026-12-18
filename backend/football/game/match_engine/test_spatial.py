@@ -1,7 +1,7 @@
 import unittest
+from types import SimpleNamespace
 
 from game.schema.tactical_schema import TacticalSettings
-from types import SimpleNamespace
 
 from game.match_engine.spatial import (
     build_spatial_snapshot,
