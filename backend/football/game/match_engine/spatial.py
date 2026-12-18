@@ -233,6 +233,16 @@ def _defensive_profile(squad):
 
 
 
+def _wide_forward_run_instinct(player, position):
+    """Identify wide forwards with the pace and technique to attack space themselves."""
+    if position not in ("LW", "RW"):
+        return False
+    speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+    dribbling = max(0.0, min(10.0, float(getattr(player, "dribbling", 5.0) or 0.0)))
+    combined = (speed + dribbling) / 2.0
+    return (speed > 8.2 and dribbling > 8.4) or combined > 8.3
+
+
 def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_last_x=None):
     """Find a short, onside run target for an advanced attacker."""
     if not carrier or entry.get("group") not in ("attack", "midfield"):
@@ -268,6 +278,8 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
     positioning = max(0.0, min(10.0, float(getattr(entry["player"], "positioning", 5.0) or 0.0)))
     run_distance = 5.5 + (speed * 0.4) + (positioning * 0.15)
+    if _wide_forward_run_instinct(entry["player"], position):
+        run_distance += 1.5
     if role in ("target_forward", "inside_forward") or movement_instruction == "get_forward":
         run_distance += 1.5
     elif position in ("LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"):
@@ -301,12 +313,16 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
     ball_progress = ball_point[0] if direction > 0 else 100.0 - ball_point[0]
     player_progress = entry["previous"][0] if direction > 0 else 100.0 - entry["previous"][0]
     depth_gap = player_progress - ball_progress
-    if depth_gap < 16.0 or ball_progress > 68.0:
+    # In their own half, advanced wide players and attacking midfielders
+    # should offer a closer outlet instead of remaining detached upfield.
+    own_half = ball_progress < 50.0
+    minimum_depth_gap = 8.0 if own_half else 16.0
+    if depth_gap < minimum_depth_gap or ball_progress > 68.0:
         return None
     directness = tactical_profile.get("passing_directness", "mixed")
     build_up = tactical_profile.get("build_up", "mixed")
     identity = tactical_profile.get("identity", "balanced")
-    tactical_bias = 0.0
+    tactical_bias = 2.0 if own_half else 0.0
     if build_up == "long_kick" or directness == "direct":
         tactical_bias -= 4.5
     if build_up == "play_out":
@@ -323,7 +339,7 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
         tactical_bias -= 3.0
     elif movement_instruction == "roam":
         tactical_bias += 0.75
-    target_x = clamp(ball_point[0] + (direction * 8.0))
+    target_x = clamp(ball_point[0] + (direction * (10.0 if own_half else 8.0)))
     target_y = clamp((entry["previous"][1] * 0.55) + (ball_point[1] * 0.45), 12.0, 88.0)
     if position in ("CAM", "LAM", "RAM"):
         target_y = clamp(50.0 + ((target_y - 50.0) * 0.65), 28.0, 72.0)
@@ -1180,7 +1196,12 @@ def spatial_carry_opportunity(timeline, carrier):
     dribbling = max(0.0, min(10.0, float(getattr(carrier, "dribbling", 5.0) or 0.0)))
     speed = max(0.0, min(10.0, float(getattr(carrier, "speed", 5.0) or 0.0)))
     player_execution = 0.7 + (dribbling * 0.03) + (speed * 0.02)
-    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale * player_execution)), 3)
+    carry_score = space_score * pressure_score * final_third_scale * player_execution
+    # A pace-and-dribbling wide forward is more inclined to attack open grass
+    # personally, but the boost only applies when the lane is genuinely available.
+    if _wide_forward_run_instinct(carrier, str(getattr(carrier, "match_position", "")).upper()):
+        carry_score *= 1.4
+    return round(max(0.0, min(1.0, carry_score)), 3)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):
