@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from game.match_engine.core_utils import _shot_location_probability, _shot_opportunity_score, player_decision
-from game.schema.player_schema import PositionChoices
+from game.schema.player_schema import PositionChoices, TraitChoices
 from game.match_engine.goal_target import GoalTarget
 
 
@@ -93,7 +93,7 @@ class ShotLocationTests(unittest.TestCase):
 
         with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
             player_decision(PositionChoices.CAM, [], shot_opportunity=0.5, shooting_attribute=7.0)
-            player_decision(PositionChoices.CAM, [__import__("game.schema.player_schema", fromlist=["TraitChoices"]).TraitChoices.GOAL_MACHINE], shot_opportunity=0.5, shooting_attribute=7.0)
+            player_decision(PositionChoices.CAM, [TraitChoices.GOAL_MACHINE], shot_opportunity=0.5, shooting_attribute=7.0)
 
         self.assertGreater(captured_weights[1][0], captured_weights[0][0])
 
