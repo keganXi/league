@@ -129,8 +129,8 @@ class ForwardInvolvementTests(unittest.TestCase):
         # Speculative striker shots are reduced while clear chances still get a strong boost.
         self.assertAlmostEqual(weights[0], 4.5 * 0.72)
 
-    def test_striker_on_target_weight_is_reduced_and_wide_roles_receive_share(self):
-        striker = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.ST)
+    def test_forward_on_target_weights_are_increased_and_roles_stay_balanced(self):
+        striker = GoalTarget(rating_a=8.1, rating_b=7.0, position=PositionChoices.ST)
         wide_forward = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.LW)
         advanced_midfielder = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.CAM)
         baseline = GoalTarget(rating_a=8.0, rating_b=7.0)
