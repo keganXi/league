@@ -3,17 +3,19 @@ from types import SimpleNamespace
 
 from game.match_engine.spatial import (
     _run_in_behind_target,
+    _wide_forward_run_instinct,
     spatial_carry_opportunity,
 )
 
 
-def make_player(player_id, club="Home FC", position="CM", speed=7.0):
+def make_player(player_id, club="Home FC", position="CM", speed=7.0, dribbling=7.0):
     return SimpleNamespace(
         id=player_id,
         club=club,
         full_name=f"Player {player_id}",
         match_position=position,
         speed=speed,
+        dribbling=dribbling,
     )
 
 
@@ -126,6 +128,49 @@ class SpatialDecisionTests(unittest.TestCase):
             ),
             0.0,
         )
+
+
+    def test_wide_forward_run_instinct_uses_both_attribute_thresholds(self):
+        self.assertTrue(_wide_forward_run_instinct(
+            make_player("fast-technical", position="LW", speed=8.3, dribbling=8.5), "LW"
+        ))
+        self.assertTrue(_wide_forward_run_instinct(
+            make_player("combined", position="RW", speed=9.0, dribbling=7.7), "RW"
+        ))
+        self.assertFalse(_wide_forward_run_instinct(
+            make_player("average", position="LW", speed=8.2, dribbling=8.4), "LW"
+        ))
+        self.assertFalse(_wide_forward_run_instinct(
+            make_player("central", position="CAM", speed=9.5, dribbling=9.5), "CAM"
+        ))
+
+    def test_qualified_wide_forward_is_more_likely_to_carry_into_open_space(self):
+        snapshot = {
+            "teams": [
+                {
+                    "club": "Home FC",
+                    "attacks_right": True,
+                    "players": [{"id": "carrier", "name": "Player carrier", "x": 45.0, "y": 50.0}],
+                },
+                {
+                    "club": "Away FC",
+                    "players": [
+                        {"id": "away-1", "x": 70.0, "y": 80.0},
+                        {"id": "away-2", "x": 75.0, "y": 20.0},
+                    ],
+                },
+            ]
+        }
+        ordinary_winger = make_player("carrier", position="LW", speed=8.0, dribbling=8.0)
+        explosive_winger = make_player("carrier", position="LW", speed=9.0, dribbling=7.7)
+        ordinary_score = spatial_carry_opportunity(
+            SimpleNamespace(spatial_snapshots=[snapshot]), ordinary_winger
+        )
+        instinct_score = spatial_carry_opportunity(
+            SimpleNamespace(spatial_snapshots=[snapshot]), explosive_winger
+        )
+        self.assertGreater(instinct_score, ordinary_score)
+
 
 
 if __name__ == "__main__":
