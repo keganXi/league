@@ -142,7 +142,7 @@ class ForwardInvolvementTests(unittest.TestCase):
         self.assertAlmostEqual(striker.OFF_TARGET_WEIGHTS[0], 0.85)
 
 
-    def test_non_striker_speculative_shot_weight_is_reduced_to_offset_removed_block_lottery(self):
+    def test_non_striker_speculative_shot_weight_is_reduced_after_block_model_change(self):
         weights = self.capture_decision_weights(PositionChoices.LW, [])
         self.assertAlmostEqual(weights[0], 7.25 * 0.36)
 
