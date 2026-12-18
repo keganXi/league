@@ -71,6 +71,32 @@ class ShotLocationTests(unittest.TestCase):
 
         self.assertGreater(captured_weights[1][0], captured_weights[0][0])
 
+    def test_edge_of_box_wide_forward_shooting_bias_scales_with_finishing(self):
+        captured_weights = []
+
+        def capture_choice(options, weights):
+            captured_weights.append(list(weights))
+            return ["SHOOT"]
+
+        with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
+            player_decision(PositionChoices.LW, [], shot_opportunity=0.5, shooting_attribute=2.0)
+            player_decision(PositionChoices.LW, [], shot_opportunity=0.5, shooting_attribute=9.0)
+
+        self.assertGreater(captured_weights[1][0], captured_weights[0][0])
+
+    def test_goal_machine_gets_extra_edge_of_box_shooting_bias(self):
+        captured_weights = []
+
+        def capture_choice(options, weights):
+            captured_weights.append(list(weights))
+            return ["SHOOT"]
+
+        with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
+            player_decision(PositionChoices.CAM, [], shot_opportunity=0.5, shooting_attribute=7.0)
+            player_decision(PositionChoices.CAM, [__import__("game.schema.player_schema", fromlist=["TraitChoices"]).TraitChoices.GOAL_MACHINE], shot_opportunity=0.5, shooting_attribute=7.0)
+
+        self.assertGreater(captured_weights[1][0], captured_weights[0][0])
+
     def test_zero_shot_probability_never_scores(self):
         target = GoalTarget(10.0, 0.0, shot_probability=0.0)
         with patch("game.match_engine.goal_target.random.random", return_value=0.5):
