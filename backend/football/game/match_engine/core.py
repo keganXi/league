@@ -75,9 +75,9 @@ class MatchEngine:
             PositionChoices.RB, PositionChoices.LB, PositionChoices.CB, PositionChoices.GK]
         self.position_weights = [2, 5, 5, 11, 10, 12, 15, 15, 16, 9]  # 10 weights (=100).
 
-    def _50_50_shot(self):
+    def _resolve_shot(self):
         # Shot resolution owns the outcome; do not discard half of attempts here.
-        shoot(self.player_a, self.gk_b, self.timeline, self.minute)
+        shoot(self.player_a, self.gk_b, self.timeline, self.minute, blocker=self.player_b)
         self._change_possession()
 
 
@@ -88,7 +88,7 @@ class MatchEngine:
                 self._change_possession()
                 return
 
-            self._50_50_shot()
+            self._resolve_shot()
 
         elif self.decision == "PASS":
             outcome = pass_decision(self.player_a, self.player_b, self.timeline, self.minute)
@@ -491,7 +491,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
@@ -627,7 +627,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
@@ -763,7 +763,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
@@ -892,7 +892,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
@@ -1004,7 +1004,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
@@ -1144,7 +1144,7 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
                 return match_engine(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
