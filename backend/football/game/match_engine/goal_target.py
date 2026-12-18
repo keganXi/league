@@ -31,6 +31,7 @@ class GoalTarget:
     ):
         self.rating_a = rating_a
         self.rating_b = rating_b
+        self.on_target = False
         self.shot_probability = max(0.0, min(1.0, float(shot_probability))) 
 
         # list of targets
@@ -107,6 +108,7 @@ class GoalTarget:
         result = random.choices(
             [*self.OFF_TARGET, *self.ON_TARGET],
             weights=[*self.OFF_TARGET_WEIGHTS, *self.ON_TARGET_WEIGHTS])[0]
+        self.on_target = result is not None
 
         goal = False
         if result == OnTargetChoices.TL.name:
