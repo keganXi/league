@@ -66,7 +66,7 @@ class PlayerTacticalInstructions(TacticalModel):
     ] = "none"
     pressing: Literal["standard", "press_more", "hold_position"] = "standard"
     attacking_movement: Literal[
-        "balanced", "stay_wide", "cut_inside", "get_forward", "roam"
+        "balanced", "stay_wide", "cut_inside", "get_forward", "roam", "drop_deeper"
     ] = "balanced"
     defensive_duty: Literal["balanced", "stay_back", "join_attack", "mark_tighter"] = "balanced"
 
