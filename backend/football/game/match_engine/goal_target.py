@@ -25,8 +25,9 @@ class GoalTarget:
 
     def __init__(
         self, rating_a: float, rating_b: float, shot_probability: float = 1.0,
-        position=None,
+        position=None, block_probability: float = 0.0,
     ):
+        self.block_probability = max(0.0, min(0.25, float(block_probability)))
         self.rating_a = float(rating_a)
         self.rating_b = float(rating_b)
         # This is the location-based chance of converting an on-target effort,
@@ -79,6 +80,9 @@ class GoalTarget:
 
     def resolve(self) -> str:
         """Return 'goal', 'saved', or 'off_target' for every recorded attempt."""
+        if self.block_probability and random.random() < self.block_probability:
+            return "blocked"
+
         result = random.choices(
             [*self.OFF_TARGET, *self.ON_TARGET],
             weights=[*self.OFF_TARGET_WEIGHTS, *self.ON_TARGET_WEIGHTS],
