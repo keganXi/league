@@ -183,7 +183,7 @@ def _apply_in_possession_decision_weights(weights, position, tactics, strength=1
 
 def _apply_transition_decision_weights(
     weights, position, transitions, transition_active, strength=1.0,
-    shot_opportunity=0.0,
+    shot_opportunity=0.0, shooting_attribute=5.0, goal_machine=False,
 ):
     """Apply situational shot intent and bias the first post-turnover decision."""
     adjusted = list(weights)
@@ -203,6 +203,21 @@ def _apply_transition_decision_weights(
         # than repeatedly recycling possession. Other roles still respond,
         # but remain more conservative.
         adjusted[0] *= 1.0 + (7.0 * opportunity * forward_factor)
+
+        # Wide forwards and attacking midfielders should recognise a shooting
+        # lane just outside the box. Better finishers are more willing to take
+        # that attempt; Goal Machine players receive an additional instinctive bias.
+        edge_of_box_positions = (
+            PositionChoices.LW, PositionChoices.RW, PositionChoices.LM,
+            PositionChoices.RM, PositionChoices.CAM, PositionChoices.LAM,
+            PositionChoices.RAM,
+        )
+        if position in edge_of_box_positions and 0.10 <= opportunity <= 0.80:
+            shooting = max(0.0, min(10.0, float(shooting_attribute or 0.0)))
+            finishing_bias = 1.0 + max(-0.12, min(0.18, (shooting - 5.0) * 0.036))
+            if goal_machine:
+                finishing_bias *= 1.35
+            adjusted[0] *= finishing_bias
 
     if transitions is None or not transition_active:
         return [max(0.1, weight) for weight in adjusted]
@@ -242,6 +257,7 @@ def player_decision(
     player_role: str = "none",
     shot_opportunity: float = 0.0,
     carry_opportunity: float = 0.0,
+    shooting_attribute: float = 5.0,
 ):
     """
     NOTE:
@@ -266,7 +282,7 @@ def player_decision(
             18,
             15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity, shooting_attribute, TraitChoices.GOAL_MACHINE in traits), carry_opportunity))[0]
 
     elif position in [
         PositionChoices.LW,

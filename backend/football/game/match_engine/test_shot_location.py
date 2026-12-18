@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from game.match_engine.core_utils import _shot_location_probability, _shot_opportunity_score, player_decision
-from game.schema.player_schema import PositionChoices
+from game.schema.player_schema import PositionChoices, TraitChoices
 from game.match_engine.goal_target import GoalTarget
 
 
@@ -68,6 +68,32 @@ class ShotLocationTests(unittest.TestCase):
         with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
             player_decision(PositionChoices.ST, [], shot_opportunity=0.0)
             player_decision(PositionChoices.ST, [], shot_opportunity=1.0)
+
+        self.assertGreater(captured_weights[1][0], captured_weights[0][0])
+
+    def test_edge_of_box_wide_forward_shooting_bias_scales_with_finishing(self):
+        captured_weights = []
+
+        def capture_choice(options, weights):
+            captured_weights.append(list(weights))
+            return ["SHOOT"]
+
+        with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
+            player_decision(PositionChoices.LW, [], shot_opportunity=0.5, shooting_attribute=2.0)
+            player_decision(PositionChoices.LW, [], shot_opportunity=0.5, shooting_attribute=9.0)
+
+        self.assertGreater(captured_weights[1][0], captured_weights[0][0])
+
+    def test_goal_machine_gets_extra_edge_of_box_shooting_bias(self):
+        captured_weights = []
+
+        def capture_choice(options, weights):
+            captured_weights.append(list(weights))
+            return ["SHOOT"]
+
+        with patch("game.match_engine.core_utils.random.choices", side_effect=capture_choice):
+            player_decision(PositionChoices.CAM, [], shot_opportunity=0.5, shooting_attribute=7.0)
+            player_decision(PositionChoices.CAM, [TraitChoices.GOAL_MACHINE], shot_opportunity=0.5, shooting_attribute=7.0)
 
         self.assertGreater(captured_weights[1][0], captured_weights[0][0])
 

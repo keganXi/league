@@ -233,6 +233,16 @@ def _defensive_profile(squad):
 
 
 
+def _wide_forward_run_instinct(player, position):
+    """Identify wide forwards with the pace and technique to attack space themselves."""
+    if position not in ("LW", "RW"):
+        return False
+    speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+    dribbling = max(0.0, min(10.0, float(getattr(player, "dribbling", 5.0) or 0.0)))
+    combined = (speed + dribbling) / 2.0
+    return (speed > 8.2 and dribbling > 8.4) or combined > 8.3
+
+
 def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_last_x=None):
     """Find a short, onside run target for an advanced attacker."""
     if not carrier or entry.get("group") not in ("attack", "midfield"):
@@ -268,6 +278,8 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
     positioning = max(0.0, min(10.0, float(getattr(entry["player"], "positioning", 5.0) or 0.0)))
     run_distance = 5.5 + (speed * 0.4) + (positioning * 0.15)
+    if _wide_forward_run_instinct(entry["player"], position):
+        run_distance += 1.5
     if role in ("target_forward", "inside_forward") or movement_instruction == "get_forward":
         run_distance += 1.5
     elif position in ("LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"):
@@ -287,6 +299,62 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     elif position in ("CAM", "LAM", "RAM"):
         target_y = 50.0 + ((target_y - 50.0) * 0.72)
     return clamp_point((target_x, target_y))
+
+
+def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates, opponents, tactical_profile):
+    """Score an advanced player's opportunity to become a deeper outlet."""
+    if not carrier or entry["id"] == carrier["id"]:
+        return None
+    position = entry["position"]
+    if position not in ("LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"):
+        return None
+    player = entry["player"]
+    movement_instruction = entry.get("movement_instruction", "balanced")
+    ball_progress = ball_point[0] if direction > 0 else 100.0 - ball_point[0]
+    player_progress = entry["previous"][0] if direction > 0 else 100.0 - entry["previous"][0]
+    depth_gap = player_progress - ball_progress
+    # In their own half, advanced wide players and attacking midfielders
+    # should offer a closer outlet instead of remaining detached upfield.
+    own_half = ball_progress < 50.0
+    minimum_depth_gap = 8.0 if own_half else 16.0
+    if depth_gap < minimum_depth_gap or ball_progress > 68.0:
+        return None
+    directness = tactical_profile.get("passing_directness", "mixed")
+    build_up = tactical_profile.get("build_up", "mixed")
+    identity = tactical_profile.get("identity", "balanced")
+    tactical_bias = 2.0 if own_half else 0.0
+    if build_up == "long_kick" or directness == "direct":
+        tactical_bias -= 4.5
+    if build_up == "play_out":
+        tactical_bias += 2.5
+    if directness == "short":
+        tactical_bias += 1.5
+    if identity in ("possession", "positional_play"):
+        tactical_bias += 2.5
+    elif identity in ("counter_attack", "explosive_counter", "park_the_bus"):
+        tactical_bias -= 4.0
+    if movement_instruction == "drop_deeper":
+        tactical_bias += 5.0
+    elif movement_instruction == "get_forward":
+        tactical_bias -= 3.0
+    elif movement_instruction == "roam":
+        tactical_bias += 0.75
+    target_x = clamp(ball_point[0] + (direction * (10.0 if own_half else 8.0)))
+    target_y = clamp((entry["previous"][1] * 0.55) + (ball_point[1] * 0.45), 12.0, 88.0)
+    if position in ("CAM", "LAM", "RAM"):
+        target_y = clamp(50.0 + ((target_y - 50.0) * 0.65), 28.0, 72.0)
+    target = (target_x, target_y)
+    nearest_opponent = min((distance(target, (opponent["x"], opponent["y"])) for opponent in opponents), default=18.0)
+    nearest_teammate = min((distance(target, teammate["previous"]) for teammate in teammates if teammate["id"] not in (entry["id"], carrier["id"])), default=20.0)
+    if nearest_teammate < 7.0:
+        return None
+    vision = max(0.0, min(10.0, float(getattr(player, "vision", 5.0) or 0.0)))
+    positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
+    passing = max(0.0, min(10.0, float(getattr(player, "passing", 5.0) or 0.0)))
+    control = max(0.0, min(10.0, float(getattr(player, "control", 5.0) or 0.0)))
+    intelligence = (vision * 0.35) + (positioning * 0.30) + (passing * 0.20) + (control * 0.15)
+    score = (depth_gap * 0.12) + (intelligence * 0.22) + (min(nearest_opponent, 16.0) * 0.18) + tactical_bias
+    return (target, score) if score >= 5.0 else None
 
 
 def build_spatial_snapshot(
@@ -589,6 +657,23 @@ def build_spatial_snapshot(
                 ordered_opponents[1].get("x", carrier["previous"][0])
             )
 
+        # Pick one advanced player to offer a deeper build-up outlet.
+        drop_support_entry = None
+        drop_support_target = None
+        if in_possession and carrier and not possession_just_won:
+            drop_candidates = []
+            for candidate in player_entries:
+                decision = _dynamic_drop_deeper_target(
+                    candidate, carrier, ball_point, direction, player_entries,
+                    opponent_players, attacking_profile,
+                )
+                if decision:
+                    target, score = decision
+                    drop_candidates.append((score, candidate, target))
+            if drop_candidates:
+                drop_candidates.sort(key=lambda item: item[0], reverse=True)
+                _, drop_support_entry, drop_support_target = drop_candidates[0]
+
         def individual_pressing(entry):
             instruction = player_instructions.get(entry["id"], {})
             if isinstance(instruction, dict):
@@ -725,20 +810,25 @@ def build_spatial_snapshot(
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
                 target = (clamp(anchor[0] + direction * forward_push), anchor[1])
+                dropping_deeper = bool(drop_support_entry and entry["id"] == drop_support_entry["id"])
+                if dropping_deeper:
+                    target = drop_support_target
                 run_target = _run_in_behind_target(
                     entry, carrier, opponent_snapshot, direction,
                     second_last_x=second_last_opponent_x,
                 )
-                if run_target and not possession_just_won:
+                if run_target and not possession_just_won and not dropping_deeper:
                     target = run_target
                 movement_step = 1.8 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":
                     movement_step = min(5.0, movement_step + 1.2) * runner_quality
-                elif run_target and not possession_just_won:
+                elif run_target and not possession_just_won and not dropping_deeper:
                     speed = max(0.0, min(10.0, float(getattr(entry["player"], "speed", 5.0) or 0.0)))
                     movement_step = min(3.2, 1.6 + (speed * 0.16))
+                elif dropping_deeper:
+                    movement_step = 2.2 * tempo_scale
                 current_point = move_towards(previous_point, target, movement_step)
-                movement = ("run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
+                movement = ("drop_deeper_support" if dropping_deeper else "run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
                 current_point = move_towards(previous_point, anchor, 2.2)
                 movement = "regroup"
@@ -1043,7 +1133,7 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
             )
             through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
             movement = position.get("movement", "")
-            run_bonus = 3.5 if movement == "run_in_behind" else 0.0
+            run_bonus = 3.5 if movement == "run_in_behind" else (2.5 if movement == "drop_deeper_support" else 0.0)
             offside_penalty = 0.0
             if opposition and forward_progress > 0:
                 ordered_opponents = sorted(opposition, key=lambda point: point[0], reverse=direction > 0)
@@ -1106,7 +1196,14 @@ def spatial_carry_opportunity(timeline, carrier):
     dribbling = max(0.0, min(10.0, float(getattr(carrier, "dribbling", 5.0) or 0.0)))
     speed = max(0.0, min(10.0, float(getattr(carrier, "speed", 5.0) or 0.0)))
     player_execution = 0.7 + (dribbling * 0.03) + (speed * 0.02)
-    return round(max(0.0, min(1.0, space_score * pressure_score * final_third_scale * player_execution)), 3)
+    carry_score = space_score * pressure_score * final_third_scale * player_execution
+    # A pace-and-dribbling wide forward is more inclined to attack open grass
+    # personally, but the boost only applies when the lane is genuinely available.
+    carrier_position = getattr(carrier, "match_position", "")
+    carrier_position = str(getattr(carrier_position, "value", carrier_position)).upper()
+    if _wide_forward_run_instinct(carrier, carrier_position):
+        carry_score *= 1.4
+    return round(max(0.0, min(1.0, carry_score)), 3)
 
 
 def spatial_interception_modifier(timeline, attacker, defender):
