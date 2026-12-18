@@ -1199,7 +1199,9 @@ def spatial_carry_opportunity(timeline, carrier):
     carry_score = space_score * pressure_score * final_third_scale * player_execution
     # A pace-and-dribbling wide forward is more inclined to attack open grass
     # personally, but the boost only applies when the lane is genuinely available.
-    if _wide_forward_run_instinct(carrier, str(getattr(carrier, "match_position", "")).upper()):
+    carrier_position = getattr(carrier, "match_position", "")
+    carrier_position = str(getattr(carrier_position, "value", carrier_position)).upper()
+    if _wide_forward_run_instinct(carrier, carrier_position):
         carry_score *= 1.4
     return round(max(0.0, min(1.0, carry_score)), 3)
 
