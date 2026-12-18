@@ -101,6 +101,25 @@ class ShotLocationTests(unittest.TestCase):
         target = GoalTarget(10.0, 0.0, shot_probability=0.0)
         with patch("game.match_engine.goal_target.random.random", return_value=0.5):
             self.assertFalse(target.target())
+        self.assertFalse(target.on_target)
+
+    def test_saved_attempt_is_counted_as_on_target(self):
+        target = GoalTarget(5.0, 8.0, shot_probability=0.0)
+        with patch("game.match_engine.goal_target.random.choices", return_value="TL"):
+            self.assertEqual(target.resolve(), "saved")
+        self.assertTrue(target.on_target)
+
+    def test_off_target_attempt_is_not_on_target(self):
+        target = GoalTarget(10.0, 0.0)
+        with patch("game.match_engine.goal_target.random.choices", return_value=None):
+            self.assertEqual(target.resolve(), "off_target")
+        self.assertFalse(target.on_target)
+
+    def test_blocked_attempt_is_not_on_target(self):
+        target = GoalTarget(10.0, 0.0, block_probability=1.0)
+        with patch("game.match_engine.goal_target.random.random", return_value=0.0):
+            self.assertEqual(target.resolve(), "blocked")
+        self.assertFalse(target.on_target)
 
 
 if __name__ == "__main__":
