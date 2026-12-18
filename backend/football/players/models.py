@@ -447,7 +447,8 @@ class Player(models.Model):
         self.stamina.save()
 
     def recover_stamina(self):
-        recovery_stamina = float(self.stamina.rating) + 3.5
+        # Reduce post-match recovery so players carry more fatigue between fixtures.
+        recovery_stamina = float(self.stamina.rating) + 2.0
 
         if recovery_stamina >= 10:
             self.stamina.rating = 10
