@@ -1023,7 +1023,7 @@ def through_ball_outcome(
             position=getattr(player_a, "match_position", None),
         )
         shot_outcome = goal_target.resolve()
-    scored = shot_outcome == "goal"
+        scored = shot_outcome == "goal"
         timeline.__dict__.pop("_pending_assist_player_id", None)
         if scored:
             match_form.scored()
