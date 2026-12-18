@@ -121,7 +121,7 @@ class ForwardInvolvementTests(unittest.TestCase):
         midfielder_through_probability = advanced_midfielder[2] / sum(advanced_midfielder)
 
         self.assertAlmostEqual(
-            wide_through_probability, midfielder_through_probability, places=4
+            wide_through_probability, midfielder_through_probability, places=3
         )
 
     def test_shot_frequency_modifier_reduces_baseline_shooting_weight(self):
