@@ -76,22 +76,8 @@ class MatchEngine:
         self.position_weights = [2, 5, 5, 11, 10, 12, 15, 15, 16, 9]  # 10 weights (=100).
 
     def _50_50_shot(self):
-        # shot blocked 50/50.
-        shot_blocked = random.choice([True, False])
-        if shot_blocked:
-            self.timeline.timeline.append(
-                Timeline(
-                    **{
-                        "min": round(MINUTE, 1),
-                        "commentary": f"{self.player_a.full_name} shot blocked!",
-                        "player": self.player_a,
-                    }
-                )
-            )
-
-        else:
-            shoot(self.player_a, self.gk_b, self.timeline, self.minute)
-
+        # Shot resolution owns the outcome; do not discard half of attempts here.
+        shoot(self.player_a, self.gk_b, self.timeline, self.minute)
         self._change_possession()
 
 
@@ -505,9 +491,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                outcome = shoot(player_a, gk_b, TIMELINE, MINUTE)
-                return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
@@ -640,27 +627,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                # shot blocked 50/50.
-                shot_blocked = random.choice([True, False])
-                if shot_blocked:
-                    TIMELINE.timeline.append(
-                        Timeline(
-                            **{
-                                "min": round(MINUTE, 1),
-                                "commentary": f"{player_a.full_name} shot blocked!",
-                                "player": player_a,
-                            }
-                        )
-                    )
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-                else:
-                    shoot(player_a, gk_b, TIMELINE, MINUTE)
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
@@ -793,27 +763,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                # shot blocked 50/50.
-                shot_blocked = random.choice([True, False])
-                if shot_blocked:
-                    TIMELINE.timeline.append(
-                        Timeline(
-                            **{
-                                "min": round(MINUTE, 1),
-                                "commentary": f"{player_a.full_name} shot blocked!",
-                                "player": player_a,
-                            }
-                        )
-                    )
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-                else:
-                    shoot(player_a, gk_b, TIMELINE, MINUTE)
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
@@ -939,23 +892,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                # shot blocked 50/50.
-                shot_blocked = random.choice([True, False])
-                if shot_blocked:
-                    TIMELINE.timeline.append(
-                        Timeline(
-                            **{
-                                "min": round(MINUTE, 1),
-                                "commentary": f"{player_a.full_name} shot blocked!",
-                                "player": player_a,
-                            }
-                        )
-                    )
-                    match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
-                else:
-                    shoot(player_a, gk_b, TIMELINE, MINUTE)
-                    match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
@@ -1064,27 +1004,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                # shot blocked 50/50.
-                shot_blocked = random.choice([True, False])
-                if shot_blocked:
-                    TIMELINE.timeline.append(
-                        Timeline(
-                            **{
-                                "min": round(MINUTE, 1),
-                                "commentary": f"{player_a.full_name} shot blocked!",
-                                "player": player_a,
-                            }
-                        )
-                    )
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-                else:
-                    shoot(player_a, gk_b, TIMELINE, MINUTE)
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
@@ -1221,27 +1144,10 @@ def match_engine(
             PlayerAttributes(player_a).match_stamina(minute=MINUTE, activity=action_intensity(decision))
 
             if decision == "SHOOT":
-                # shot blocked 50/50.
-                shot_blocked = random.choice([True, False])
-                if shot_blocked:
-                    TIMELINE.timeline.append(
-                        Timeline(
-                            **{
-                                "min": round(MINUTE, 1),
-                                "commentary": f"{player_a.full_name} shot blocked!",
-                                "player": player_a,
-                            }
-                        )
-                    )
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-                else:
-                    shoot(player_a, gk_b, TIMELINE, MINUTE)
-                    return match_engine(
-                        team_b, team_a, minute=MINUTE, timeline=TIMELINE
-                    )
-
+                shoot(player_a, gk_b, TIMELINE, MINUTE)
+                return match_engine(
+                    team_b, team_a, minute=MINUTE, timeline=TIMELINE
+                )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
