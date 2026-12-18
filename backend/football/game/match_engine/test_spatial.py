@@ -1422,5 +1422,42 @@ class SpatialGeometryTests(unittest.TestCase):
         winger_state = next(player for player in snapshot["teams"][0]["players"] if player["id"] == "211")
         self.assertNotEqual(winger_state["movement"], "drop_deeper_support")
 
+    def test_advanced_midfielder_can_drop_when_no_wide_forward_is_available(self):
+        centre_back = SimpleNamespace(id=221, full_name="Centre Back", match_position="CB", club="Home FC")
+        cam = SimpleNamespace(
+            id=222, full_name="Advanced Midfielder", match_position="CAM", club="Home FC",
+            passing=8.0, vision=9.0, control=8.0, positioning=9.0,
+        )
+        opponent = SimpleNamespace(id=223, full_name="Opposition Striker", match_position="ST", club="Away FC")
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[centre_back], midfield=[cam], attack=[],
+            tactics=TacticalSettings(
+                identity="positional_play",
+                in_possession={"passing_directness": "short", "build_up": "play_out"},
+            ),
+        )
+        away = SimpleNamespace(manager={"club": "Away FC"}, goalkeeper=[], defence=[], midfield=[], attack=[opponent])
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"), away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "ball": {"x": 22.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "221", "x": 22.0, "y": 50.0, "group": "defence"},
+                    {"id": "222", "x": 63.0, "y": 50.0, "group": "midfield"},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "223", "x": 80.0, "y": 50.0, "group": "attack"},
+                ]},
+            ],
+        }
+        snapshot = build_spatial_snapshot(
+            match, home, away, "CB", 10.2, previous_snapshot=previous, ball_carrier_id="221",
+        )
+        cam_state = next(player for player in snapshot["teams"][0]["players"] if player["id"] == "222")
+        self.assertEqual(cam_state["movement"], "drop_deeper_support")
+        self.assertLess(cam_state["x"], 63.0)
+
 if __name__ == "__main__":
     unittest.main()
