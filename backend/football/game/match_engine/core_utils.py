@@ -830,11 +830,24 @@ def _shot_location_probability(timeline: Match, shooter: PlayerMatchStats) -> fl
     return max(0.0, min(0.85, distance_factor * angle_factor))
 
 
+def _shot_block_probability(shooter: PlayerMatchStats, blocker: PlayerMatchStats = None) -> float:
+    """Estimate a block from the defender's positioning/tackling versus shooting quality."""
+    if blocker is None:
+        return 0.035
+    defensive_reading = (
+        effective_attribute(blocker, "positioning") * 0.55
+        + effective_attribute(blocker, "tackling") * 0.45
+    )
+    shooting_quality = effective_attribute(shooter, "shooting")
+    return max(0.025, min(0.18, 0.06 + ((defensive_reading - shooting_quality) * 0.012)))
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
     timeline: Match,
     minute: float,
+    blocker: PlayerMatchStats = None,
 ):
     """
     NOTE:
@@ -876,6 +889,7 @@ def shoot(
         attribute_overall(positioning_b, goalkeeping_b),
         shot_probability=shot_probability,
         position=getattr(player_a, "match_position", None),
+        block_probability=_shot_block_probability(player_a, blocker),
     )
 
     shot_outcome = goal_target.resolve()
@@ -930,6 +944,16 @@ def shoot(
             )
         )
 
+    elif shot_outcome == "blocked":
+        timeline.timeline.append(
+            Timeline(
+                **{
+                    "min": round(minute, 1),
+                    "commentary": f"Shot blocked by {blocker.full_name if blocker else 'the defence'}.",
+                    "player": blocker or player_a,
+                }
+            )
+        )
     elif shot_outcome == "saved":
         match_form.saved()
         timeline.timeline.append(
@@ -1021,6 +1045,7 @@ def through_ball_outcome(
                 + (0.015 if TraitChoices.GOAL_MACHINE in getattr(player_a, "traits", []) else 0.0),
             ),
             position=getattr(player_a, "match_position", None),
+            block_probability=_shot_block_probability(player_a, player_b),
         )
         shot_outcome = goal_target.resolve()
         scored = shot_outcome == "goal"
@@ -1067,6 +1092,17 @@ def through_ball_outcome(
             )
             return True
 
+        elif shot_outcome == "blocked":
+            timeline.timeline.append(
+                Timeline(
+                    **{
+                        "min": round(minute, 1),
+                        "commentary": f"Shot blocked by {player_b.full_name}.",
+                        "player": player_b,
+                    }
+                )
+            )
+            return False
         elif shot_outcome == "saved":
             match_form.saved()
             timeline.timeline.append(
