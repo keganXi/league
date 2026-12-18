@@ -159,5 +159,10 @@ class ForwardInvolvementTests(unittest.TestCase):
         ):
             self.assertEqual(target.resolve(), "goal")
 
+    def test_shot_resolution_can_be_blocked_by_a_defender(self):
+        target = GoalTarget(8.0, 7.0, shot_probability=1.0, block_probability=0.15)
+        with patch("game.match_engine.goal_target.random.random", return_value=0.01):
+            self.assertEqual(target.resolve(), "blocked")
+
 if __name__ == "__main__":
     unittest.main()
