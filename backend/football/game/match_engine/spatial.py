@@ -289,7 +289,7 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     return clamp_point((target_x, target_y))
 
 
-def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates, opponents, tactical_profile, transition):
+def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates, opponents, tactical_profile):
     """Score an advanced player's opportunity to become a deeper outlet."""
     if not carrier or entry["id"] == carrier["id"]:
         return None
@@ -649,7 +649,6 @@ def build_spatial_snapshot(
                 decision = _dynamic_drop_deeper_target(
                     candidate, carrier, ball_point, direction, player_entries,
                     opponent_players, attacking_profile,
-                    transition_profile.get("after_possession_won", "hold_shape"),
                 )
                 if decision:
                     target, score = decision
