@@ -104,12 +104,28 @@ class ManagerChoices(models.TextChoices):
     INIGO_PEREZ = "Iñigo Pérez"
     IMANOL_ALGUACIL = "Imanol Alguacil"
     ERNESTO_VALVERDE = "Ernesto Valverde"
-    MARTIN_DEMICHELIS = "Martín Demichelis"
     IMANOL_IDIAKEZ = "Imanol Idiakez"  # Cádiz
     EDER_SARABIA = "Eder Sarabia"  # Elche
     MANOLO_GONZALEZ = "Manolo González"  # Espanyol
     ALESSIO_LISCI = "Alessio Lisci"  # Osasuna
     FRAN_ESCRIBA = "Fran Escribá"  # Valladolid
+    VINCENT_WAGNER = "Vincent Wagner"              # SV Elversberg
+    RALF_KETTEMANN = "Ralf Kettemann"              # SC Paderborn
+    MERLIN_POLZIN = "Merlin Polzin"                # Hamburger SV
+    NIKO_KOVAC = "Niko Kovač"                      # Borussia Dortmund
+    MARTIN_DEMICHELIS = "Martín Demichelis"        # RB Leipzig
+    CARLES_MARTINEZ = "Carles Martínez"            # Bayer Leverkusen
+    ADOLF_HUTTER = "Adolf Hütter"                  # Eintracht Frankfurt
+    JESS_THORUP = "Jess Thorup"                    # Union Berlin
+    ALEXANDER_BLESSIN = "Alexander Blessin"        # Borussia M'gladbach
+    SEBASTIAN_HOENESS = "Sebastian Hoeneß"         # VfB Stuttgart
+    JULIAN_SCHUSTER = "Julian Schuster"            # SC Freiburg
+    CHRISTIAN_ILZER = "Christian Ilzer"            # TSG Hoffenheim
+    URS_FISCHER = "Urs Fischer"                    # Mainz 05
+    MANUEL_BAUM = "Manuel Baum"                    # FC Augsburg
+    MIRON_MUSLIC = "Miron Muslić"                  # Schalke 04
+    RENE_WAGNER = "René Wagner"                    # 1. FC Köln
+    DANIEL_THIOUNE = "Daniel Thioune"
 
 
 class Manager(models.Model):
