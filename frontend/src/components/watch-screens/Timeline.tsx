@@ -127,7 +127,7 @@ const PlayerPerformanceCard: React.FC<{
                     <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
                         <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Shooting</p>
                         <p className="mt-1 text-xl font-bold tabular-nums">{stat(player.shooting).toFixed(1)}<span className="ml-1 text-[10px] font-medium text-slate-500">/10</span></p>
-                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.goals_stat)} goals · {stat(player.shots_stat)} shots</p>
+                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.goals_stat)} goals · {stat(player.shots_on_target_stat)} on target · {stat(player.shots_stat)} shots</p>
                     </div>
                     <div className="col-span-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
                         <span className="text-[10px] uppercase tracking-wider text-slate-400">Expected goals (xG)</span>
