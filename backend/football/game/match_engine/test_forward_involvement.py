@@ -126,8 +126,8 @@ class ForwardInvolvementTests(unittest.TestCase):
 
     def test_shot_frequency_modifier_reduces_baseline_shooting_weight(self):
         weights = self.capture_decision_weights(PositionChoices.ST, [])
-        # The rebased striker shoot weight is 4.5, then scaled by 0.85.
-        self.assertAlmostEqual(weights[0], 4.5 * 0.85)
+        # Speculative striker shots are reduced while clear chances still get a strong boost.
+        self.assertAlmostEqual(weights[0], 4.5 * 0.72)
 
     def test_striker_on_target_weight_is_reduced_and_wide_roles_receive_share(self):
         striker = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.ST)
@@ -135,12 +135,29 @@ class ForwardInvolvementTests(unittest.TestCase):
         advanced_midfielder = GoalTarget(rating_a=8.0, rating_b=7.0, position=PositionChoices.CAM)
         baseline = GoalTarget(rating_a=8.0, rating_b=7.0)
 
-        self.assertAlmostEqual(striker.ON_TARGET_WEIGHTS[0], 2.5 * 0.85)
-        self.assertAlmostEqual(wide_forward.ON_TARGET_WEIGHTS[0], 2.5 * 1.75)
-        self.assertAlmostEqual(advanced_midfielder.ON_TARGET_WEIGHTS[0], 2.5 * 1.65)
-        self.assertAlmostEqual(baseline.ON_TARGET_WEIGHTS[0], 2.5)
-        self.assertAlmostEqual(striker.OFF_TARGET_WEIGHTS[0], 1.1)
+        self.assertAlmostEqual(striker.ON_TARGET_WEIGHTS[0], 2.5 * 1.2)
+        self.assertAlmostEqual(wide_forward.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.12)
+        self.assertAlmostEqual(advanced_midfielder.ON_TARGET_WEIGHTS[0], 2.5 * 1.2 * 1.08)
+        self.assertAlmostEqual(baseline.ON_TARGET_WEIGHTS[0], 2.5 * 1.2)
+        self.assertAlmostEqual(striker.OFF_TARGET_WEIGHTS[0], 0.85)
 
+
+    def test_non_striker_speculative_shot_weight_is_reduced_to_offset_removed_block_lottery(self):
+        weights = self.capture_decision_weights(PositionChoices.LW, [])
+        self.assertAlmostEqual(weights[0], 7.25 * 0.36)
+
+    def test_shot_resolution_distinguishes_off_target_saved_and_goal(self):
+        target = GoalTarget(10.0, 0.0, shot_probability=1.0)
+        with patch("game.match_engine.goal_target.random.choices", return_value=[None]):
+            self.assertEqual(target.resolve(), "off_target")
+        with patch("game.match_engine.goal_target.random.choices", return_value=["TL"]), patch(
+            "game.match_engine.goal_target.random.random", return_value=0.99
+        ):
+            self.assertEqual(target.resolve(), "saved")
+        with patch("game.match_engine.goal_target.random.choices", return_value=["TL"]), patch(
+            "game.match_engine.goal_target.random.random", return_value=0.01
+        ):
+            self.assertEqual(target.resolve(), "goal")
 
 if __name__ == "__main__":
     unittest.main()
