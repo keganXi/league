@@ -296,8 +296,6 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
     position = entry["position"]
     if position not in ("LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"):
         return None
-    if transition in ("counter", "explosive_counter"):
-        return None
     player = entry["player"]
     movement_instruction = entry.get("movement_instruction", "balanced")
     ball_progress = ball_point[0] if direction > 0 else 100.0 - ball_point[0]
