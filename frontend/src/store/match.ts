@@ -46,6 +46,7 @@ export interface PlayerMatchStats{
     saves_stat: number,
     match_position: string,
     shots_stat: number,
+    shots_on_target_stat: number,
     xg_stat: number,
     xa_stat: number,
     dribbles_stat: number,
