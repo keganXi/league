@@ -79,7 +79,7 @@ class GoalTarget:
             self.ON_TARGET_WEIGHTS = [1.4 for _ in range(9)]
 
     def resolve(self) -> str:
-        """Return 'goal', 'saved', or 'off_target' for every recorded attempt."""
+        """Return goal, saved, off_target, or blocked for every recorded attempt."""
         if self.block_probability and random.random() < self.block_probability:
             return "blocked"
 
