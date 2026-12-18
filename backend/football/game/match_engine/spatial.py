@@ -329,7 +329,7 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
         target_y = clamp(50.0 + ((target_y - 50.0) * 0.65), 28.0, 72.0)
     target = (target_x, target_y)
     nearest_opponent = min((distance(target, (opponent["x"], opponent["y"])) for opponent in opponents), default=18.0)
-    nearest_teammate = min((distance(target, teammate["previous"]) for teammate in teammates if teammate["id"] != entry["id"]), default=20.0)
+    nearest_teammate = min((distance(target, teammate["previous"]) for teammate in teammates if teammate["id"] not in (entry["id"], carrier["id"])), default=20.0)
     if nearest_teammate < 7.0:
         return None
     vision = max(0.0, min(10.0, float(getattr(player, "vision", 5.0) or 0.0)))
