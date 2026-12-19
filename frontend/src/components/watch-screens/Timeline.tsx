@@ -250,6 +250,7 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
                 <p key={item.id}>
                     <span className="inline-flex items-center gap-1.5">
                         {item.full_name}
+                        <PlayerStyleBadges badges={item.style_badges} />
                         {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
                     </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
@@ -266,6 +267,7 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
                 <p key={item.id}>
                     <span className="inline-flex items-center gap-1.5">
                         {item.full_name}
+                        <PlayerStyleBadges badges={item.style_badges} />
                         {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
                     </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
@@ -282,6 +284,7 @@ const Lineup: React.FC<TimelineTypes> = (props) => {
                 <div key={item.id}>
                     <span className="inline-flex items-center gap-1.5">
                         {item.full_name}
+                        <PlayerStyleBadges badges={item.style_badges} />
                         {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
                     </span>
                     <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
