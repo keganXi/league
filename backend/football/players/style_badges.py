@@ -1,7 +1,7 @@
 """Attribute-based player style badges shared by squad and match responses."""
 
 
-def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, interceptions=None, tackling=None):
+def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, interceptions=None, tackling=None, physicality=None):
     """Return badges earned from the player's underlying attribute ratings."""
     def rating(value):
         try:
@@ -16,9 +16,11 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, i
     positioning_rating = rating(positioning)
     interceptions_rating = rating(interceptions)
     tackling_rating = rating(tackling)
+    physicality_rating = rating(physicality)
 
     carrier_average = (speed_rating + dribbling_rating + vision_rating) / 3
     playmaker_average = (vision_rating + passing_rating) / 2
+    destroyer_average = (physicality_rating + tackling_rating) / 2
     ball_winner_average = (
         positioning_rating + interceptions_rating + tackling_rating + speed_rating
     ) / 4
@@ -41,6 +43,12 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, i
             "name": "Playmaker",
             "rating": round(playmaker_average, 1),
             "attributes": ["Vision", "Passing"],
+        })
+    if destroyer_average >= 8.3:
+        badges.append({
+            "name": "Destroyer",
+            "rating": round(destroyer_average, 1),
+            "attributes": ["Physicality", "Tackling"],
         })
     if ball_winner_average >= 8.3:
         badges.append({
