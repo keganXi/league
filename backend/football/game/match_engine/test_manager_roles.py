@@ -251,5 +251,46 @@ class ManagerRoleSelectionTests(unittest.TestCase):
         )
 
 
+    def test_capable_manager_can_choose_daring_plan_against_stronger_opponent(self):
+        manager = {
+            "tactical_awareness": 8.0,
+            "influence": 8.0,
+            "game_management": 7.0,
+        }
+        assessment = {
+            "strength_gap": -0.8,
+            "counter_outlet_strength": 7.0,
+        }
+        risk = ManagerDecisionEngine._risk_appetite(manager, assessment)
+        instruction, title, _ = ManagerDecisionEngine._choose_instruction(
+            score_difference=0, minute=45.0, game_management=7.0,
+            awareness=8.0, performance=None, risk_appetite=risk,
+            pre_match_assessment=assessment,
+        )
+
+        self.assertGreaterEqual(risk, 0.70)
+        self.assertEqual(instruction, "attacking")
+        self.assertEqual(title, "Taking the game to the opposition")
+
+    def test_daring_manager_uses_higher_press_when_not_protecting_a_lead(self):
+        manager = {
+            "club": "Home FC",
+            "full_name": "Adventurous Manager",
+            "tactical_awareness": 8.0,
+            "game_management": 7.0,
+        }
+        squad = make_squad(manager)
+        match = SimpleNamespace(tactical_snapshots=[], timeline=[])
+
+        ManagerDecisionEngine._apply_defensive_setup(
+            squad, match, manager, score_difference=0, minute=50.0,
+            performance=None, strength=1.0, risk_appetite=0.8,
+        )
+
+        profile = squad.__dict__["_manager_defensive_profile"]
+        self.assertEqual(profile["label"], "Daring high press")
+        self.assertGreater(profile["line_risk"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
