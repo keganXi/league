@@ -865,9 +865,14 @@ def _record_spatial_shot(timeline, shooter, minute, outcome, on_target, target_z
         if str(player.get("id")) == player_id
     )
     zone = str(target_zone or "MM").upper()
-    # GoalTarget zones are named from the goalkeeper perspective; the second
-    # letter maps to the lateral position across the pitch goal mouth.
-    goal_y = {"L": 30.0, "M": 50.0, "R": 70.0}.get(zone[-1:] if zone else "M", 50.0)
+    # GoalTarget zones are named from the goalkeeper perspective. Mirror the
+    # lateral target when the defending goalkeeper faces the opposite direction.
+    attacks_right = bool(team.get("attacks_right", True))
+    lateral_targets = (
+        {"L": 30.0, "M": 50.0, "R": 70.0}
+        if attacks_right else {"L": 70.0, "M": 50.0, "R": 30.0}
+    )
+    goal_y = lateral_targets.get(zone[-1:] if zone else "M", 50.0)
     events = snapshot.setdefault("shot_events", [])
     events.append({
         "player_id": player_id,
@@ -875,7 +880,7 @@ def _record_spatial_shot(timeline, shooter, minute, outcome, on_target, target_z
         "minute": round(float(minute), 1),
         "x": float(player_point.get("x", 50.0)),
         "y": float(player_point.get("y", 50.0)),
-        "goal_x": 100.0 if team.get("attacks_right", True) else 0.0,
+        "goal_x": 100.0 if attacks_right else 0.0,
         "goal_y": goal_y,
         "outcome": str(outcome),
         "on_target": bool(on_target),
