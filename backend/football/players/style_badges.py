@@ -27,7 +27,7 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, i
     ) / 4
 
     badges = []
-    if position in {"CB", "RCB", "LCB"} and ball_playing_cb_average >= 7.8:
+    if position in {"CB", "RCB", "LCB"} and ball_playing_cb_average >= 7.5:
         badges.append({
             "name": "Ball Playing CB",
             "rating": round(ball_playing_cb_average, 1),
