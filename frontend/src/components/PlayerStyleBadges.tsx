@@ -54,22 +54,44 @@ const BadgeIcon: React.FC<{ name: PlayerStyleBadge["name"] }> = ({ name }) => {
   );
 };
 
+const CombinedBadgeIcon: React.FC = () => (
+  <svg viewBox="0 0 20 20" aria-hidden="true" className="h-3.5 w-3.5" fill="currentColor">
+    <circle cx="6" cy="6" r="2.1" />
+    <circle cx="14" cy="6" r="2.1" />
+    <circle cx="6" cy="14" r="2.1" />
+    <circle cx="14" cy="14" r="2.1" />
+  </svg>
+);
+
 const PlayerStyleBadges: React.FC<{ badges?: PlayerStyleBadge[] }> = ({ badges = [] }) => {
   if (!badges.length) return null;
 
+  if (badges.length > 1) {
+    const tooltip = badges
+      .map((badge) => `${badge.name} · ${badge.rating.toFixed(1)} average (${badge.attributes.join(" + ")})`)
+      .join("\n");
+
+    return (
+      <span
+        role="img"
+        aria-label={`Player styles: ${badges.map((badge) => badge.name).join(", ")}`}
+        title={tooltip}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-400/40 bg-slate-400/10 text-slate-200"
+      >
+        <CombinedBadgeIcon />
+      </span>
+    );
+  }
+
+  const badge = badges[0];
   return (
-    <span className="inline-flex items-center gap-1">
-      {badges.map((badge) => (
-        <span
-          key={badge.name}
-          role="img"
-          aria-label={BADGE_LABELS[badge.name]}
-          title={`${badge.name} · ${badge.rating.toFixed(1)} average (${badge.attributes.join(" + ")})`}
-          className={`inline-flex h-5 w-5 items-center justify-center rounded-full border ${BADGE_STYLES[badge.name]}`}
-        >
-          <BadgeIcon name={badge.name} />
-        </span>
-      ))}
+    <span
+      role="img"
+      aria-label={BADGE_LABELS[badge.name]}
+      title={`${badge.name} · ${badge.rating.toFixed(1)} average (${badge.attributes.join(" + ")})`}
+      className={`inline-flex h-5 w-5 items-center justify-center rounded-full border ${BADGE_STYLES[badge.name]}`}
+    >
+      <BadgeIcon name={badge.name} />
     </span>
   );
 };
