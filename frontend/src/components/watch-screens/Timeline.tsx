@@ -93,24 +93,47 @@ const Bench: React.FC<TimelineTypes> = (props) => {
 
 
 type PlayerHeatPoint = { x: number; y: number };
+type PlayerShotEvent = {
+    player_id: string; minute: number; x: number; y: number;
+    goal_x: number; goal_y: number; outcome: string; on_target: boolean;
+};
+type PlayerPassPath = {
+    start: { x: number; y: number }; end: { x: number; y: number };
+    passer_id?: string; pass_type?: string; intercepted?: boolean; completed?: boolean;
+    minute: number;
+};
 
 const PlayerPerformanceCard: React.FC<{
     player: PlayerMatchStats;
     match?: Match;
     onClose: () => void;
 }> = ({ player, match, onClose }) => {
-    const heatPoints: PlayerHeatPoint[] = (match?.spatial_snapshots || [])
+    const [view, setView] = useState<"heat" | "shots" | "passes">("heat");
+    const snapshots = match?.spatial_snapshots || [];
+    const playerId = String(player.id);
+    const heatPoints: PlayerHeatPoint[] = snapshots
         .flatMap(snapshot => (snapshot.teams || []).flatMap(team => team.players || []))
-        .filter(point => String(point.id) === String(player.id))
+        .filter(point => String(point.id) === playerId)
         .map(point => ({ x: Math.max(0, Math.min(100, point.x)), y: Math.max(0, Math.min(100, point.y)) }));
+    const shots: PlayerShotEvent[] = snapshots
+        .flatMap(snapshot => (snapshot.shot_events || []).map(event => ({ ...event, minute: event.minute ?? snapshot.minute })))
+        .filter(event => String(event.player_id) === playerId);
+    const passes: PlayerPassPath[] = snapshots
+        .filter(snapshot => snapshot.ball_path && String(snapshot.ball_path.passer_id) === playerId)
+        .map(snapshot => ({ ...snapshot.ball_path!, minute: snapshot.minute }));
     const stat = (value?: number) => Number(value || 0);
     const image = player.image ? serverUrl.concat(player.image) : "";
+    const tabs = [
+        { id: "heat" as const, label: "Heat map" },
+        { id: "shots" as const, label: "Shots" },
+        { id: "passes" as const, label: "Passing" },
+    ];
 
     return (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
             <section role="dialog" aria-modal="true" aria-label={player.full_name + " match performance"} className="w-full max-w-[390px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b1420] text-white shadow-2xl" onClick={event => event.stopPropagation()}>
                 <div className="flex items-center gap-3 border-b border-white/10 bg-gradient-to-r from-[#142b35] to-[#101c2a] p-3">
-                    {image ? <img src={image} alt={player.full_name} className="h-14 w-12 shrink-0 rounded-lg bg-black/30 object-cover" /> : <div className="flex h-14 w-12 shrink-0 items-center justify-center rounded-lg bg-white/5 text-lg text-slate-500">?</div>}
+                    {image ? <img src={image} alt={player.full_name} className="h-14 w-12 shrink-0 rounded-lg bg-black/30 object-cover" /> : <div className="h-14 w-12 shrink-0 rounded-lg bg-black/30 flex items-center justify-center text-lg text-slate-500">?</div>}
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">{player.full_name}</p>
                         <p className="mt-0.5 text-[10px] uppercase tracking-wider text-emerald-300">{player.match_position || player.position} · Match performance</p>
@@ -127,7 +150,7 @@ const PlayerPerformanceCard: React.FC<{
                     <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
                         <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Shooting</p>
                         <p className="mt-1 text-xl font-bold tabular-nums">{stat(player.shooting).toFixed(1)}<span className="ml-1 text-[10px] font-medium text-slate-500">/10</span></p>
-                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.goals_stat)} goals · {stat(player.shots_stat)} shots</p>
+                        <p className="mt-1 text-[10px] text-slate-400">{stat(player.goals_stat)} goals · {stat(player.shots_on_target_stat)} on target · {stat(player.shots_stat)} shots</p>
                     </div>
                     <div className="col-span-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
                         <span className="text-[10px] uppercase tracking-wider text-slate-400">Expected goals (xG)</span>
@@ -135,9 +158,20 @@ const PlayerPerformanceCard: React.FC<{
                     </div>
                 </div>
                 <div className="px-3 pb-3">
+                    <div className="mb-2 flex items-center gap-1 rounded-lg bg-black/25 p-1">
+                        {tabs.map(tab => (
+                            <button key={tab.id} type="button" onClick={() => setView(tab.id)} className={`flex-1 rounded-md px-2 py-2 text-[10px] font-semibold transition ${view === tab.id ? "bg-emerald-300 text-[#0b1420]" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}>
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
                     <div className="mb-2 flex items-center justify-between">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Position heat map</p>
-                        <span className="text-[9px] text-slate-500">{heatPoints.length ? "Match movement" : "No tracking data"}</span>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                            {view === "heat" ? "Position heat map" : view === "shots" ? "Shot locations" : "Pass distribution"}
+                        </p>
+                        <span className="text-[9px] text-slate-500">
+                            {view === "heat" ? (heatPoints.length ? "Match movement" : "No tracking data") : view === "shots" ? `${shots.length} shots recorded` : `${passes.length} passes recorded`}
+                        </span>
                     </div>
                     <div className="relative mx-auto aspect-[1.55/1] w-full overflow-hidden rounded-lg border border-white/15 bg-[#17352f]">
                         <div className="absolute inset-[5%] border border-white/35" />
@@ -145,9 +179,38 @@ const PlayerPerformanceCard: React.FC<{
                         <div className="absolute left-1/2 top-1/2 h-[34%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30" />
                         <div className="absolute left-[5%] top-[29%] h-[42%] w-[13%] border border-l-0 border-white/30" />
                         <div className="absolute right-[5%] top-[29%] h-[42%] w-[13%] border border-r-0 border-white/30" />
-                        {heatPoints.map((point, index) => <span key={index} className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/20 blur-[3px]" style={{ left: point.x + "%", top: point.y + "%" }} />)}
-                        {heatPoints.map((point, index) => <span key={"core-" + index} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-200/55" style={{ left: point.x + "%", top: point.y + "%" }} />)}
+                        {view === "heat" && <>
+                            {heatPoints.map((point, index) => <span key={index} className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/20 blur-[3px]" style={{ left: point.x + "%", top: point.y + "%" }} />)}
+                            {heatPoints.map((point, index) => <span key={"core-" + index} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-200/55" style={{ left: point.x + "%", top: point.y + "%" }} />)}
+                        </>}
+                        {view === "shots" && <>
+                            <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                {shots.map((shot, index) => <line key={"line-" + index} x1={shot.x} y1={shot.y} x2={shot.goal_x} y2={shot.goal_y} stroke={shot.outcome === "goal" ? "#34d399" : shot.on_target ? "#60a5fa" : shot.outcome === "blocked" ? "#fbbf24" : "#fb7185"} strokeWidth="0.8" strokeOpacity="0.8" />)}
+                            </svg>
+                            {shots.map((shot, index) => <span key={index} title={`${shot.minute}' · ${shot.outcome}`} className={`absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 shadow ${shot.outcome === "goal" ? "bg-emerald-400" : shot.on_target ? "bg-sky-400" : shot.outcome === "blocked" ? "bg-amber-400" : "bg-rose-400"}`} style={{ left: shot.x + "%", top: shot.y + "%" }} />)}
+                        </>}
+                        {view === "passes" && <>
+                            <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                {passes.map((pass, index) => <line key={index} x1={pass.start.x} y1={pass.start.y} x2={pass.end.x} y2={pass.end.y} stroke={pass.intercepted || pass.completed === false ? "#fb7185" : "#60a5fa"} strokeWidth={pass.pass_type === "through" ? "1.2" : "0.8"} strokeOpacity="0.8" strokeLinecap="round" />)}
+                            </svg>
+                            {passes.map((pass, index) => <span key={"start-" + index} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" style={{ left: pass.start.x + "%", top: pass.start.y + "%" }} />)}
+                            {passes.map((pass, index) => <span key={"end-" + index} title={`${pass.minute}' · ${pass.pass_type || "pass"}`} className={`absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 ${pass.intercepted || pass.completed === false ? "bg-rose-400" : "bg-sky-400"}`} style={{ left: pass.end.x + "%", top: pass.end.y + "%" }} />)}
+                        </>}
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[9px] text-slate-400">
+                        {view === "shots" ? <>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-emerald-400" />Goal</span>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-sky-400" />Saved / on target</span>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-rose-400" />Off target</span>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-amber-400" />Blocked</span>
+                        </> : view === "passes" ? <>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-sky-400" />Completed</span>
+                            <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-rose-400" />Unsuccessful / intercepted</span>
+                        </> : <span>Player positions throughout the match</span>}
+                    </div>
+                    {view !== "heat" && (view === "shots" ? shots.length === 0 : passes.length === 0) && (
+                        <p className="mt-2 text-center text-[10px] text-slate-500">No {view === "shots" ? "shot" : "pass"} location data was recorded for this player.</p>
+                    )}
                 </div>
             </section>
         </div>

@@ -46,6 +46,7 @@ export interface PlayerMatchStats{
     saves_stat: number,
     match_position: string,
     shots_stat: number,
+    shots_on_target_stat: number,
     xg_stat: number,
     xa_stat: number,
     dribbles_stat: number,
@@ -273,8 +274,20 @@ export interface SpatialSnapshot {
         receiver_id?: string,
         passer_id?: string,
         pass_type?: string,
-        intercepted?: boolean
+        intercepted?: boolean,
+        completed?: boolean
     } | null,
+    shot_events?: Array<{
+        player_id: string;
+        player_name?: string;
+        minute: number;
+        x: number;
+        y: number;
+        goal_x: number;
+        goal_y: number;
+        outcome: string;
+        on_target: boolean;
+    }>,
     last_action?: {
         type: "pass_completed" | "pass_intercepted" | string,
         player_id?: string,
