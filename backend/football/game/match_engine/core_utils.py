@@ -864,8 +864,10 @@ def _record_spatial_shot(timeline, shooter, minute, outcome, on_target, target_z
         player for player in team.get("players", [])
         if str(player.get("id")) == player_id
     )
-    zone = str(target_zone or "MIDDLE MIDDLE").upper().split()[0]
-    goal_y = {"TOP": 30.0, "MIDDLE": 50.0, "BOTTOM": 70.0}.get(zone, 50.0)
+    zone = str(target_zone or "MM").upper()
+    # GoalTarget zones are named from the goalkeeper perspective; the second
+    # letter maps to the lateral position across the pitch goal mouth.
+    goal_y = {"L": 30.0, "M": 50.0, "R": 70.0}.get(zone[-1:] if zone else "M", 50.0)
     events = snapshot.setdefault("shot_events", [])
     events.append({
         "player_id": player_id,
