@@ -1,7 +1,7 @@
 """Attribute-based player style badges shared by squad and match responses."""
 
 
-def build_style_badges(*, speed, dribbling, vision, passing, positioning, interceptions, tackling):
+def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, interceptions=None, tackling=None):
     """Return badges earned from the player's underlying attribute ratings."""
     def rating(value):
         try:
