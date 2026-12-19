@@ -1531,7 +1531,6 @@ class SpatialGeometryTests(unittest.TestCase):
         home = SimpleNamespace(
             manager={"club": "Home FC"},
             goalkeeper=[], defence=[], midfield=[midfielder], attack=[striker],
-            __dict__={},
             tactics=TacticalSettings(
                 in_possession={"attacking_width": "balanced", "tempo": "standard"}
             ),
