@@ -1,11 +1,11 @@
 """Attribute-based player style badges shared by squad and match responses."""
 
 
-def build_style_badges(*, speed, dribbling, vision, passing):
+def build_style_badges(*, speed, dribbling, vision, passing, positioning, interceptions, tackling):
     """Return badges earned from the player's underlying attribute ratings."""
     def rating(value):
         try:
-            return round(float(value), 1)
+            return float(value)
         except (TypeError, ValueError):
             return 0.0
 
@@ -13,17 +13,21 @@ def build_style_badges(*, speed, dribbling, vision, passing):
     dribbling_rating = rating(dribbling)
     vision_rating = rating(vision)
     passing_rating = rating(passing)
+    positioning_rating = rating(positioning)
+    interceptions_rating = rating(interceptions)
+    tackling_rating = rating(tackling)
 
     carrier_average = (speed_rating + dribbling_rating + vision_rating) / 3
     playmaker_average = (vision_rating + passing_rating) / 2
-    carrier_rating = round(carrier_average, 1)
-    playmaker_rating = round(playmaker_average, 1)
+    ball_winner_average = (
+        positioning_rating + interceptions_rating + tackling_rating + speed_rating
+    ) / 4
 
     badges = []
     if carrier_average >= 8.3:
         badges.append({
             "name": "Carrier",
-            "rating": carrier_rating,
+            "rating": round(carrier_average, 1),
             "attributes": ["Speed", "Dribbling", "Vision"],
         })
     if dribbling_rating >= 8.4:
@@ -35,7 +39,13 @@ def build_style_badges(*, speed, dribbling, vision, passing):
     if playmaker_average >= 8.6:
         badges.append({
             "name": "Playmaker",
-            "rating": playmaker_rating,
+            "rating": round(playmaker_average, 1),
             "attributes": ["Vision", "Passing"],
+        })
+    if ball_winner_average >= 8.3:
+        badges.append({
+            "name": "Ball Winner",
+            "rating": round(ball_winner_average, 1),
+            "attributes": ["Positioning", "Interceptions", "Tackling", "Speed"],
         })
     return badges

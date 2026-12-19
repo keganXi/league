@@ -1,5 +1,5 @@
 export interface PlayerStyleBadge {
-  name: "Carrier" | "Dribbler" | "Playmaker";
+  name: "Carrier" | "Dribbler" | "Playmaker" | "Ball Winner";
   rating: number;
   attributes: string[];
 }

@@ -5,12 +5,14 @@ const BADGE_STYLES: Record<PlayerStyleBadge["name"], string> = {
   Carrier: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
   Dribbler: "border-sky-400/40 bg-sky-400/10 text-sky-300",
   Playmaker: "border-violet-400/40 bg-violet-400/10 text-violet-300",
+  "Ball Winner": "border-amber-400/40 bg-amber-400/10 text-amber-300",
 };
 
 const BADGE_LABELS: Record<PlayerStyleBadge["name"], string> = {
   Carrier: "Carrier",
   Dribbler: "Dribbler",
   Playmaker: "Playmaker",
+  "Ball Winner": "Ball Winner",
 };
 
 const BadgeIcon: React.FC<{ name: PlayerStyleBadge["name"] }> = ({ name }) => {
@@ -33,12 +35,21 @@ const BadgeIcon: React.FC<{ name: PlayerStyleBadge["name"] }> = ({ name }) => {
     );
   }
 
+  if (name === "Playmaker") {
+    return (
+      <svg viewBox="0 0 20 20" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="4" cy="10" r="1.8" />
+        <circle cx="15.8" cy="4" r="1.8" />
+        <circle cx="15.8" cy="16" r="1.8" />
+        <path d="m5.8 9.2 8.2-4M5.8 10.8l8.2 4" />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="4" cy="10" r="1.8" />
-      <circle cx="15.8" cy="4" r="1.8" />
-      <circle cx="15.8" cy="16" r="1.8" />
-      <path d="m5.8 9.2 8.2-4M5.8 10.8l8.2 4" />
+      <path d="M10 2.5 16.5 5v4.7c0 3.7-2.6 6.2-6.5 7.8-3.9-1.6-6.5-4.1-6.5-7.8V5L10 2.5Z" />
+      <path d="m6.8 9.8 2.1 2.1 4.4-4.5" />
     </svg>
   );
 };
