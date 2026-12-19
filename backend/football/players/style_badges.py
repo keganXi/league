@@ -20,8 +20,8 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, i
     carrier_average = (speed_rating + dribbling_rating + vision_rating) / 3
     playmaker_average = (vision_rating + passing_rating) / 2
     ball_winner_average = (
-        positioning_rating + interceptions_rating + tackling_rating + speed_rating
-    ) / 4
+        positioning_rating + interceptions_rating + tackling_rating
+    ) / 3
 
     badges = []
     if carrier_average >= 8.3:
@@ -42,10 +42,10 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning=None, i
             "rating": round(playmaker_average, 1),
             "attributes": ["Vision", "Passing"],
         })
-    if ball_winner_average >= 8.1:
+    if ball_winner_average >= 8.3:
         badges.append({
             "name": "Ball Winner",
             "rating": round(ball_winner_average, 1),
-            "attributes": ["Positioning", "Interceptions", "Tackling", "Speed"],
+            "attributes": ["Positioning", "Interceptions", "Tackling"],
         })
     return badges
