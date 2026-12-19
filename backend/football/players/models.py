@@ -369,6 +369,7 @@ class Player(models.Model):
                 positioning=self.positioning.overall(),
                 interceptions=self.interceptions.overall(),
                 tackling=self.tackling.overall(),
+                physicality=self.physicality.overall(),
             ),
             "traits": [item.title for item in self.traits.all()],
             "form": [item.form for item in self.form.all()],
