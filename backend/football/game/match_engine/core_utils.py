@@ -1058,7 +1058,7 @@ def shoot(
             assist_by=assist_by,
             is_assist=assist_by is not None,
         )
-        print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
+        # print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
 
         timeline.timeline.append(
             Timeline(

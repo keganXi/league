@@ -14,10 +14,10 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         self.stdout.write(self.style.SUCCESS("\nCreate exhibition\n"))
         all = Club.objects.all()
-        
+
         club_dict = {}
         for idx, club in enumerate(all, 1):
-            print(f"{idx}) {club.name}")
+            # print(f"{idx}) {club.name}")
             club_dict[idx] = club.name
 
         home_select = int(input("\n(H) Choose Club:\t"))
@@ -39,6 +39,3 @@ class Command(BaseCommand):
             home=home_club,
             away=away_club)
         self.stdout.write(self.style.SUCCESS(f"\nSuccessfully created exhibition! (WATCH_TOKEN={season_fixture.watch_token})\n"))
-        
-
-
