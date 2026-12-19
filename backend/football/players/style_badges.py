@@ -5,7 +5,7 @@ def build_style_badges(*, speed, dribbling, vision, passing):
     """Return badges earned from the player's underlying attribute ratings."""
     def rating(value):
         try:
-            return float(value)
+            return round(float(value), 1)
         except (TypeError, ValueError):
             return 0.0
 
