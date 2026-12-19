@@ -129,6 +129,24 @@ def _squad_instruction(squad):
     return str(getattr(squad, "tactical_instruction", "balanced") or "balanced")
 
 
+def _manager_risk_appetite(squad, manager):
+    """Resolve manager risk appetite before the first in-match review as well."""
+    cached = squad.__dict__.get("_manager_attacking_risk")
+    if cached is not None:
+        return max(0.0, min(1.0, float(cached)))
+    awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+    influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+    game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+    risk = (awareness * 0.45 + influence * 0.35 + game_management * 0.20) / 10.0
+    assessment = squad.__dict__.get("_manager_pre_match_assessment", {}) or {}
+    if (
+        float(assessment.get("strength_gap", 0.0)) <= -0.55
+        and float(assessment.get("counter_outlet_strength", 0.0)) >= 5.8
+    ):
+        risk += 0.08
+    return max(0.0, min(1.0, risk))
+
+
 def _apply_pressing_fatigue(player, minute, intensity):
     """Apply a small, rate-limited stamina cost while a player presses."""
     last_minute = player.__dict__.get("_last_press_fatigue_minute")
@@ -894,7 +912,7 @@ def build_spatial_snapshot(
                 wide_midfielder_run = _wide_midfielder_attacking_target(
                     entry, carrier, ball_point, direction, player_entries,
                     opponent_players, attacking_profile,
-                    squad.__dict__.get("_manager_attacking_risk", 0.0),
+                    _manager_risk_appetite(squad, manager),
                 )
                 if (
                     wide_midfielder_run and not possession_just_won
