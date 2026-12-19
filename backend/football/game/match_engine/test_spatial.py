@@ -1514,6 +1514,66 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertLess(snapshot["ball"]["x"], 50.0)
 
 
+    def test_wide_midfielder_moves_into_attacking_channel_when_ball_advances(self):
+        midfielder = SimpleNamespace(
+            id=301, full_name="Left Midfielder", match_position="LM",
+            club="Home FC", positioning=8.5, speed=8.0, stamina=8.0,
+            shooting=8.0, finishing=8.0,
+        )
+        striker = SimpleNamespace(
+            id=302, full_name="Striker", match_position="ST", club="Home FC",
+            positioning=8.0, speed=8.0,
+        )
+        defenders = [
+            SimpleNamespace(id=303, full_name="Centre Back", match_position="CB", club="Away FC"),
+            SimpleNamespace(id=304, full_name="Right Back", match_position="RB", club="Away FC"),
+        ]
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[midfielder], attack=[striker],
+            __dict__={},
+            tactics=TacticalSettings(
+                in_possession={"attacking_width": "balanced", "tempo": "standard"}
+            ),
+        )
+        home.__dict__["_manager_attacking_risk"] = 0.8
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=defenders, midfield=[], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "possession_club": "Home FC",
+            "ball": {"x": 75.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "301", "x": 58.0, "y": 18.0, "group": "midfield"},
+                    {"id": "302", "x": 82.0, "y": 50.0, "group": "attack"},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "303", "x": 78.0, "y": 42.0, "group": "defence"},
+                    {"id": "304", "x": 76.0, "y": 82.0, "group": "defence"},
+                ]},
+            ],
+        }
+
+        snapshot = build_spatial_snapshot(
+            match, home, away, "ST", 30.2,
+            previous_snapshot=previous, ball_carrier_id="302",
+        )
+        state = next(
+            player for player in snapshot["teams"][0]["players"]
+            if player["id"] == "301"
+        )
+        self.assertEqual(state["movement"], "run_in_behind")
+        self.assertGreater(state["x"], 58.0)
+        self.assertGreater(state["y"], 18.0)
+        self.assertLess(state["y"], 50.0)
+
+
 
 if __name__ == "__main__":
     unittest.main()
