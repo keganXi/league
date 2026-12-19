@@ -26,60 +26,99 @@ class MatchForm:
         # Increase form
         if cls.player_a.position in [
             PositionChoices.CB,
+            PositionChoices.LCB,
+            PositionChoices.RCB,
             PositionChoices.RB,
             PositionChoices.LB,
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.CM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
             PositionChoices.CAM,
+            PositionChoices.RAM,
+            PositionChoices.LAM,
             PositionChoices.RW,
             PositionChoices.LW,
+            PositionChoices.LM,
+            PositionChoices.RM,
             PositionChoices.ST,
+            PositionChoices.LS,
+            PositionChoices.RS,
+            PositionChoices.LWB,
+            PositionChoices.RWB,
         ]:
             cls._adjust_form(cls.player_a, +0.1)
 
         if cls.player_b.position in [
             PositionChoices.CB,
+            PositionChoices.RCB,
+            PositionChoices.LCB,
             PositionChoices.RB,
             PositionChoices.LB,
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.CM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
             PositionChoices.RW,
             PositionChoices.LW,
             PositionChoices.CAM,
+            PositionChoices.RAM,
+            PositionChoices.LAM,
         ]:
             cls._adjust_form(cls.player_b, -0.1)
 
     def key_pass(cls):
         if cls.player_a.position in [
             PositionChoices.CM,
+            PositionChoices.LAM,
+            PositionChoices.LS,
+            PositionChoices.RS,
+            PositionChoices.RAM,
             PositionChoices.CAM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
+            PositionChoices.LM,
+            PositionChoices.RM,
             PositionChoices.LW,
             PositionChoices.RW,
             PositionChoices.ST,
-            PositionChoices.LB,
-            PositionChoices.RB,
+            PositionChoices.LWB,
+            PositionChoices.RWB,
         ]:
             cls._adjust_form(cls.player_a, +0.3)
-
         else:
             cls._adjust_form(cls.player_a, +0.1)
 
-        cls._set_form(cls.player_b, cls.player_a.form_stat - 0.1)
+        cls._set_form(cls.player_b, cls.player_a.form_stat - 0.2)
 
     def intercepted(cls):
         # Increase form
         if cls.player_b.position in [
             PositionChoices.CB,
+            PositionChoices.RCB,
+            PositionChoices.LCB,
             PositionChoices.RB,
             PositionChoices.LB,
+            PositionChoices.LWB,
+            PositionChoices.RWB,
             PositionChoices.CDM,
             PositionChoices.CM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
         ]:
             cls._adjust_form(cls.player_b, +0.1)
 
         # Decrease form
         if cls.player_a.position in [
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
@@ -93,14 +132,27 @@ class MatchForm:
             PositionChoices.RM,
             PositionChoices.LM,
             PositionChoices.ST,
+            PositionChoices.LS,
+            PositionChoices.RS,
         ]:
             cls._adjust_form(cls.player_a, +0.4)
 
-        elif cls.player_a.position in [PositionChoices.CAM, PositionChoices.CM]:
+        elif cls.player_a.position in [
+            PositionChoices.CAM,
+            PositionChoices.RAM,
+            PositionChoices.LAM,
+            PositionChoices.CM,
+            PositionChoices.RCM,
+            PositionChoices.LCM,
+            PositionChoices.RWB,
+            PositionChoices.LWB,
+            ]:
             cls._adjust_form(cls.player_a, +0.2)
 
         elif cls.player_a.position in [
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.RB,
             PositionChoices.LB,
         ]:
@@ -109,7 +161,11 @@ class MatchForm:
         # Decrease form
         if cls.player_b.position in [
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.CB,
+            PositionChoices.LCB,
+            PositionChoices.RCB,
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
@@ -123,23 +179,39 @@ class MatchForm:
             PositionChoices.RM,
             PositionChoices.LM,
             PositionChoices.ST,
+            PositionChoices.LS,
+            PositionChoices.RS,
             PositionChoices.CAM,
+            PositionChoices.RAM,
+            PositionChoices.LAM,
+            PositionChoices.RWB,
+            PositionChoices.LWB,
         ]:
             cls._adjust_form(cls.player_b, +0.1)
 
         elif cls.player_b.position in [
             PositionChoices.CB,
+            PositionChoices.LCB,
+            PositionChoices.RCB,
             PositionChoices.RB,
             PositionChoices.LB,
             PositionChoices.CM,
+            PositionChoices.LCM,
+            PositionChoices.RCM,
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
         ]:
             cls._adjust_form(cls.player_b, +0.2)
 
         # Decrease form
         if cls.player_a.position in [
             PositionChoices.CDM,
+            PositionChoices.RCDM,
+            PositionChoices.LCDM,
             PositionChoices.CB,
+            PositionChoices.LCB,
+            PositionChoices.RCB,
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
