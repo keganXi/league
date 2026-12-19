@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import Case, F, Q, When
 from django.db.models.functions import Round
 from utilities.utils import season_year
+from players.style_badges import build_style_badges
 
 # querysets.
 from players.model_querysets.queryset import (
@@ -360,6 +361,17 @@ class Player(models.Model):
             "physicality": self.physicality.overall() + impact,
             "fitness": self.fitness.overall() + impact,
             "stamina": self.stamina.overall() + impact,
+            "style_badges": build_style_badges(
+                speed=self.speed.overall(),
+                dribbling=self.dribbling.overall(),
+                vision=self.vision.overall(),
+                passing=self.passing.overall(),
+                positioning=self.positioning.overall(),
+                interceptions=self.interceptions.overall(),
+                tackling=self.tackling.overall(),
+                physicality=self.physicality.overall(),
+                position=self.position,
+            ),
             "traits": [item.title for item in self.traits.all()],
             "form": [item.form for item in self.form.all()],
             "value": self.value,

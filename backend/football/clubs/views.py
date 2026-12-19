@@ -25,6 +25,7 @@ from game.squad.pre_match import pre_match
 from game.squad.squad import squad
 from players.models import Player, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
 from players.serializers import PlayerSerializer
+from players.style_badges import build_style_badges
 from players.scouting import (
     POSITION_GROUPS,
     PROFILES,
@@ -110,6 +111,17 @@ def attach_market_valuations(player_rows):
 
         player_age = max(15, season_start - int(row.get("age") or season_start - 15))
         row["form_rating"] = form_rating
+        row["style_badges"] = build_style_badges(
+            speed=row.get("speed_overall"),
+            dribbling=row.get("dribbling_overall"),
+            vision=row.get("vision_overall"),
+            passing=row.get("passing_overall"),
+            positioning=row.get("positioning_overall"),
+            interceptions=row.get("interceptions_overall"),
+            tackling=row.get("tackling_overall"),
+            physicality=row.get("physicality_overall"),
+            position=row.get("position"),
+        )
         row.update(_market_valuation(overall, player_age, form_rating))
 
     return rows

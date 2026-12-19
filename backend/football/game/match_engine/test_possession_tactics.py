@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from game.match_engine.core_utils import (
     _apply_in_possession_decision_weights,
+    _apply_carry_decision_weights,
     _apply_in_possession_pass_weights,
     _apply_transition_decision_weights,
     pass_to,
@@ -12,6 +13,49 @@ from game.schema.player_schema import PositionChoices
 
 
 class PossessionTacticalBehaviourTests(unittest.TestCase):
+    def test_fullback_prefers_passing_when_passing_is_stronger_than_dribbling(self):
+        weights = _apply_carry_decision_weights(
+            [2, 76, 2, 15, 5],
+            opportunity=0.8,
+            position=PositionChoices.RB,
+            dribbling_attribute=6.8,
+            passing_attribute=8.6,
+            carrier_attribute=7.2,
+        )
+        self.assertLess(weights[3] / weights[1], 15 / 76)
+
+    def test_fullback_with_strong_dribbling_and_carrier_profile_is_encouraged_to_progress(self):
+        weights = _apply_carry_decision_weights(
+            [2, 64, 6, 19, 8],
+            opportunity=0.8,
+            position=PositionChoices.RWB,
+            dribbling_attribute=8.8,
+            passing_attribute=7.0,
+            carrier_attribute=8.5,
+        )
+        self.assertGreater(weights[3] / weights[1], 19 / 64)
+
+    def test_fullback_without_carrier_attributes_gets_no_open_lane_carry_boost(self):
+        baseline = _apply_carry_decision_weights(
+            [2, 76, 2, 15, 5],
+            opportunity=0.0,
+            position=PositionChoices.LB,
+            dribbling_attribute=6.0,
+            passing_attribute=7.5,
+            carrier_attribute=5.5,
+        )
+        open_lane = _apply_carry_decision_weights(
+            [2, 76, 2, 15, 5],
+            opportunity=1.0,
+            position=PositionChoices.LB,
+            dribbling_attribute=6.0,
+            passing_attribute=7.5,
+            carrier_attribute=5.5,
+        )
+        self.assertAlmostEqual(open_lane[3], baseline[3])
+        self.assertGreater(open_lane[1], baseline[1])
+
+
     def test_short_passing_prefers_central_support_targets(self):
         tactics = SimpleNamespace(
             passing_directness="short",

@@ -1,3 +1,9 @@
+export interface PlayerStyleBadge {
+  name: "Carrier" | "Dribbler" | "Playmaker" | "Ball Winner" | "Destroyer" | "Ball Playing CB";
+  rating: number;
+  attributes: string[];
+}
+
 export interface Form {
   form: number;
 }
@@ -69,6 +75,7 @@ export interface Player {
   potm_awards: number
   form_rating: number;
   overall: number;
+  style_badges?: PlayerStyleBadge[];
 }
 
 export interface PlayerPopUpStats {

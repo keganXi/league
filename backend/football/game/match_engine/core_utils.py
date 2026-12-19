@@ -248,13 +248,73 @@ def _apply_transition_decision_weights(
 
 
 
-def _apply_carry_decision_weights(weights, opportunity=0.0):
-    """Prefer a progressive carry when the next lane is genuinely open."""
+def _apply_carry_decision_weights(
+    weights,
+    opportunity=0.0,
+    position=None,
+    dribbling_attribute=5.0,
+    passing_attribute=5.0,
+    carrier_attribute=5.0,
+):
+    """Balance fullback dribbling and carrying against the player's strengths."""
     adjusted = list(weights)
     opportunity = max(0.0, min(1.0, float(opportunity or 0.0)))
-    if opportunity:
+    position = getattr(position, "value", position)
+
+    fullback_positions = {
+        PositionChoices.RB, PositionChoices.LB,
+        PositionChoices.RWB, PositionChoices.LWB,
+    }
+    if position in fullback_positions:
+        dribbling = max(0.0, min(10.0, float(dribbling_attribute or 0.0)))
+        passing = max(0.0, min(10.0, float(passing_attribute or 0.0)))
+        carrier = max(0.0, min(10.0, float(carrier_attribute or 0.0)))
+
+        # A fullback who is a better passer than dribbler should naturally
+        # favour distribution. Strong dribblers receive the opposite bias.
+        # Dribbling intent rises in clear ability bands; passing remains a
+        # stronger alternative when the player's passing attribute is better.
+        if dribbling < 6.0:
+            dribble_tier = 0.55
+        elif dribbling < 7.0:
+            dribble_tier = 0.70
+        elif dribbling < 8.0:
+            dribble_tier = 0.88
+        elif dribbling < 9.0:
+            dribble_tier = 1.12
+        else:
+            dribble_tier = 1.35
+
+        relative_dribbling = max(-0.35, min(0.35, (dribbling - passing) * 0.08))
+        dribble_multiplier = max(0.35, min(1.55, dribble_tier + relative_dribbling))
+        pass_multiplier = max(
+            0.9,
+            min(1.35, 1.0 + (max(0.0, passing - dribbling) * 0.06)),
+        )
+        adjusted[3] *= dribble_multiplier
+        adjusted[1] *= pass_multiplier
+
+        # The combined pace, dribbling and vision profile determines how much
+        # an open lane tempts the player to carry the ball forward.
+        if carrier < 6.0:
+            carrier_fit = 0.0
+        elif carrier < 7.0:
+            carrier_fit = 0.2
+        elif carrier < 8.0:
+            carrier_fit = 0.45
+        elif carrier < 9.0:
+            carrier_fit = 0.8
+        else:
+            carrier_fit = 1.0
+        passing_advantage = max(0.0, min(1.0, (passing - carrier) / 5.0))
+        if opportunity:
+            adjusted[3] *= 1.0 + (1.6 * opportunity * carrier_fit * (1.0 - 0.35 * passing_advantage))
+            adjusted[1] *= 1.0 + (0.3 * opportunity * passing_advantage)
+    elif opportunity:
+        # Preserve the existing carry behaviour for other positions.
         adjusted[1] *= 1.0 - (0.18 * opportunity)
         adjusted[3] *= 1.0 + (1.6 * opportunity)
+
     return [max(0.1, weight) for weight in adjusted]
 
 
@@ -270,6 +330,10 @@ def player_decision(
     shot_opportunity: float = 0.0,
     carry_opportunity: float = 0.0,
     shooting_attribute: float = 5.0,
+    dribbling_attribute: float = 5.0,
+    passing_attribute: float = 5.0,
+    speed_attribute: float = 5.0,
+    vision_attribute: float = 5.0,
 ):
     """
     NOTE:
@@ -294,7 +358,7 @@ def player_decision(
             18,
             15 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity, shooting_attribute, TraitChoices.GOAL_MACHINE in traits), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity, shooting_attribute, TraitChoices.GOAL_MACHINE in traits), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [
         PositionChoices.LW,
@@ -309,7 +373,7 @@ def player_decision(
             23,
             14 if TraitChoices.CREATIVE_MACHINE in traits else 7,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.RWB, PositionChoices.LWB]:
         WEIGHTS = [
@@ -319,7 +383,7 @@ def player_decision(
             19,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 8,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM]:
         WEIGHTS = [
@@ -329,7 +393,7 @@ def player_decision(
             16,
             11 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM]:
         WEIGHTS = [
@@ -339,7 +403,7 @@ def player_decision(
             14.5,  # dribble
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]  # crossing
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.CDM, PositionChoices.RCDM, PositionChoices.LCDM]:
         WEIGHTS = [
@@ -349,11 +413,11 @@ def player_decision(
             10,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 3,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB]:
         WEIGHTS = [1, 95, 1, 2, 1]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position in [PositionChoices.LB, PositionChoices.RB]:
         WEIGHTS = [
@@ -363,11 +427,11 @@ def player_decision(
             15,
             12 if TraitChoices.CREATIVE_MACHINE in traits else 5,
         ]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
     elif position == PositionChoices.GK:
         WEIGHTS = [0.1, 90, 1, 0.1, 0.5]
-        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity))[0]
+        return random.choices(DECISIONS, weights=_apply_carry_decision_weights(_apply_transition_decision_weights(_apply_in_possession_decision_weights(_apply_instruction_weights(WEIGHTS, instruction, strength), position, tactics, strength, player_role), position, transitions, transition_active, strength, shot_opportunity), carry_opportunity, position, dribbling_attribute, passing_attribute, (speed_attribute + dribbling_attribute + vision_attribute) / 3.0))[0]
 
 
 def foul_tackle():  # TODO (not proper implementation)
@@ -994,7 +1058,7 @@ def shoot(
             assist_by=assist_by,
             is_assist=assist_by is not None,
         )
-        print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
+        # print(f"\n\n\n{goal} - {round(minute, 1)}Min\n\n\n")
 
         timeline.timeline.append(
             Timeline(

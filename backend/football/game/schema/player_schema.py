@@ -59,8 +59,8 @@ class Player(BaseModel):
     transfer_status: TransferStatusChoices
 
     def __new__(cls, *args, **kwargs):
-        for k, v in kwargs.items():
-            print(f"'{k}' : {v.__repr__()} ({type(v)})")
+        # for k, v in kwargs.items():
+            # print(f"'{k}' : {v.__repr__()} ({type(v)})")
         return super().__new__(cls)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
