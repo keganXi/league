@@ -120,6 +120,7 @@ def attach_market_valuations(player_rows):
             interceptions=row.get("interceptions_overall"),
             tackling=row.get("tackling_overall"),
             physicality=row.get("physicality_overall"),
+            position=row.get("position"),
         )
         row.update(_market_valuation(overall, player_age, form_rating))
 
