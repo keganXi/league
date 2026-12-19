@@ -272,20 +272,40 @@ def _apply_carry_decision_weights(
 
         # A fullback who is a better passer than dribbler should naturally
         # favour distribution. Strong dribblers receive the opposite bias.
-        dribble_multiplier = max(
-            0.35,
-            min(1.5, 0.45 + (dribbling * 0.075) + ((dribbling - passing) * 0.12)),
-        )
+        # Dribbling intent rises in clear ability bands; passing remains a
+        # stronger alternative when the player's passing attribute is better.
+        if dribbling < 6.0:
+            dribble_tier = 0.55
+        elif dribbling < 7.0:
+            dribble_tier = 0.70
+        elif dribbling < 8.0:
+            dribble_tier = 0.88
+        elif dribbling < 9.0:
+            dribble_tier = 1.12
+        else:
+            dribble_tier = 1.35
+
+        relative_dribbling = max(-0.35, min(0.35, (dribbling - passing) * 0.08))
+        dribble_multiplier = max(0.35, min(1.55, dribble_tier + relative_dribbling))
         pass_multiplier = max(
-            0.65,
-            min(1.4, 0.8 + (passing * 0.04) + (max(0.0, passing - dribbling) * 0.08)),
+            0.9,
+            min(1.35, 1.0 + (max(0.0, passing - dribbling) * 0.06)),
         )
         adjusted[3] *= dribble_multiplier
         adjusted[1] *= pass_multiplier
 
         # The combined pace, dribbling and vision profile determines how much
         # an open lane tempts the player to carry the ball forward.
-        carrier_fit = max(0.0, min(1.0, (carrier - 5.5) / 4.5))
+        if carrier < 6.0:
+            carrier_fit = 0.0
+        elif carrier < 7.0:
+            carrier_fit = 0.2
+        elif carrier < 8.0:
+            carrier_fit = 0.45
+        elif carrier < 9.0:
+            carrier_fit = 0.8
+        else:
+            carrier_fit = 1.0
         passing_advantage = max(0.0, min(1.0, (passing - carrier) / 5.0))
         if opportunity:
             adjusted[3] *= 1.0 + (1.6 * opportunity * carrier_fit * (1.0 - 0.35 * passing_advantage))
