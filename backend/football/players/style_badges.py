@@ -42,7 +42,7 @@ def build_style_badges(*, speed, dribbling, vision, passing, positioning, interc
             "rating": round(playmaker_average, 1),
             "attributes": ["Vision", "Passing"],
         })
-    if ball_winner_average >= 8.3:
+    if ball_winner_average >= 8.1:
         badges.append({
             "name": "Ball Winner",
             "rating": round(ball_winner_average, 1),
