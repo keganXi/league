@@ -21,6 +21,7 @@ import {
   transferBudget,
 } from "../../utils/utils";
 import PlayerStatsCard from "../PlayerStatsCard";
+import PlayerStyleBadges from "../PlayerStyleBadges";
 import Shortlists from "./Shortlists";
 import { fetchNews } from "../../api/news";
 
@@ -144,7 +145,7 @@ const Clubs: React.FC = () => {
             alt={props?.full_name}
           />
         </td>
-        <td className="py-3">{props.full_name}</td>
+        <td className="py-3"><div className="flex flex-wrap items-center gap-2"><span>{props.full_name}</span><PlayerStyleBadges badges={props.style_badges} /></div></td>
         <td className="text-center text-sm">{props.overall}</td>
         <td className="text-center text-sm">
           <div className="font-medium">

@@ -1,4 +1,4 @@
-import { Form, Player } from "./player"
+import { Form, Player, PlayerStyleBadge } from "./player"
 
 
 
@@ -65,6 +65,7 @@ export interface PlayerMatchStats{
     chance_creation_completion: number, 
     sub: boolean,
     minutes_played: number,
+    style_badges?: PlayerStyleBadge[],
 }
 
 
