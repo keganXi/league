@@ -17,6 +17,8 @@ from game.match_engine.spatial import (
 class SpatialGeometryTests(unittest.TestCase):
     def test_role_coordinates_use_known_role_anchor(self):
         self.assertEqual(role_coordinates("CAM", "midfield"), (63.0, 50.0))
+        self.assertEqual(role_coordinates("LM", "midfield"), (58.0, 18.0))
+        self.assertEqual(role_coordinates("RM", "midfield"), (58.0, 82.0))
 
     def test_role_coordinates_fall_back_to_group_anchor(self):
         self.assertEqual(role_coordinates("UNKNOWN", "defence"), (22.0, 50.0))
