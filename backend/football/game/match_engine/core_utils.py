@@ -842,6 +842,58 @@ def _shot_block_probability(shooter: PlayerMatchStats, blocker: PlayerMatchStats
     return max(0.025, min(0.18, 0.06 + ((defensive_reading - shooting_quality) * 0.012)))
 
 
+def _record_spatial_shot(timeline, shooter, minute, outcome, on_target, target_zone=None):
+    """Attach a shot's real pitch origin and resolved goal-mouth target to its action snapshot."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return
+    snapshot = snapshots[-1]
+    if not isinstance(snapshot, dict):
+        return
+    player_id = str(getattr(shooter, "id", ""))
+    team = next(
+        (
+            team for team in snapshot.get("teams", [])
+            if any(str(player.get("id")) == player_id for player in team.get("players", []))
+        ),
+        None,
+    )
+    if team is None:
+        return
+    player_point = next(
+        player for player in team.get("players", [])
+        if str(player.get("id")) == player_id
+    )
+    zone = str(target_zone or "MIDDLE MIDDLE").upper().split()[0]
+    goal_y = {"TOP": 30.0, "MIDDLE": 50.0, "BOTTOM": 70.0}.get(zone, 50.0)
+    events = snapshot.setdefault("shot_events", [])
+    events.append({
+        "player_id": player_id,
+        "player_name": getattr(shooter, "full_name", ""),
+        "minute": round(float(minute), 1),
+        "x": float(player_point.get("x", 50.0)),
+        "y": float(player_point.get("y", 50.0)),
+        "goal_x": 100.0 if team.get("attacks_right", True) else 0.0,
+        "goal_y": goal_y,
+        "outcome": str(outcome),
+        "on_target": bool(on_target),
+    })
+
+
+def _mark_spatial_pass_result(timeline, passer, completed):
+    """Store the resolved pass outcome on the snapshot created for this action."""
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        return
+    snapshot = snapshots[-1]
+    if not isinstance(snapshot, dict):
+        return
+    path = snapshot.get("ball_path")
+    passer_id = str(getattr(passer, "id", ""))
+    if path and str(path.get("passer_id", "")) == passer_id:
+        path["completed"] = bool(completed)
+
+
 def shoot(
     player_a: PlayerMatchStats,
     gk_b: PlayerMatchStats,
@@ -893,6 +945,10 @@ def shoot(
     )
 
     shot_outcome = goal_target.resolve()
+    _record_spatial_shot(
+        timeline, player_a, minute, shot_outcome, goal_target.on_target,
+        getattr(goal_target, "target_zone", None),
+    )
     if goal_target.on_target:
         player_a.__dict__["shots_on_target_stat"] = int(
             getattr(player_a, "shots_on_target_stat", 0) or 0
@@ -1257,6 +1313,7 @@ def pass_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, True)
         return True
 
     else:  # player_a pass intercepted by player b.
@@ -1279,6 +1336,7 @@ def pass_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, False)
         return False
 
 
@@ -1349,6 +1407,7 @@ def crossing_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, True)
         return True
 
     else:  # player_a cross intercepted by player b.
@@ -1364,6 +1423,7 @@ def crossing_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, False)
         return False
 
 
@@ -1452,6 +1512,7 @@ def through_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, True)
         return True
 
     else:
@@ -1467,6 +1528,7 @@ def through_decision(
                 }
             )
         )
+        _mark_spatial_pass_result(timeline, player_a, False)
         return False
 
 

@@ -274,8 +274,20 @@ export interface SpatialSnapshot {
         receiver_id?: string,
         passer_id?: string,
         pass_type?: string,
-        intercepted?: boolean
+        intercepted?: boolean,
+        completed?: boolean
     } | null,
+    shot_events?: Array<{
+        player_id: string;
+        player_name?: string;
+        minute: number;
+        x: number;
+        y: number;
+        goal_x: number;
+        goal_y: number;
+        outcome: string;
+        on_target: boolean;
+    }>,
     last_action?: {
         type: "pass_completed" | "pass_intercepted" | string,
         player_id?: string,

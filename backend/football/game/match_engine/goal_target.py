@@ -81,6 +81,7 @@ class GoalTarget:
     def resolve(self) -> str:
         """Return goal, saved, off_target, or blocked for every recorded attempt."""
         self.on_target = False
+        self.target_zone = None
         if self.block_probability and random.random() < self.block_probability:
             return "blocked"
 
@@ -91,6 +92,7 @@ class GoalTarget:
         if result is None:
             return "off_target"
 
+        self.target_zone = result
         # The effort was placed inside the goal frame, regardless of whether
         # the goalkeeper subsequently saves it.
         self.on_target = True
