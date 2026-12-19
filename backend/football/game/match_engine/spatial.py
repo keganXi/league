@@ -249,6 +249,8 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
         return None
     position, role = entry.get("position"), entry.get("role", "none")
     movement_instruction = entry.get("movement_instruction", "balanced")
+    if position in ("LM", "RM") and movement_instruction in ("stay_wide", "drop_deeper"):
+        return None
     advanced_positions = (
         "ST", "LS", "RS", "LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"
     )
