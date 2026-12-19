@@ -14,13 +14,13 @@ def build_style_badges(*, speed, dribbling, vision, passing):
     vision_rating = rating(vision)
     passing_rating = rating(passing)
 
-    carrier_rating = round(
-        (speed_rating + dribbling_rating + vision_rating) / 3, 1
-    )
-    playmaker_rating = round((vision_rating + passing_rating) / 2, 1)
+    carrier_average = (speed_rating + dribbling_rating + vision_rating) / 3
+    playmaker_average = (vision_rating + passing_rating) / 2
+    carrier_rating = round(carrier_average, 1)
+    playmaker_rating = round(playmaker_average, 1)
 
     badges = []
-    if carrier_rating >= 8.3:
+    if carrier_average >= 8.3:
         badges.append({
             "name": "Carrier",
             "rating": carrier_rating,
@@ -32,7 +32,7 @@ def build_style_badges(*, speed, dribbling, vision, passing):
             "rating": round(dribbling_rating, 1),
             "attributes": ["Dribbling"],
         })
-    if playmaker_rating >= 8.6:
+    if playmaker_average >= 8.6:
         badges.append({
             "name": "Playmaker",
             "rating": playmaker_rating,
