@@ -143,7 +143,7 @@ class ShortlistPlayers:
         clubs = {
             c.name: c for c in Club.objects.filter(name__in=clubs_in_market.keys())
         }
-        for c_name, pos_list in self.top_clubs_in_market.items():
+        for c_name, pos_list in clubs_in_market.items():
             club_obj = clubs.get(c_name)
             if not club_obj:
                 continue
