@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count, Q
 
-from clubs.models import SeasonFixture
+from clubs.models import Club, SeasonFixture
 from players.models import ScoutingRun, Shortlist, ShortlistRecommendation
 from players.scouting import run_scouting
 from utilities.utils import season_year
@@ -9,15 +9,15 @@ from utilities.utils import season_year
 
 class Command(BaseCommand):
     help = (
-        "Generate manager-led shortlist recommendations after completed "
-        "scouting rounds, or manually for any completed gameweek."
+        "Generate manager-led shortlist recommendations automatically for "
+        "completed GW18/GW19 rounds, or manually for any gameweek."
     )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--gameweek",
             type=int,
-            help="Manually scout a specific completed gameweek instead of GW18/GW19.",
+            help="Manually scout a gameweek immediately, without requiring completed fixtures.",
         )
         parser.add_argument(
             "--window",
@@ -26,7 +26,7 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--league",
-            help="Optionally limit a manual scouting run to one league.",
+            help="Optionally limit a manual scouting run to one league (defaults to all leagues).",
         )
         parser.add_argument(
             "--force",
@@ -38,6 +38,7 @@ class Command(BaseCommand):
         gameweek = options["gameweek"]
         window = options["window"]
         league = options["league"]
+        season_start = season_year()["start"]
 
         if gameweek is not None and gameweek < 1:
             raise CommandError("--gameweek must be a positive integer.")
@@ -48,29 +49,52 @@ class Command(BaseCommand):
         if gameweek is None and (window or league):
             raise CommandError("--window and --league can only be used with --gameweek.")
 
-        rounds_query = SeasonFixture.objects.filter(start=season_year()["start"])
-        if gameweek is None:
-            rounds_query = rounds_query.filter(gw__in=(18, 19))
-        else:
-            rounds_query = rounds_query.filter(gw=gameweek)
-            if league:
-                rounds_query = rounds_query.filter(league=league)
-
-        rounds = list(
-            rounds_query.values("league", "start", "gw")
-            .annotate(
-                fixture_count=Count("id"),
-                pending_count=Count("id", filter=Q(played=False)),
+        if gameweek is not None:
+            # Explicit/manual requests are not gated by fixture completion or
+            # even by the existence of fixtures for that gameweek.
+            leagues = (
+                [league]
+                if league
+                else list(
+                    Club.objects.order_by()
+                    .values_list("league", flat=True)
+                    .distinct()
+                )
             )
-            .filter(fixture_count__gt=0, pending_count=0)
-            .order_by("start", "league", "gw")
-        )
+            valid_leagues = set(
+                Club.objects.filter(league__in=leagues)
+                .values_list("league", flat=True)
+                .distinct()
+            )
+            missing = sorted(set(leagues) - valid_leagues)
+            if missing:
+                raise CommandError(
+                    f"No clubs found for league value(s): {', '.join(missing)}. "
+                    "Use the exact league value stored on the clubs."
+                )
+            rounds = [
+                {"league": item, "start": season_start, "gw": gameweek}
+                for item in leagues
+            ]
+        else:
+            rounds = list(
+                SeasonFixture.objects.filter(
+                    start=season_start, gw__in=(18, 19)
+                )
+                .values("league", "start", "gw")
+                .annotate(
+                    fixture_count=Count("id"),
+                    pending_count=Count("id", filter=Q(played=False)),
+                )
+                .filter(fixture_count__gt=0, pending_count=0)
+                .order_by("start", "league", "gw")
+            )
 
         if not rounds:
             label = f"GW{gameweek}" if gameweek is not None else "GW18/GW19"
             self.stdout.write(
                 self.style.WARNING(
-                    f"No completed {label} scouting rounds found for the current season."
+                    f"No scouting targets found for {label} in the current season."
                 )
             )
             return
