@@ -30,7 +30,7 @@ PROFILES = {
 }
 WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
 MAX_SHORTLIST_SIZE = 11
-CANDIDATES_PER_POSITION = 8
+CANDIDATES_PER_POSITION = 3
 
 
 def _rating(player, name):
