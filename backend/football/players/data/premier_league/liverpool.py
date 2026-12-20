@@ -572,6 +572,50 @@ PLAYERS = [
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
     },
     {
+        "full_name": "Trey Nyoni",
+        "image": _path.joinpath("nyoni.webp"),
+        "age": 2007,
+        "height": 180,
+        "strong_foot": FootChoices.RIGHT,
+        "morale": MoraleChoices.VERY_HAPPY,
+        "club": Clubs.LIVERPOOL,
+        "position": PositionChoices.CM,
+        "alt_position": [PositionChoices.CAM, PositionChoices.CDM],
+        "xg": 0.0,
+        "squad_status": SquadStatusChoices.SQUAD,
+        # Goal Keeping
+        "gk": 4.0,
+        # Passing
+        "passing": 7.9,
+        # Vision
+        "vision": 7.6,
+        # Postioning
+        "positioning": 7.6,
+        # Dribbling
+        "dribbling": 8.0,
+        # Shooting
+        "shooting": 7.5,
+        # Finshing.
+        "finishing": 7.1,
+        # Interceptions
+        "interceptions": 8.0,
+        # Tackling
+        "tackling": 7.7,
+        # Sprint Speed
+        "speed": 7.8,
+        # Crossing
+        "crossing": 7.2,
+        # Physicality
+        "physicality": 7.1,
+        # Fitness
+        "fitness": 7.7,
+        "traits": [],
+        "form": 6.0,
+        # Market
+        "value": 65000000,
+        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
+    },
+    {
         "full_name": "Ryan Gravenberch",
         "image": _path.joinpath("gravenberch.webp"),
         "age": 2002,
@@ -615,48 +659,7 @@ PLAYERS = [
         "value": 35000000,
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
     },
-    {
-        "full_name": "Curtis Jones",
-        "image": _path.joinpath("curtis_jones.webp"),
-        "age": 2001,
-        "height": 185,
-        "strong_foot": FootChoices.RIGHT,
-        "morale": MoraleChoices.VERY_HAPPY,
-        "club": Clubs.LIVERPOOL,
-        "position": PositionChoices.CM,
-        "alt_position": [PositionChoices.CAM, PositionChoices.LM],
-        "xg": 0.0,
-        "squad_status": SquadStatusChoices.ROTATIONAL,
-        # Goal Keeping
-        "gk": 4.0,
-        # Passing
-        "passing": 7.7,
-        # Vision
-        "vision": 7.6,
-        # Postioning
-        "positioning": 7.5,
-        # Dribbling
-        "dribbling": 8.2,
-        # Shooting
-        "shooting": 8.2,
-        # Finshing.
-        "finishing": 7.4,
-        # Interceptions
-        "interceptions": 5.9,
-        # Tackling
-        "tackling": 5.4,
-        # Sprint Speed
-        "speed": 7.9,
-        # Crossing
-        "crossing": 7.5,
-        # Physicality
-        "physicality": 6.8,
-        "traits": [],
-        "form": 6.0,
-        # Market
-        "value": 25000000,
-        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
-    },
+
     {
         "full_name": "Florian Wirtz",
         "image": _path.joinpath("wirtz.webp"),
