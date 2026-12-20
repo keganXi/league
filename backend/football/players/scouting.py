@@ -498,6 +498,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
 
 
 @transaction.atomic
+@transaction.atomic
 def run_scouting(window, league, season_start, gameweek, market_index=None):
     """Run one league's scouting round once after its trigger gameweek completes."""
     if window not in WINDOWS:
