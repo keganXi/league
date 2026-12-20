@@ -29,7 +29,7 @@ PROFILES = {
     "ST": {"shooting": .20, "positioning": .18, "finishing": .28, "speed": .10, "heading": .10, "physicality": .08, "control": .06},
 }
 WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
-MAX_SHORTLIST_SIZE = 11
+MAX_SHORTLIST_SIZE = 16
 CANDIDATES_PER_POSITION = 3
 
 
