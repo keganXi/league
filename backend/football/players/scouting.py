@@ -183,9 +183,10 @@ def base_market_value(overall, age, potential=None):
         0.70 if age <= 32 else
         0.55
     )
-    # Apply a modest market-wide uplift while preserving the existing
-    # age, ability and potential curve.
-    return int(max(25_000, ability_value * age_factor * 1.12))
+    # Players under 31 receive an 8% market-wide uplift. Players aged 31+
+    # instead receive a 10% reduction to reflect the shorter remaining horizon.
+    market_age_adjustment = 0.90 if age >= 31 else 1.08
+    return int(max(25_000, ability_value * age_factor * market_age_adjustment))
 
 
 def _market_valuation(overall, age, form):
@@ -367,7 +368,6 @@ def _consolidate_recommendations(recommendations):
 
 
 @transaction.atomic
-
 def scout_club(club, window, season_start, market_index=None, squad=None, top_influence=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
