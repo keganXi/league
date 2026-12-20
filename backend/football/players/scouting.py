@@ -183,7 +183,9 @@ def base_market_value(overall, age, potential=None):
         0.70 if age <= 32 else
         0.55
     )
-    return int(max(25_000, ability_value * age_factor))
+    # Apply a modest market-wide uplift while preserving the existing
+    # age, ability and potential curve.
+    return int(max(25_000, ability_value * age_factor * 1.12))
 
 
 def _market_valuation(overall, age, form):
