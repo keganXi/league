@@ -49,7 +49,7 @@ class MatchForm:
             PositionChoices.LWB,
             PositionChoices.RWB,
         ]:
-            cls._adjust_form(cls.player_a, +0.1)
+            cls._adjust_form(cls.player_a, +0.05)
 
         if cls.player_b.position in [
             PositionChoices.CB,
@@ -69,7 +69,7 @@ class MatchForm:
             PositionChoices.RAM,
             PositionChoices.LAM,
         ]:
-            cls._adjust_form(cls.player_b, -0.1)
+            cls._adjust_form(cls.player_b, -0.05)
 
     def key_pass(cls):
         if cls.player_a.position in [
@@ -89,7 +89,7 @@ class MatchForm:
             PositionChoices.LWB,
             PositionChoices.RWB,
         ]:
-            cls._adjust_form(cls.player_a, +0.3)
+            cls._adjust_form(cls.player_a, +0.2)
         else:
             cls._adjust_form(cls.player_a, +0.1)
 
@@ -187,12 +187,9 @@ class MatchForm:
             PositionChoices.RWB,
             PositionChoices.LWB,
         ]:
-            cls._adjust_form(cls.player_b, +0.1)
+            cls._adjust_form(cls.player_b, +0.05)
 
         elif cls.player_b.position in [
-            PositionChoices.CB,
-            PositionChoices.LCB,
-            PositionChoices.RCB,
             PositionChoices.RB,
             PositionChoices.LB,
             PositionChoices.CM,
@@ -201,6 +198,12 @@ class MatchForm:
             PositionChoices.CDM,
             PositionChoices.RCDM,
             PositionChoices.LCDM,
+        ]:
+            cls._adjust_form(cls.player_b, +0.1)
+        elif cls.player_b.position in [
+            PositionChoices.CB,
+            PositionChoices.LCB,
+            PositionChoices.RCB,
         ]:
             cls._adjust_form(cls.player_b, +0.2)
 
@@ -215,7 +218,7 @@ class MatchForm:
             PositionChoices.LB,
             PositionChoices.RB,
         ]:
-            cls._adjust_form(cls.player_a, -0.1)
+            cls._adjust_form(cls.player_a, -0.05)
 
     def scored(cls):
         # Increase form
