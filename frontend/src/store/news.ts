@@ -13,6 +13,7 @@ export interface LeagueAnalysisArticle {
   title: string;
   content: string;
   award_month?: string;
+  assessment_gameweeks?: number[];
   potm_winner?: {
     name: string;
     club: string;
