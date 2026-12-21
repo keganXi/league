@@ -38,8 +38,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       if (!active) return;
       console.log("[Scouting] API response:", data);
       console.log("[Scouting] Raw SQL:", data.debug?.final_query?.sql);
-      console.log("[Scouting] Base player model data:", data.debug?.base_players || []);
-      console.log("[Scouting] Final player model data:", data.debug?.players || []);
+      console.log("[Scouting] Players returned:", data.players);
       setResults(data);
     }).catch((err: Error) => {
       if (active) setError(err.message);
@@ -185,14 +184,6 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
                 </details>
               </div>
             </div>
-            <details>
-              <summary className="cursor-pointer text-xs font-medium text-amber-100">Show base player model data ({results.debug.base_players.length})</summary>
-              <pre className="mt-3 max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-4 text-[10px] leading-relaxed text-white/70">{JSON.stringify(results.debug.base_players, null, 2)}</pre>
-            </details>
-            <details>
-              <summary className="cursor-pointer text-xs font-medium text-amber-100">Show final player model data ({results.debug.players.length})</summary>
-              <pre className="mt-3 max-h-[560px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-4 text-[10px] leading-relaxed text-white/70">{JSON.stringify(results.debug.players, null, 2)}</pre>
-            </details>
           </div>
         ) : (
           <p className="p-5 text-xs text-white/40">No debug payload was returned by the API.</p>
