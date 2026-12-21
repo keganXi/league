@@ -110,6 +110,7 @@ class PotmAwardsAPI(APIView):
             month=POTM_MONTHS[int(gw)],
             gameweek=int(gw),
             contenders=contender_snapshot,
+            assessment_gameweeks=last_4,
         )
         potm.awards.add(award)
 
