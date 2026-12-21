@@ -313,7 +313,7 @@ def _build_potm_articles(season_start, season_end):
             item for item in contenders
             if item.get("player_id") != winner.id
         ]
-        title = f"{winner.full_name wins the {award.month} Premier League Player of the Month award"
+        title = f"{winner.full_name} wins the {award.month} Premier League Player of the Month award"
         content = (
             f"{winner.full_name} of {winner_club} has been named the {award.month} "
             f"Premier League Player of the Month after a standout run of form. "
