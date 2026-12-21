@@ -23,46 +23,148 @@ import {
 import PlayerStatsCard from "../PlayerStatsCard";
 import PlayerStyleBadges from "../PlayerStyleBadges";
 import Shortlists from "./Shortlists";
-import { fetchNews } from "../../api/news";
+import { fetchLeagueAnalysis, fetchNews } from "../../api/news";
+import { LeagueAnalysisArticle } from "../../store/news";
 
 const SkyNews: React.FC = () => {
   const store = useStore();
+  const [articles, setArticles] = useState<LeagueAnalysisArticle[]>([]);
+  const [selectedArticle, setSelectedArticle] = useState<LeagueAnalysisArticle | null>(null);
+
   useEffect(() => {
-    fetchNews().then((data) => {
-      store.loadNews(data);
-    })
-  }, [])
+    fetchNews().then((data) => store.loadNews(data)).catch(console.error);
+    fetchLeagueAnalysis().then(setArticles).catch(console.error);
+  }, []);
+
+  const categoryLabel = (category: string) => ({
+    TITLE_RACE: "Title race",
+    DARK_HORSE: "Dark horse watch",
+    RELEGATION: "Relegation battle",
+  }[category] || "League analysis");
+
+  const categoryColor = (category: string) => ({
+    TITLE_RACE: "text-amber-300",
+    DARK_HORSE: "text-emerald-300",
+    RELEGATION: "text-rose-300",
+  }[category] || "text-sky-300");
+
   return (
-    <div className="justify-center flex py-4">
-      <div className="space-y-8">
-        {store.news.filter((item) => item.news_type !== "SCOUTING").map((item, key) => {
-          return(
-          <main key={key} className="shadow-lg rounded-lg bg-zinc-900 flex text-white w-[680px] h-[160px]">
-            <div className="">
-              <img src={PLAwards} alt="background stadium" className="w-[440px] h-[160px] rounded-l-lg" />
+    <div className="justify-center flex py-4 text-white">
+      <div className="w-full max-w-[900px] space-y-8">
+        {articles.map((article) => (
+          <button
+            key={article.id}
+            onClick={() => setSelectedArticle(article)}
+            className="w-full text-left shadow-lg rounded-xl bg-zinc-900 border border-zinc-800 hover:border-sky-500/60 transition flex overflow-hidden min-h-[160px]"
+          >
+            <div className="w-[190px] shrink-0 relative">
+              <img src={PLAwards} alt="Stadium" className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/20 to-zinc-900/70" />
+              <div className="absolute bottom-3 left-4 text-[10px] uppercase tracking-widest text-white/80">Sky Sports panel</div>
             </div>
-            <div className="w-full p-6 space-y-3 overflow-y-auto">
-                <div className="text-[10px] uppercase tracking-widest text-sky-300">{item.news_type === "SCOUTING" ? "Scouting report" : item.news_type}</div>
-                <header className="text-[19px] font-semibold">{item.title}</header>
-                <section>
-                  <p className="text-sm">{item.content}</p>
-                </section>
+            <div className="p-5 space-y-2 min-w-0">
+              <div className={`text-[10px] uppercase tracking-[0.18em] font-bold ${categoryColor(article.category)}`}>
+                {categoryLabel(article.category)} · {article.league} · {article.season}
+              </div>
+              <header className="text-lg font-semibold">{article.title}</header>
+              <p className="text-sm text-zinc-300 leading-relaxed">{article.content}</p>
+              <span className="inline-flex items-center gap-2 text-xs text-sky-300 pt-1">Read the panel discussion <span aria-hidden="true">→</span></span>
             </div>
-            </main>
-          )
-        })}
+          </button>
+        ))}
 
+        {store.news.filter((item) => item.news_type !== "SCOUTING").map((item) => (
+          <main key={item.id} className="shadow-lg rounded-lg bg-zinc-900 flex text-white w-full min-h-[140px]">
+            <img src={PLAwards} alt="Stadium" className="w-[190px] object-cover rounded-l-lg" />
+            <div className="w-full p-6 space-y-3">
+              <div className="text-[10px] uppercase tracking-widest text-sky-300">{item.news_type}</div>
+              <header className="text-[19px] font-semibold">{item.title}</header>
+              <p className="text-sm text-zinc-300">{item.content}</p>
+            </div>
+          </main>
+        ))}
+        {!articles.length && !store.news.length && (
+          <p className="text-sm text-zinc-400 text-center py-12">League analysis will appear once the season has started and fixtures have been played.</p>
+        )}
       </div>
-    </div>)
-    ;
-};
 
+      {selectedArticle && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setSelectedArticle(null)}>
+          <section className="bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[900px] max-h-[88vh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
+            <div className="sticky top-0 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 p-6 flex justify-between gap-4">
+              <div>
+                <p className={`text-[10px] uppercase tracking-[0.2em] font-bold ${categoryColor(selectedArticle.category)}`}>{categoryLabel(selectedArticle.category)} · {selectedArticle.league}</p>
+                <h2 className="text-xl font-bold mt-2">{selectedArticle.title}</h2>
+                <p className="text-xs text-zinc-500 mt-1">Season {selectedArticle.season} · Latest completed gameweek {selectedArticle.gameweek}</p>
+              </div>
+              <button onClick={() => setSelectedArticle(null)} className="text-zinc-400 hover:text-white text-2xl leading-none" aria-label="Close discussion">×</button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8">
+              <div className="space-y-5">
+                <p className="text-sm text-zinc-300 leading-relaxed">{selectedArticle.content}</p>
+                <div className="space-y-4">
+                  <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold">The pundits' discussion</h3>
+                  {selectedArticle.dialogue.map((line, index) => (
+                    <div key={index} className="bg-zinc-900 rounded-xl p-4 border border-zinc-800">
+                      <p className="text-xs text-amber-300 font-semibold mb-2">{line.pundit}</p>
+                      <p className="text-sm leading-relaxed text-zinc-200">“{line.text}”</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">League picture</h3>
+                  <div className="space-y-2">
+                    {selectedArticle.table_snapshot.slice(0, 6).map((row) => (
+                      <div key={row.club} className="bg-zinc-900 rounded-lg p-3 flex items-center gap-3">
+                        <span className="text-xs text-zinc-500 w-5">{row.position}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium truncate">{row.club}</p>
+                          <p className="text-[10px] text-zinc-500">{row.points} pts · GD {row.goal_difference > 0 ? "+" : ""}{row.goal_difference} · Target: {row.objective_label}</p>
+                        </div>
+                        <span className="text-xs text-zinc-300">{row.form.join(" ") || "—"}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Players shaping the story</h3>
+                  {selectedArticle.table_snapshot.slice(0, 4).flatMap((row) => row.key_players.map((player) => ({ ...player, club: row.club }))).slice(0, 5).map((player) => (
+                    <div key={player.club + player.name} className="py-2 border-b border-zinc-800">
+                      <p className="text-sm font-medium">{player.name} <span className="text-zinc-500">· {player.club}</span></p>
+                      <p className="text-[11px] text-zinc-400">{player.goals} goals · {player.assists} assists · {player.appearances} apps · {player.form_rating ? `${player.form_rating} form` : "form n/a"}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Fixtures to watch</h3>
+                  {selectedArticle.upcoming_fixtures.slice(0, 5).map((fixture, index) => (
+                    <div key={index} className="text-sm py-2 border-b border-zinc-800 flex justify-between gap-3">
+                      <span className="text-zinc-500 text-xs">GW{fixture.gameweek}</span>
+                      <span className="text-right">{fixture.home} <span className="text-zinc-500">v</span> {fixture.away}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+};
 const Clubs: React.FC = () => {
   const [clubState, setClubState] = useState<Club>();
   const [clubFormState, setClubFormState] = useState<ClubForm>();
   const [squadState, setSquadState] = useState<Array<Player>>();
   const [managerState, setManagerState] = useState<Manager>();
   const [leagueState, setLeagueState] = useState<string | undefined>(undefined);
+  const [honoursView, setHonoursView] = useState<"club" | "manager" | null>(null);
   const store = useStore();
 
   useEffect(() => {
@@ -171,10 +273,19 @@ const Clubs: React.FC = () => {
     <div className="flex">
       <div className="w-full pt-10 h-[490px] overflow-y-auto">
         <div className="justify-center flex">
-          <img
-            src={mediaUrl.concat(clubState?.image || "")}
-            alt={clubState?.name}
-          />
+          <button
+            type="button"
+            onClick={() => setHonoursView("club")}
+            className="rounded-xl hover:ring-2 hover:ring-amber-400/70 transition p-2"
+            title="View club honours"
+          >
+            <img
+              src={mediaUrl.concat(clubState?.image || "")}
+              alt={clubState?.name}
+              className="max-h-[105px] object-contain"
+            />
+            <span className="block text-[10px] text-amber-300 mt-1">View club honours</span>
+          </button>
         </div>
         <div className="justify-center flex">
           <div className="w-[440px] flex bg-stone-800 rounded-xl p-4 text-sm">
@@ -204,38 +315,26 @@ const Clubs: React.FC = () => {
           </div>
         </div>
 
-        {clubState?.league_trophies?.length ? (
-          <div className="px-6 mt-5 space-y-2 text-sm">
-            <p className="font-semibold">Club honours</p>
-            {clubState.league_trophies.map((trophy) => (
-              <div key={trophy.id} className="flex items-center gap-2 text-amber-300">
-                <span aria-hidden="true">🏆</span>
-                <span>{trophy.trophy_name} · {trophy.season_start}/{trophy.season_end}</span>
+        <div className="px-6 mt-5">
+          {managerState && (
+            <button
+              type="button"
+              onClick={() => setHonoursView("manager")}
+              className="flex items-center gap-4 text-left rounded-xl p-3 -ml-3 hover:bg-stone-800 transition w-full"
+              title="View manager honours"
+            >
+              <img
+                src={managerState.image}
+                className="h-[58px] w-[44px] rounded-lg object-cover"
+                alt={managerState.full_name}
+              />
+              <div className="text-sm space-y-1">
+                <p className="font-semibold">{managerState.full_name}</p>
+                <p className="text-zinc-400">Overall - {managerState.overall}</p>
+                <p className="text-[10px] text-amber-300">🏆 View manager honours</p>
               </div>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="px-6 mt-5 flex space-x-6">
-          <img
-            src={managerState?.image}
-            className="h-[50px] w-[40px] rounded-lg"
-            alt={managerState?.full_name}
-          />
-          <div className="text-sm space-y-2">
-            <p>{managerState?.full_name}</p>
-            <p>Overall - {managerState?.overall}</p>
-            {managerState?.league_trophies?.length ? (
-              <div className="space-y-1">
-                <p className="font-semibold">Manager honours</p>
-                {managerState.league_trophies.map((trophy) => (
-                  <p key={trophy.id} className="text-amber-300">
-                    🏆 {trophy.trophy_name} · {trophy.season_start}/{trophy.season_end}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-          </div>
+            </button>
+          )}
         </div>
 
         <div className="text-sm pt-10 px-6 space-y-2">
@@ -266,6 +365,44 @@ const Clubs: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {honoursView && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setHonoursView(null)}>
+          <section className="bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[480px] max-h-[75vh] overflow-y-auto text-white" onClick={(event) => event.stopPropagation()}>
+            <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-amber-300">Honours cabinet</p>
+                <h2 className="text-xl font-bold mt-1">{honoursView === "club" ? clubState?.name : managerState?.full_name}</h2>
+                <p className="text-xs text-zinc-500 mt-1">{honoursView === "club" ? "Club trophies" : "Manager trophies"}</p>
+              </div>
+              <button onClick={() => setHonoursView(null)} className="text-zinc-400 hover:text-white text-2xl" aria-label="Close honours">×</button>
+            </div>
+            <div className="p-5">
+              {(honoursView === "club" ? clubState?.league_trophies : managerState?.league_trophies)?.length ? (
+                <div className="space-y-3">
+                  {(honoursView === "club" ? clubState?.league_trophies : managerState?.league_trophies)?.map((trophy) => (
+                    <div key={trophy.id} className="rounded-xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 to-zinc-900 p-4 flex items-center gap-4">
+                      <span className="text-3xl" aria-hidden="true">🏆</span>
+                      <div>
+                        <p className="font-semibold text-amber-200">{trophy.trophy_name}</p>
+                        <p className="text-sm text-zinc-300">Season {trophy.season_start}/{trophy.season_end}</p>
+                        {honoursView === "club" && trophy.manager_name && <p className="text-xs text-zinc-500 mt-1">Won under {trophy.manager_name}</p>}
+                        {honoursView === "manager" && trophy.club_name && <p className="text-xs text-zinc-500 mt-1">With {trophy.club_name}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 text-center">
+                  <span className="text-4xl">🏆</span>
+                  <p className="font-semibold mt-3">No league titles recorded yet</p>
+                  <p className="text-xs text-zinc-500 mt-1">Titles won in completed seasons will appear here.</p>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* List of clubs */}
       <div className="w-full h-[480px] overflow-y-auto">
