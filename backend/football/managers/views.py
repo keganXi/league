@@ -305,7 +305,7 @@ class CareerTacticsDraftAPI(APIView):
         substitutes = request.data.get("substitutes", [])
         tactics = request.data.get("tactics", {})
 
-        if formation not in self.FORMATIONS:
+        if not isinstance(formation, str) or formation not in self.FORMATIONS:
             return Response({"message": "Choose a supported formation."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(starting_xi, list) or len(starting_xi) > 11:
             return Response({"message": "Your starting XI can contain up to 11 players."}, status=status.HTTP_400_BAD_REQUEST)
@@ -313,6 +313,9 @@ class CareerTacticsDraftAPI(APIView):
             return Response({"message": "Your substitutes list can contain up to 7 players."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(tactics, dict):
             return Response({"message": "Tactical instructions must be an object."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if any(not isinstance(item, dict) or not isinstance(item.get("key"), str) or not isinstance(item.get("role", "Balanced"), str) for item in starting_xi):
+            return Response({"message": "One or more starting positions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             starter_ids = [int(item["player_id"]) for item in starting_xi]
@@ -331,7 +334,7 @@ class CareerTacticsDraftAPI(APIView):
         clean_tactics = {}
         for key, allowed in self.TACTIC_OPTIONS.items():
             value = tactics.get(key, "Balanced" if key == "mentality" else ("Mixed" if key == "build_up" else ("Standard" if key == "defensive_line" else "Medium")))
-            if value not in allowed:
+            if not isinstance(value, str) or value not in allowed:
                 return Response({"message": "One or more tactical instructions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
             clean_tactics[key] = value
 
