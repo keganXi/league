@@ -1,3 +1,5 @@
+import { LeagueTrophy } from "./club";
+
 
 type Rating = {
     id: number,
@@ -31,4 +33,5 @@ export interface Manager {
 
     // overall
     overall: number,
+    league_trophies: Array<LeagueTrophy>,
 }
