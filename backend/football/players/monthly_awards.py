@@ -61,18 +61,25 @@ def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None)
 
 @transaction.atomic
 def maybe_award_monthly_honours(league, start, end, completed_gw):
-    """Award once at GW4/8/... only after every fixture in that block is played."""
-    if league != LeagueChoices.PREMIER_LEAGUE or completed_gw not in POTM_MONTHS:
+    """Recheck every reached four-GW boundary after any fixture is finalised."""
+    if league != LeagueChoices.PREMIER_LEAGUE:
         return
-    first_gw = completed_gw - 3
-    gameweeks = list(range(first_gw, completed_gw + 1))
-    if SeasonFixture.objects.filter(league=league, start=start, end=end, gw__in=gameweeks, played=False).exists():
-        return
-    month = POTM_MONTHS[completed_gw]
-    if not PlayerAwards.objects.filter(title=PremierLeagueAwardChoices.PTOM, start=start, end=end, gameweek=completed_gw).exists():
-        _award_player_of_month(league, start, end, completed_gw, gameweeks, month)
-    if not ManagerMonthlyAward.objects.filter(league=league, start=start, end=end, gameweek=completed_gw).exists():
-        _award_manager_of_month(league, start, end, completed_gw, gameweeks, month)
+    for period_end, month in POTM_MONTHS.items():
+        if period_end > completed_gw:
+            continue
+        gameweeks = list(range(period_end - 3, period_end + 1))
+        if SeasonFixture.objects.filter(
+            league=league, start=start, end=end, gw__in=gameweeks, played=False
+        ).exists():
+            continue
+        if not PlayerAwards.objects.filter(
+            title=PremierLeagueAwardChoices.PTOM, start=start, end=end, gameweek=period_end
+        ).exists():
+            _award_player_of_month(league, start, end, period_end, gameweeks, month)
+        if not ManagerMonthlyAward.objects.filter(
+            league=league, start=start, end=end, gameweek=period_end
+        ).exists():
+            _award_manager_of_month(league, start, end, period_end, gameweeks, month)
 
 
 def _award_player_of_month(league, start, end, gw, gameweeks, month):
