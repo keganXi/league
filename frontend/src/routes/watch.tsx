@@ -102,8 +102,14 @@ const ManagerMatchPreview: React.FC<{
     const [formation, setFormation] = useState("433");
     const [mentality, setMentality] = useState("balanced");
     const [buildUp, setBuildUp] = useState("mixed");
+    const [tempo, setTempo] = useState("standard");
+    const [attackingWidth, setAttackingWidth] = useState("balanced");
+    const [chanceCreation, setChanceCreation] = useState("mixed");
     const [pressing, setPressing] = useState("standard");
     const [defensiveLine, setDefensiveLine] = useState("standard");
+    const [afterLost, setAfterLost] = useState("regroup");
+    const [afterWon, setAfterWon] = useState("hold_shape");
+    const [goalkeeperDistribution, setGoalkeeperDistribution] = useState("mixed");
     const [playerOffId, setPlayerOffId] = useState("");
     const [playerOnId, setPlayerOnId] = useState("");
     let clubName = "";
@@ -129,8 +135,14 @@ const ManagerMatchPreview: React.FC<{
         setFormation(String(manager.formation || "433").replace(/-/g, ""));
         setMentality(tactics?.identity || "balanced");
         setBuildUp(tactics?.in_possession?.build_up || "mixed");
+        setTempo(tactics?.in_possession?.tempo || "standard");
+        setAttackingWidth(tactics?.in_possession?.attacking_width || "balanced");
+        setChanceCreation(tactics?.in_possession?.chance_creation || "mixed");
         setPressing(tactics?.out_of_possession?.pressing_intensity || "standard");
         setDefensiveLine(tactics?.out_of_possession?.defensive_line || "standard");
+        setAfterLost(tactics?.transitions?.after_possession_lost || "regroup");
+        setAfterWon(tactics?.transitions?.after_possession_won || "hold_shape");
+        setGoalkeeperDistribution(tactics?.transitions?.goalkeeper_distribution || "mixed");
         setPlayerOffId(firstStarter ? String(firstStarter.id) : "");
         setPlayerOnId(team.squad.subs.length ? String(team.squad.subs[0].id) : "");
     }, [match, team, manager.formation, tactics, firstStarter]);
@@ -142,8 +154,18 @@ const ManagerMatchPreview: React.FC<{
             action: "tactics",
             tactics: {
                 identity: mentality,
-                in_possession: { build_up: buildUp },
+                in_possession: {
+                    build_up: buildUp,
+                    tempo,
+                    attacking_width: attackingWidth,
+                    chance_creation: chanceCreation,
+                },
                 out_of_possession: { pressing_intensity: pressing, defensive_line: defensiveLine },
+                transitions: {
+                    after_possession_lost: afterLost,
+                    after_possession_won: afterWon,
+                    goalkeeper_distribution: goalkeeperDistribution,
+                },
             },
         });
     };
@@ -189,6 +211,36 @@ const ManagerMatchPreview: React.FC<{
                                         <label className="block text-xs text-white/55">Build-up
                                             <select value={buildUp} onChange={event => setBuildUp(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
                                                 <option value="play_out">Play out from the back</option><option value="mixed">Mixed</option><option value="long_kick">Long / direct</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Tempo
+                                            <select value={tempo} onChange={event => setTempo(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="slow">Slow</option><option value="standard">Standard</option><option value="fast">Fast</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Attacking width
+                                            <select value={attackingWidth} onChange={event => setAttackingWidth(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="narrow">Narrow</option><option value="balanced">Balanced</option><option value="wide">Wide</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Chance creation
+                                            <select value={chanceCreation} onChange={event => setChanceCreation(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="work_ball_into_box">Work ball into box</option><option value="mixed">Mixed</option><option value="early_crosses">Early crosses</option><option value="shoot_on_sight">Shoot on sight</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">After losing possession
+                                            <select value={afterLost} onChange={event => setAfterLost(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="regroup">Regroup</option><option value="counter_press">Counter-press</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">After winning possession
+                                            <select value={afterWon} onChange={event => setAfterWon(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="hold_shape">Hold shape</option><option value="counter">Counter</option><option value="explosive_counter">Explosive counter</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Goalkeeper distribution
+                                            <select value={goalkeeperDistribution} onChange={event => setGoalkeeperDistribution(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="short">Short</option><option value="mixed">Mixed</option><option value="long">Long</option>
                                             </select>
                                         </label>
                                         <label className="block text-xs text-white/55">Pressing intensity
