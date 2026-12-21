@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CareerNextFixture, CareerStart, CreatedManager, fetchCareerNextFixture } from "../../api/manager";
+import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, fetchCareerDashboardData, fetchCareerNextFixture } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface ManagerHomeProps {
@@ -22,6 +22,9 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
+  const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
+  const [leagueLoading, setLeagueLoading] = useState(true);
+  const [leagueError, setLeagueError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -29,6 +32,10 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
       .then((fixture) => { if (active) setNextFixture(fixture); })
       .catch((error: Error) => { if (active) setFixtureError(error.message); })
       .finally(() => { if (active) setFixtureLoading(false); });
+    fetchCareerDashboardData(career.career_id)
+      .then((data) => { if (active) setLeagueData(data); })
+      .catch((error: Error) => { if (active) setLeagueError(error.message); })
+      .finally(() => { if (active) setLeagueLoading(false); });
     return () => { active = false; };
   }, [career.career_id]);
 
@@ -164,6 +171,77 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   </div>
                 )}
               </section>
+
+              <div className="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+                <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                  <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">League</p>
+                      <h3 className="mt-1 text-sm font-semibold">League table</h3>
+                    </div>
+                    <span className="text-[10px] text-white/35">{leagueData?.league || career.club_name}</span>
+                  </div>
+                  {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading standings…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : (
+                    <div className="max-h-[440px] overflow-y-auto">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="sticky top-0 bg-[#101917] text-[9px] uppercase tracking-wider text-white/35">
+                          <tr><th className="px-3 py-3 font-medium">#</th><th className="px-2 py-3 font-medium">Club</th><th className="px-2 py-3 text-center font-medium">P</th><th className="px-2 py-3 text-center font-medium">GD</th><th className="px-4 py-3 text-right font-semibold text-white/55">Pts</th></tr>
+                        </thead>
+                        <tbody>
+                          {leagueData?.table.map((row) => (
+                            <tr key={row.club_id} className={row.club_id === career.club_id ? "border-t border-emerald-300/15 bg-emerald-300/[0.07]" : "border-t border-white/[0.045]"}>
+                              <td className="px-3 py-2.5 tabular-nums text-white/40">{row.position}</td>
+                              <td className="px-2 py-2.5">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {row.image ? <img src={row.image.startsWith("http") ? row.image : `${serverUrl}${row.image}`} alt="" className="h-5 w-5 shrink-0 object-contain" /> : null}
+                                  <span className={`truncate ${row.club_id === career.club_id ? "font-semibold text-emerald-100" : "text-white/75"}`}>{row.club}</span>
+                                </div>
+                              </td>
+                              <td className="px-2 py-2.5 text-center tabular-nums text-white/45">{row.gp}</td>
+                              <td className="px-2 py-2.5 text-center tabular-nums text-white/45">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
+                              <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-white/85">{row.pts}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                  <div className="border-b border-white/[0.07] px-5 py-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Season schedule</p>
+                    <h3 className="mt-1 text-sm font-semibold">Fixture list</h3>
+                  </div>
+                  {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading fixtures…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : (
+                    <div className="max-h-[440px] divide-y divide-white/[0.05] overflow-y-auto">
+                      {(leagueData?.upcoming_fixtures.length || 0) > 0 ? leagueData?.upcoming_fixtures.map((fixture) => (
+                        <div key={fixture.id} className={`flex items-center gap-3 px-4 py-3 ${fixture.is_career_club_home || fixture.is_career_club_away ? "bg-emerald-300/[0.035]" : ""}`}>
+                          <span className="w-9 shrink-0 text-[9px] font-semibold text-white/35">GW {fixture.gw}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              {fixture.home_image ? <img src={fixture.home_image.startsWith("http") ? fixture.home_image : `${serverUrl}${fixture.home_image}`} alt="" className="h-5 w-5 object-contain" /> : null}
+                              <span className="min-w-0 flex-1 truncate text-[10px] text-white/75">{fixture.home}</span>
+                              <span className="text-[9px] text-white/30">vs</span>
+                              <span className="min-w-0 flex-1 truncate text-right text-[10px] text-white/75">{fixture.away}</span>
+                              {fixture.away_image ? <img src={fixture.away_image.startsWith("http") ? fixture.away_image : `${serverUrl}${fixture.away_image}`} alt="" className="h-5 w-5 object-contain" /> : null}
+                            </div>
+                          </div>
+                          {fixture.watch_token && (fixture.is_career_club_home || fixture.is_career_club_away) ? <button type="button" onClick={() => onOpenFixture(fixture.watch_token)} className="shrink-0 rounded-md border border-emerald-300/20 px-2 py-1 text-[9px] text-emerald-200 hover:bg-emerald-300/10">Prepare</button> : <span className="shrink-0 text-[9px] text-white/20">Upcoming</span>}
+                        </div>
+                      )) : <p className="px-5 py-5 text-xs text-white/40">No upcoming fixtures remain.</p>}
+                      {(leagueData?.recent_results.length || 0) > 0 && <div className="px-4 py-3"><p className="mb-2 text-[9px] font-semibold uppercase tracking-wider text-white/30">Recent results</p>{leagueData?.recent_results.map((fixture) => (
+                        <div key={fixture.id} className="flex items-center gap-2 py-2">
+                          <span className="w-9 shrink-0 text-[9px] text-white/30">GW {fixture.gw}</span>
+                          <span className="min-w-0 flex-1 truncate text-[10px] text-white/65">{fixture.home}</span>
+                          <strong className="shrink-0 text-[10px] tabular-nums text-white/85">{fixture.home_score} - {fixture.away_score}</strong>
+                          <span className="min-w-0 flex-1 truncate text-right text-[10px] text-white/65">{fixture.away}</span>
+                        </div>
+                      ))}</div>}
+                    </div>
+                  )}
+                </section>
+              </div>
 
               <div className="mt-8">
                 <div className="flex items-end justify-between gap-4">
