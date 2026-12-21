@@ -64,7 +64,7 @@ class CreateManagerAPI(APIView):
         if not name or len(name) > 100 or age < 16 or age > 100:
             return Response({"message": "Enter a manager name and an age between 16 and 100."}, status=status.HTTP_400_BAD_REQUEST)
 
-        ratings = [AttributeRating.objects.create(rating=3.0, improved=0.0) for _ in range(6)]
+        ratings = [AttributeRating.objects.create(rating=3.0, improved=0.0) for _ in range(5)]
         manager = Manager.objects.create(
             full_name=name,
             age=age,
