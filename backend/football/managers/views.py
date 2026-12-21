@@ -101,8 +101,13 @@ def eligible_clubs_for(manager):
         league=LeagueChoices.CHAMPIONSHIP,
     ).order_by("influence", "name"))
     manager_influence = manager.influence.overall() if manager.influence else 2.5
-    max_club_influence = max((float(club.influence or 0) for club in candidates), default=0)
-    threshold = manager_influence / 10 if max_club_influence <= 1 else manager_influence + 1.5
+    values = [float(club.influence or 0) for club in candidates]
+    if not values:
+        return []
+    lowest, highest = min(values), max(values)
+    # Treat manager influence as a 0–10 reputation score and compare it
+    # against the range of club influence in the current English pool.
+    threshold = lowest + ((highest - lowest) * max(0.0, min(10.0, manager_influence)) / 10)
     return [club for club in candidates if float(club.influence or 0) <= threshold]
 
 
@@ -156,6 +161,9 @@ class StartCareerAPI(APIView):
         if ManagerCareer.objects.filter(manager=manager).exists():
             return Response({"message": "A career has already been started for this manager."}, status=status.HTTP_409_CONFLICT)
 
+        # The selected manager replaces the incumbent so match simulation
+        # resolves the newly created career manager for this club.
+        Manager.objects.filter(club=club).exclude(pk=manager.pk).update(club=None)
         manager.club = club
         manager.save(update_fields=("club", "slug"))
         career = ManagerCareer.objects.create(manager=manager, club=club)
