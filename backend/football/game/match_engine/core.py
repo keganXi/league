@@ -1307,6 +1307,8 @@ def match_engine(
                 team_a, team_b, minute=MINUTE, ball_to=BALL_TO, timeline=TIMELINE
             )
 
+    return TIMELINE
+
 
 def _find_match_player(match, player_id):
     if not player_id:
@@ -1356,5 +1358,3 @@ def advance_match_engine(match: Match, stop_at_minute: float):
         )
     return result
 
-
-    return TIMELINE
