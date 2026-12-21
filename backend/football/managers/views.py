@@ -424,11 +424,6 @@ class CareerDashboardDataAPI(APIView):
 class CareerScoutingAPI(APIView):
     """Filter the player database for the manager recruitment centre."""
 
-    ATTRIBUTE_FIELDS = (
-        "gk", "passing", "vision", "positioning", "dribbling", "shooting",
-        "finishing", "interceptions", "tackling", "speed", "crossing",
-        "physicality",
-    )
     POSITION_ALIASES = {
         "LS": "ST", "RS": "ST",
         "RCM": "CM", "LCM": "CM",
@@ -540,7 +535,6 @@ class CareerScoutingAPI(APIView):
         players = players.filter(age__gte=min_age, age__lte=max_age)
         counts["after_age"] = players.count()
 
-        attribute_fields = list(self.ATTRIBUTE_FIELDS)
         players = players.select_related(
             "club", "gk", "passing", "vision", "positioning", "dribbling",
             "shooting", "finishing", "interceptions", "tackling", "speed",
