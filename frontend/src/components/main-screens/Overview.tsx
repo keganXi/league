@@ -133,7 +133,7 @@ const SkyNews: React.FC = () => {
 
                 <div>
                   <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Players shaping the story</h3>
-                  {selectedArticle.table_snapshot.slice(0, 4).flatMap((row) => row.key_players.map((player) => ({ ...player, club: row.club }))).slice(0, 5).map((player) => (
+                  {selectedArticle.table_snapshot.flatMap((row) => row.key_players.map((player) => ({ ...player, club: row.club }))).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists) || b.form_rating - a.form_rating).slice(0, 5).map((player) => (
                     <div key={player.club + player.name} className="py-2 border-b border-zinc-800">
                       <p className="text-sm font-medium">{player.name} <span className="text-zinc-500">· {player.club}</span></p>
                       <p className="text-[11px] text-zinc-400">{player.goals} goals · {player.assists} assists · {player.appearances} apps · {player.form_rating ? `${player.form_rating} form` : "form n/a"}</p>
