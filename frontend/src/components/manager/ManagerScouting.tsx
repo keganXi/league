@@ -25,9 +25,9 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       league: league || undefined,
       position: position || undefined,
       search: search.trim() || undefined,
-      min_age: Number(minAge),
-      max_age: Number(maxAge),
-      min_overall: Number(minOverall),
+      min_age: minAge.trim() ? Number(minAge) : 16,
+      max_age: maxAge.trim() ? Number(maxAge) : 100,
+      min_overall: minOverall.trim() ? Number(minOverall) : 0,
     }).then((data) => {
       if (!active) return;
       setResults(data);
@@ -67,7 +67,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
           </label>
           <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/45">
             League
-            <select value={league} onChange={(event) => setLeague(event.target.value)} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+            <select value={league} onChange={(event) => { setLeague(event.target.value); setPosition(""); }} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
               {(results?.available_leagues || []).map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
