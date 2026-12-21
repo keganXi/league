@@ -509,8 +509,9 @@ class CareerScoutingAPI(APIView):
         }
 
         players = base_players
-        search = str(request.query_params.get("search", "")).strip()
+        search = str(request.query_params.get("search", "")).strip().casefold()
         if search:
+            # icontains keeps player and club-name matching case-insensitive.
             players = players.filter(
                 Q(full_name__icontains=search) | Q(club__name__icontains=search)
             )
