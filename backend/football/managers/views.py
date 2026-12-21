@@ -220,12 +220,12 @@ class CareerSquadAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        players = career.club.player_club.all().overall().prefetch_related("traits", "alt_position").order_by("position", "full_name")
         attribute_names = (
             "gk", "passing", "control", "vision", "positioning", "dribbling",
             "shooting", "finishing", "heading", "interceptions", "tackling",
             "speed", "fitness", "stamina", "crossing", "physicality",
         )
+        players = career.club.player_club.all().select_related(*attribute_names).overall().prefetch_related("traits", "alt_position").order_by("position", "full_name")
         squad = []
         for player in players:
             attributes = {}
