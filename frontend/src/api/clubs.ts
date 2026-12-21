@@ -43,9 +43,10 @@ export const createNewSeason = async () => {
   return data;
 };
 
-export const preMatch = async (watchToken: string) => {
+export const preMatch = async (watchToken: string, careerId?: number | null) => {
+  const careerQuery = careerId ? `&career_id=${careerId}` : "";
   const res = await fetch(
-    apiUrl.concat(`clubs/fixtures/lineup/?watch_token=${watchToken}`),
+    apiUrl.concat(`clubs/fixtures/lineup/?watch_token=${watchToken}${careerQuery}`),
   );
   const data = res.json();
   return data;
