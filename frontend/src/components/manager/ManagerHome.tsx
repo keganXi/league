@@ -39,10 +39,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <div className="flex items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-3 text-sm font-medium text-emerald-100">
               <span className="text-emerald-200">⌂</span> Home
             </div>
-            <div className="mt-1 flex items-center justify-between rounded-xl px-3 py-3 text-sm text-white/35">
-              <span className="flex items-center gap-3"><span>▦</span> Squad</span>
-              <span className="text-[9px] uppercase tracking-wider">Phase 2</span>
-            </div>
+            <button type="button" onClick={onOpenSquad} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Squad</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <div className="mt-1 flex items-center justify-between rounded-xl px-3 py-3 text-sm text-white/35">
               <span className="flex items-center gap-3"><span>⚑</span> Tactics</span>
               <span className="text-[9px] uppercase tracking-wider">Phase 3</span>
