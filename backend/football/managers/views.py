@@ -227,6 +227,95 @@ class CareerSavesAPI(APIView):
 
 
 
+class CareerDashboardDataAPI(APIView):
+    """Return the career club's league standings and nearby fixtures."""
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        club = career.club
+        current_season = season_year()
+        season_start = current_season["start"]
+        played_fixtures = SeasonFixture.objects.filter(
+            league=club.league, start=season_start, played=True
+        ).select_related("home", "away")
+        
+        standings = {}
+        for league_club in Club.objects.filter(league=club.league).order_by("name"):
+            standings[league_club.id] = {
+                "club_id": league_club.id,
+                "club": league_club.name,
+                "image": league_club.image.url if league_club.image else "",
+                "gp": 0, "wins": 0, "draws": 0, "loses": 0,
+                "gf": 0, "ga": 0, "gd": 0, "pts": 0,
+            }
+
+        for fixture in played_fixtures:
+            home = standings.get(fixture.home_id)
+            away = standings.get(fixture.away_id)
+            if home is None or away is None:
+                continue
+            home["gp"] += 1
+            away["gp"] += 1
+            home["gf"] += fixture.home_score
+            home["ga"] += fixture.away_score
+            away["gf"] += fixture.away_score
+            away["ga"] += fixture.home_score
+            if fixture.home_score > fixture.away_score:
+                home["wins"] += 1
+                away["loses"] += 1
+                home["pts"] += 3
+            elif fixture.home_score < fixture.away_score:
+                away["wins"] += 1
+                home["loses"] += 1
+                away["pts"] += 3
+            else:
+                home["draws"] += 1
+                away["draws"] += 1
+                home["pts"] += 1
+                away["pts"] += 1
+
+        table = list(standings.values())
+        for row in table:
+            row["gd"] = row["gf"] - row["ga"]
+        table.sort(key=lambda row: (row["pts"], row["gd"], row["gf"], row["club"]), reverse=True)
+        for index, row in enumerate(table, start=1):
+            row["position"] = index
+
+        base_fixtures = SeasonFixture.objects.filter(
+            league=club.league, start=season_start
+        ).select_related("home", "away", "watch_token")
+        upcoming = base_fixtures.filter(played=False).order_by("gw", "id")[:8]
+        recent = base_fixtures.filter(played=True).order_by("-gw", "-id")[:5]
+
+        def serialize_fixture(fixture):
+            return {
+                "id": fixture.id,
+                "watch_token": fixture.watch_token.token if fixture.watch_token else "",
+                "gw": fixture.gw,
+                "home": fixture.home.name,
+                "away": fixture.away.name,
+                "home_image": fixture.home.image.url if fixture.home.image else "",
+                "away_image": fixture.away.image.url if fixture.away.image else "",
+                "home_score": fixture.home_score,
+                "away_score": fixture.away_score,
+                "played": fixture.played,
+                "is_career_club_home": fixture.home_id == club.id,
+                "is_career_club_away": fixture.away_id == club.id,
+            }
+
+        return Response({
+            "league": club.league,
+            "club_id": club.id,
+            "table": table,
+            "upcoming_fixtures": [serialize_fixture(item) for item in upcoming],
+            "recent_results": [serialize_fixture(item) for item in recent],
+        }, status=status.HTTP_200_OK)
+
+
 class CareerNextFixtureAPI(APIView):
     """Return the next unplayed league fixture for this manager's career club."""
     def get(self, request):
