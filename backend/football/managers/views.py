@@ -51,7 +51,7 @@ class ManagersAPI(generics.ListAPIView):
                     F("recruitment_overall") + F("tactical_awareness_overall") + F("influence_overall")) / 6, 1)
             )
         return super().get_queryset()
-        
+
 
 managers = ManagersAPI.as_view()
 
