@@ -21,8 +21,10 @@ from clubs.serializers import (
 )
 from game.fixtures.fixtures import CreateFixtures
 from game.match_engine.core import advance_match_engine, match_engine
-from game.schema.match_schema import Match, PlayerMatchStats
+from game.schema.match_schema import Match, PlayerMatchStats, SubChanges, Timeline
 from game.squad.pre_match import pre_match
+from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
+from game.squad.squad import _fits_role
 
 # game
 from game.squad.squad import squad
@@ -1555,5 +1557,181 @@ class PlayMatchAPI(APIView):
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
+
+
+class LiveMatchManagementAPI(APIView):
+    """Apply manager instructions to the persisted safe checkpoint of a live match."""
+
+    FORMATION_ROLES = {
+        "433": (["RCB", "LCB", "LB", "RB"], ["LCM", "CAM", "RCDM"], ["RW", "LW", "ST"]),
+        "343": (["CB", "RCB", "LCB", "LWB", "RWB"], ["RCDM", "LCDM"], ["RAM", "LAM", "ST"]),
+        "442": (["RCB", "LCB", "LB", "RB"], ["RCDM", "CM", "RM", "LM"], ["LS", "RS"]),
+        "3241": (["CB", "RB", "LB"], ["RCDM", "LCDM", "LAM", "RAM"], ["RW", "LW", "ST"]),
+    }
+
+    def post(self, request, format=None):
+        watch_token_value = request.data.get("watch_token")
+        career_id = request.data.get("career_id")
+        action = request.data.get("action")
+        fixture = SeasonFixture.objects.filter(
+            watch_token__token=watch_token_value
+        ).select_related("home", "away").first()
+        if fixture is None:
+            return Response({"message": "Live fixture not found."}, status=status.HTTP_404_NOT_FOUND)
+        career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
+        if career is None or career.club_id not in (fixture.home_id, fixture.away_id):
+            return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
+        if fixture.played or fixture.live_match_status == "completed":
+            return Response({"message": "This match has already finished."}, status=status.HTTP_400_BAD_REQUEST)
+        if fixture.live_match_status != "paused" or not fixture.live_match_data:
+            return Response({"message": "Wait for the next safe match checkpoint before making changes."}, status=status.HTTP_409_CONFLICT)
+
+        match = Match(**fixture.live_match_data)
+        team = match.stats.home if career.club_id == fixture.home_id else match.stats.away
+        squad = team.squad
+        manager = getattr(squad, "manager", {}) or {}
+        minute = float(match.simulation_minute or 0.0)
+        event_type = "TACTICAL_INSTRUCTION"
+        description = ""
+
+        if action == "substitution":
+            player_on_id = str(request.data.get("player_on_id", ""))
+            player_off_id = str(request.data.get("player_off_id", ""))
+            if len(squad.sub_changes) >= 5:
+                return Response({"message": "Your team has used all five substitutions."}, status=status.HTTP_400_BAD_REQUEST)
+
+            active_groups = ("goalkeeper", "defence", "midfield", "attack")
+            player_off = next(
+                (player for group in active_groups for player in getattr(squad, group)
+                 if str(player.id) == player_off_id), None
+            )
+            player_on = next(
+                (player for player in squad.subs if str(player.id) == player_on_id), None
+            )
+            if player_off is None or player_on is None:
+                return Response({"message": "Choose a player currently on the pitch and an available substitute."}, status=status.HTTP_400_BAD_REQUEST)
+            used_names = {
+                name for change in squad.sub_changes for name in (change.on, change.off)
+            }
+            if player_off.full_name in used_names or player_on.full_name in used_names:
+                return Response({"message": "A player who has already been substituted cannot take part again."}, status=status.HTTP_400_BAD_REQUEST)
+
+            target_group = next(
+                group for group in active_groups
+                if player_off in getattr(squad, group)
+            )
+            players = getattr(squad, target_group)
+            off_index = players.index(player_off)
+            player_on.match_position = player_off.match_position
+            player_on.sub = False
+            player_off.sub = True
+            players[off_index] = player_on
+            squad.subs[squad.subs.index(player_on)] = player_off
+            squad.sub_changes.append(SubChanges(
+                on=player_on.full_name, off=player_off.full_name, minute=minute
+            ))
+            event_type = "SUBSTITUTION"
+            description = f"{player_on.full_name} replaces {player_off.full_name}."
+        elif action == "formation":
+            formation = str(request.data.get("formation", ""))
+            if formation not in self.FORMATION_ROLES:
+                return Response({"message": "Choose a supported formation."}, status=status.HTTP_400_BAD_REQUEST)
+            defenders, midfielders, attackers = self.FORMATION_ROLES[formation]
+            available = [
+                player for group in ("defence", "midfield", "attack")
+                for player in getattr(squad, group)
+            ]
+            if len(available) != 10:
+                return Response({"message": "The current outfield lineup cannot be reshaped safely."}, status=status.HTTP_400_BAD_REQUEST)
+
+            def assign_roles(roles):
+                assigned = []
+                for role in roles:
+                    player = next((item for item in available if _fits_role(item, role)), None)
+                    if player is None:
+                        player = available[0]
+                    available.remove(player)
+                    player.match_position = role
+                    assigned.append(player)
+                return assigned
+
+            squad.defence = assign_roles(defenders)
+            squad.midfield = assign_roles(midfielders)
+            squad.attack = assign_roles(attackers)
+            if isinstance(manager, dict):
+                manager["formation"] = formation
+            event_type = "FORMATION_CHANGE"
+            description = f"The team changes shape to {formation}."
+        elif action == "tactics":
+            updates = request.data.get("tactics", {})
+            if not isinstance(updates, dict):
+                return Response({"message": "Tactical settings must be an object."}, status=status.HTTP_400_BAD_REQUEST)
+            current = squad.tactics.model_dump()
+            for section in ("in_possession", "out_of_possession", "transitions"):
+                if isinstance(updates.get(section), dict):
+                    current[section].update(updates[section])
+            if "identity" in updates:
+                current["identity"] = updates["identity"]
+            if isinstance(updates.get("player_instructions"), dict):
+                for player_id, instruction in updates["player_instructions"].items():
+                    if not isinstance(instruction, dict):
+                        return Response({"message": "Player instructions must be objects."}, status=status.HTTP_400_BAD_REQUEST)
+                    current["player_instructions"].setdefault(str(player_id), {}).update(instruction)
+            try:
+                squad.tactics = TacticalSettings(**current)
+            except Exception as error:
+                return Response({"message": f"Invalid tactical instruction: {error}"}, status=status.HTTP_400_BAD_REQUEST)
+            event_type = "TACTICAL_INSTRUCTION"
+            description = "The manager updates the team's tactical instructions."
+        elif action == "player_role":
+            player_id = str(request.data.get("player_id", ""))
+            role_data = request.data.get("instruction", {})
+            player = next(
+                (player for group in ("goalkeeper", "defence", "midfield", "attack")
+                 for player in getattr(squad, group) if str(player.id) == player_id),
+                None
+            )
+            if player is None or not isinstance(role_data, dict):
+                return Response({"message": "Choose a player currently on the pitch and a valid role instruction."}, status=status.HTTP_400_BAD_REQUEST)
+            current = squad.tactics.model_dump()
+            current["player_instructions"].setdefault(player_id, {}).update(role_data)
+            try:
+                squad.tactics = TacticalSettings(**current)
+            except Exception as error:
+                return Response({"message": f"Invalid player role: {error}"}, status=status.HTTP_400_BAD_REQUEST)
+            event_type = "POSITION_CHANGE"
+            description = f"The manager changes the role instructions for {player.full_name}."
+        else:
+            return Response({"message": "Unsupported manager action."}, status=status.HTTP_400_BAD_REQUEST)
+
+        snapshot = ManagerDecisionEngine._record_tactical_snapshot(
+            match, squad, manager, minute
+        )
+        match.timeline.append(Timeline(
+            commentary=description,
+            min=minute,
+            player=player_on if action == "substitution" else (
+                player if action == "player_role" else {}
+            ),
+            manager_event={
+                "manager_name": manager.get("full_name", "The manager") if isinstance(manager, dict) else "The manager",
+                "manager_image": manager.get("image", "") if isinstance(manager, dict) else "",
+                "club": team.name,
+                "title": "Manager change",
+                "description": description,
+                "reason_type": "tactical",
+                "event_type": event_type,
+                "tactical_snapshot": snapshot,
+            },
+        ))
+        fixture.live_match_data = match.dict()
+        fixture.save(update_fields=("live_match_data",))
+        return Response({
+            "match": match.dict(),
+            "applies_from_minute": match.engine_state.get("minute", minute) if match.engine_state else minute,
+        }, status=status.HTTP_200_OK)
+
+
+live_match_management_api = LiveMatchManagementAPI.as_view()
 
 play_match_api = PlayMatchAPI.as_view()
