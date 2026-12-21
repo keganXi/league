@@ -44,6 +44,26 @@ def apply_career_tactics(squad):
         "Positive": "possession",
         "Attacking": "gegenpress",
     }.get(mentality, "balanced")
+    tactics.in_possession.tempo = {
+        "Very Defensive": "slow",
+        "Defensive": "standard",
+        "Balanced": "standard",
+        "Positive": "standard",
+        "Attacking": "fast",
+    }.get(mentality, "standard")
+    tactics.out_of_possession.block = {
+        "Very Defensive": "low",
+        "Defensive": "mid",
+        "Balanced": "mid",
+        "Positive": "high",
+        "Attacking": "high",
+    }.get(mentality, "mid")
+    tactics.transitions.after_possession_lost = (
+        "counter_press" if mentality in {"Positive", "Attacking"} else "regroup"
+    )
+    tactics.transitions.after_possession_won = (
+        "counter" if mentality == "Attacking" else "hold_shape"
+    )
 
     build_up = settings.get("build_up", "Mixed")
     tactics.in_possession.passing_directness = {
