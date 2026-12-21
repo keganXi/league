@@ -284,3 +284,45 @@ export const fetchCareerDashboardData = async (careerId: number, league?: string
   if (!res.ok) throw new Error(data.message || "Unable to load league information.");
   return data as CareerDashboardData;
 };
+
+
+export interface ScoutingPlayer {
+  player_id: number;
+  name: string;
+  image: string;
+  age: number;
+  position: string;
+  overall: number;
+  club: string;
+  club_image: string;
+  league: string;
+  value: number;
+  transfer_status: string;
+  traits: string[];
+}
+
+export interface ScoutingSearchResult {
+  league: string;
+  available_leagues: string[];
+  available_positions: string[];
+  total: number;
+  players: ScoutingPlayer[];
+}
+
+export const searchScoutingPlayers = async (careerId: number, filters: {
+  league?: string;
+  position?: string;
+  search?: string;
+  min_age?: number;
+  max_age?: number;
+  min_overall?: number;
+}): Promise<ScoutingSearchResult> => {
+  const params = new URLSearchParams({ career_id: String(careerId) });
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== "") params.set(key, String(value));
+  });
+  const res = await fetch(apiUrl.concat(`managers/career/scouting/?${params.toString()}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to search players.");
+  return data as ScoutingSearchResult;
+};
