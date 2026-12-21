@@ -88,4 +88,4 @@ def award_league_title_if_complete(league, season_start, season_end):
             "season_end": season_end,
         },
     )
-    return trophy if created else trophy
+    return trophy
