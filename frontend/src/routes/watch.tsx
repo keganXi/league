@@ -265,7 +265,7 @@ const Watch: React.FC = () => {
 
 
 
-    const onPlay = async (): Promise<void> => {
+    const onPlay = async (simulateImmediately = false): Promise<void> => {
         if (isGeneratingMatch) return;
 
         setIsGeneratingMatch(true);
@@ -275,9 +275,18 @@ const Watch: React.FC = () => {
         try {
             const data = await playMatch(store.match.at(0), params.watchToken);
             store.loadMatch([data]);
-            setPlayState(true);
-            // play stadium audio
-            matchAudio("DEFAULT");
+            if (simulateImmediately) {
+                setMinuteState(fullTime);
+                setScoreboardState({
+                    homeScore: data.scoreboard.home_score,
+                    awayScore: data.scoreboard.away_score,
+                });
+                setPlayState(false);
+                setShowMatchReport(true);
+            } else {
+                setPlayState(true);
+                matchAudio("DEFAULT");
+            }
 
             const gw = store.fixture.at(0)?.gw.toString() || "";
             potmAward(gw);
@@ -400,13 +409,22 @@ const Watch: React.FC = () => {
                                 )}
                                 {matchSetupError && <p role="alert" className="text-sm text-red-400">{matchSetupError}</p>}
                                 {playError && <p className="text-sm text-red-400">{playError}</p>}
-                                <button
-                                    className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200 disabled:cursor-wait disabled:opacity-60"
-                                    onClick={onPlay}
-                                    disabled={isGeneratingMatch}
-                                >
-                                    {isGeneratingMatch ? "Preparing…" : "Play"}
-                                </button>
+                                <div className="flex flex-wrap justify-center gap-3">
+                                    <button
+                                        className="rounded-full bg-emerald-300 px-5 py-2 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-wait disabled:opacity-60"
+                                        onClick={() => onPlay(false)}
+                                        disabled={isGeneratingMatch || !!matchSetupError || !store.match.at(0)}
+                                    >
+                                        {isGeneratingMatch ? "Preparing…" : "Watch Live"}
+                                    </button>
+                                    <button
+                                        className="rounded-full border border-white/20 px-5 py-2 text-sm text-white/75 transition hover:border-white/40 hover:bg-white/10 disabled:cursor-wait disabled:opacity-40"
+                                        onClick={() => onPlay(true)}
+                                        disabled={isGeneratingMatch || !!matchSetupError || !store.match.at(0)}
+                                    >
+                                        Simulate
+                                    </button>
+                                </div>
                             </div>
                         ) : null}
 
