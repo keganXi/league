@@ -86,6 +86,11 @@ const Clubs: React.FC = () => {
       fetchForm(clubID).then((data) => {
         setClubFormState(data);
       });
+      if (league !== "free-agents") {
+        fetchManagers(Number(clubID)).then((data) => {
+          setManagerState(data[0]);
+        });
+      }
     });
   }, [leagueState]);
 
@@ -199,6 +204,18 @@ const Clubs: React.FC = () => {
           </div>
         </div>
 
+        {clubState?.league_trophies?.length ? (
+          <div className="px-6 mt-5 space-y-2 text-sm">
+            <p className="font-semibold">Club honours</p>
+            {clubState.league_trophies.map((trophy) => (
+              <div key={trophy.id} className="flex items-center gap-2 text-amber-300">
+                <span aria-hidden="true">🏆</span>
+                <span>{trophy.trophy_name} · {trophy.season_start}/{trophy.season_end}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         <div className="px-6 mt-5 flex space-x-6">
           <img
             src={managerState?.image}
@@ -208,6 +225,16 @@ const Clubs: React.FC = () => {
           <div className="text-sm space-y-2">
             <p>{managerState?.full_name}</p>
             <p>Overall - {managerState?.overall}</p>
+            {managerState?.league_trophies?.length ? (
+              <div className="space-y-1">
+                <p className="font-semibold">Manager honours</p>
+                {managerState.league_trophies.map((trophy) => (
+                  <p key={trophy.id} className="text-amber-300">
+                    🏆 {trophy.trophy_name} · {trophy.season_start}/{trophy.season_end}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
 
