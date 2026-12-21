@@ -217,7 +217,6 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               </div>
             </aside>
           </div>
-          </div>
           ) : (
             <div className="mt-8">
               <div className="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
@@ -246,6 +245,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                                 </div>
                               </td>
                               <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.gp}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.gf}</td>
                               <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.ga}</td>
                               <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
                               <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.wins}</td>
