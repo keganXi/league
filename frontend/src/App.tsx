@@ -61,7 +61,7 @@ const App: React.FC = () => {
         setManagerRecord({ id: save.manager_id, name: save.manager_name, age: save.manager_age, image: save.manager_image, overall: save.manager_overall, attributes: {} });
         setCareer({ career_id: save.career_id, manager_id: save.manager_id, manager_name: save.manager_name, club_id: save.club_id, club_name: save.club_name, board_trust: save.board_trust, budget_access_percentage: save.budget_access_percentage, club_transfer_budget: save.club_transfer_budget, available_transfer_budget: save.available_transfer_budget, objective: save.objective });
         setEntryMode("career-ready");
-      }} /> }}
+      }} /> }
       {entryMode === "manager-setup" && <ManagerSetup onBack={() => setEntryMode("start")} onComplete={async (profile) => {
         const created = await createManager(profile);
         setManagerRecord(created);
