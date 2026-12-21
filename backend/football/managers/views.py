@@ -523,23 +523,19 @@ class CareerScoutingAPI(APIView):
         if selected_league != "All leagues" and selected_league not in available_leagues:
             return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
 
-        base_players = Player.objects.filter(club__isnull=False)
+        # Execute the player/club join as raw SQL, keeping the league and club
+        # filters dynamic so the same query supports every scouting selection.
+        raw_sql = """
+            SELECT players_player.*
+            FROM players_player
+            INNER JOIN clubs_club
+                ON players_player.club_id = clubs_club.id
+            WHERE players_player.club_id IS NOT NULL
+        """
+        raw_params = []
         if selected_league != "All leagues":
-            base_players = base_players.filter(club__league=selected_league)
-
-        available_clubs = list(
-            base_players.order_by("club__name").values("club_id", "club__name").distinct()
-        )
-        clubs = [{"id": item["club_id"], "name": item["club__name"]} for item in available_clubs]
-        print("AVAILABLE LEAGUE MODEL VALUES:", available_leagues, flush=True)
-        print("AVAILABLE CLUB QUERY SQL:", base_players.order_by("club__name").values("club_id", "club__name").distinct().query, flush=True)
-        print("AVAILABLE CLUB ROWS:", list(base_players.order_by("club__name").values("club_id", "club__name").distinct()), flush=True)
-        club_ids = base_players.values_list("club_id", flat=True).distinct()
-        for club in Club.objects.filter(id__in=club_ids).order_by("name"):
-            print("CLUB MODEL:", {
-                field.attname: getattr(club, field.attname, None)
-                for field in club._meta.concrete_fields
-            }, flush=True)
+            raw_sql += " AND clubs_club.league = %s"
+            raw_params.append(selected_league)
 
         club_id = request.query_params.get("club_id", "").strip()
         if club_id:
@@ -547,11 +543,35 @@ class CareerScoutingAPI(APIView):
                 club_id = int(club_id)
             except (TypeError, ValueError):
                 return Response({"message": "Choose a valid club."}, status=status.HTTP_400_BAD_REQUEST)
-            if not any(item["id"] == club_id for item in clubs):
-                return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
-            base_players = base_players.filter(club_id=club_id)
+            raw_sql += " AND players_player.club_id = %s"
+            raw_params.append(club_id)
 
-        base_debug = self._debug_queryset_payload(base_players)
+        raw_sql += " ORDER BY players_player.full_name"
+        raw_player_ids = [
+            player.id for player in Player.objects.raw(raw_sql, raw_params)
+        ]
+        base_players = Player.objects.filter(id__in=raw_player_ids).select_related("club")
+
+        available_clubs = list(
+            Player.objects.filter(id__in=raw_player_ids)
+            .order_by("club__name")
+            .values("club_id", "club__name").distinct()
+        )
+        clubs = [{"id": item["club_id"], "name": item["club__name"]} for item in available_clubs]
+        if club_id and not any(item["id"] == club_id for item in clubs):
+            return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
+
+        print("AVAILABLE LEAGUE MODEL VALUES:", available_leagues, flush=True)
+        print("SCOUTING RAW SQL:", raw_sql, flush=True)
+        print("SCOUTING RAW SQL PARAMS:", raw_params, flush=True)
+        print("AVAILABLE CLUB ROWS:", available_clubs, flush=True)
+        for club in Club.objects.filter(id__in=[item["id"] for item in clubs]).order_by("name"):
+            print("CLUB MODEL:", {
+                field.attname: getattr(club, field.attname, None)
+                for field in club._meta.concrete_fields
+            }, flush=True)
+
+        base_debug = {"sql": raw_sql, "count": len(raw_player_ids)}
 
         available_positions = list(
             base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
