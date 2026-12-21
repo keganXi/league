@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from django.db import transaction
+from django.db.models import Max
 
 from clubs.models import Club, LeagueChoices, LeagueTrophy, SeasonFixture
 
@@ -36,7 +37,13 @@ def award_league_title_if_complete(league, season_start, season_end):
         return None
 
     expected_fixture_count = club_count * (club_count - 1)
-    if fixtures.count() != expected_fixture_count or fixtures.filter(played=False).exists():
+    expected_gameweeks = LEAGUE_SEASON_GAMEWEEKS[league]
+    if (
+        fixtures.count() != expected_fixture_count
+        or fixtures.filter(played=False).exists()
+        or fixtures.values("gw").distinct().count() != expected_gameweeks
+        or fixtures.aggregate(last_gameweek=Max("gw"))["last_gameweek"] != expected_gameweeks
+    ):
         return None
 
     # Make sure every club completed the expected number of matches. This
