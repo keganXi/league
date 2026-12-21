@@ -248,6 +248,7 @@ export interface CareerLeaguePlayer {
   player_id: number;
   name: string;
   image: string;
+  club_id: number;
   club: string;
   club_image: string;
   position: string;
@@ -305,6 +306,9 @@ export interface ScoutingSearchResult {
   league: string;
   available_leagues: string[];
   available_positions: string[];
+  available_clubs: { id: number; name: string }[];
+  selected_club_id: number | "";
+  counts: { in_league: number; after_club: number; after_search: number; after_position: number; after_age: number; after_overall: number };
   total: number;
   players: ScoutingPlayer[];
 }
@@ -316,6 +320,7 @@ export const searchScoutingPlayers = async (careerId: number, filters: {
   min_age?: number;
   max_age?: number;
   min_overall?: number;
+  club_id?: number;
 }): Promise<ScoutingSearchResult> => {
   const params = new URLSearchParams({ career_id: String(careerId) });
   Object.entries(filters).forEach(([key, value]) => {
