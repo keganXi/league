@@ -341,6 +341,23 @@ def match_engine(
     PASS_TYPE = pass_type
     PASS_INTERCEPTION = None
 
+    # Stop only at the beginning of a new engine action. An in-flight action
+    # (pass, shot, tackle, etc.) is always resolved before pausing.
+    simulation_limit = getattr(TIMELINE, "simulation_limit", None)
+    if simulation_limit is not None and MINUTE >= float(simulation_limit):
+        TIMELINE.engine_state = {
+            "minute": MINUTE,
+            "team_a_is_home": team_a is TIMELINE.stats.home.squad,
+            "ball_to": getattr(BALL_TO, "value", BALL_TO),
+            "through_ball": bool(THROUGH_BALL),
+            "through_ball_by_id": str(getattr(through_ball_by, "id", "")) or None,
+            "target_player_id": str(TARGET_PLAYER_ID) if TARGET_PLAYER_ID else None,
+            "pass_from_player_id": str(PASS_FROM_PLAYER_ID) if PASS_FROM_PLAYER_ID else None,
+            "pass_type": PASS_TYPE,
+        }
+        TIMELINE.simulation_minute = MINUTE
+        return TIMELINE
+
     if PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
         PASS_INTERCEPTION = resolve_spatial_interception(
             TIMELINE, PASS_FROM_PLAYER_ID, TARGET_PLAYER_ID
@@ -1283,5 +1300,55 @@ def match_engine(
             return match_engine(
                 team_a, team_b, minute=MINUTE, ball_to=BALL_TO, timeline=TIMELINE
             )
+
+
+def _find_match_player(match, player_id):
+    if not player_id:
+        return None
+    for stats in (match.stats.home, match.stats.away):
+        for group in ("goalkeeper", "defence", "midfield", "attack", "subs"):
+            for player in getattr(stats.squad, group, []):
+                if str(getattr(player, "id", "")) == str(player_id):
+                    return player
+    return None
+
+
+def advance_match_engine(match: Match, stop_at_minute: float):
+    """Advance to a safe action boundary, preserving state for the next request."""
+    state = getattr(match, "engine_state", None) or {}
+    if state:
+        home_has_possession = bool(state.get("team_a_is_home", True))
+        team_a = match.stats.home.squad if home_has_possession else match.stats.away.squad
+        team_b = match.stats.away.squad if home_has_possession else match.stats.home.squad
+        ball_to = getattr(PositionChoices, str(state.get("ball_to") or ""), {})
+        through_ball_by = _find_match_player(match, state.get("through_ball_by_id"))
+        minute = float(state.get("minute", match.simulation_minute or 0.0))
+        through_ball = bool(state.get("through_ball", False))
+        target_player_id = state.get("target_player_id")
+        pass_from_player_id = state.get("pass_from_player_id")
+        pass_type = state.get("pass_type")
+    else:
+        team_a, team_b = match.stats.home.squad, match.stats.away.squad
+        ball_to, through_ball_by = {}, None
+        minute = float(getattr(match, "simulation_minute", 0.0) or 0.0)
+        through_ball = False
+        target_player_id = pass_from_player_id = pass_type = None
+
+    match.engine_state = None
+    match.simulation_limit = float(stop_at_minute)
+    result = match_engine(
+        team_a, team_b, ball_to=ball_to, minute=minute, timeline=match,
+        through_ball=through_ball, through_ball_by=through_ball_by,
+        target_player_id=target_player_id,
+        pass_from_player_id=pass_from_player_id, pass_type=pass_type,
+    )
+    result.simulation_limit = None
+    result.simulation_status = "paused" if result.engine_state else "completed"
+    if not result.engine_state:
+        result.simulation_minute = max(
+            float(getattr(result, "simulation_minute", 0.0) or 0.0), 92.0
+        )
+    return result
+
 
     return TIMELINE
