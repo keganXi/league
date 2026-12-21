@@ -1,3 +1,4 @@
+import type { PlayerStyleBadge } from "../store/player";
 // utils
 import { apiUrl } from "../utils/utils";
 
@@ -299,6 +300,7 @@ export interface ScoutingPlayer {
   league: string;
   value: number;
   transfer_status: string;
+  style_badges: PlayerStyleBadge[];
   traits: string[];
 }
 
