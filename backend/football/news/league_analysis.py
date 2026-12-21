@@ -355,13 +355,14 @@ def _build_potm_articles(season_start, season_end):
         })
 
         articles.append({
-            "id": f"premier-league-{season_start}-potm-{award.month.lower()}",
+            "id": f"premier-league-{season_start}-potm-{award.month.lower()}-{award.id}",
             "news_type": "LEAGUE_ANALYSIS",
             "category": "PLAYER_OF_THE_MONTH",
             "league": "Premier League",
             "season": f"{season_start}/{season_end}",
             "gameweek": award.gameweek or 0,
             "award_month": award.month,
+            "assessment_gameweeks": award.assessment_gameweeks or [],
             "title": title,
             "content": content,
             "potm_winner": {
