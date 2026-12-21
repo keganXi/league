@@ -1,7 +1,5 @@
-import logging
 import statistics
 from django.shortcuts import render
-from django.core.exceptions import EmptyResultSet
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,8 +14,6 @@ from utilities.utils import season_year
 
 from django.db.models import F, Sum, Q
 from django.db.models.functions import Round
-
-logger = logging.getLogger(__name__)
 
 # models
 from managers.models import Manager
@@ -469,50 +465,11 @@ class CareerScoutingAPI(APIView):
             )
         return round(sum(scores) / divisor, 1)
 
-    @staticmethod
-    def _debug_model_fields(instance):
-        if instance is None:
-            return None
-        data = {}
-        for field in instance._meta.concrete_fields:
-            value = getattr(instance, field.attname, None)
-            if hasattr(value, "name"):
-                value = value.name
-            elif hasattr(value, "isoformat"):
-                value = value.isoformat()
-            elif value is not None and not isinstance(value, (str, int, float, bool)):
-                value = str(value)
-            data[field.attname] = value
-        return data
-
-    @staticmethod
-    def _debug_queryset_payload(queryset):
-        """Return lightweight diagnostics, including for querysets that match no rows."""
-        try:
-            sql = str(queryset.query)
-        except EmptyResultSet:
-            # Django raises while compiling an empty __in=[] queryset.
-            # This is a legitimate zero-result search, not an API error.
-            sql = "-- Query matches no rows (empty result set)."
-        return {"sql": sql, "count": queryset.count()}
-
     def get(self, request):
-        print("\\n========== SCOUTING REQUEST RECEIVED ==========", flush=True)
-        print("QUERY PARAMS:", dict(request.query_params), flush=True)
         career_id = request.query_params.get("career_id")
         try:
             career = ManagerCareer.objects.select_related("club").get(pk=career_id)
-            print("CAREER MODEL:", {
-                field.attname: getattr(career, field.attname, None)
-                for field in career._meta.concrete_fields
-            }, flush=True)
-            if career.club:
-                print("CAREER CLUB MODEL:", {
-                    field.attname: getattr(career.club, field.attname, None)
-                    for field in career.club._meta.concrete_fields
-                }, flush=True)
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
-            print("CAREER LOOKUP FAILED:", career_id, flush=True)
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
         available_leagues = list(
@@ -561,28 +518,9 @@ class CareerScoutingAPI(APIView):
         if club_id and not any(item["id"] == club_id for item in clubs):
             return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
 
-        print("AVAILABLE LEAGUE MODEL VALUES:", available_leagues, flush=True)
-        print("SCOUTING RAW SQL:", raw_sql, flush=True)
-        print("SCOUTING RAW SQL PARAMS:", raw_params, flush=True)
-        print("AVAILABLE CLUB ROWS:", available_clubs, flush=True)
-        for club in Club.objects.filter(id__in=[item["id"] for item in clubs]).order_by("name"):
-            print("CLUB MODEL:", {
-                field.attname: getattr(club, field.attname, None)
-                for field in club._meta.concrete_fields
-            }, flush=True)
-
-        base_debug = {"sql": raw_sql, "count": len(raw_player_ids)}
-
         available_positions = list(
             base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
         )
-        counts = {
-            "in_league": Player.objects.filter(club__isnull=False).count()
-            if selected_league == "All leagues" else
-            Player.objects.filter(club__league=selected_league).count(),
-            "after_club": base_players.count(),
-        }
-
         players = base_players
         search = str(request.query_params.get("search", "")).strip().casefold()
         if search:
@@ -590,15 +528,11 @@ class CareerScoutingAPI(APIView):
             players = players.filter(
                 Q(full_name__icontains=search) | Q(club__name__icontains=search)
             )
-        counts["after_search"] = players.count()
-
         position = str(request.query_params.get("position", "")).strip()
         if position:
             if position not in available_positions:
                 return Response({"message": "That position is not available for the selected league and club."}, status=status.HTTP_400_BAD_REQUEST)
             players = players.filter(position=position)
-        counts["after_position"] = players.count()
-
         try:
             min_age = int(request.query_params.get("min_age", 16))
             max_age = int(request.query_params.get("max_age", 100))
@@ -615,35 +549,16 @@ class CareerScoutingAPI(APIView):
             age__gte=current_year - max_age,
             age__lte=current_year - min_age,
         )
-        counts["after_age"] = players.count()
-
         players = players.select_related(
             "club", "gk", "passing", "control", "vision", "positioning", "dribbling",
             "shooting", "finishing", "heading", "interceptions", "tackling", "speed",
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related("traits").order_by("full_name")
-        # Evaluate the candidate queryset once, then build the final debug
-        # payload from exactly the IDs that survive the overall threshold.
         rows = []
-        final_player_ids = []
         for player in players:
             overall = self.player_overall(player)
             if overall < min_overall:
                 continue
-            final_player_ids.append(player.id)
-            print("SCOUTING PLAYER MODEL:", {
-                "player": self._debug_model_fields(player),
-                "club": self._debug_model_fields(player.club),
-                "attributes": {
-                    name: self._debug_model_fields(getattr(player, name, None))
-                    for name in (
-                        "gk", "passing", "control", "vision", "positioning", "dribbling",
-                        "shooting", "finishing", "heading", "interceptions", "tackling",
-                        "speed", "fitness", "stamina", "crossing", "physicality",
-                    )
-                },
-                "traits": [{"id": trait.id, "title": trait.title} for trait in player.traits.all()],
-            }, flush=True)
             rows.append({
                 "player_id": player.id,
                 "name": player.full_name,
@@ -659,19 +574,7 @@ class CareerScoutingAPI(APIView):
                 "transfer_status": player.transfer_status,
                 "traits": [trait.title for trait in player.traits.all()],
             })
-        counts["after_overall"] = len(rows)
-        final_players = players.filter(id__in=final_player_ids).order_by("full_name")
-        final_debug = self._debug_queryset_payload(final_players)
         rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
-        logger.info(
-            "Career scouting search: league=%s club_id=%s position=%s search=%r returned=%s players",
-            selected_league,
-            club_id or None,
-            position or None,
-            search,
-            len(rows),
-        )
-        logger.info("Career scouting players returned: %s", rows)
         return Response({
             "league": selected_league,
             "selected_club_id": club_id or "",
@@ -679,12 +582,7 @@ class CareerScoutingAPI(APIView):
             "available_clubs": clubs,
             "available_positions": available_positions,
             "total": len(rows),
-            "counts": counts,
             "players": rows,
-            "debug": {
-                "base_query": {"sql": base_debug["sql"], "count": base_debug["count"]},
-                "final_query": {"sql": final_debug["sql"], "count": final_debug["count"]},
-                },
         }, status=status.HTTP_200_OK)
 
 
