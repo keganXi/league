@@ -244,18 +244,41 @@ export interface CareerOpponentFixtureCount {
   fixtures_remaining: number;
 }
 
+export interface CareerLeaguePlayer {
+  player_id: number;
+  name: string;
+  image: string;
+  club: string;
+  club_image: string;
+  position: string;
+  goals: number;
+  assists: number;
+  appearances: number;
+  form_rating: number | null;
+}
+
+export interface CareerLeagueLeaderboards {
+  top_scorers: CareerLeaguePlayer[];
+  top_assists: CareerLeaguePlayer[];
+  best_form: CareerLeaguePlayer[];
+  midfield_form: CareerLeaguePlayer[];
+}
+
 export interface CareerDashboardData {
   league: string;
+  available_leagues: string[];
   club_id: number;
   table: CareerLeagueStanding[];
   upcoming_fixtures: CareerDashboardFixture[];
   career_fixtures: CareerDashboardFixture[];
   remaining_by_opponent: CareerOpponentFixtureCount[];
   recent_results: CareerDashboardFixture[];
+  leaderboards: CareerLeagueLeaderboards;
 }
 
-export const fetchCareerDashboardData = async (careerId: number): Promise<CareerDashboardData> => {
-  const res = await fetch(apiUrl.concat(`managers/career/dashboard-data/?career_id=${careerId}`));
+export const fetchCareerDashboardData = async (careerId: number, league?: string): Promise<CareerDashboardData> => {
+  const leagueParam = league ? `&league=${encodeURIComponent(league)}` : "";
+  const res = await fetch(apiUrl.concat(`managers/career/dashboard-data/?career_id=${careerId}${leagueParam}`));
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to load league information.");
   return data as CareerDashboardData;
