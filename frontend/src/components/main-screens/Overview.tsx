@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 // zustand
 import useStore from "../../store/store";
@@ -65,7 +64,6 @@ const Clubs: React.FC = () => {
   const [managerState, setManagerState] = useState<Manager>();
   const [leagueState, setLeagueState] = useState<string | undefined>(undefined);
   const store = useStore();
-  const navigate = useNavigate();
 
   useEffect(() => {
     let league = leagueState;
@@ -125,17 +123,6 @@ const Clubs: React.FC = () => {
       >
         <td className="py-3 px-4">{props.name}</td>
         <td className="text-center text-sm">{props.influence}</td>
-        <td className="text-center">
-          <button
-            onClick={(event) => {
-              event.stopPropagation();
-              navigate(`/clubs/${props.id}/trophy-cabinet`);
-            }}
-            className="rounded-full border border-amber-200/25 bg-amber-200/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-100 transition hover:border-amber-200/60 hover:bg-amber-200/20"
-          >
-            Cabinet
-          </button>
-        </td>
       </tr>
     );
   };
@@ -184,17 +171,6 @@ const Clubs: React.FC = () => {
             alt={clubState?.name}
           />
         </div>
-
-        <div className="mt-4 flex justify-center">
-          <button
-            disabled={!clubState?.id}
-            onClick={() => clubState?.id && navigate(`/clubs/${clubState.id}/trophy-cabinet`)}
-            className="rounded-full border border-amber-200/30 bg-gradient-to-r from-amber-200/15 to-amber-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-amber-100 shadow-lg transition hover:border-amber-200/60 hover:bg-amber-200/20 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            View trophy cabinet
-          </button>
-        </div>
-
         <div className="justify-center flex">
           <div className="w-[440px] flex bg-stone-800 rounded-xl p-4 text-sm">
             <div className="text-center w-full">
@@ -283,7 +259,6 @@ const Clubs: React.FC = () => {
           <thead>
             <th></th>
             <th>Influence</th>
-            <th>Honours</th>
           </thead>
 
           <tbody>
