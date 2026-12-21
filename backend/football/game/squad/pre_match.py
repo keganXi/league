@@ -226,6 +226,18 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     # A human manager's saved instructions take precedence over the AI role selection.
     apply_career_tactics(match.stats.home.squad)
     apply_career_tactics(match.stats.away.squad)
+
+    # Preserve manager setup state through the pre-match JSON response. The
+    # engine restores this once before simulation so role preparation is not
+    # repeated after the match object crosses the API boundary.
+    for stats in (match.stats.home, match.stats.away):
+        stats.squad.runtime_context = {
+            key: value
+            for key, value in stats.squad.__dict__.items()
+            if key.startswith("_manager_")
+            or key in ("tactical_instruction", "tactical_strength")
+        }
+
     analysis = build_match_analysis(match.stats.home, match.stats.away)
     match.manager_impact = analysis["manager_impact"]
     match.win_probability = analysis["win_probability"]
