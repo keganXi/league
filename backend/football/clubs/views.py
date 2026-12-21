@@ -643,6 +643,12 @@ class FixtureLineupAPI(APIView):
 
         season_fixture = self.model_class.objects.get_fixture(wt)
         if season_fixture != None:
+            career_id = request.query_params.get("career_id")
+            if season_fixture.live_match_data and career_id:
+                active_career = ManagerCareer.objects.filter(pk=career_id).first()
+                if active_career and active_career.club_id in (season_fixture.home_id, season_fixture.away_id):
+                    return Response(season_fixture.live_match_data, status=status.HTTP_200_OK)
+
             home_players = season_fixture.home.player_club.all()
             away_players = season_fixture.away.player_club.all()
             home_roster = [PlayerMatchStats(**item.as_dict(), strict=False) for item in home_players]
