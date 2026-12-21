@@ -66,7 +66,9 @@ export const playMatch = async (
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      pre_match: preMatchData,
+      pre_match: liveSession && preMatchData?.simulation_status === "paused"
+        ? undefined
+        : preMatchData,
       watch_token: watchToken,
       live_session: liveSession,
       career_id: careerId,
