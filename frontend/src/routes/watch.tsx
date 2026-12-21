@@ -89,6 +89,8 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
+    const [ isGeneratingMatch, setIsGeneratingMatch ] = useState<boolean>(false);
+    const [ playError, setPlayError ] = useState<string>("");
     const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
     const [ activeGoalHighlight, setActiveGoalHighlight ] = useState<GoalHighlight | null>(null);
     const [ minuteState, setMinuteState] = useState<number>(0);
@@ -179,17 +181,27 @@ const Watch: React.FC = () => {
 
 
 
-    const onPlay: Function = () => {
-        playMatch(store.match.at(0), params.watchToken).then(data => {
+    const onPlay = async (): Promise<void> => {
+        if (isGeneratingMatch) return;
+
+        setIsGeneratingMatch(true);
+        setPlayError("");
+
+        try {
+            const data = await playMatch(store.match.at(0), params.watchToken);
             store.loadMatch([data]);
             setPlayState(true);
             // play stadium audio
             matchAudio("DEFAULT");
-        });
-      const gw = store.fixture.at(0)?.gw.toString() || "";
-      console.log(gw)
-      potmAward(gw);
 
+            const gw = store.fixture.at(0)?.gw.toString() || "";
+            potmAward(gw);
+        } catch (error) {
+            console.error("Unable to generate match:", error);
+            setPlayError("The match could not be generated. Please try again.");
+        } finally {
+            setIsGeneratingMatch(false);
+        }
     }
 
 
@@ -199,6 +211,15 @@ const Watch: React.FC = () => {
 
     return(
         <div>
+            <style>{`
+                @keyframes watch-match-loading {
+                    0% { transform: translateX(-110%); }
+                    100% { transform: translateX(310%); }
+                }
+                .watch-match-loading {
+                    animation: watch-match-loading 1.4s ease-in-out infinite;
+                }
+            `}</style>
             <div className={`absolute z-20 italic right-[568px] top-[47px] text-center text-sm rounded-md py-0.5 h-fit w-[55px] border-2 font-semibold ${liveIndicator}`}>
                 <div className="justify-center flex space-x-1">
                     <span>Live</span>
@@ -220,8 +241,29 @@ const Watch: React.FC = () => {
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
                     <div className="text-center pt-6">
-                        {minuteState === 0?
-                         <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Play</button> : null}
+                        {minuteState === 0 ? (
+                            <div className="mx-auto w-full max-w-sm space-y-3">
+                                {isGeneratingMatch && (
+                                    <div className="space-y-2" role="status" aria-live="polite">
+                                        <p className="text-sm text-white/80">Generating match… the match engine is working.</p>
+                                        <div
+                                            className="h-2 w-full overflow-hidden rounded-full bg-white/15"
+                                            aria-label="Generating match"
+                                        >
+                                            <div className="watch-match-loading h-full w-1/3 rounded-full bg-white" />
+                                        </div>
+                                    </div>
+                                )}
+                                {playError && <p className="text-sm text-red-400">{playError}</p>}
+                                <button
+                                    className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200 disabled:cursor-wait disabled:opacity-60"
+                                    onClick={onPlay}
+                                    disabled={isGeneratingMatch}
+                                >
+                                    {isGeneratingMatch ? "Preparing…" : "Play"}
+                                </button>
+                            </div>
+                        ) : null}
 
                         {minuteState === 94?
                          <button className="mr-3 rounded-full border border-white/20 px-5 py-2 text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => setShowMatchReport(true)}>Match report</button> : null}
