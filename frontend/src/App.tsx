@@ -6,6 +6,7 @@ import Navbar from "./components/Navbar";
 import GameStart from "./components/onboarding/GameStart";
 import ManagerSetup from "./components/onboarding/ManagerSetup";
 import ClubSelection from "./components/onboarding/ClubSelection";
+import ManagerHome from "./components/manager/ManagerHome";
 import { CareerStart, CreatedManager, createManager } from "./api/manager";
 
 // assets
@@ -67,23 +68,7 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <main className="relative z-10 flex min-h-screen items-center justify-center px-5 py-12 text-white">
-          <section className="w-full max-w-2xl rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center shadow-2xl backdrop-blur-xl sm:p-10">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200/25 bg-emerald-200/10">
-              {managerRecord.image ? <img src={managerRecord.image.startsWith("http") ? managerRecord.image : `${serverUrl}${managerRecord.image}`} alt="" className="h-full w-full object-cover" /> : <span className="text-2xl font-semibold text-emerald-200">{managerRecord.name.slice(0, 1).toUpperCase()}</span>}
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">Career created</p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight">{career.club_name}</h1>
-            <p className="mt-2 text-sm text-white/50">{career.manager_name} · Manager</p>
-            <div className="mt-8 grid grid-cols-2 gap-3 text-left">
-              <div className="rounded-xl bg-black/20 p-4"><p className="text-xs text-white/40">Board trust</p><p className="mt-1 text-2xl font-semibold">{career.board_trust}%</p></div>
-              <div className="rounded-xl bg-black/20 p-4"><p className="text-xs text-white/40">Transfer funds available</p><p className="mt-1 text-2xl font-semibold text-emerald-200">{new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(career.available_transfer_budget)}</p></div>
-            </div>
-            <p className="mx-auto mt-6 max-w-lg text-sm leading-6 text-white/50">Your club's full transfer budget remains under board control. Meet or exceed the season objective to earn greater trust and unlock more funds.</p>
-            <p className="mt-5 text-xs text-white/35">{career.objective ? `Season objective: finish ${career.objective} or higher.` : "The board has not set a season objective yet."}</p>
-            <button type="button" onClick={() => setEntryMode("start")} className="mt-8 rounded-xl border border-white/15 px-5 py-3 text-sm text-white/75 transition hover:border-white/30 hover:text-white">Return to game modes</button>
-          </section>
-        </main>
+        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} />
       )}
       {entryMode === "simulator" && (
         <div className={baseScreenStyle}>
