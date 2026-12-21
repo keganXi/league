@@ -15,7 +15,7 @@ import MatchReport from "../components/watch-screens/MatchReport";
 import { GoalHighlightModal } from "../components/watch-screens/GoalHighlights";
 
 // api
-import { fetchFixture, fetchGameweekResults, playMatch, preMatch } from "../api/clubs";
+import { fetchFixture, fetchGameweekResults, manageLiveMatch, playMatch, preMatch } from "../api/clubs";
 import { potmAward } from "../api/player";
 
 // utils
@@ -88,9 +88,24 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 
 
-const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
+const ManagerMatchPreview: React.FC<{
+    match: MatchType;
+    isLive?: boolean;
+    isPaused?: boolean;
+    onAction?: (action: Record<string, unknown>) => Promise<void>;
+    isActionLoading?: boolean;
+    actionNotice?: string;
+    actionError?: string;
+}> = ({ match, isLive = false, isPaused = false, onAction, isActionLoading = false, actionNotice = "", actionError = "" }) => {
     const [activeTab, setActiveTab] = useState<"tactics" | "manager" | "starting-xi">("starting-xi");
     const [isOpen, setIsOpen] = useState<boolean>(false);
+    const [formation, setFormation] = useState("433");
+    const [mentality, setMentality] = useState("balanced");
+    const [buildUp, setBuildUp] = useState("mixed");
+    const [pressing, setPressing] = useState("standard");
+    const [defensiveLine, setDefensiveLine] = useState("standard");
+    const [playerOffId, setPlayerOffId] = useState("");
+    const [playerOnId, setPlayerOnId] = useState("");
     let clubName = "";
     try {
         const session = JSON.parse(localStorage.getItem("TOUCHLINE_MANAGER_SESSION") || "{}");
@@ -100,47 +115,153 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
     }
     const team = match.stats.home.name === clubName ? match.stats.home
         : match.stats.away.name === clubName ? match.stats.away : null;
+    const starters = team ? [
+        ...team.squad.goalkeeper, ...team.squad.defence,
+        ...team.squad.midfield, ...team.squad.attack,
+    ] : [];
+    const tactics = team?.squad.tactics;
+    const manager = (team?.squad as any)?.manager || {};
+    const canManage = isLive && isPaused && !!onAction;
+
+    useEffect(() => {
+        if (!team) return;
+        setFormation(String(manager.formation || "433").replace(/-/g, ""));
+        setMentality(tactics?.identity || "balanced");
+        setBuildUp(tactics?.in_possession?.build_up || "mixed");
+        setPressing(tactics?.out_of_possession?.pressing_intensity || "standard");
+        setDefensiveLine(tactics?.out_of_possession?.defensive_line || "standard");
+        if (!playerOffId && starters.length) setPlayerOffId(String(starters[0].id));
+        if (!playerOnId && team.squad.subs.length) setPlayerOnId(String(team.squad.subs[0].id));
+    }, [match]);
+
     if (!team) return null;
 
-    const starters = [
-        ...team.squad.goalkeeper,
-        ...team.squad.defence,
-        ...team.squad.midfield,
-        ...team.squad.attack,
-    ];
-    const tactics = team.squad.tactics;
+    const submitTactics = async () => {
+        await onAction?.({
+            action: "tactics",
+            tactics: {
+                identity: mentality,
+                in_possession: { build_up: buildUp },
+                out_of_possession: { pressing_intensity: pressing, defensive_line: defensiveLine },
+            },
+        });
+    };
 
     return (
         <>
-            <div className="flex justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-2">
                 <button type="button" onClick={() => setIsOpen(true)} className="rounded-full border border-emerald-300/25 bg-emerald-300/[0.07] px-4 py-2 text-xs font-semibold text-emerald-100 transition hover:border-emerald-200/50 hover:bg-emerald-300/[0.13]">
-                    Matchday details <span className="ml-1 text-emerald-200/60">· {starters.length}/11 selected</span>
+                    {canManage ? "Manage team" : "Matchday details"} <span className="ml-1 text-emerald-200/60">· {starters.length}/11</span>
                 </button>
+                {isLive && !isPaused && <span className="text-[11px] text-white/45">Pause the match to make changes</span>}
             </div>
             {isOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsOpen(false); }}>
-                    <section role="dialog" aria-modal="true" aria-label="Manager matchday details" className="flex max-h-[min(82vh,760px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#0c1713] text-white shadow-2xl">
-                        <div className="overflow-y-auto p-4 sm:p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Matchday details</p><h2 className="mt-1 text-base font-semibold">{clubName}</h2></div>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsOpen(false); }}>
+                    <section role="dialog" aria-modal="true" aria-label="Live match management" className="flex max-h-[min(84vh,780px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#0c1713] text-white shadow-2xl">
+                        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+                            <div>
+                                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">{canManage ? "Live match management" : "Matchday details"}</p>
+                                <h2 className="mt-1 text-base font-semibold">{clubName}</h2>
+                            </div>
                             <button type="button" aria-label="Close matchday details" onClick={() => setIsOpen(false)} className="rounded-lg px-3 py-1.5 text-lg text-white/55 transition hover:bg-white/10 hover:text-white">×</button>
                         </div>
-                        <div className="mt-4 flex items-center gap-1 rounded-lg bg-black/25 p-1" role="tablist" aria-label="Matchday information">
-                            <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Tactics</button>
-                            <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Manager</button>
-                            <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Starting XI <span className="ml-1 text-emerald-200/70">{starters.length}/11</span></button>
+                        <div className="overflow-y-auto p-4 sm:p-5">
+                            <div className="mb-4 flex items-center gap-1 rounded-lg bg-black/25 p-1" role="tablist" aria-label="Matchday information">
+                                <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Tactics</button>
+                                <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Manager</button>
+                                <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Squad</button>
+                            </div>
+
+                            {activeTab === "tactics" ? (
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <label className="block text-xs text-white/55">Formation
+                                            <select value={formation} onChange={event => setFormation(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="433">4-3-3</option><option value="343">3-4-3</option><option value="442">4-4-2</option><option value="3241">3-2-4-1</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Mentality
+                                            <select value={mentality} onChange={event => setMentality(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="park_the_bus">Very defensive</option><option value="balanced">Balanced</option><option value="possession">Positive / possession</option><option value="gegenpress">Attacking / gegenpress</option><option value="counter_attack">Counter attack</option><option value="direct_play">Direct play</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Build-up
+                                            <select value={buildUp} onChange={event => setBuildUp(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="play_out">Play out from the back</option><option value="mixed">Mixed</option><option value="long_kick">Long / direct</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Pressing intensity
+                                            <select value={pressing} onChange={event => setPressing(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="low">Low</option><option value="standard">Standard</option><option value="high">High</option><option value="maximum">Maximum</option>
+                                            </select>
+                                        </label>
+                                        <label className="block text-xs text-white/55 sm:col-span-2">Defensive line
+                                            <select value={defensiveLine} onChange={event => setDefensiveLine(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
+                                                <option value="deep">Deep</option><option value="standard">Standard</option><option value="high">High</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                    {canManage && (
+                                        <div className="flex flex-wrap gap-2">
+                                            <button type="button" disabled={isActionLoading} onClick={() => onAction?.({ action: "formation", formation })} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/10 disabled:opacity-50">Apply formation</button>
+                                            <button type="button" disabled={isActionLoading} onClick={submitTactics} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:opacity-50">Apply tactics</button>
+                                        </div>
+                                    )}
+                                    {!canManage && <p className="text-[11px] text-white/40">Pause the live match to edit tactical instructions.</p>}
+                                </div>
+                            ) : activeTab === "manager" ? (
+                                <div className="grid grid-cols-2 gap-2">
+                                    {[[ "Manager", manager.full_name || "Manager" ], [ "Formation", manager.formation || "—" ], [ "Mentality", tactics?.identity || "balanced" ], [ "Build-up", tactics?.in_possession?.build_up || "mixed" ], [ "Defensive line", tactics?.out_of_possession?.defensive_line || "standard" ], [ "Pressing", tactics?.out_of_possession?.pressing_intensity || "standard" ]].map(([label, value]) => <div key={label} className="rounded-lg border border-white/[0.07] bg-white/[0.03] p-3"><p className="text-[10px] text-white/40">{label}</p><p className="mt-1 text-sm font-medium capitalize text-white/85">{value}</p></div>)}
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {canManage && (
+                                        <div className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3">
+                                            <p className="mb-2 text-xs font-semibold text-emerald-100">Make a substitution</p>
+                                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                <label className="text-[11px] text-white/50">Take off
+                                                    <select value={playerOffId} onChange={event => setPlayerOffId(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
+                                                        {starters.map(player => <option key={player.id} value={String(player.id)}>{player.full_name}</option>)}
+                                                    </select>
+                                                </label>
+                                                <label className="text-[11px] text-white/50">Bring on
+                                                    <select value={playerOnId} onChange={event => setPlayerOnId(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
+                                                        {team.squad.subs.map(player => <option key={player.id} value={String(player.id)}>{player.full_name}</option>)}
+                                                    </select>
+                                                </label>
+                                            </div>
+                                            <button type="button" disabled={isActionLoading || !playerOffId || !playerOnId} onClick={() => onAction?.({ action: "substitution", player_off_id: playerOffId, player_on_id: playerOnId })} className="mt-3 rounded-lg bg-emerald-300 px-3 py-2 text-xs font-semibold text-[#07110d] disabled:opacity-50">Confirm substitution</button>
+                                        </div>
+                                    )}
+                                    <div>
+                                        <p className="mb-2 text-xs font-semibold text-white/65">Players on the pitch</p>
+                                        <div className="space-y-1.5">
+                                            {starters.map(player => (
+                                                <div key={player.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
+                                                    <div className="min-w-0"><span className="mr-2 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="text-xs text-white/85">{player.full_name}</span></div>
+                                                    {canManage && (
+                                                        <select aria-label={"Role for " + player.full_name} defaultValue={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
+                                                            <option value="none">Standard role</option><option value="ball_playing_defender">Ball-playing defender</option><option value="no_nonsense_centre_back">No-nonsense defender</option><option value="deep_lying_playmaker">Deep-lying playmaker</option><option value="box_to_box_midfielder">Box-to-box midfielder</option><option value="inside_forward">Inside forward</option><option value="target_forward">Target forward</option><option value="sweeper_keeper">Sweeper keeper</option><option value="attacking_fullback">Attacking fullback</option><option value="underlapping_fullback">Underlapping fullback</option><option value="inverted_fullback">Inverted fullback</option><option value="defensive_fullback">Defensive fullback</option>
+                                                        </select>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <p className="mb-2 text-xs font-semibold text-white/50">Available substitutes · {team.squad.subs.length}</p>
+                                        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                            {team.squad.subs.map(player => <div key={player.id} className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-xs text-white/65">{player.full_name}</div>)}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            {(actionNotice || actionError) && <div role={actionError ? "alert" : "status"} className={"mt-4 rounded-lg px-3 py-2 text-xs " + (actionError ? "bg-red-400/10 text-red-200" : "bg-emerald-300/10 text-emerald-100")}>{actionError || actionNotice}</div>}
+                            {canManage && <p className="mt-3 text-[10px] leading-relaxed text-white/40">Changes are applied at the next safe simulation checkpoint, so an action already in progress is allowed to finish.</p>}
                         </div>
-                        {activeTab === "starting-xi" ? (
-                            <div className="mt-3 grid max-h-[45vh] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                                {starters.map((player) => <div key={player.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2"><span className="w-9 shrink-0 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="truncate text-xs text-white/85">{player.full_name}</span></div>)}
-                            </div>
-                        ) : activeTab === "tactics" ? (
-                            <div className="mt-4 grid grid-cols-2 gap-2">
-                                {[[ "Mentality", (tactics?.identity || "balanced").replace(/_/g, " ") ], [ "Build-up", (tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ") ], [ "Defensive line", tactics?.out_of_possession?.defensive_line || "standard" ], [ "Pressing", tactics?.out_of_possession?.pressing_intensity || "standard" ]].map(([label, value]) => <div key={label} className="rounded-lg border border-white/[0.07] bg-white/[0.03] p-3"><p className="text-[10px] text-white/40">{label}</p><p className="mt-1 text-sm font-medium capitalize text-white/85">{value}</p></div>)}
-                            </div>
-                        ) : (
-                            <div className="mt-3"><p className="mb-2 text-xs text-white/45">Selected substitutes</p>{team.squad.subs.length > 0 ? <div className="grid max-h-[45vh] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">{team.squad.subs.map((player) => <div key={player.id} className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-xs text-white/80">{player.full_name}</div>)}</div> : <p className="rounded-lg bg-white/[0.03] p-3 text-xs text-white/45">No substitutes selected.</p>}</div>
-                        )}
+                        <div className="flex items-center justify-between border-t border-white/10 px-4 py-3 sm:px-5">
+                            <span className="text-[10px] text-white/40">{canManage ? "Manager controls enabled" : "Read-only match information"}</span>
+                            <button type="button" onClick={() => setIsOpen(false)} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">Close</button>
                         </div>
                     </section>
                 </div>
