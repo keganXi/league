@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 # models
 from managers.models import Manager
+from clubs.serializers import LeagueTrophySerializer
 from players.models import AttributeRating
 
 
@@ -16,6 +17,7 @@ class AttributeRatingSerializer(serializers.ModelSerializer):
 
 
 class ManagersSerializer(serializers.ModelSerializer):
+    league_trophies = LeagueTrophySerializer(many=True, read_only=True)
     game_management = AttributeRatingSerializer()
     man_management = AttributeRatingSerializer()
     player_development = AttributeRatingSerializer()
