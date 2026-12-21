@@ -1739,6 +1739,13 @@ class LiveMatchManagementAPI(APIView):
                 "direct_play": "wide_play",
             }.get(squad.tactics.identity, "balanced")
             squad.runtime_context["tactical_instruction"] = squad.__dict__["tactical_instruction"]
+            defensive_profile = dict(squad.__dict__.get("_manager_defensive_profile", {}) or {})
+            defensive_profile["label"] = (
+                f"{squad.tactics.out_of_possession.block.title()} block · "
+                f"{squad.tactics.out_of_possession.defensive_line.title()} line"
+            )
+            squad.__dict__["_manager_defensive_profile"] = defensive_profile
+            squad.runtime_context["_manager_defensive_profile"] = defensive_profile
             event_type = "TACTICAL_INSTRUCTION"
             description = "The manager updates the team's tactical instructions."
         elif action == "player_role":
