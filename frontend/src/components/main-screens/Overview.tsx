@@ -88,7 +88,7 @@ const SkyNews: React.FC = () => {
             <img src={PLAwards} alt="Stadium" className="w-[190px] object-cover rounded-l-lg shrink-0" />
             <div className="w-full p-6 space-y-3">
               <div className={`text-[10px] uppercase tracking-widest font-bold ${item.news_type === "AWARDS" ? "text-amber-300" : "text-sky-300"}`}>
-                {item.news_type === "AWARDS" ? "Player of the Month & Awards" : item.news_type}
+                {item.news_type === "AWARDS" ? (item.title.toLowerCase().includes("manager of the month") ? "Manager of the Month" : "Monthly Awards") : item.news_type}
               </div>
               <header className="text-[19px] font-semibold text-zinc-50">{item.title}</header>
               <p className="text-sm text-zinc-300">{item.content}</p>
