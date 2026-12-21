@@ -1,4 +1,4 @@
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import React, { ChangeEvent, FormEvent, useState } from "react";
 
 export interface ManagerProfileDraft {
   name: string;
@@ -14,26 +14,17 @@ interface ManagerSetupProps {
 
 const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
   const [name, setName] = useState("");
-  const [age, setAge] = useState("35");
+  const [age, setAge] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState("");
-
-  useEffect(() => {
-    if (!image) {
-      setImagePreview(null);
-      return;
-    }
-    const previewUrl = URL.createObjectURL(image);
-    setImagePreview(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [image]);
 
   const onImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     setImageError("");
     if (!file) {
       setImage(null);
+      setImagePreview(null);
       return;
     }
     if (!file.type.startsWith("image/")) {
@@ -47,6 +38,9 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
       return;
     }
     setImage(file);
+    const reader = new FileReader();
+    reader.onload = () => setImagePreview(typeof reader.result === "string" ? reader.result : null);
+    reader.readAsDataURL(file);
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -91,7 +85,7 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
               <div>
                 <p className="text-sm font-medium text-white">Manager portrait</p>
                 <p className="mt-1 text-xs leading-5 text-white/40">Upload an image to represent your manager. JPG or PNG, up to 5 MB.</p>
-                {image && <button type="button" onClick={() => setImage(null)} className="mt-2 text-xs text-emerald-200 hover:text-emerald-100">Remove image</button>}
+                {image && <button type="button" onClick={() => { setImage(null); setImagePreview(null); }} className="mt-2 text-xs text-emerald-200 hover:text-emerald-100">Remove image</button>}
                 {imageError && <p role="alert" className="mt-2 text-xs text-rose-300">{imageError}</p>}
               </div>
             </div>
@@ -103,7 +97,7 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
               </label>
               <label className="block">
                 <span className="mb-2 block text-xs font-medium tracking-wide text-white/65">Age</span>
-                <input type="number" min={16} max={100} step={1} required value={age} onChange={(event) => setAge(event.target.value)} className="h-12 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white outline-none transition focus:border-emerald-300/60 focus:ring-2 focus:ring-emerald-300/10" />
+                <input type="number" min={16} max={100} step={1} required value={age} placeholder="e.g. 38" onChange={(event) => setAge(event.target.value)} className="h-12 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white outline-none transition focus:border-emerald-300/60 focus:ring-2 focus:ring-emerald-300/10" />
                 <span className="mt-2 block text-[11px] text-white/30">Age must be between 16 and 100.</span>
               </label>
             </div>
