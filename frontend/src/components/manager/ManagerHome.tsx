@@ -64,7 +64,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 <p className="mt-0.5 text-[10px] text-white/35">Manager · {manager.age}</p>
               </div>
             </div>
-            <button type="button" onClick={onExit} className="mt-4 w-full rounded-lg border border-white/[0.08] px-3 py-2 text-left text-[11px] text-white/45 transition hover:border-white/20 hover:text-white/75">Exit career setup</button>
+            <button type="button" onClick={onExit} className="mt-4 w-full rounded-lg border border-white/[0.08] px-3 py-2 text-left text-[11px] text-white/45 transition hover:border-white/20 hover:text-white/75">Save & exit career</button>
           </div>
         </aside>
 
