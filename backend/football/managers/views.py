@@ -465,11 +465,68 @@ class CareerScoutingAPI(APIView):
             scores.append(float(attribute.rating) + float(attribute.improved))
         return round(sum(scores) / divisor, 1)
 
+    @staticmethod
+    def _debug_dump_players(label, queryset):
+        """
+        Temporary scouting diagnostics: print every concrete Player field plus
+        the related attribute and trait model data for every matching row.
+        """
+        attribute_names = (
+            "gk", "passing", "control", "vision", "positioning", "dribbling",
+            "shooting", "finishing", "heading", "interceptions", "tackling",
+            "speed", "fitness", "stamina", "crossing", "physicality",
+        )
+        rows = queryset.select_related(
+            "club", *attribute_names
+        ).prefetch_related("traits")
+        print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
+        print(f"SQL: {rows.query}", flush=True)
+        print(f"PLAYER COUNT: {rows.count()}", flush=True)
+        for player in rows:
+            player_data = {
+                field.attname: getattr(player, field.attname, None)
+                for field in player._meta.concrete_fields
+            }
+            related_attributes = {}
+            for name in attribute_names:
+                attribute = getattr(player, name, None)
+                related_attributes[name] = (
+                    {
+                        field.attname: getattr(attribute, field.attname, None)
+                        for field in attribute._meta.concrete_fields
+                    }
+                    if attribute else None
+                )
+            traits = list(player.traits.values("id", "title"))
+            print({
+                "player_model": player_data,
+                "club_model": (
+                    {field.attname: getattr(player.club, field.attname, None)
+                     for field in player.club._meta.concrete_fields}
+                    if player.club else None
+                ),
+                "attribute_rating_models": related_attributes,
+                "trait_models": traits,
+            }, flush=True)
+        print(f"========== END SCOUTING DEBUG: {label} ==========\\n", flush=True)
+
     def get(self, request):
+        print("\\n========== SCOUTING REQUEST RECEIVED ==========", flush=True)
+        print("QUERY PARAMS:", dict(request.query_params), flush=True)
         career_id = request.query_params.get("career_id")
         try:
-            ManagerCareer.objects.only("id").get(pk=career_id)
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+            print("CAREER MODEL:", {
+                field.attname: getattr(career, field.attname, None)
+                for field in career._meta.concrete_fields
+            }, flush=True)
+            if career.club:
+                print("CAREER CLUB MODEL:", {
+                    field.attname: getattr(career.club, field.attname, None)
+                    for field in career.club._meta.concrete_fields
+                }, flush=True)
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            print("CAREER LOOKUP FAILED:", career_id, flush=True)
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
         available_leagues = list(
@@ -488,6 +545,9 @@ class CareerScoutingAPI(APIView):
             base_players.order_by("club__name").values("club_id", "club__name").distinct()
         )
         clubs = [{"id": item["club_id"], "name": item["club__name"]} for item in available_clubs]
+        print("AVAILABLE LEAGUE MODEL VALUES:", available_leagues, flush=True)
+        print("AVAILABLE CLUB QUERY SQL:", base_players.order_by("club__name").values("club_id", "club__name").distinct().query, flush=True)
+        print("AVAILABLE CLUB ROWS:", list(base_players.order_by("club__name").values("club_id", "club__name").distinct()), flush=True)
 
         club_id = request.query_params.get("club_id", "").strip()
         if club_id:
@@ -498,6 +558,8 @@ class CareerScoutingAPI(APIView):
             if not any(item["id"] == club_id for item in clubs):
                 return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
             base_players = base_players.filter(club_id=club_id)
+
+        self._debug_dump_players("BASE PLAYERS AFTER LEAGUE/CLUB FILTER", base_players)
 
         available_positions = list(
             base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
@@ -540,10 +602,11 @@ class CareerScoutingAPI(APIView):
         counts["after_age"] = players.count()
 
         players = players.select_related(
-            "club", "gk", "passing", "vision", "positioning", "dribbling",
-            "shooting", "finishing", "interceptions", "tackling", "speed",
-            "crossing", "physicality",
+            "club", "gk", "passing", "control", "vision", "positioning", "dribbling",
+            "shooting", "finishing", "heading", "interceptions", "tackling", "speed",
+            "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related("traits").order_by("full_name")
+        self._debug_dump_players("FINAL PLAYERS AFTER SEARCH/POSITION/AGE FILTERS", players)
         rows = []
         for player in players:
             overall = self.player_overall(player)
