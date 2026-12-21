@@ -57,6 +57,8 @@ export const preMatch = async (watchToken: string, careerId?: number | null) => 
 export const playMatch = async (
   preMatchData: Match | undefined,
   watchToken: string | undefined = undefined,
+  liveSession = false,
+  careerId?: string | null,
 ) => {
   const res = await fetch(apiUrl.concat("clubs/fixtures/play/"), {
     method: "POST",
@@ -66,10 +68,28 @@ export const playMatch = async (
     body: JSON.stringify({
       pre_match: preMatchData,
       watch_token: watchToken,
+      live_session: liveSession,
+      career_id: careerId,
     }),
   });
-  const data = res.json();
-  return data;
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to advance the match.");
+  return data as Match;
+};
+
+export const manageLiveMatch = async (
+  watchToken: string,
+  careerId: string,
+  action: Record<string, unknown>,
+) => {
+  const res = await fetch(apiUrl.concat("clubs/fixtures/live/manage/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ watch_token: watchToken, career_id: careerId, ...action }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to apply the manager change.");
+  return data as { match: Match; applies_from_minute: number };
 };
 
 export const fetchGameweekResults = async (watchToken: string): Promise<Fixture[]> => {
