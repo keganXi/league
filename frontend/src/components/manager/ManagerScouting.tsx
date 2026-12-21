@@ -9,7 +9,6 @@ const money = (value: number) => new Intl.NumberFormat("en-GB", {
 const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [results, setResults] = useState<ScoutingSearchResult | null>(null);
   const [league, setLeague] = useState("All leagues");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [position, setPosition] = useState("");
   const [clubId, setClubId] = useState("");
   const [search, setSearch] = useState("");
@@ -18,24 +17,23 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [minOverall, setMinOverall] = useState("0");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
-    return () => window.clearTimeout(timeout);
-  }, [search]);
+  const [appliedFilters, setAppliedFilters] = useState({
+    league: "All leagues", position: "", clubId: "", search: "",
+    minAge: "16", maxAge: "40", minOverall: "0",
+  });
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
     searchScoutingPlayers(careerId, {
-      league,
-      position: position || undefined,
-      club_id: clubId ? Number(clubId) : undefined,
-      search: debouncedSearch || undefined,
-      min_age: minAge.trim() ? Number(minAge) : 16,
-      max_age: maxAge.trim() ? Number(maxAge) : 100,
-      min_overall: minOverall.trim() ? Number(minOverall) : 0,
+      league: appliedFilters.league,
+      position: appliedFilters.position || undefined,
+      club_id: appliedFilters.clubId ? Number(appliedFilters.clubId) : undefined,
+      search: appliedFilters.search || undefined,
+      min_age: appliedFilters.minAge.trim() ? Number(appliedFilters.minAge) : 16,
+      max_age: appliedFilters.maxAge.trim() ? Number(appliedFilters.maxAge) : 100,
+      min_overall: appliedFilters.minOverall.trim() ? Number(appliedFilters.minOverall) : 0,
     }).then((data) => {
       if (!active) return;
       setResults(data);
@@ -45,9 +43,17 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [careerId, league, clubId, position, debouncedSearch, minAge, maxAge, minOverall]);
+  }, [careerId, appliedFilters]);
+
+  const applyFilters = () => {
+    setAppliedFilters({
+      league, position, clubId, search: search.trim(),
+      minAge, maxAge, minOverall,
+    });
+  };
 
   const reset = () => {
+    setLeague("All leagues");
     setPosition("");
     setClubId("");
     setSearch("");
@@ -106,8 +112,9 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
             Minimum overall
             <input type="number" min="0" max="10" step="0.1" value={minOverall} onChange={(event) => setMinOverall(event.target.value)} className="rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40" />
           </label>
-          <div className="flex items-end">
-            <button type="button" onClick={reset} className="w-full rounded-lg border border-white/10 px-3 py-2.5 text-xs font-medium text-white/60 transition hover:border-white/20 hover:text-white">Reset filters</button>
+          <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-4">
+            <button type="button" onClick={reset} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs font-medium text-white/60 transition hover:border-white/20 hover:text-white">Reset filters</button>
+            <button type="button" onClick={applyFilters} disabled={loading} className="flex-1 rounded-lg bg-emerald-300 px-5 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Searching…" : "Search players"}</button>
           </div>
         </div>
       </section>
@@ -116,9 +123,9 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
         <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Player database</p>
-            <h3 className="mt-1 text-sm font-semibold">{league || results?.league || "All leagues"}{clubId ? ` · ${results?.available_clubs.find((club) => String(club.id) === clubId)?.name || "Selected club"}` : ""}</h3>
+            <h3 className="mt-1 text-sm font-semibold">{results?.league || "All leagues"}{appliedFilters.clubId ? ` · ${results?.available_clubs.find((club) => String(club.id) === appliedFilters.clubId)?.name || "Selected club"}` : ""}</h3>
           </div>
-          <span className="text-[11px] text-white/35">{loading ? "Updating…" : "Sorted by overall"}</span>
+          <span className="text-[11px] text-white/35">{loading ? "Searching…" : "Sorted by overall"}</span>
         </div>
         {error && !results ? <p className="px-5 py-8 text-sm text-rose-300">{error}</p> : results ? (
           <div className="max-h-[640px] min-h-[320px] overflow-auto">
