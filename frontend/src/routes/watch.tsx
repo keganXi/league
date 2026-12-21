@@ -354,7 +354,7 @@ const Watch: React.FC = () => {
     const careerId = new URLSearchParams(window.location.search).get("career_id");
 
     useEffect(() => {
-        if (!isGeneratingMatch || !params.watchToken) return;
+        if (!isGeneratingMatch || minuteState > 0 || !params.watchToken) return;
 
         let active = true;
         const loadResults = async () => {
@@ -373,7 +373,7 @@ const Watch: React.FC = () => {
             active = false;
             window.clearInterval(interval);
         };
-    }, [isGeneratingMatch, params.watchToken]);
+    }, [isGeneratingMatch, minuteState, params.watchToken]);
 
 
 
