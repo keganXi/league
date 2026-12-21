@@ -4,13 +4,14 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
-from django.db import transaction
+from django.db import transaction, models
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
-from players.models import AttributeRating, Player
+from players.models import AttributeRating, Player, PlayerForm
 from players.style_badges import build_style_badges
+from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
 
 from django.db.models import F, Sum, Q
@@ -554,24 +555,46 @@ class CareerScoutingAPI(APIView):
             "club", "gk", "passing", "control", "vision", "positioning", "dribbling",
             "shooting", "finishing", "heading", "interceptions", "tackling", "speed",
             "fitness", "stamina", "crossing", "physicality",
-        ).prefetch_related("traits").order_by("full_name")
+        ).prefetch_related(
+            "traits",
+            models.Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]),
+        ).order_by("full_name")
         rows = []
         for player in players:
             overall = self.player_overall(player)
             if overall < min_overall:
                 continue
+
+            position_group = next(
+                (group for group, accepted in POSITION_GROUPS.items() if player.position in accepted),
+                None,
+            )
+            valuation_overall = (
+                _role_overall(player, position_group) if position_group else overall
+            )
+            player_age = _age(player, current_year)
+            recent_forms = [item.form for item in player.form.all()]
+            form_rating = (
+                round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
+            )
+            valuation = _market_valuation(valuation_overall, player_age, form_rating)
+
             rows.append({
                 "player_id": player.id,
                 "name": player.full_name,
                 "image": player.image.url if player.image else "",
-                "age": max(15, current_year - int(player.age)),
+                "age": player_age,
                 "position": player.position,
                 "overall": overall,
                 "club_id": player.club_id,
                 "club": player.club.name,
                 "club_image": player.club.image.url if player.club.image else "",
                 "league": player.club.league,
-                "value": player.value,
+                "value": valuation["market_value"],
+                "market_value": valuation["market_value"],
+                "value_change_amount": valuation["value_change_amount"],
+                "value_change_percent": valuation["value_change_percent"],
+                "form_rating": form_rating,
                 "transfer_status": player.transfer_status,
                 "style_badges": build_style_badges(
                     speed=player.speed.overall(),
