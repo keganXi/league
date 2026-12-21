@@ -16,46 +16,49 @@ class CreateFixtures:
     _CLUBS: Club = None
 
     def _fixtures(cls):
-        clubs = [clubs.name for clubs in cls._CLUBS]  # list of clubs.
+        """Build a double round-robin schedule with one home and one away fixture per pair."""
+        clubs = list(cls._CLUBS)
+        if len(clubs) < 2:
+            return []
 
-        fixtures = []  # initializer to store fixtures.
+        # The circle method schedules every club exactly once per round. An odd
+        # number of clubs gets a bye, represented by None.
+        random.shuffle(clubs)
+        if len(clubs) % 2:
+            clubs.append(None)
 
-        # Loop through each team in the list
-        for i in range(len(clubs)):
-            # Loop through each other team in the list
-            for j in range(len(clubs)):
-                # If the other team is not the same as the current team
-                if i != j:
-                    # Create a tuple with the current team as the home team and the other team as the away team
-                    fixture = (clubs[i], clubs[j])
-                    # Add the tuple to the list of fixtures
-                    fixtures.append(fixture)
+        rotation = clubs[:]
+        first_half = []
+        rounds_per_half = len(rotation) - 1
+        clubs_per_round = len(rotation) // 2
 
-        # Shuffle the list of fixtures
-        random.shuffle(fixtures)
-
-        # Calculate the number of match days required
-        num_clubs = len(clubs) * 2
-        num_match_days = num_clubs - 2
-
-        # Divide the fixtures into match days using the standard round-robin algorithm
-        match_days = []
-        played_clubs = set()
-        for match_day in range(num_match_days):
+        for round_index in range(rounds_per_half):
             games = []
-            for i in range(num_clubs // 4):
-                home_club, away_club = fixtures[i + match_day * (num_clubs // 4)]
-                while home_club in played_clubs or away_club in played_clubs:
-                    new_fixture = random.choice(fixtures)
-                    home_club, away_club = new_fixture
+            for pair_index in range(clubs_per_round):
+                home_club = rotation[pair_index]
+                away_club = rotation[-(pair_index + 1)]
+
+                # Skip the bye when the league has an odd number of clubs.
+                if home_club is None or away_club is None:
+                    continue
+
+                # Alternate home advantage across rounds and pairings.
+                if (round_index + pair_index) % 2:
+                    home_club, away_club = away_club, home_club
 
                 games.append((home_club, away_club))
-                played_clubs.add(home_club)
-                played_clubs.add(away_club)
-            match_days.append(games)
-            played_clubs.clear()
 
-        return match_days
+            first_half.append(games)
+
+            # Keep the first club fixed and rotate all other positions.
+            rotation = [rotation[0], rotation[-1], *rotation[1:-1]]
+
+        # The second half repeats the same pairings with home and away reversed.
+        second_half = [
+            [(away_club, home_club) for home_club, away_club in match_day]
+            for match_day in first_half
+        ]
+        return first_half + second_half
 
     def create(cls, league=LeagueChoices.PREMIER_LEAGUE):
         clubs = cls.club_qs
@@ -69,42 +72,23 @@ class CreateFixtures:
         cls._CLUBS = clubs
         fixtures = cls._fixtures()
 
+        # Use the generated schedule length rather than hard-coded league sizes.
+        # This also handles leagues with an odd number of clubs.
+        league_gw = len(fixtures)
+        prev_season = SeasonFixture.objects.filter(
+            league=league, played=True, gw=league_gw
+        ).order_by("-end")
+
+        season_date = start_season_year()["start_year"]
+        if prev_season.exists():
+            season_date = prev_season[0].end
+        season_year = increase_season_year(season_date)
+        start_year = season_year["start_year"]
+        end_year = season_year["end_year"]
+
         results = []
-        start_year, end_year = None, None
-        for idx, fixture in enumerate(fixtures):
-            gw = idx + 1
-
-            for club in fixture:
-                home_club, away_club = club
-                league_gw = 38
-                if league == LeagueChoices.CHAMPIONSHIP:
-                    league_gw = 46
-                elif (
-                    league == LeagueChoices.BUNDESLIGA
-                    or league == LeagueChoices.LIGA_PORTUGAL
-                    or league == LeagueChoices.EREDIVISIE
-                ):
-                    league_gw = 34
-                elif league == LeagueChoices.SUPER_LIG:
-                    league_gw = 6
-                elif league == LeagueChoices.SCOTTISH_PREMIERSHIP:
-                    league_gw = 22
-                elif league == LeagueChoices.RUSSIAN_PREMIER_LEAGUE:
-                    league_gw = 10
-                elif league == LeagueChoices.UCL:
-                    league_gw = 10
-                prev_season = SeasonFixture.objects.filter(
-                    league=league, played=True, gw=league_gw
-                ).order_by("-end")
-                season_date = start_season_year()["start_year"]
-                if prev_season.exists():
-                    season_date = prev_season[0].end
-                # start_year = increase_season_year(2026)["start_year"]
-                # end_year = increase_season_year(season_date)["end_year"]
-                season_year = increase_season_year(season_date)
-                start_year = season_year["start_year"]
-                end_year = season_year["end_year"]
-
+        for gw, match_day in enumerate(fixtures, start=1):
+            for home_club, away_club in match_day:
                 wt = WatchToken.objects.create(token=watch_token())
                 results.append(
                     SeasonFixture(
@@ -114,8 +98,8 @@ class CreateFixtures:
                         end=end_year,
                         gw=gw,
                         league=league,
-                        home=Club.objects.get(name=home_club),
-                        away=Club.objects.get(name=away_club),
+                        home=home_club,
+                        away=away_club,
                     )
                 )
 
