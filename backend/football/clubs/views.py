@@ -1736,6 +1736,7 @@ class LiveMatchManagementAPI(APIView):
                 "positional_play": "central_play",
                 "direct_play": "wide_play",
             }.get(squad.tactics.identity, "balanced")
+            squad.runtime_context["tactical_instruction"] = squad.__dict__["tactical_instruction"]
             event_type = "TACTICAL_INSTRUCTION"
             description = "The manager updates the team's tactical instructions."
         elif action == "player_role":
