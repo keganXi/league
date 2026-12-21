@@ -284,7 +284,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     </div>
                   )}
                 </section>
-                <div className="grid gap-6 xl:grid-cols-2">
+                <div className={`grid gap-6 ${leagueData?.league === leagueData?.career_league ? "xl:grid-cols-2" : "xl:grid-cols-1"}`}>
                   <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
                     <div className="border-b border-white/[0.07] px-5 py-4">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Season scheduler</p>
@@ -309,6 +309,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     )}
                   </section>
 
+                  {leagueData?.league === leagueData?.career_league && (
                   <section className="overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#101917]">
                     <div className="border-b border-white/[0.07] px-5 py-4">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Your club</p>
@@ -346,6 +347,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       </div>
                     )}
                   </section>
+                  )}
                 </div>
                 {(leagueData?.recent_results.length || 0) > 0 && (
                   <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
