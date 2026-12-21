@@ -18,7 +18,7 @@ import Settings from "./components/main-screens/Settings";
 import Exhibition from "./components/main-screens/Exhibition";
 
 // utils
-import { baseScreenStyle } from "./utils/utils";
+import { baseScreenStyle, serverUrl } from "./utils/utils";
 import { useNavigate } from "react-router-dom";
 
 const App: React.FC = () => {
@@ -70,7 +70,7 @@ const App: React.FC = () => {
         <main className="relative z-10 flex min-h-screen items-center justify-center px-5 py-12 text-white">
           <section className="w-full max-w-2xl rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center shadow-2xl backdrop-blur-xl sm:p-10">
             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200/25 bg-emerald-200/10">
-              {managerRecord.image ? <img src={managerRecord.image.startsWith("http") ? managerRecord.image : `http://localhost:8000${managerRecord.image}`} alt="" className="h-full w-full object-cover" /> : <span className="text-2xl font-semibold text-emerald-200">{managerRecord.name.slice(0, 1).toUpperCase()}</span>}
+              {managerRecord.image ? <img src={managerRecord.image.startsWith("http") ? managerRecord.image : `${serverUrl}${managerRecord.image}`} alt="" className="h-full w-full object-cover" /> : <span className="text-2xl font-semibold text-emerald-200">{managerRecord.name.slice(0, 1).toUpperCase()}</span>}
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">Career created</p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight">{career.club_name}</h1>
