@@ -592,7 +592,8 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
     for slot in slots:
         key = slot.get("key")
         player = players_by_id[int(slot["player_id"])]
-        entry = {"match_position": key, "players": [player]}
+        match_position = {"LDM": "LCDM", "RDM": "RCDM"}.get(key, key)
+        entry = {"match_position": match_position, "players": [player]}
         if key == "GK":
             continue
         if key in defenders:
