@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
 // zustand
@@ -278,6 +278,7 @@ const Watch: React.FC = () => {
     const [ managerActionError, setManagerActionError ] = useState<string>("");
     const [ managerActionNotice, setManagerActionNotice ] = useState<string>("");
     const [ isManagerActionLoading, setIsManagerActionLoading ] = useState<boolean>(false);
+    const liveChunkRequestRef = useRef<boolean>(false);
     const [ matchSetupError, setMatchSetupError ] = useState<string>("");
     const [ otherMatchResults, setOtherMatchResults ] = useState<Fixture[]>([]);
     const [ showAroundGrounds, setShowAroundGrounds ] = useState<boolean>(true);
@@ -410,7 +411,8 @@ const Watch: React.FC = () => {
     };
 
     const advanceLiveChunk = async (): Promise<void> => {
-        if (!careerId || isGeneratingMatch || !params.watchToken) return;
+        if (!careerId || isGeneratingMatch || liveChunkRequestRef.current || !params.watchToken) return;
+        liveChunkRequestRef.current = true;
         setPlayState(false);
         setIsGeneratingMatch(true);
         setPlayError("");
@@ -424,6 +426,7 @@ const Watch: React.FC = () => {
         } catch (error) {
             setPlayError(error instanceof Error ? error.message : "Unable to continue the live match.");
         } finally {
+            liveChunkRequestRef.current = false;
             setIsGeneratingMatch(false);
         }
     };
