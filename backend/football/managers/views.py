@@ -1,3 +1,4 @@
+import logging
 import statistics
 from django.shortcuts import render
 from rest_framework import generics, status
@@ -14,6 +15,8 @@ from utilities.utils import season_year
 
 from django.db.models import F, Sum, Q
 from django.db.models.functions import Round
+
+logger = logging.getLogger(__name__)
 
 # models
 from managers.models import Manager
@@ -563,6 +566,15 @@ class CareerScoutingAPI(APIView):
             })
         counts["after_overall"] = len(rows)
         rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
+        logger.info(
+            "Career scouting search: league=%s club_id=%s position=%s search=%r returned=%s players",
+            selected_league,
+            club_id or None,
+            position or None,
+            search,
+            len(rows),
+        )
+        logger.info("Career scouting players returned: %s", rows)
         return Response({
             "league": selected_league,
             "selected_club_id": club_id or "",
@@ -571,7 +583,7 @@ class CareerScoutingAPI(APIView):
             "available_positions": available_positions,
             "total": len(rows),
             "counts": counts,
-            "players": rows[:150],
+            "players": rows,
         }, status=status.HTTP_200_OK)
 
 
