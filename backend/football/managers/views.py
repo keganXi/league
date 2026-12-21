@@ -460,9 +460,12 @@ class CareerScoutingAPI(APIView):
         scores = []
         for field in fields:
             attribute = getattr(player, field, None)
-            if attribute is None:
-                return 0.0
-            scores.append(float(attribute.rating) + float(attribute.improved))
+            # Nullable attribute relations should contribute zero, not invalidate
+            # the entire player's rating.
+            scores.append(
+                float(attribute.rating) + float(attribute.improved)
+                if attribute is not None else 0.0
+            )
         return round(sum(scores) / divisor, 1)
 
     @staticmethod
@@ -500,7 +503,10 @@ class CareerScoutingAPI(APIView):
                     name: cls._debug_model_fields(getattr(player, name, None))
                     for name in attribute_names
                 },
-                "trait_models": list(player.traits.values("id", "title")),
+                "trait_models": [
+                    {"id": trait.id, "title": trait.title}
+                    for trait in player.traits.all()
+                ],
             })
         print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
         print("SQL:", sql, flush=True)
@@ -611,12 +617,15 @@ class CareerScoutingAPI(APIView):
             "shooting", "finishing", "heading", "interceptions", "tackling", "speed",
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related("traits").order_by("full_name")
-        final_debug = self._debug_players_payload("FINAL PLAYERS AFTER SEARCH/POSITION/AGE FILTERS", players)
+        # Evaluate the candidate queryset once, then build the final debug
+        # payload from exactly the IDs that survive the overall threshold.
         rows = []
+        final_player_ids = []
         for player in players:
             overall = self.player_overall(player)
             if overall < min_overall:
                 continue
+            final_player_ids.append(player.id)
             rows.append({
                 "player_id": player.id,
                 "name": player.full_name,
@@ -633,6 +642,11 @@ class CareerScoutingAPI(APIView):
                 "traits": list(player.traits.values_list("title", flat=True)),
             })
         counts["after_overall"] = len(rows)
+        final_players = players.filter(id__in=final_player_ids).order_by("full_name")
+        final_debug = self._debug_players_payload(
+            "FINAL PLAYERS AFTER ALL FILTERS INCLUDING OVERALL",
+            final_players,
+        )
         rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
         logger.info(
             "Career scouting search: league=%s club_id=%s position=%s search=%r returned=%s players",
