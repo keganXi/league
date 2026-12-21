@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="manager",
             name="image",
-            field=models.ImageField(blank=True, default=None, upload_to="upload/managers/"),
+            field=models.ImageField(blank=True, default=None, null=True, upload_to="upload/managers/"),
         ),
         migrations.AddField(
             model_name="manager",
