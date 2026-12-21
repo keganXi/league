@@ -5,23 +5,22 @@ from django.db import transaction
 from game.fixtures.fixtures import CreateFixtures
 
 # models
-from clubs.models import LeagueChoices, SeasonFixture, WatchToken
+from clubs.models import LeagueChoices, WatchToken
 
 
 class Command(BaseCommand):
-    help = "Generating test data"
+    help = "Generate fixtures for all leagues with seeded club data."
 
     @transaction.atomic
     def handle(self, *args, **kwargs):
         self.stdout.write("Deleting fixtures...")
-        WatchToken.objects.all().delete()  # delete all fixtures
-        CreateFixtures().create()  # create fixtures premier league
-        CreateFixtures().create(
-            LeagueChoices.CHAMPIONSHIP
-        )  # create fixtures championship
-        CreateFixtures().create(LeagueChoices.LA_LIGA)  # create fixtures championship
-        # UEFA Champions League
-        # CreateFixtures().create(
-        #     LeagueChoices.UCL
-        # )  # create fixtures uefa champions league
-        self.stdout.write(self.style.SUCCESS("Successfully created fixtures :)"))
+        WatchToken.objects.all().delete()
+
+        CreateFixtures().create()  # Premier League
+        CreateFixtures().create(LeagueChoices.CHAMPIONSHIP)
+        CreateFixtures().create(LeagueChoices.LA_LIGA)
+        CreateFixtures().create(LeagueChoices.BUNDESLIGA)
+
+        self.stdout.write(
+            self.style.SUCCESS("Successfully created fixtures for all seeded leagues!")
+        )
