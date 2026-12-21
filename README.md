@@ -1,0 +1,459 @@
+# Touchline — Football Simulator
+
+Touchline is a football management and match-simulation project. It combines a Django/DRF backend that owns the football world and simulation logic with a React/TypeScript frontend for the simulator and manager career experience.
+
+This README is both the project guide and the development handover. It records the architecture, the important rules that are easy to miss, the features visible in the current branch, and the latest work completed.
+
+> **Working branch:** `feature/game-mode-and-manager-setup`  
+> **Default branch:** `prod`  
+> **Repository:** https://github.com/keganXi/league
+
+---
+
+## Contents
+
+- [Project at a glance](#project-at-a-glance)
+- [Technology](#technology)
+- [Repository layout](#repository-layout)
+- [Features](#features)
+- [Important domain rules](#important-domain-rules)
+- [Dynamic player market value](#dynamic-player-market-value)
+- [Backend API map](#backend-api-map)
+- [Frontend map](#frontend-map)
+- [Local development](#local-development)
+- [Data and management commands](#data-and-management-commands)
+- [Tests and validation](#tests-and-validation)
+- [Latest implementation handover](#latest-implementation-handover)
+- [Working agreements for future changes](#working-agreements-for-future-changes)
+
+---
+
+## Project at a glance
+
+The application currently has two main ways to use it:
+
+1. **Simulator mode** — browse the football world, view leagues and fixtures, run matches, and watch match events and analysis.
+2. **Manager career mode** — create a manager, choose an eligible club, manage the squad and tactics, view the career dashboard, and scout players.
+
+The backend is the source of truth for football data, player attributes, fixture state, match simulation, manager careers, scouting recommendations, and market valuation. The frontend presents those systems and calls the API.
+
+## Technology
+
+| Area | Technology |
+|---|---|
+| Backend | Python, Django 4.0.6, Django REST Framework |
+| Database | PostgreSQL |
+| Frontend | React 18, TypeScript, Create React App |
+| Styling | Tailwind CSS |
+| Client state | Zustand, React state/hooks |
+| Browser persistence | localStorage and localForage |
+| API communication | Fetch API |
+
+The frontend dependencies and scripts are defined in `frontend/package.json`. Backend pinned packages are in `backend/football/requirements.txt`.
+
+**Dependency setup note:** the current backend settings import `rest_framework` and `environ`, but the checked-in requirements file does not list the corresponding Django REST Framework and django-environ packages. A clean environment may therefore need those packages installed and the requirements file brought up to date before the server starts.
+
+## Repository layout
+
+```text
+league/
+├── backend/
+│   └── football/
+│       ├── football/          # Django project settings and root URLs
+│       ├── clubs/             # Clubs, leagues, fixtures, tables, simulation APIs
+│       ├── players/           # Players, attributes, form, transfers, scouting
+│       ├── managers/          # Managers, career saves, tactics and career APIs
+│       ├── game/              # Match engine, fixtures, squads and schemas
+│       ├── news/              # Generated football news and analysis
+│       ├── utilities/         # Shared season/date and token helpers
+│       ├── requirements.txt
+│       ├── Makefile
+│       └── manage.py
+└── frontend/
+    ├── src/
+    │   ├── api/               # Backend API clients and response types
+    │   ├── components/
+    │   │   ├── main-screens/  # Simulator screens
+    │   │   ├── manager/       # Manager career screens
+    │   │   ├── onboarding/    # Game mode and career setup
+    │   │   └── watch-screens/ # Match viewing and analysis screens
+    │   ├── routes/            # Match viewing routes
+    │   ├── store/             # Zustand stores
+    │   ├── storage/           # Browser persistence helpers
+    │   └── utils/             # Frontend helpers and API URL config
+    └── package.json
+```
+
+There is currently no root README on this branch; this file is intended to be the main project entry point.
+
+## Features
+
+The following features are represented in the current branch. Some areas have deeper backend logic than the frontend currently exposes; check the relevant component and API before assuming a feature is fully wired end-to-end.
+
+### Simulator
+
+- Game-mode selection: simulator or manager career.
+- League tables and club overview screens.
+- Fixture creation, fixture lists, gameweek fixtures and results.
+- Exhibition matches.
+- Match simulation and the ability to skip simulation.
+- Match viewing through a watch token.
+- Match commentary, timeline, statistics, goal highlights and match report.
+- Tactical setup and tactical/spatial replay views.
+- League promotion and world reset endpoints.
+- Season objectives and league-title/trophy handling.
+- News and league analysis.
+- Player awards, including player-of-the-month and Ballon d'Or endpoints.
+
+### Manager career
+
+- Manager profile creation, including optional profile image.
+- Manager attributes: man management, game management, player development, tactical awareness, recruitment and influence.
+- Club selection based on manager influence.
+- Career creation and saved-career listing/deletion.
+- Career dashboard with league position, fixtures, results and leaderboards.
+- Squad screen with player attributes, traits, alternate positions, morale and fitness.
+- Editable tactical draft with formation, starting XI, substitutes and team instructions.
+- Scouting database with league, club, position, search, age and minimum-overall filters.
+- Player style badges in the scouting results.
+- Scouting results show the calculated market value rather than the legacy stored player value.
+- Board trust and transfer-budget access are represented on the career model and updated by season review logic.
+
+### Player and recruitment systems
+
+- Attribute ratings with current rating and improvement values.
+- Position and alternate-position data.
+- Player traits and recent form.
+- Transfer status and transfer records.
+- Scouting runs, shortlists and position-specific recommendations.
+- Position-fit, squad-need, age, form, potential proxy, affordability and club-influence logic in recruitment.
+- Player style badges shared between the player model and scouting UI.
+
+## Important domain rules
+
+These rules affect calculations across the codebase. Preserve them when modifying related features.
+
+### Player age is stored as a birth year
+
+The `Player.age` database field is treated as a birth year in the existing player data, not a current age.
+
+Use the current season start year to derive a player's age:
+
+```python
+current_age = max(15, season_year()["start"] - int(player.age))
+```
+
+The manager scouting endpoint converts requested age filters into birth-year bounds before querying. Do not compare the stored field directly with a requested age.
+
+### Season dates come from the football world
+
+Use `utilities.utils.season_year()` for the current simulation season. It reads the latest fixture season when fixtures exist and falls back to the calendar season when they do not.
+
+Avoid independently deriving season years in feature code unless the feature explicitly requires calendar time.
+
+### Player ratings are attribute relations
+
+Player attributes are represented by related `AttributeRating` records. The effective rating is generally:
+
+```python
+attribute.overall()  # rating + improved
+```
+
+Position-specific overall calculations are not necessarily the same as a simple average of every attribute. Reuse the established position profiles or the player queryset's overall annotation when a feature needs a consistent player rating.
+
+### Career tactics are drafts
+
+`ManagerTacticsDraft` stores the manager's editable formation, starting XI, substitutes and team tactics. The API validates selected player IDs against the career club's current squad. Do not treat a saved draft as proof that a match has already been played using those tactics; inspect the match setup/simulation flow before changing that connection.
+
+### Manager influence controls initial club access
+
+The manager career club-options API currently offers English Championship clubs and calculates an eligibility threshold from the influence range of those clubs. The selected club is validated again when the career is started.
+
+---
+
+## Dynamic player market value
+
+**This is the authoritative market valuation logic. Do not use `Player.value` as the current market value in UI/API features.**
+
+Primary implementation:
+
+- `backend/football/players/scouting.py`
+  - `estimated_potential()`
+  - `base_market_value()`
+  - `_valuation_adjustments()`
+  - `_market_valuation()`
+  - `_estimated_upfront()`
+
+Existing integration points include the recruitment/scouting recommendation engine, shortlist serialization, and club squad responses (`attach_market_valuations()` in `backend/football/clubs/views.py`).
+
+### How the calculation works
+
+1. **Ability** — use the player's position-appropriate overall rating, on the 0–10 scale.
+2. **Estimated potential** — estimate development room from age. The default development room is 1.6 for age 18 or younger, 1.3 through age 20, 0.9 through age 22, 0.45 through age 24, and zero after that. This is a proxy; there is no requirement to treat it as a stored potential attribute.
+3. **Priced ability** — include 20% of the estimated gap between current ability and potential.
+4. **Base value** — apply an exponential ability curve:
+   `£1,000,000 × 3.2^(priced ability − 5)`.
+5. **Age multiplier** — apply the age bands in `base_market_value()`, followed by the market-wide age adjustment. A minimum baseline of £25,000 is enforced.
+6. **Recent form adjustment** — use the average of the latest five form records; if no form exists, use 6.5.
+7. **Ability adjustment** — add the ability premium for the player's current overall.
+8. **Final value** — apply the combined form and ability multiplier, clamped between 0.70 and 1.50.
+
+The calculation returns:
+
+- `market_value` — current calculated value in GBP.
+- `value_change_amount` — difference from the baseline.
+- `value_change_percent` — percentage difference from the baseline.
+
+The separate estimated upfront payment rate is **65%** of market value. This is used in recruitment/transfer estimates; it is not the same thing as the asking-price premium. A player marked `NOT_FOR_SALE` can receive a separate £20m premium in the scouting fee calculation.
+
+### Important implementation guidance
+
+- Reuse `_market_valuation()`; do not copy its formula into another view or component.
+- Calculate age with `_age()` or the same season-aware rule.
+- Use the latest five form records, ordered by descending gameweek. The default form is 6.5 if no records exist.
+- For the shared recruitment valuation profile, use `_role_overall()` and `POSITION_GROUPS` from `players/scouting.py`.
+- The manager scouting API returns `market_value` (and keeps `value` as a compatibility alias). The frontend should render `market_value`.
+- The stored `Player.value` field is legacy/persisted data and must not be substituted for the dynamic calculation.
+
+---
+
+## Backend API map
+
+The root URL configuration mounts these API groups:
+
+| Prefix | Main responsibility |
+|---|---|
+| `/api/clubs/` | Clubs, tables, fixtures, match simulation, promotion and world reset |
+| `/api/players/` | Player lists, player tables, updates, transfers, shortlists and awards |
+| `/api/managers/` | Manager profiles and manager career workflow |
+| `/api/news/` | News data |
+
+### Manager career endpoints
+
+Defined in `backend/football/managers/urls.py`:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/managers/` | List/query managers |
+| `POST /api/managers/create/` | Create a manager profile |
+| `GET /api/managers/career/clubs/` | Return clubs eligible for a manager |
+| `POST /api/managers/career/start/` | Start a career with a manager and club |
+| `GET /api/managers/career/saves/` | List career saves |
+| `DELETE /api/managers/career/saves/<id>/` | Delete a career save |
+| `GET /api/managers/career/squad/` | Return the current career squad |
+| `GET /api/managers/career/dashboard-data/` | Return career dashboard data |
+| `GET /api/managers/career/scouting/` | Search the player database |
+| `GET /api/managers/career/next-fixture/` | Return the next unplayed career-club fixture |
+| `GET/PUT /api/managers/career/tactics/` | Read/save the tactical draft |
+
+The manager scouting API accepts filters including `league`, `club_id`, `search`, `position`, `min_age`, `max_age` and `min_overall`.
+
+---
+
+## Frontend map
+
+### Application entry and navigation
+
+- `frontend/src/App.tsx` — selects simulator or manager career mode, restores the active manager session from localStorage, and switches between major screens.
+- `frontend/src/components/Navbar.tsx` — simulator navigation.
+- `frontend/src/routes/watch.tsx` and `watch-fixtures.tsx` — match-watch routes.
+
+### Onboarding
+
+- `GameStart.tsx` — choose a game mode or open saved careers.
+- `ManagerSetup.tsx` — create the manager profile.
+- `ClubSelection.tsx` — select an eligible club and start the career.
+- `CareerSaves.tsx` — resume or delete saved careers.
+
+### Manager screens
+
+- `ManagerHome.tsx` — career overview/dashboard.
+- `ManagerSquad.tsx` — squad information.
+- `ManagerTactics.tsx` — formation, team selection and tactical draft.
+- `ManagerScouting.tsx` — player search and market values.
+- `PlayerStyleBadges.tsx` — shared player-style badge display.
+
+### Simulator and match-watch screens
+
+- `components/main-screens/` — overview, exhibition, fixtures, settings, shortlists and skip simulation.
+- `components/watch-screens/` — commentary, highlights, match report, statistics, tactical setup/replay, spatial replay and timeline.
+
+### API and state
+
+- `frontend/src/api/` contains the API clients. Manager career API types and calls are in `api/manager.ts`.
+- `frontend/src/store/` contains Zustand stores for clubs, fixtures, managers, matches, news, players, shortlists and tables.
+- `frontend/src/storage/` contains browser storage helpers.
+- `frontend/src/utils/utils.ts` contains shared frontend URL and presentation helpers.
+
+---
+
+## Local development
+
+### Backend
+
+The Django project is in `backend/football/`.
+
+1. Create and activate a Python virtual environment.
+2. Install the backend requirements, and ensure the missing settings dependencies noted above are installed.
+3. Create `backend/football/.env` with the database and secret settings.
+4. Create/configure a PostgreSQL database and apply migrations.
+5. Start Django from the backend project directory.
+
+Environment variables read by `football/settings.py`:
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | Django secret key |
+| `DB_NAME` | PostgreSQL database name |
+| `DB_HOST` | PostgreSQL host |
+| `DB_PORT` | PostgreSQL port |
+| `DB_USER` | PostgreSQL user |
+| `DB_PASSWORD` | PostgreSQL password |
+| `CORS_ALLOWED_ORIGINS` | Allowed frontend origin; defaults to localhost:3000 |
+| `CSRF_TRUSTED_ORIGINS` | Trusted frontend origin; defaults to localhost:3000 |
+
+Example commands (run from `backend/football/`):
+
+```bash
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+The settings file currently sets `DEBUG = True` and allows localhost hosts. Review those settings before deploying.
+
+### Frontend
+
+Run from `frontend/`:
+
+```bash
+npm install
+npm start
+```
+
+The Create React App development server normally serves the frontend at http://localhost:3000. The API base URL is configured through `frontend/src/utils/utils.ts`; check that file when connecting the frontend to a different backend host.
+
+Useful scripts:
+
+```bash
+npm start
+npm test
+npm run build
+```
+
+---
+
+## Data and management commands
+
+Backend management commands are in each app's `management/commands/` directory.
+
+Commands visible in the current codebase include:
+
+- `club_data` — load/create club data.
+- `player_data` — load/create player data.
+- `manager_data` — load/create manager data.
+- `create_exhibition` — create an exhibition match.
+- `create_fixtures_data` — create fixture data.
+- `objective` — generate/update season objectives.
+- `play_all` — run the configured match simulation batch.
+- `clear_news` — clear generated news.
+
+The backend Makefile includes shortcuts such as `make runserver`, `make test`, `make shell`, `make create_clubs`, `make match` and `make fixtures`. Check the Makefile before relying on a shortcut; some commands invoke `python3` directly rather than the configured virtualenv interpreter.
+
+---
+
+## Tests and validation
+
+Backend tests are distributed across the Django apps, including:
+
+- `players/tests/test_scouting.py`
+- `players/tests/tests_models.py`
+- `clubs/tests/tests_api.py`
+- `clubs/tests/tests_models.py`
+- `game/match_engine/test_*.py`
+- `game/test_*.py`
+
+Frontend tests use the Create React App/Jest test runner.
+
+Run backend tests from `backend/football/`:
+
+```bash
+python manage.py test
+```
+
+Run frontend tests from `frontend/`:
+
+```bash
+npm test
+```
+
+Build the frontend with:
+
+```bash
+npm run build
+```
+
+**Validation status for the latest changes:** GitHub files were inspected after each update, but the backend test suite and frontend build have not been run in this working session. Do not assume they pass until executed.
+
+---
+
+## Latest implementation handover
+
+**Branch:** `feature/game-mode-and-manager-setup`
+
+### Work already completed before the market-value update
+
+1. **Scouting age correction**
+   - The stored player age is a birth year.
+   - The manager scouting endpoint now converts age filters to birth-year ranges and returns calculated player age.
+   - Commit: `00f1909a822f953617e33504c1a132521a1f67bc`.
+
+2. **Developer diagnostics removed from scouting**
+   - Removed temporary backend diagnostic helpers, SQL/debug payloads and diagnostic logging.
+   - Removed frontend console diagnostics and the visible diagnostics panel.
+   - Kept the scouting filters, player count and player results.
+   - Commits: `c6513da0732a23a1aa4d8249352a31aff9b977f1`, `0c42b83d0a3d8632bba4a6f366fbc24fea881f40`, `fc27c10b094966aaffce6b3377040570b38c6485`.
+
+3. **Player-style badges added to scouting**
+   - Reused `players/style_badges.py` for backend badge rules.
+   - Reused `PlayerStyleBadges.tsx` for the frontend display.
+   - Badges are shown beside player names. Club logos were not the requested badges and the temporary club-logo change was reverted.
+   - Commits: `559d3b375c9ff67add2d65e00290ab1c889cbe35`, `8fe324d131420cd22d777a59e9b2f614ae3d122e`, `cf9a6c3c16d8b78fd6ec72b0f7d579501ab4c5f9`.
+
+### Latest changes in this handover
+
+4. **Manager scouting now uses dynamic market value**
+   - Found the shared valuation model in `players/scouting.py`.
+   - Changed `CareerScoutingAPI` to calculate market value using the shared role-based valuation, the player's current age and the latest five form records.
+   - The endpoint returns `market_value`, `value_change_amount`, `value_change_percent` and `form_rating`. The legacy `value` response key remains as an alias for compatibility; it no longer reads `player.value`.
+   - Updated the TypeScript scouting player type.
+   - Updated the scouting table to render `player.market_value`.
+   - Commits:
+     - `926e543cd3baf50dc41b249c9e2ff2527802bd35` — calculate dynamic market valuation in the manager scouting API.
+     - `c1341c0cafc6865895788f7e26ff319f91710f8d` — align the form window with the shared latest-five-form valuation rule.
+     - `ac372d9c1008a9b24f7fd0e77fd9353af6a48cf6` — update TypeScript response types.
+     - `440b57517ad669107e4773fb656dc8804c3d357a` — render the calculated market value in the scouting table.
+
+### Where to continue
+
+- Start with the current branch head and inspect the relevant files before editing; do not assume this README is newer than the source code.
+- For market valuation changes, start at `backend/football/players/scouting.py`, then check all API consumers.
+- For manager scouting UI changes, inspect `backend/football/managers/views.py`, `frontend/src/api/manager.ts` and `frontend/src/components/manager/ManagerScouting.tsx`.
+- For player style badges, keep the backend rules in `players/style_badges.py` and the frontend rendering in `PlayerStyleBadges.tsx`.
+- The last verified code change before this README was commit `440b57517ad669107e4773fb656dc8804c3d357a`. This README is being added after it.
+
+---
+
+## Working agreements for future changes
+
+- Work on `feature/game-mode-and-manager-setup` unless the user explicitly chooses another branch.
+- Inspect the current branch version of every relevant file before making changes.
+- Prefer reusing existing domain logic over introducing duplicate calculations.
+- Treat the backend as the source of truth; keep TypeScript API interfaces aligned with backend response shapes.
+- Avoid reintroducing temporary developer diagnostics, raw SQL output, console logging or debug panels into normal user-facing screens.
+- Preserve existing features and data contracts unless the requested change requires altering them.
+- After editing, re-fetch the changed GitHub files and verify the expected code is present.
+- Be explicit about whether tests/builds were actually run. Never report a passing test or build without running it.
+- Keep this README's feature list and latest handover section updated when significant features or architectural decisions change.
