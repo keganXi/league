@@ -308,13 +308,7 @@ export interface ScoutingSearchResult {
   available_positions: string[];
   available_clubs: { id: number; name: string }[];
   selected_club_id: number | "";
-  counts: { in_league: number; after_club: number; after_search: number; after_position: number; after_age: number; after_overall: number };
-  total: number;
-  players: ScoutingPlayer[];
-  debug?: {
-    base_query: { sql: string; count: number };
-    final_query: { sql: string; count: number };
-  };
+
 }
 
 export const searchScoutingPlayers = async (careerId: number, filters: {
