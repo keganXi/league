@@ -658,6 +658,7 @@ class SeasonFixture(SeasonTimeStamp):
     live_match_data = models.JSONField(default=dict, blank=True)
     live_match_status = models.CharField(max_length=16, default="ready")
     live_match_minute = models.FloatField(default=0.0)
+    live_match_career_id = models.PositiveIntegerField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.league} {self.gw} | {self.home} v {self.away} | {self.start}/{self.end}"
