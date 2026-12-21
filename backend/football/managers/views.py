@@ -421,6 +421,93 @@ class CareerDashboardDataAPI(APIView):
         }, status=status.HTTP_200_OK)
 
 
+class CareerScoutingAPI(APIView):
+    """Search the player database across domestic leagues for a manager's scouting view."""
+
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        available_leagues = list(
+            Club.objects.exclude(league="Friendly")
+            .values_list("league", flat=True)
+            .distinct()
+            .order_by("league")
+        )
+        selected_league = request.query_params.get("league") or career.club.league
+        if selected_league not in available_leagues:
+            return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
+
+        players = (
+            Player.objects.filter(club__league=selected_league)
+            .select_related("club", "gk", "passing", "control", "vision", "positioning",
+                            "dribbling", "shooting", "finishing", "heading", "interceptions",
+                            "tackling", "speed", "fitness", "stamina", "crossing", "physicality")
+            .prefetch_related("traits")
+        )
+        search = str(request.query_params.get("search", "")).strip()
+        if search:
+            players = players.filter(Q(full_name__icontains=search) | Q(club__name__icontains=search))
+
+        position = str(request.query_params.get("position", "")).strip()
+        available_positions = list(
+            Player.objects.filter(club__league=selected_league)
+            .values_list("position", flat=True).distinct().order_by("position")
+        )
+        if position:
+            if position not in available_positions:
+                return Response({"message": "That position is not available in this league."}, status=status.HTTP_400_BAD_REQUEST)
+            players = players.filter(position=position)
+
+        try:
+            min_age = int(request.query_params.get("min_age", 16))
+            max_age = int(request.query_params.get("max_age", 45))
+            min_overall = float(request.query_params.get("min_overall", 0))
+        except (TypeError, ValueError):
+            return Response({"message": "Age and overall filters must be valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
+        if min_age < 16 or max_age > 100 or min_age > max_age or min_overall < 0 or min_overall > 10:
+            return Response({"message": "Check your age and minimum overall filters."}, status=status.HTTP_400_BAD_REQUEST)
+        players = players.filter(age__gte=min_age, age__lte=max_age).order_by("full_name")
+
+        player_ids = list(players.values_list("id", flat=True))
+        overall_by_id = {
+            row["id"]: float(row.get("overall") or 0)
+            for row in Player.objects.filter(id__in=player_ids).overall()
+        }
+        rows = []
+        for player in players:
+            overall = round(overall_by_id.get(player.id, 0.0), 1)
+            if overall < min_overall:
+                continue
+            rows.append({
+                "player_id": player.id,
+                "name": player.full_name,
+                "image": player.image.url if player.image else "",
+                "age": player.age,
+                "position": player.position,
+                "overall": overall,
+                "club": player.club.name if player.club else "",
+                "club_image": player.club.image.url if player.club and player.club.image else "",
+                "league": selected_league,
+                "value": player.value,
+                "transfer_status": player.transfer_status,
+                "traits": list(player.traits.values_list("title", flat=True)),
+            })
+        rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
+        return Response({
+            "league": selected_league,
+            "available_leagues": available_leagues,
+            "available_positions": available_positions,
+            "total": len(rows),
+            "players": rows[:150],
+        }, status=status.HTTP_200_OK)
+
+
+
+
 class CareerNextFixtureAPI(APIView):
     """Return the next unplayed league fixture for this manager's career club."""
     def get(self, request):
