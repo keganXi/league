@@ -46,7 +46,7 @@ class Sub:
             if item.full_name == player_off.full_name
         )
         player_on.__dict__.update({
-            "_fatigue_last_minute": round(cls.min, 1),
+            "fatigue_last_minute": round(cls.min, 1),
             "match_position": players[off_idx].match_position,
             "manager_pressing_bonus": getattr(players[off_idx], "manager_pressing_bonus", 0.0),
             "manager_line_risk": getattr(players[off_idx], "manager_line_risk", 0.0),
