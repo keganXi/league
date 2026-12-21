@@ -13,13 +13,13 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [clubId, setClubId] = useState("");
   const [search, setSearch] = useState("");
   const [minAge, setMinAge] = useState("16");
-  const [maxAge, setMaxAge] = useState("40");
+  const [maxAge, setMaxAge] = useState("100");
   const [minOverall, setMinOverall] = useState("0");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [appliedFilters, setAppliedFilters] = useState({
     league: "All leagues", position: "", clubId: "", search: "",
-    minAge: "16", maxAge: "40", minOverall: "0",
+    minAge: "16", maxAge: "100", minOverall: "0",
   });
 
   useEffect(() => {
@@ -36,6 +36,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       min_overall: appliedFilters.minOverall.trim() ? Number(appliedFilters.minOverall) : 0,
     }).then((data) => {
       if (!active) return;
+      console.log("[Scouting] API response:", data);
       setResults(data);
     }).catch((err: Error) => {
       if (active) setError(err.message);
@@ -58,7 +59,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
     setClubId("");
     setSearch("");
     setMinAge("16");
-    setMaxAge("40");
+    setMaxAge("100");
     setMinOverall("0");
   };
 
@@ -114,7 +115,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
           </label>
           <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-4">
             <button type="button" onClick={reset} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs font-medium text-white/60 transition hover:border-white/20 hover:text-white">Reset filters</button>
-            <button type="button" onClick={applyFilters} disabled={loading} className="flex-1 rounded-lg bg-emerald-300 px-5 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Searching…" : "Search players"}</button>
+            <button type="button" onClick={applyFilters} disabled={loading} className="w-fit shrink-0 rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Searching…" : "Search players"}</button>
           </div>
         </div>
       </section>
