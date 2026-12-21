@@ -1,7 +1,3 @@
-from collections import defaultdict
-
-from django.db.models import Max
-
 from clubs.models import Club, SeasonFixture
 from players.models import Player
 
@@ -165,7 +161,6 @@ def _dialogue(topic, table, fixtures, season_start):
     top = table[0]
     second = table[1] if len(table) > 1 else None
     bottom = table[-3:] if len(table) >= 3 else table[-1:]
-    mid_table = [row for row in table if 4 <= row["position"] <= max(4, len(table) - 4)]
     upcoming = list(fixtures[:3])
 
     if topic == "TITLE_RACE":
