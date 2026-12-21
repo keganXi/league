@@ -359,6 +359,22 @@ def match_engine(
             "pass_from_player_id": str(PASS_FROM_PLAYER_ID) if PASS_FROM_PLAYER_ID else None,
             "pass_type": PASS_TYPE,
         }
+        # Pydantic serializes declared fields, not the engine's private
+        # per-team/per-match working context. Preserve that context explicitly
+        # so manager review cadence, assist attribution and ball-carrier state
+        # survive the JSON round trip between chunks.
+        for current_squad in (TIMELINE.stats.home.squad, TIMELINE.stats.away.squad):
+            current_squad.runtime_context = {
+                key: value
+                for key, value in current_squad.__dict__.items()
+                if key.startswith("_manager_")
+                or key in ("tactical_instruction", "tactical_strength", "human_manager_controlled")
+            }
+        TIMELINE.engine_context = {
+            key: value
+            for key, value in TIMELINE.__dict__.items()
+            if key.startswith("_spatial_") or key == "_pending_assist_player_id"
+        }
         TIMELINE.simulation_minute = MINUTE
         return TIMELINE
 
@@ -1341,6 +1357,14 @@ def advance_match_engine(match: Match, stop_at_minute: float):
         minute = float(getattr(match, "simulation_minute", 0.0) or 0.0)
         through_ball = False
         target_player_id = pass_from_player_id = pass_type = None
+
+    # Restore runtime state that is intentionally kept outside the public
+    # match schema during ordinary simulation.
+    for current_squad in (match.stats.home.squad, match.stats.away.squad):
+        for key, value in (current_squad.runtime_context or {}).items():
+            current_squad.__dict__[key] = value
+    for key, value in (match.engine_context or {}).items():
+        match.__dict__[key] = value
 
     match.engine_state = None
     match.simulation_limit = float(stop_at_minute)
