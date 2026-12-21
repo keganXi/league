@@ -238,11 +238,19 @@ export interface CareerDashboardFixture {
   is_career_club_away: boolean;
 }
 
+export interface CareerOpponentFixtureCount {
+  club_id: number;
+  club: string;
+  fixtures_remaining: number;
+}
+
 export interface CareerDashboardData {
   league: string;
   club_id: number;
   table: CareerLeagueStanding[];
   upcoming_fixtures: CareerDashboardFixture[];
+  career_fixtures: CareerDashboardFixture[];
+  remaining_by_opponent: CareerOpponentFixtureCount[];
   recent_results: CareerDashboardFixture[];
 }
 
