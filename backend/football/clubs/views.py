@@ -1658,6 +1658,9 @@ class LiveMatchManagementAPI(APIView):
             player_on.match_position = player_off.match_position
             player_on.sub = False
             player_off.sub = True
+            off_instruction = squad.tactics.player_instructions.pop(str(player_off.id), None)
+            if off_instruction is not None:
+                squad.tactics.player_instructions[str(player_on.id)] = off_instruction
             players[off_index] = player_on
             squad.subs[squad.subs.index(player_on)] = player_off
             squad.sub_changes.append(SubChanges(
