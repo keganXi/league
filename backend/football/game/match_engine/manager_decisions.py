@@ -244,10 +244,47 @@ class ManagerDecisionEngine:
             )
         )
 
+    @staticmethod
+    def _risk_appetite(manager, assessment=None):
+        """Estimate how willing this manager is to accept tactical risk."""
+        awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+        influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+        game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+        risk = (awareness * 0.45 + influence * 0.35 + game_management * 0.20) / 10.0
+        assessment = assessment or {}
+        if (
+            float(assessment.get("strength_gap", 0.0)) <= -0.55
+            and float(assessment.get("counter_outlet_strength", 0.0)) >= 5.8
+        ):
+            # A capable manager with a genuine counter-attacking outlet may
+            # choose to challenge a stronger side rather than automatically retreat.
+            risk += 0.08
+        return max(0.0, min(1.0, risk))
+
     @classmethod
-    def _choose_instruction(cls, score_difference, minute, game_management, awareness, performance):
+    def _choose_instruction(
+        cls, score_difference, minute, game_management, awareness, performance,
+        risk_appetite=0.0, pre_match_assessment=None,
+    ):
         attacking_minute = 62.0 - (game_management * 0.8)
         protecting_minute = 76.0 - (game_management * 0.6)
+        assessment = pre_match_assessment or {}
+        strength_gap = float(assessment.get("strength_gap", 0.0))
+        counter_outlet = float(assessment.get("counter_outlet_strength", 0.0))
+
+        # A tactically capable manager with a usable attacking outlet can
+        # deliberately challenge a stronger opponent before desperation time.
+        if (
+            risk_appetite >= 0.70 and awareness >= 6.0 and minute >= 40
+            and score_difference <= 0 and strength_gap <= -0.55
+            and counter_outlet >= 5.8
+        ):
+            return "attacking", "Taking the game to the opposition", (
+                "The manager recognises that sitting deep is allowing the stronger "
+                "opposition to dictate the match. With enough pace and quality to "
+                "threaten on the break, the team takes a more ambitious approach, "
+                "pressing higher and committing runners into attacking spaces."
+            )
 
         if score_difference < 0 and minute >= attacking_minute:
             return "attacking", "Pushing for a goal", (
@@ -300,7 +337,10 @@ class ManagerDecisionEngine:
 
 
     @classmethod
-    def _apply_defensive_setup(cls, squad, match, manager, score_difference, minute, performance, strength):
+    def _apply_defensive_setup(
+        cls, squad, match, manager, score_difference, minute, performance,
+        strength, risk_appetite=0.0,
+    ):
         """Set a pressing/block profile and expose its trade-offs to defensive duels."""
         manager_awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
@@ -325,6 +365,17 @@ class ManagerDecisionEngine:
                 "The side is chasing the game, so the manager pushes the press higher "
                 "and squeezes the pitch. This can force hurried passes, but leaves more "
                 "space behind the defence for through balls."
+            )
+        elif (
+            risk_appetite >= 0.72 and manager_awareness >= 6.0
+            and minute >= 40 and score_difference <= 0
+        ):
+            pressing, line, label = 0.62, 0.42, "Daring high press"
+            explanation = (
+                "The manager chooses to challenge the opposition higher up the pitch, "
+                "committing more players to the press and keeping the defensive line "
+                "brave. This can win the ball closer to goal, but leaves space behind "
+                "the defence if the opposition plays through the pressure."
             )
         elif score_difference > 0 and minute >= 65:
             pressing, line, label = -0.25, -0.55, "Compact low block"
@@ -881,17 +932,21 @@ class ManagerDecisionEngine:
         game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
         influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
         score_difference = cls._score_difference(squad, match)
+        assessment = squad.__dict__.get("_manager_pre_match_assessment", {}) or {}
+        risk_appetite = cls._risk_appetite(manager, assessment)
+        squad.__dict__["_manager_attacking_risk"] = risk_appetite
         cls._adapt_roles_to_match_state(squad, match, manager, score_difference, minute, awareness)
         performance = cls._recent_performance(squad, opponent, match)
         instruction, title, description = cls._choose_instruction(
-            score_difference, minute, game_management, awareness, performance
+            score_difference, minute, game_management, awareness, performance,
+            risk_appetite=risk_appetite, pre_match_assessment=assessment,
         )
 
         squad.__dict__["tactical_strength"] = 0.75 + (influence * 0.05)
         cls._apply_formation(squad, match, manager, instruction, awareness, minute)
         cls._apply_defensive_setup(
             squad, match, manager, score_difference, minute, performance,
-            squad.__dict__["tactical_strength"],
+            squad.__dict__["tactical_strength"], risk_appetite=risk_appetite,
         )
         current = squad.__dict__.get("tactical_instruction", "balanced")
         if instruction == current:

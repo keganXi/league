@@ -27,13 +27,13 @@ ROLE_COORDINATES = {
     "LCDM": (43.0, 38.0),
     "CDM": (43.0, 50.0),
     "RCDM": (43.0, 62.0),
-    "LM": (52.0, 15.0),
+    "LM": (58.0, 18.0),
     "LW": (72.0, 15.0),
     "LCM": (50.0, 38.0),
     "CM": (50.0, 50.0),
     "CAM": (63.0, 50.0),
     "RCM": (50.0, 62.0),
-    "RM": (52.0, 85.0),
+    "RM": (58.0, 82.0),
     "RW": (72.0, 85.0),
     "LS": (78.0, 38.0),
     "ST": (82.0, 50.0),
@@ -127,6 +127,24 @@ def _attacks_right(club, home_club, away_club, minute, fallback_home):
 
 def _squad_instruction(squad):
     return str(getattr(squad, "tactical_instruction", "balanced") or "balanced")
+
+
+def _manager_risk_appetite(squad, manager):
+    """Resolve manager risk appetite before the first in-match review as well."""
+    cached = squad.__dict__.get("_manager_attacking_risk")
+    if cached is not None:
+        return max(0.0, min(1.0, float(cached)))
+    awareness = max(0.0, min(10.0, float(manager.get("tactical_awareness", 5.0))))
+    influence = max(0.0, min(10.0, float(manager.get("influence", 5.0))))
+    game_management = max(0.0, min(10.0, float(manager.get("game_management", 5.0))))
+    risk = (awareness * 0.45 + influence * 0.35 + game_management * 0.20) / 10.0
+    assessment = squad.__dict__.get("_manager_pre_match_assessment", {}) or {}
+    if (
+        float(assessment.get("strength_gap", 0.0)) <= -0.55
+        and float(assessment.get("counter_outlet_strength", 0.0)) >= 5.8
+    ):
+        risk += 0.08
+    return max(0.0, min(1.0, risk))
 
 
 def _apply_pressing_fatigue(player, minute, intensity):
@@ -249,6 +267,8 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
         return None
     position, role = entry.get("position"), entry.get("role", "none")
     movement_instruction = entry.get("movement_instruction", "balanced")
+    if position in ("LM", "RM") and movement_instruction in ("stay_wide", "drop_deeper"):
+        return None
     advanced_positions = (
         "ST", "LS", "RS", "LW", "RW", "LM", "RM", "CAM", "LAM", "RAM"
     )
@@ -299,6 +319,78 @@ def _run_in_behind_target(entry, carrier, opponent_snapshot, direction, second_l
     elif position in ("CAM", "LAM", "RAM"):
         target_y = 50.0 + ((target_y - 50.0) * 0.72)
     return clamp_point((target_x, target_y))
+
+
+
+def _wide_midfielder_attacking_target(
+    entry, carrier, ball_point, direction, teammates, opponents,
+    tactical_profile, manager_risk,
+):
+    """Give natural wide midfielders a progressive, goal-side option in possession."""
+    if (
+        not carrier or entry.get("group") != "midfield"
+        or entry.get("position") not in ("LM", "RM")
+        or entry["id"] == carrier["id"]
+    ):
+        return None
+    movement = entry.get("movement_instruction", "balanced")
+    if movement in ("stay_wide", "drop_deeper"):
+        return None
+
+    progress = ball_point[0] if direction > 0 else 100.0 - ball_point[0]
+    if progress < 43.0:
+        return None
+
+    player = entry["player"]
+    positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
+    speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+    stamina = max(0.0, min(10.0, float(getattr(player, "stamina", 5.0) or 0.0)))
+    shooting = max(0.0, min(10.0, float(getattr(player, "shooting", 5.0) or 0.0)))
+    finishing = max(0.0, min(10.0, float(getattr(player, "finishing", 5.0) or 0.0)))
+    attacking_instinct = (
+        positioning * 0.32 + speed * 0.18 + stamina * 0.12
+        + shooting * 0.20 + finishing * 0.18
+    )
+    risk = max(0.0, min(1.0, float(manager_risk or 0.0)))
+    movement_bias = 1.5 if movement == "get_forward" else (
+        1.0 if movement == "cut_inside" else 0.0
+    )
+    role_bias = 1.5 if entry.get("role") == "inside_forward" else 0.0
+    availability = attacking_instinct + (risk * 2.0) + movement_bias + role_bias
+    if availability < 5.6:
+        return None
+
+    # Arrive in the outer/inside channels around the box, rather than standing
+    # on the touchline or occupying the striker's central lane.
+    desired_progress = min(82.0, max(69.0, progress + 7.0 + (risk * 3.0)))
+    target_x = desired_progress if direction > 0 else 100.0 - desired_progress
+    lane = 32.0 if entry["position"] == "LM" else 68.0
+    width = tactical_profile.get("attacking_width", "balanced")
+    if width == "wide":
+        lane = 27.0 if entry["position"] == "LM" else 73.0
+    elif width == "narrow":
+        lane = 38.0 if entry["position"] == "LM" else 62.0
+    if movement == "cut_inside" or entry.get("role") == "inside_forward":
+        lane = 41.0 if entry["position"] == "LM" else 59.0
+    target_y = lane
+
+    target = clamp_point((target_x, target_y))
+    nearest_opponent = min(
+        (distance(target, (opponent["x"], opponent["y"])) for opponent in opponents),
+        default=18.0,
+    )
+    nearest_teammate = min(
+        (distance(target, teammate["previous"]) for teammate in teammates
+         if teammate["id"] not in (entry["id"], carrier["id"])),
+        default=20.0,
+    )
+    if nearest_teammate < 7.5:
+        return None
+    # Better attacking instincts and a manager willing to take risks make
+    # the midfielder more likely to offer this advanced option.
+    score = (availability * 0.62) + (min(nearest_opponent, 16.0) * 0.12)
+    score += min(max(progress - 43.0, 0.0), 25.0) * 0.035
+    return (target, score) if score >= 5.2 else None
 
 
 def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates, opponents, tactical_profile):
@@ -817,7 +909,19 @@ def build_spatial_snapshot(
                     entry, carrier, opponent_snapshot, direction,
                     second_last_x=second_last_opponent_x,
                 )
-                if run_target and not possession_just_won and not dropping_deeper:
+                wide_midfielder_run = _wide_midfielder_attacking_target(
+                    entry, carrier, ball_point, direction, player_entries,
+                    opponent_players, attacking_profile,
+                    _manager_risk_appetite(squad, manager),
+                )
+                if (
+                    wide_midfielder_run and not possession_just_won
+                    and not dropping_deeper
+                    and entry.get("movement_instruction") != "drop_deeper"
+                ):
+                    target = wide_midfielder_run[0]
+                    run_target = target
+                elif run_target and not possession_just_won and not dropping_deeper:
                     target = run_target
                 movement_step = 1.8 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":

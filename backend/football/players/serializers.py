@@ -53,21 +53,20 @@ class ShortlistRecommendationSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        # Backfill values at read time for recommendation rows created before
-        # valuation snapshots were added. New scouting runs persist the snapshot.
-        if not instance.market_value:
-            player = instance.player
-            position_group = next(
-                (group for group, positions in POSITION_GROUPS.items()
-                 if player.position in positions),
-                None,
-            )
-            overall = _role_overall(player, position_group) if position_group else instance.current_overall
-            age = _age(player, instance.season_start or season_year()["start"])
-            forms = [item.form for item in list(player.form.all())[:5]]
-            form = round(sum(forms) / len(forms), 2) if forms else 6.5
-            valuation = _market_valuation(overall, age, form)
-            data.update(valuation)
+        # Recalculate from the current valuation model so existing shortlist
+        # snapshots also reflect market-wide valuation tuning.
+        player = instance.player
+        position_group = next(
+            (group for group, positions in POSITION_GROUPS.items()
+             if player.position in positions),
+            None,
+        )
+        overall = _role_overall(player, position_group) if position_group else instance.current_overall
+        age = _age(player, instance.season_start or season_year()["start"])
+        forms = [item.form for item in list(player.form.all())[:5]]
+        form = round(sum(forms) / len(forms), 2) if forms else 6.5
+        valuation = _market_valuation(overall, age, form)
+        data.update(valuation)
 
         # Always derive the upfront instalment from the current market value,
         # including rows that already have a valuation snapshot but retain an

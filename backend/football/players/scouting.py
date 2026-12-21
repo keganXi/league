@@ -29,8 +29,8 @@ PROFILES = {
     "ST": {"shooting": .20, "positioning": .18, "finishing": .28, "speed": .10, "heading": .10, "physicality": .08, "control": .06},
 }
 WINDOWS = {"JANUARY": "January", "SUMMER": "summer"}
-MAX_SHORTLIST_SIZE = 11
-CANDIDATES_PER_POSITION = 8
+MAX_SHORTLIST_SIZE = 16
+CANDIDATES_PER_POSITION = 3
 
 
 def _rating(player, name):
@@ -183,7 +183,10 @@ def base_market_value(overall, age, potential=None):
         0.70 if age <= 32 else
         0.55
     )
-    return int(max(25_000, ability_value * age_factor))
+    # Players under 31 receive an 8% market-wide uplift. Players aged 31+
+    # instead receive a 10% reduction to reflect the shorter remaining horizon.
+    market_age_adjustment = 0.90 if age >= 31 else 1.08
+    return int(max(25_000, ability_value * age_factor * market_age_adjustment))
 
 
 def _market_valuation(overall, age, form):
@@ -365,7 +368,6 @@ def _consolidate_recommendations(recommendations):
 
 
 @transaction.atomic
-
 def scout_club(club, window, season_start, market_index=None, squad=None, top_influence=None):
     if window not in WINDOWS:
         raise ValueError("window must be JANUARY or SUMMER")
@@ -497,6 +499,7 @@ def scout_club(club, window, season_start, market_index=None, squad=None, top_in
     return len(unique_recommendations), needs
 
 
+@transaction.atomic
 @transaction.atomic
 def run_scouting(window, league, season_start, gameweek, market_index=None):
     """Run one league's scouting round once after its trigger gameweek completes."""
