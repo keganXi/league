@@ -175,19 +175,19 @@ class Manager(models.Model):
     formation = models.IntegerField(default=433)
 
     def manager_overall(self):
-        return round(
-            statistics.mean(
-                [
-                    self.man_management.overall(),
-                    self.game_management.overall(),
-                    self.player_development.overall(),
-                    self.tactical_awareness.overall(),
-                    self.recruitment.overall(),
-                    self.influence.overall(),
-                ]
-            ),
-            1,
-        )
+        ratings = [
+            attribute.overall()
+            for attribute in (
+                self.man_management,
+                self.game_management,
+                self.player_development,
+                self.tactical_awareness,
+                self.recruitment,
+                self.influence,
+            )
+            if attribute is not None
+        ]
+        return round(statistics.mean(ratings), 1) if ratings else 0.0
 
     def save(self, *args, **kwargs):
         self.slug = self.full_name.strip().replace(" ", "-").lower()
