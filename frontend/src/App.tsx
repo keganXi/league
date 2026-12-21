@@ -3,6 +3,8 @@ import "./index.css";
 
 // components
 import Navbar from "./components/Navbar";
+import GameStart from "./components/onboarding/GameStart";
+import ManagerSetup, { ManagerProfileDraft } from "./components/onboarding/ManagerSetup";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -19,11 +21,11 @@ import { useNavigate } from "react-router-dom";
 
 const App: React.FC = () => {
   const [screenState, setScreenState] = useState<number>(1);
-  let navigate = useNavigate(); // router
+  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "manager-ready">("start");
+  const [managerProfile, setManagerProfile] = useState<ManagerProfileDraft | null>(null);
+  const navigate = useNavigate();
 
-  const onScreenChange = (screen: number) => {
-    setScreenState(screen);
-  };
+  const onScreenChange = (screen: number) => setScreenState(screen);
 
   const screen = () => {
     switch (screenState) {
@@ -46,30 +48,35 @@ const App: React.FC = () => {
   };
 
   return (
-    <div>
-      {/* dashboard */}
-      <div className={baseScreenStyle}>
-        <div className="w-g-full">
-          {/* Screens */}
-          <div className="h-[580px] bg-g-black bg-opacity-60 backdrop-blur-sm p-6 rounded-sm mt-8 overflow-y-auto">
-            {screen()}
-          </div>
-
-          {/* Navbar */}
-          <div>
+    <div className="relative min-h-screen overflow-hidden bg-[#050b0a]">
+      <img src={Background} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full min-h-screen w-full object-cover opacity-25" />
+      {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} />}
+      {entryMode === "manager-setup" && <ManagerSetup onBack={() => setEntryMode("start")} onComplete={(profile) => { setManagerProfile(profile); setEntryMode("manager-ready"); }} />}
+      {entryMode === "manager-ready" && managerProfile && (
+        <main className="relative z-10 flex min-h-screen items-center justify-center px-5 py-12 text-white">
+          <section className="w-full max-w-xl rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center shadow-2xl backdrop-blur-xl sm:p-10">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200/25 bg-emerald-200/10">
+              {managerProfile.imagePreview ? <img src={managerProfile.imagePreview} alt="" className="h-full w-full object-cover" /> : <span className="text-2xl font-semibold text-emerald-200">{managerProfile.name.slice(0, 1).toUpperCase()}</span>}
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">Profile details ready</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight">{managerProfile.name}</h1>
+            <p className="mt-2 text-sm text-white/50">Age {managerProfile.age}</p>
+            <p className="mx-auto mt-6 max-w-sm text-sm leading-6 text-white/55">Your manager profile is ready. The next step will be choosing your club and setting up your career.</p>
+            <button type="button" onClick={() => setEntryMode("manager-setup")} className="mt-8 rounded-xl border border-white/15 px-5 py-3 text-sm text-white/75 transition hover:border-white/30 hover:text-white">Edit profile</button>
+          </section>
+        </main>
+      )}
+      {entryMode === "simulator" && (
+        <div className={baseScreenStyle}>
+          <div className="w-g-full">
+            <div className="mt-8 h-[580px] overflow-y-auto rounded-sm bg-g-black bg-opacity-60 p-6 backdrop-blur-sm">
+              {screen()}
+            </div>
             <Navbar onScreenChange={onScreenChange} />
+            <button type="button" onClick={() => setEntryMode("start")} className="fixed right-6 top-5 z-20 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white/60 backdrop-blur transition hover:text-white">Change mode</button>
           </div>
         </div>
-      </div>
-
-      {/* Background */}
-      <div>
-        <img
-          src={Background}
-          alt="game background"
-          className="w-full h-screen"
-        />
-      </div>
+      )}
     </div>
   );
 };
