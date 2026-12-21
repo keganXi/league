@@ -31,6 +31,7 @@ const SkyNews: React.FC = () => {
   const store = useStore();
   const [articles, setArticles] = useState<LeagueAnalysisArticle[]>([]);
   const [selectedArticle, setSelectedArticle] = useState<LeagueAnalysisArticle | null>(null);
+  const [selectedNewsItem, setSelectedNewsItem] = useState<{ title: string; content: string; season: string; news_type: string } | null>(null);
 
   useEffect(() => {
     fetchNews().then((data) => store.loadNews(data)).catch(console.error);
@@ -76,19 +77,63 @@ const SkyNews: React.FC = () => {
         ))}
 
         {store.news.filter((item) => item.news_type !== "SCOUTING").map((item) => (
-          <main key={item.id} className="shadow-lg rounded-lg bg-zinc-900 flex text-white w-full min-h-[140px]">
-            <img src={PLAwards} alt="Stadium" className="w-[190px] object-cover rounded-l-lg" />
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSelectedNewsItem(item)}
+            className="shadow-lg rounded-lg bg-zinc-900 border border-zinc-800 hover:border-sky-500/60 transition flex text-white text-left w-full min-h-[140px] overflow-hidden"
+          >
+            <img src={PLAwards} alt="Stadium" className="w-[190px] object-cover rounded-l-lg shrink-0" />
             <div className="w-full p-6 space-y-3">
-              <div className="text-[10px] uppercase tracking-widest text-sky-300">{item.news_type}</div>
-              <header className="text-[19px] font-semibold">{item.title}</header>
+              <div className={`text-[10px] uppercase tracking-widest font-bold ${item.news_type === "AWARDS" ? "text-amber-300" : "text-sky-300"}`}>
+                {item.news_type === "AWARDS" ? "Player of the Month & Awards" : item.news_type}
+              </div>
+              <header className="text-[19px] font-semibold text-zinc-50">{item.title}</header>
               <p className="text-sm text-zinc-300">{item.content}</p>
+              <span className="inline-flex text-xs text-sky-300">Read story →</span>
             </div>
-          </main>
+          </button>
         ))}
         {!articles.length && !store.news.length && (
           <p className="text-sm text-zinc-400 text-center py-12">League analysis will appear once the season has started and fixtures have been played.</p>
         )}
       </div>
+
+      {selectedNewsItem && createPortal(
+        <div
+          className="fixed inset-0 z-[10000] bg-black/80 flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-6"
+          onClick={() => setSelectedNewsItem(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sky-news-award-title"
+            className="relative bg-zinc-950 text-zinc-100 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[760px] max-h-[calc(100dvh-24px)] sm:max-h-[88dvh] overflow-y-auto my-auto"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 p-6 flex justify-between gap-4">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-amber-300">
+                  {selectedNewsItem.news_type === "AWARDS" ? "Player of the Month" : selectedNewsItem.news_type}
+                </p>
+                <h2 id="sky-news-award-title" className="text-xl font-bold mt-2 text-zinc-50">{selectedNewsItem.title}</h2>
+                <p className="text-xs text-zinc-400 mt-1">Season {selectedNewsItem.season}</p>
+              </div>
+              <button onClick={() => setSelectedNewsItem(null)} className="text-zinc-400 hover:text-white text-2xl leading-none" aria-label="Close story">×</button>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-zinc-200 leading-relaxed">{selectedNewsItem.content}</p>
+              {selectedNewsItem.news_type === "AWARDS" && (
+                <div className="mt-6 rounded-xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 to-zinc-900 p-4">
+                  <p className="text-xs uppercase tracking-widest text-amber-300 font-bold mb-2">The monthly award</p>
+                  <p className="text-sm text-zinc-300">The award recognises the standout performer across the month's completed league fixtures.</p>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
 
       {selectedArticle && createPortal(
         <div
