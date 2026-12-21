@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
 from clubs.trophies import award_league_title_if_complete
 from players.monthly_awards import record_monthly_fixture
-from managers.models import ManagerCareer
+from managers.models import ManagerCareer, ManagerTacticsDraft
 
 # serializers
 from clubs.serializers import (
@@ -565,6 +565,67 @@ class CreateFixtureAPI(APIView):
 create_fixture_api = CreateFixtureAPI.as_view()
 
 
+
+def apply_manager_career_draft(team_data, roster, draft, manager_data):
+    """Replace the AI-selected XI with a complete saved manager-career selection."""
+    slots = draft.starting_xi or []
+    if len(slots) != 11 or any(not isinstance(slot, dict) or slot.get("player_id") is None for slot in slots):
+        raise ValueError("Complete all 11 starting positions in your tactics draft before matchday.")
+
+    selected_ids = [int(slot["player_id"]) for slot in slots]
+    if len(set(selected_ids)) != 11:
+        raise ValueError("Your starting XI contains duplicate players.")
+
+    players_by_id = {player.id: player for player in roster}
+    if any(player_id not in players_by_id for player_id in selected_ids):
+        raise ValueError("Your saved starting XI contains a player who is no longer at the club.")
+
+    goalkeeper_slots = [slot for slot in slots if slot.get("key") == "GK"]
+    if len(goalkeeper_slots) != 1:
+        raise ValueError("Your formation must contain exactly one goalkeeper.")
+
+    defenders = {"LB", "LCB", "RCB", "RB", "LWB", "RWB", "CB"}
+    midfielders = {"LCM", "CM", "RCM", "LDM", "RDM", "LAM", "CAM", "RAM", "LM", "RM"}
+    attackers = {"LW", "RW", "ST", "LST", "RST"}
+    attack, midfield, defence = [], [], []
+
+    for slot in slots:
+        key = slot.get("key")
+        player = players_by_id[int(slot["player_id"])]
+        entry = {"match_position": key, "players": [player]}
+        if key == "GK":
+            continue
+        if key in defenders:
+            defence.append(entry)
+        elif key in midfielders:
+            midfield.append(entry)
+        elif key in attackers:
+            attack.append(entry)
+        else:
+            raise ValueError("Your tactical draft contains an unsupported position.")
+
+    substitute_ids = [int(player_id) for player_id in (draft.substitutes or [])]
+    if len(substitute_ids) != len(set(substitute_ids)) or set(substitute_ids).intersection(selected_ids):
+        raise ValueError("Your substitutes contain duplicate players or players already in the starting XI.")
+    if any(player_id not in players_by_id for player_id in substitute_ids):
+        raise ValueError("Your substitutes contain a player who is no longer at the club.")
+
+    team_data.clear()
+    team_data.update({
+        "att_xi": attack,
+        "mid_xi": midfield,
+        "def_xi": defence,
+        "gk_xi": {"match_position": "GK", "players": [players_by_id[int(goalkeeper_slots[0]["player_id"])]]},
+        "subs": [players_by_id[player_id] for player_id in substitute_ids],
+        "formation": draft.formation.replace("-", ""),
+    })
+    manager_data["career_tactics"] = {
+        "formation": draft.formation,
+        "tactics": draft.tactics or {},
+        "starting_xi": slots,
+    }
+
+
 class FixtureLineupAPI(APIView):
     model_class = SeasonFixture
 
@@ -575,16 +636,15 @@ class FixtureLineupAPI(APIView):
         if season_fixture != None:
             home_players = season_fixture.home.player_club.all()
             away_players = season_fixture.away.player_club.all()
+            home_roster = [PlayerMatchStats(**item.as_dict(), strict=False) for item in home_players]
+            away_roster = [PlayerMatchStats(**item.as_dict(), strict=False) for item in away_players]
 
             home_manager = season_fixture.home.manager_club.first()
             away_manager = season_fixture.away.manager_club.first()
 
             home_squad = {
                 "team": squad(
-                    [
-                        PlayerMatchStats(**item.as_dict(), strict=False)
-                        for item in home_players
-                    ],
+                    home_roster,
                     str(home_manager.formation),
                     manager=manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
                     match_importance=fixture_importance(season_fixture),
@@ -596,10 +656,7 @@ class FixtureLineupAPI(APIView):
 
             away_squad = {
                 "team": squad(
-                    [
-                        PlayerMatchStats(**item.as_dict(), strict=False)
-                        for item in away_players
-                    ],
+                    away_roster,
                     str(away_manager.formation),
                     manager=manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
                     match_importance=fixture_importance(season_fixture),
@@ -608,6 +665,25 @@ class FixtureLineupAPI(APIView):
                 ),
                 "manager": manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
             }
+
+            career_id = request.query_params.get("career_id")
+            if career_id:
+                try:
+                    career = ManagerCareer.objects.get(pk=career_id)
+                except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+                    return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+                if career.club_id not in (season_fixture.home_id, season_fixture.away_id):
+                    return Response({"message": "This fixture does not involve your career club."}, status=status.HTTP_400_BAD_REQUEST)
+                draft = ManagerTacticsDraft.objects.filter(career=career).first()
+                if draft is None:
+                    return Response({"message": "Save your starting XI and tactics before matchday."}, status=status.HTTP_400_BAD_REQUEST)
+                try:
+                    if career.club_id == season_fixture.home_id:
+                        apply_manager_career_draft(home_squad["team"], home_roster, draft, home_squad["manager"])
+                    else:
+                        apply_manager_career_draft(away_squad["team"], away_roster, draft, away_squad["manager"])
+                except (TypeError, ValueError) as error:
+                    return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
             data = pre_match(home_squad, away_squad)
 
