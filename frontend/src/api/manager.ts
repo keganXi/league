@@ -266,6 +266,7 @@ export interface CareerLeagueLeaderboards {
 
 export interface CareerDashboardData {
   league: string;
+  career_league: string;
   available_leagues: string[];
   club_id: number;
   table: CareerLeagueStanding[];
