@@ -472,3 +472,16 @@ npm run build
 - The matchday modal is constrained to the viewport and scrolls internally on smaller screens.
 
 **Validation status:** the changes have been committed, but backend tests and the frontend production build have not yet been run in this environment. Apply the new migration before testing live career matches.
+
+
+### Global football-world reset
+
+- Added a destructive **Reset entire football world** action to the manager dashboard.
+- The dashboard opens a confirmation dialog and requires the exact phrase `RESET WORLD` before submitting.
+- The existing backend reset service deletes generated football-world data and regenerates clubs, players, managers, fixtures and league objectives from the checked-in datasets, inside a database transaction.
+- Career saves, tactical drafts, manager match records, manager awards, transfers, scouting records, player form/stat records, news, fixtures, tokens and season objectives are cleared through their model relationships and explicit cleanup.
+- Django users, authentication/session data, migrations and application configuration are preserved.
+- The reset endpoint remains protected by Django session authentication and `IsAdminUser`; the browser request sends session credentials and the CSRF token. A Django staff account is required.
+- After a successful reset, the dashboard displays the regenerated record counts and returns the user to the start screen.
+- Commits: `2f0bd3d1bbc22ae9fa493289b90b27ad6fc7e05b` (API client) and `ac1c2434207bf250cace741aed9ce83ce32c3725` (dashboard action).
+- Validation status: GitHub files were re-fetched after editing. Frontend build and backend tests have not been run.
