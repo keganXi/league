@@ -516,14 +516,14 @@ class CareerScoutingAPI(APIView):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
         available_leagues = list(
-            Club.objects.exclude(league="Friendly")
-            .values_list("league", flat=True).distinct().order_by("league")
+            Club.objects.values_list("league", flat=True)
+            .distinct().order_by("league")
         )
         selected_league = request.query_params.get("league") or "All leagues"
         if selected_league != "All leagues" and selected_league not in available_leagues:
             return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
 
-        base_players = Player.objects.filter(club__isnull=False).exclude(club__league="Friendly")
+        base_players = Player.objects.filter(club__isnull=False)
         if selected_league != "All leagues":
             base_players = base_players.filter(club__league=selected_league)
 
@@ -557,9 +557,7 @@ class CareerScoutingAPI(APIView):
             base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
         )
         counts = {
-            "in_league": Player.objects.filter(
-                club__isnull=False
-            ).exclude(club__league="Friendly").count()
+            "in_league": Player.objects.filter(club__isnull=False).count()
             if selected_league == "All leagues" else
             Player.objects.filter(club__league=selected_league).count(),
             "after_club": base_players.count(),
