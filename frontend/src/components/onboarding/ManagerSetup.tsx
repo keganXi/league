@@ -113,7 +113,7 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
 
             <button type="submit" disabled={saving || !name.trim() || !Number.isInteger(Number(age)) || Number(age) < 16 || Number(age) > 100} className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-300 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-35">{saving ? "Creating manager…" : "Continue"} <span aria-hidden="true">→</span></button>
             {submitError && <p role="alert" className="mt-3 text-center text-xs text-rose-300">{submitError}</p>}
-            <p className="mt-4 text-center text-[11px] text-white/30">You can change these details before starting your career.</p>
+            <p className="mt-4 text-center text-[11px] text-white/30">Your manager profile and starting attributes will be saved before club selection.</p>
           </form>
         </div>
       </div>
