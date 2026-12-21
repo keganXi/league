@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from players.models import PositionChoices
 from game.match_engine.core import advance_match_engine
+from game.match_engine.player_utils import PlayerAttributes
 
 
 class LiveMatchCheckpointTests(unittest.TestCase):
@@ -30,6 +31,25 @@ class LiveMatchCheckpointTests(unittest.TestCase):
             engine_context={},
         )
         return match, home, away, home_player, away_player
+
+    def test_player_fatigue_clock_is_serializable_between_chunks(self):
+        player = SimpleNamespace(
+            stamina=10.0,
+            fitness=5.0,
+            manager_pressing_bonus=0.0,
+            fatigue_last_minute=8.0,
+        )
+
+        PlayerAttributes(player).match_stamina(minute=9.0, activity=0.0)
+
+        self.assertEqual(player.fatigue_last_minute, 9.0)
+        stamina_after_one_minute = player.stamina
+
+        PlayerAttributes(player).match_stamina(minute=10.0, activity=0.0)
+
+        self.assertEqual(player.fatigue_last_minute, 10.0)
+        self.assertLess(player.stamina, stamina_after_one_minute)
+        self.assertGreater(player.stamina, 9.9)
 
     def test_new_session_returns_paused_at_engine_checkpoint(self):
         match, home, away, _, _ = self.build_match()
