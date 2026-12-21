@@ -218,7 +218,7 @@ const ManagerMatchPreview: React.FC<{
                                 <div className="space-y-4">
                                     {canManage && (
                                         <div className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3">
-                                            <p className="mb-2 text-xs font-semibold text-emerald-100">Make a substitution</p>
+                                            <div className="mb-2 flex items-center justify-between gap-2"><p className="text-xs font-semibold text-emerald-100">Make a substitution</p><span className="text-[10px] text-white/45">{team.squad.sub_changes.length}/5 used</span></div>
                                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                                 <label className="text-[11px] text-white/50">Take off
                                                     <select value={playerOffId} onChange={event => setPlayerOffId(event.target.value)} disabled={isActionLoading} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
@@ -231,7 +231,7 @@ const ManagerMatchPreview: React.FC<{
                                                     </select>
                                                 </label>
                                             </div>
-                                            <button type="button" disabled={isActionLoading || !playerOffId || !playerOnId} onClick={() => onAction?.({ action: "substitution", player_off_id: playerOffId, player_on_id: playerOnId })} className="mt-3 rounded-lg bg-emerald-300 px-3 py-2 text-xs font-semibold text-[#07110d] disabled:opacity-50">Confirm substitution</button>
+                                            <button type="button" disabled={isActionLoading || !playerOffId || !playerOnId || team.squad.sub_changes.length >= 5} onClick={() => onAction?.({ action: "substitution", player_off_id: playerOffId, player_on_id: playerOnId })} className="mt-3 rounded-lg bg-emerald-300 px-3 py-2 text-xs font-semibold text-[#07110d] disabled:opacity-50">Confirm substitution</button>
                                         </div>
                                     )}
                                     <div>
