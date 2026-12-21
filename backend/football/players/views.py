@@ -18,6 +18,7 @@ from players.serializers import (
     ShortlistSerializer,
 )
 from utilities.utils import season_year
+from players.monthly_awards import maybe_award_monthly_honours
 
 # Create your views here.
 
@@ -64,6 +65,20 @@ class PotmAwardsAPI(APIView):
             return Response(
                 data={"detail": "POTM cannot be awarded yet."},
                 status=status.HTTP_400_BAD_REQUEST)
+
+        season = season_year()
+        maybe_award_monthly_honours(LeagueChoices.PREMIER_LEAGUE, season["start"], season["end"], int(gw))
+        saved_award = PlayerAwards.objects.filter(
+            title=PremierLeagueAwardChoices.PTOM,
+            start=season["start"], end=season["end"], gameweek=int(gw),
+        ).first()
+        if saved_award:
+            winner = Player.objects.filter(awards=saved_award).first()
+            return Response(PlayerSerializer(winner).data, status=status.HTTP_200_OK)
+        return Response(
+            {"detail": "The four-gameweek period is not fully completed or has no eligible players."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
         last_4 = list(
             PlayerForm.objects
