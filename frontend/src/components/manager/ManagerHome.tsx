@@ -1,5 +1,5 @@
-import React from "react";
-import { CareerStart, CreatedManager } from "../../api/manager";
+import React, { useEffect, useState } from "react";
+import { CareerNextFixture, CareerStart, CreatedManager, fetchCareerNextFixture } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface ManagerHomeProps {
@@ -8,6 +8,7 @@ interface ManagerHomeProps {
   onExit: () => void;
   onOpenSquad: () => void;
   onOpenTactics: () => void;
+  onOpenFixture: (watchToken: string) => void;
 }
 
 const money = (value: number) =>
@@ -17,7 +18,20 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics, onOpenFixture }) => {
+  const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
+  const [fixtureLoading, setFixtureLoading] = useState(true);
+  const [fixtureError, setFixtureError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchCareerNextFixture(career.career_id)
+      .then((fixture) => { if (active) setNextFixture(fixture); })
+      .catch((error: Error) => { if (active) setFixtureError(error.message); })
+      .finally(() => { if (active) setFixtureLoading(false); });
+    return () => { active = false; };
+  }, [career.career_id]);
+
   const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
@@ -115,6 +129,41 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 <Metric label="Club budget" value={money(career.club_transfer_budget)} note="Total club allocation" />
                 <Metric label="Season objective" value={career.objective ? `Top ${career.objective}` : "Not set"} note="Board expectation" />
               </div>
+
+              <section className="mt-6 overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#101917]">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Matchday</p>
+                    <h3 className="mt-1 text-sm font-semibold">Your next fixture</h3>
+                  </div>
+                  {nextFixture && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/55">{nextFixture.league} · GW {nextFixture.gw}</span>}
+                </div>
+                {fixtureLoading ? (
+                  <p className="px-5 py-6 text-xs text-white/40">Checking the fixture list…</p>
+                ) : fixtureError ? (
+                  <p className="px-5 py-6 text-xs text-rose-300">{fixtureError}</p>
+                ) : nextFixture ? (
+                  <div className="flex flex-wrap items-center justify-between gap-5 px-5 py-5">
+                    <div className="flex min-w-0 flex-1 items-center justify-center gap-4 sm:gap-6">
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+                        <span className="truncate text-right text-xs font-medium text-white/85">{nextFixture.home}</span>
+                        {nextFixture.home_image && <img src={nextFixture.home_image.startsWith("http") ? nextFixture.home_image : `${serverUrl}${nextFixture.home_image}`} alt="" className="h-10 w-10 object-contain" />}
+                      </div>
+                      <span className="text-[10px] font-semibold tracking-widest text-white/30">VS</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {nextFixture.away_image && <img src={nextFixture.away_image.startsWith("http") ? nextFixture.away_image : `${serverUrl}${nextFixture.away_image}`} alt="" className="h-10 w-10 object-contain" />}
+                        <span className="truncate text-xs font-medium text-white/85">{nextFixture.away}</span>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => onOpenFixture(nextFixture.watch_token)} className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200">Prepare for match <span aria-hidden="true">→</span></button>
+                  </div>
+                ) : (
+                  <div className="px-5 py-6">
+                    <p className="text-xs text-white/55">No upcoming fixture is available yet.</p>
+                    <p className="mt-1 text-[10px] text-white/30">The season fixture list may not have been generated.</p>
+                  </div>
+                )}
+              </section>
 
               <div className="mt-8">
                 <div className="flex items-end justify-between gap-4">
