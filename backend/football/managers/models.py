@@ -273,3 +273,17 @@ class ManagerMonthlyAward(models.Model):
     @property
     def goal_difference(self):
         return self.goals_for - self.goals_against
+
+class ManagerTacticsDraft(models.Model):
+    """The manager's editable first-team selection and tactical instructions."""
+    career = models.OneToOneField(
+        ManagerCareer, on_delete=models.CASCADE, related_name="tactics_draft"
+    )
+    formation = models.CharField(max_length=20, default="4-3-3")
+    starting_xi = models.JSONField(default=list, blank=True)
+    substitutes = models.JSONField(default=list, blank=True)
+    tactics = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.career.club.name} tactics draft"
