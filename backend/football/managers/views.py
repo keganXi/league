@@ -288,7 +288,25 @@ class CareerDashboardDataAPI(APIView):
         base_fixtures = SeasonFixture.objects.filter(
             league=club.league, start=season_start
         ).select_related("home", "away", "watch_token")
-        upcoming = base_fixtures.filter(played=False).order_by("gw", "id")[:8]
+        upcoming_queryset = base_fixtures.filter(played=False).order_by("gw", "id")
+        upcoming = list(upcoming_queryset)
+        career_upcoming = [
+            fixture for fixture in upcoming
+            if fixture.home_id == club.id or fixture.away_id == club.id
+        ]
+        opponent_counts = {}
+        for fixture in career_upcoming:
+            opponent = fixture.away if fixture.home_id == club.id else fixture.home
+            entry = opponent_counts.setdefault(opponent.id, {
+                "club_id": opponent.id,
+                "club": opponent.name,
+                "fixtures_remaining": 0,
+            })
+            entry["fixtures_remaining"] += 1
+        remaining_by_opponent = sorted(
+            opponent_counts.values(),
+            key=lambda item: item["club"].casefold(),
+        )
         recent = base_fixtures.filter(played=True).order_by("-gw", "-id")[:5]
 
         def serialize_fixture(fixture):
@@ -312,6 +330,8 @@ class CareerDashboardDataAPI(APIView):
             "club_id": club.id,
             "table": table,
             "upcoming_fixtures": [serialize_fixture(item) for item in upcoming],
+            "career_fixtures": [serialize_fixture(item) for item in career_upcoming],
+            "remaining_by_opponent": remaining_by_opponent,
             "recent_results": [serialize_fixture(item) for item in recent],
         }, status=status.HTTP_200_OK)
 
