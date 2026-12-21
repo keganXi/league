@@ -86,3 +86,54 @@ export const startCareer = async (managerId: number, clubId: number): Promise<Ca
   if (!res.ok) throw new Error(data.message || "Unable to start this career.");
   return data as CareerStart;
 };
+
+
+export interface CareerSave {
+  career_id: number;
+  manager_id: number;
+  manager_name: string;
+  manager_age: number;
+  manager_image: string;
+  manager_overall: number;
+  club_id: number;
+  club_name: string;
+  club_image: string;
+  league: string;
+  board_trust: number;
+  budget_access_percentage: number;
+  club_transfer_budget: number;
+  available_transfer_budget: number;
+  objective: number | null;
+  created_at: string;
+}
+
+export interface CareerPlayer {
+  id: number;
+  name: string;
+  image: string;
+  age: number;
+  position: string;
+  overall: number;
+  squad_status: string;
+  morale: string;
+  strong_foot: string;
+  height: number;
+  fitness: number;
+  attributes: Record<string, number>;
+  traits: string[];
+  alternate_positions: string[];
+}
+
+export const fetchCareerSaves = async (): Promise<CareerSave[]> => {
+  const res = await fetch(apiUrl.concat("managers/career/saves/"));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load career saves.");
+  return data.careers as CareerSave[];
+};
+
+export const fetchCareerSquad = async (careerId: number): Promise<CareerPlayer[]> => {
+  const res = await fetch(apiUrl.concat(`managers/career/squad/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load the squad.");
+  return data.players as CareerPlayer[];
+};
