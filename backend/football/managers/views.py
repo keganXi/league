@@ -4,6 +4,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
+from django.db import transaction
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices
@@ -163,10 +164,11 @@ class StartCareerAPI(APIView):
 
         # The selected manager replaces the incumbent so match simulation
         # resolves the newly created career manager for this club.
-        Manager.objects.filter(club=club).exclude(pk=manager.pk).update(club=None)
-        manager.club = club
-        manager.save(update_fields=("club", "slug"))
-        career = ManagerCareer.objects.create(manager=manager, club=club)
+        with transaction.atomic():
+            Manager.objects.filter(club=club).exclude(pk=manager.pk).update(club=None)
+            manager.club = club
+            manager.save(update_fields=("club", "slug"))
+            career = ManagerCareer.objects.create(manager=manager, club=club)
         return Response({
             "career_id": career.id,
             "manager_id": manager.id,
