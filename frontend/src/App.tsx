@@ -10,6 +10,7 @@ import ManagerHome from "./components/manager/ManagerHome";
 import { CareerSave, CareerStart, CreatedManager, createManager } from "./api/manager";
 import CareerSaves from "./components/onboarding/CareerSaves";
 import ManagerSquad from "./components/manager/ManagerSquad";
+import ManagerTactics from "./components/manager/ManagerTactics";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -26,7 +27,7 @@ import { useNavigate } from "react-router-dom";
 
 const App: React.FC = () => {
   const [screenState, setScreenState] = useState<number>(1);
-  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad">("start");
+  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics">("start");
   const [managerRecord, setManagerRecord] = useState<CreatedManager | null>(null);
   const [career, setCareer] = useState<CareerStart | null>(null);
   const navigate = useNavigate();
@@ -75,9 +76,10 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} onOpenSquad={() => setEntryMode("career-squad")} />
+        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} onOpenSquad={() => setEntryMode("career-squad")} onOpenTactics={() => setEntryMode("career-tactics")} />
       )}
       {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
+      {entryMode === "career-tactics" && career && <ManagerTactics career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "simulator" && (
         <div className={baseScreenStyle}>
           <div className="w-g-full">
