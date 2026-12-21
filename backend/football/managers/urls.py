@@ -25,6 +25,7 @@ urlpatterns = [
     path("career/clubs/", view=managers_view.CareerClubOptionsAPI.as_view(), name="career-club-options"),
     path("career/start/", view=managers_view.StartCareerAPI.as_view(), name="start-manager-career"),
     path("career/saves/", view=managers_view.CareerSavesAPI.as_view(), name="manager-career-saves"),
+    path("career/saves/<int:career_id>/", view=managers_view.CareerSavesAPI.as_view(), name="delete-manager-career-save"),
     path("career/squad/", view=managers_view.CareerSquadAPI.as_view(), name="manager-career-squad"),
     path("career/tactics/", view=managers_view.CareerTacticsDraftAPI.as_view(), name="manager-career-tactics"),
 ]
