@@ -1705,6 +1705,8 @@ class LiveMatchManagementAPI(APIView):
             squad.attack = assign_roles(attackers)
             if isinstance(manager, dict):
                 manager["formation"] = formation
+            squad.__dict__["_manager_formation"] = formation
+            squad.runtime_context["_manager_formation"] = formation
             event_type = "FORMATION_CHANGE"
             description = f"The team changes shape to {formation}."
         elif action == "tactics":
