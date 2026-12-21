@@ -71,4 +71,9 @@ class SeasonFixtureSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = SeasonFixture
-        fields = "__all__"
+        exclude = (
+            "live_match_data",
+            "live_match_status",
+            "live_match_minute",
+            "live_match_career_id",
+        )
