@@ -125,8 +125,12 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Put cors allow origins here.
+# Put CORS and CSRF origins here.
 CORS_ALLOWED_ORIGINS = [env("CORS_ALLOWED_ORIGINS", default="http://localhost:3000")]
+CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = [
+    env("CSRF_TRUSTED_ORIGINS", default="http://localhost:3000")
+]
 
 
 # Internationalization
