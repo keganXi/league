@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 ("league", models.CharField(choices=[
                     ("Premier League", "Premier League"),
                     ("La Liga", "La Liga"),
-                    ("English Championship League", "English Championship League"),
+                    ("English Championship League", "Championship"),
                 ], max_length=50)),
                 ("season_start", models.IntegerField()),
                 ("season_end", models.IntegerField()),
