@@ -25,6 +25,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
+  const [activeTab, setActiveTab] = useState<"overview" | "league">("overview");
 
   useEffect(() => {
     let active = true;
@@ -105,6 +106,12 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             </div>
           </header>
 
+          <div className="mt-7 flex gap-2 border-b border-white/[0.07] pb-3">
+            <button type="button" onClick={() => setActiveTab("overview")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "overview" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Overview</button>
+            <button type="button" onClick={() => setActiveTab("league")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "league" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>League &amp; fixtures</button>
+          </div>
+
+          {activeTab === "overview" ? (
           <div className="mt-8 grid gap-7 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">
               <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917] p-6 sm:p-8">
@@ -172,6 +179,47 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 )}
               </section>
 
+              <div className="mt-8">
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">Your first priorities</p>
+                    <h3 className="mt-2 text-xl font-semibold tracking-tight">Build your team</h3>
+                  </div>
+                  <span className="text-[10px] text-white/30">Pre-season checklist</span>
+                </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <Priority number="01" title="Get to know the squad" description="Review player quality, positions, attributes and strengths." status="Next phase" />
+                  <button type="button" onClick={onOpenTactics} className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.035] p-4 text-left transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.07]"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold tracking-wider text-emerald-200/70">02</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open tactics →</span></div><h4 className="mt-3 text-sm font-semibold">Set your tactical identity</h4><p className="mt-2 text-xs leading-5 text-white/40">Choose a formation, assign roles and shape your starting XI.</p></button>
+                </div>
+              </div>
+            </div>
+
+            <aside className="space-y-4">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Board briefing</p>
+                <h3 className="mt-3 text-lg font-semibold">The expectation</h3>
+                <p className="mt-2 text-sm leading-6 text-white/45">{career.objective ? `The board expects the club to finish in the top ${career.objective}. Your progress will shape its confidence and the funds made available to you.` : "The board has not set a league position target for this season. Establish a clear identity and build momentum."}</p>
+                <div className="mt-5 border-t border-white/[0.07] pt-4">
+                  <div className="flex items-center justify-between text-xs"><span className="text-white/40">Board confidence</span><strong className="text-white/80">{career.board_trust}%</strong></div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0, Math.min(100, career.board_trust))}%` }} /></div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Transfer room</p>
+                <div className="mt-3 flex items-baseline justify-between gap-3"><span className="text-xs text-white/45">Available to you</span><strong className="text-lg text-emerald-200">{money(career.available_transfer_budget)}</strong></div>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0, Math.min(100, career.budget_access_percentage))}%` }} /></div>
+                <p className="mt-3 text-[11px] leading-5 text-white/35">The board retains control of the remaining allocation. Strong results can earn you greater financial freedom.</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-300/10 bg-emerald-300/[0.045] p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Next milestone</p>
+                <h3 className="mt-2 text-sm font-semibold text-white/85">Submit your first squad draft</h3>
+                <p className="mt-2 text-xs leading-5 text-white/40">Your first team selection will be saved as a draft. You can keep adjusting it before the opening fixture.</p>
+              </div>
+            </aside>
+          </div>
+          </div>
+          ) : (
+            <div className="mt-8">
               <div className="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
                 <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
                   <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
@@ -185,7 +233,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     <div className="max-h-[440px] overflow-y-auto">
                       <table className="w-full text-left text-[11px]">
                         <thead className="sticky top-0 bg-[#101917] text-[9px] uppercase tracking-wider text-white/35">
-                          <tr><th className="px-2 py-3 font-medium">#</th><th className="px-2 py-3 font-medium">Club</th><th className="px-1.5 py-3 text-center font-medium">P</th><th className="px-1.5 py-3 text-center font-medium">GA</th><th className="px-1.5 py-3 text-center font-medium">GD</th><th className="px-1.5 py-3 text-center font-medium">W</th><th className="px-1.5 py-3 text-center font-medium">L</th><th className="px-1.5 py-3 text-center font-medium">D</th><th className="px-3 py-3 text-right font-semibold text-white/55">Pts</th></tr>
+                          <tr><th className="px-2 py-3 font-medium">#</th><th className="px-2 py-3 font-medium">Club</th><th className="px-1.5 py-3 text-center font-medium">P</th><th className="px-1.5 py-3 text-center font-medium">GF</th><th className="px-1.5 py-3 text-center font-medium">GA</th><th className="px-1.5 py-3 text-center font-medium">GD</th><th className="px-1.5 py-3 text-center font-medium">W</th><th className="px-1.5 py-3 text-center font-medium">L</th><th className="px-1.5 py-3 text-center font-medium">D</th><th className="px-3 py-3 text-right font-semibold text-white/55">Pts</th></tr>
                         </thead>
                         <tbody>
                           {leagueData?.table.map((row) => (
@@ -246,45 +294,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   )}
                 </section>
               </div>
-
-              <div className="mt-8">
-                <div className="flex items-end justify-between gap-4">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">Your first priorities</p>
-                    <h3 className="mt-2 text-xl font-semibold tracking-tight">Build your team</h3>
-                  </div>
-                  <span className="text-[10px] text-white/30">Pre-season checklist</span>
-                </div>
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <Priority number="01" title="Get to know the squad" description="Review player quality, positions, attributes and strengths." status="Next phase" />
-                  <button type="button" onClick={onOpenTactics} className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.035] p-4 text-left transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.07]"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold tracking-wider text-emerald-200/70">02</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open tactics →</span></div><h4 className="mt-3 text-sm font-semibold">Set your tactical identity</h4><p className="mt-2 text-xs leading-5 text-white/40">Choose a formation, assign roles and shape your starting XI.</p></button>
-                </div>
-              </div>
             </div>
-
-            <aside className="space-y-4">
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Board briefing</p>
-                <h3 className="mt-3 text-lg font-semibold">The expectation</h3>
-                <p className="mt-2 text-sm leading-6 text-white/45">{career.objective ? `The board expects the club to finish in the top ${career.objective}. Your progress will shape its confidence and the funds made available to you.` : "The board has not set a league position target for this season. Establish a clear identity and build momentum."}</p>
-                <div className="mt-5 border-t border-white/[0.07] pt-4">
-                  <div className="flex items-center justify-between text-xs"><span className="text-white/40">Board confidence</span><strong className="text-white/80">{career.board_trust}%</strong></div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0, Math.min(100, career.board_trust))}%` }} /></div>
-                </div>
-              </div>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Transfer room</p>
-                <div className="mt-3 flex items-baseline justify-between gap-3"><span className="text-xs text-white/45">Available to you</span><strong className="text-lg text-emerald-200">{money(career.available_transfer_budget)}</strong></div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0, Math.min(100, career.budget_access_percentage))}%` }} /></div>
-                <p className="mt-3 text-[11px] leading-5 text-white/35">The board retains control of the remaining allocation. Strong results can earn you greater financial freedom.</p>
-              </div>
-              <div className="rounded-2xl border border-emerald-300/10 bg-emerald-300/[0.045] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Next milestone</p>
-                <h3 className="mt-2 text-sm font-semibold text-white/85">Submit your first squad draft</h3>
-                <p className="mt-2 text-xs leading-5 text-white/40">Your first team selection will be saved as a draft. You can keep adjusting it before the opening fixture.</p>
-              </div>
-            </aside>
-          </div>
+          )}
           <p className="mt-10 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">TOUCHLINE · MANAGER CAREER</p>
         </section>
       </div>
