@@ -431,7 +431,7 @@ const Watch: React.FC = () => {
             match.simulation_status !== "paused" ||
             minuteState < Number(match.simulation_minute || 0)) return;
         advanceLiveChunk();
-    }, [careerId, minuteState, playState, isGeneratingMatch, store.match]);
+    }, [careerId, minuteState, playState, isGeneratingMatch, store.match, advanceLiveChunk]);
 
     const onPlay = async (simulateImmediately = false): Promise<void> => {
         if (isGeneratingMatch) return;
