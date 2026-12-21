@@ -99,14 +99,14 @@ const SkyNews: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="sky-news-dialog-title"
-            className="relative bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[1000px] max-h-[calc(100dvh-24px)] sm:max-h-[88dvh] overflow-y-auto my-auto"
+            className="relative bg-zinc-950 text-zinc-100 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[1000px] max-h-[calc(100dvh-24px)] sm:max-h-[88dvh] overflow-y-auto my-auto"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="sticky top-0 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 p-6 flex justify-between gap-4">
               <div>
                 <p className={`text-[10px] uppercase tracking-[0.2em] font-bold ${categoryColor(selectedArticle.category)}`}>{categoryLabel(selectedArticle.category)} · {selectedArticle.league}</p>
-                <h2 id="sky-news-dialog-title" className="text-xl font-bold mt-2">{selectedArticle.title}</h2>
-                <p className="text-xs text-zinc-500 mt-1">Season {selectedArticle.season} · Latest completed gameweek {selectedArticle.gameweek}</p>
+                <h2 id="sky-news-dialog-title" className="text-xl font-bold mt-2 text-zinc-50">{selectedArticle.title}</h2>
+                <p className="text-xs text-zinc-400 mt-1">Season {selectedArticle.season} · Latest completed gameweek {selectedArticle.gameweek}</p>
               </div>
               <button onClick={() => setSelectedArticle(null)} className="text-zinc-400 hover:text-white text-2xl leading-none" aria-label="Close discussion">×</button>
             </div>
@@ -133,7 +133,7 @@ const SkyNews: React.FC = () => {
                       <div key={row.club} className="bg-zinc-900 rounded-lg p-3 flex items-center gap-3">
                         <span className="text-xs text-zinc-500 w-5">{row.position}</span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium truncate">{row.club}</p>
+                          <p className="text-sm font-medium truncate text-zinc-100">{row.club}</p>
                           <p className="text-[10px] text-zinc-500">{row.points} pts · GD {row.goal_difference > 0 ? "+" : ""}{row.goal_difference} · Target: {row.objective_label}</p>
                         </div>
                         <span className="text-xs text-zinc-300">{row.form.join(" ") || "—"}</span>
@@ -146,7 +146,7 @@ const SkyNews: React.FC = () => {
                   <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Players shaping the story</h3>
                   {selectedArticle.table_snapshot.flatMap((row) => row.key_players.map((player) => ({ ...player, club: row.club }))).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists) || b.form_rating - a.form_rating).slice(0, 5).map((player) => (
                     <div key={player.club + player.name} className="py-2 border-b border-zinc-800">
-                      <p className="text-sm font-medium">{player.name} <span className="text-zinc-500">· {player.club}</span></p>
+                      <p className="text-sm font-medium text-zinc-100">{player.name} <span className="text-zinc-500">· {player.club}</span></p>
                       <p className="text-[11px] text-zinc-400">{player.goals} goals · {player.assists} assists · {player.appearances} apps · {player.form_rating ? `${player.form_rating} form` : "form n/a"}</p>
                     </div>
                   ))}
@@ -157,7 +157,7 @@ const SkyNews: React.FC = () => {
                   {selectedArticle.upcoming_fixtures.slice(0, 5).map((fixture, index) => (
                     <div key={index} className="text-sm py-2 border-b border-zinc-800 flex justify-between gap-3">
                       <span className="text-zinc-500 text-xs">GW{fixture.gameweek}</span>
-                      <span className="text-right">{fixture.home} <span className="text-zinc-500">v</span> {fixture.away}</span>
+                      <span className="text-right text-zinc-100">{fixture.home} <span className="text-zinc-500">v</span> {fixture.away}</span>
                     </div>
                   ))}
                 </div>
