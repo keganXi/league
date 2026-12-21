@@ -9,7 +9,7 @@ export interface ManagerProfileDraft {
 
 interface ManagerSetupProps {
   onBack: () => void;
-  onComplete: (profile: ManagerProfileDraft) => void;
+  onComplete: (profile: ManagerProfileDraft) => Promise<void> | void;
 }
 
 const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
@@ -18,6 +18,8 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const onImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
@@ -43,11 +45,18 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
     reader.readAsDataURL(file);
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsedAge = Number(age);
     if (!name.trim() || !Number.isInteger(parsedAge) || parsedAge < 16 || parsedAge > 100) return;
-    onComplete({ name: name.trim(), age: parsedAge, image, imagePreview });
+    setSaving(true);
+    setSubmitError("");
+    try {
+      await onComplete({ name: name.trim(), age: parsedAge, image, imagePreview });
+    } catch (reason) {
+      setSubmitError(reason instanceof Error ? reason.message : "Unable to save your manager profile.");
+      setSaving(false);
+    }
   };
 
   return (
@@ -102,7 +111,8 @@ const ManagerSetup: React.FC<ManagerSetupProps> = ({ onBack, onComplete }) => {
               </label>
             </div>
 
-            <button type="submit" disabled={!name.trim() || !Number.isInteger(Number(age)) || Number(age) < 16 || Number(age) > 100} className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-300 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-35">Continue <span aria-hidden="true">→</span></button>
+            <button type="submit" disabled={saving || !name.trim() || !Number.isInteger(Number(age)) || Number(age) < 16 || Number(age) > 100} className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-300 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-35">{saving ? "Creating manager…" : "Continue"} <span aria-hidden="true">→</span></button>
+            {submitError && <p role="alert" className="mt-3 text-center text-xs text-rose-300">{submitError}</p>}
             <p className="mt-4 text-center text-[11px] text-white/30">You can change these details before starting your career.</p>
           </form>
         </div>
