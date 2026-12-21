@@ -189,3 +189,46 @@ class Manager(models.Model):
 
     def __str__(self):
         return f"{self.full_name}"
+
+
+class ManagerMatchResult(models.Model):
+    """Captures the manager actually in charge when a fixture was played."""
+    fixture = models.ForeignKey("clubs.SeasonFixture", on_delete=models.CASCADE, related_name="manager_results")
+    manager = models.ForeignKey(Manager, on_delete=models.SET_NULL, null=True, blank=True, related_name="match_results")
+    club = models.ForeignKey("clubs.Club", on_delete=models.CASCADE, related_name="manager_match_results")
+    league = models.CharField(max_length=40)
+    start = models.IntegerField()
+    end = models.IntegerField()
+    gw = models.PositiveIntegerField()
+    goals_for = models.PositiveIntegerField(default=0)
+    goals_against = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("fixture", "club"), name="uniq_manager_fixture_club_result")]
+
+
+class ManagerMonthlyAward(models.Model):
+    manager = models.ForeignKey(Manager, on_delete=models.CASCADE, related_name="monthly_awards")
+    club = models.ForeignKey("clubs.Club", on_delete=models.SET_NULL, null=True, related_name="manager_monthly_awards")
+    league = models.CharField(max_length=40)
+    start = models.IntegerField()
+    end = models.IntegerField()
+    month = models.CharField(max_length=16)
+    gameweek = models.PositiveIntegerField()
+    assessment_gameweeks = models.JSONField(default=list, blank=True)
+    wins = models.PositiveIntegerField(default=0)
+    draws = models.PositiveIntegerField(default=0)
+    losses = models.PositiveIntegerField(default=0)
+    points = models.PositiveIntegerField(default=0)
+    goals_for = models.PositiveIntegerField(default=0)
+    goals_against = models.PositiveIntegerField(default=0)
+    contenders = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("league", "start", "end", "gameweek"), name="uniq_manager_monthly_award_period")]
+        ordering = ("-end", "-gameweek")
+
+    @property
+    def goal_difference(self):
+        return self.goals_for - self.goals_against
