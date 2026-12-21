@@ -667,3 +667,39 @@ class SeasonFixture(SeasonTimeStamp):
             self.watch_token.expired = True
             self.watch_token.save()
         super(SeasonFixture, self).save(*args, **kwargs)
+
+
+class LeagueTrophyChoices(models.TextChoices):
+    PREMIER_LEAGUE = "Premier League"
+    LA_LIGA = "La Liga"
+    CHAMPIONSHIP = "English Championship League", "Championship"
+
+
+class LeagueTrophy(models.Model):
+    """A league title awarded once all fixtures in a season are complete."""
+
+    league = models.CharField(max_length=50, choices=LeagueTrophyChoices.choices)
+    club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, related_name="league_trophies"
+    )
+    manager = models.ForeignKey(
+        "managers.Manager",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="league_trophies",
+    )
+    season_start = models.IntegerField()
+    season_end = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start"),
+                name="unique_league_title_per_season",
+            )
+        ]
+        ordering = ("-season_start", "league")
+
+    def __str__(self):
+        return f"{self.league} - {self.club.name} ({self.season_start}/{self.season_end})"

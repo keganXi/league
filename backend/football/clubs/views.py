@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
+from clubs.trophies import award_league_title_if_complete
+from players.monthly_awards import record_monthly_fixture
 
 # serializers
 from clubs.serializers import (
@@ -234,6 +236,19 @@ class ClubsAPI(APIView):
                     output_field=IntegerField(),
                 )
             ).values()[0]
+            club_data["league_trophies"] = list(
+                club_qs[0].league_trophies.values(
+                    "id", "league", "season_start", "season_end", "manager__full_name"
+                ).order_by("-season_start")
+            )
+            for trophy in club_data["league_trophies"]:
+                trophy["trophy_name"] = {
+                    LeagueChoices.PREMIER_LEAGUE: "Premier League",
+                    LeagueChoices.LA_LIGA: "La Liga",
+                    LeagueChoices.CHAMPIONSHIP: "Championship",
+                }.get(trophy["league"], trophy["league"])
+                trophy["manager_name"] = trophy.pop("manager__full_name")
+
             squad_data = attach_market_valuations(qs.values())
             return Response(
                 {"club": [club_data], "squad": squad_data}, status=status.HTTP_200_OK
@@ -662,6 +677,15 @@ class PlayMatchAPI(APIView):
                     fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
+                    record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
+                    if fixture_qs.gw == {
+                        LeagueChoices.PREMIER_LEAGUE: 38,
+                        LeagueChoices.LA_LIGA: 38,
+                        LeagueChoices.CHAMPIONSHIP: 46,
+                    }.get(fixture_qs.league):
+                        award_league_title_if_complete(
+                            fixture_qs.league, fixture_qs.start, fixture_qs.end
+                        )
 
                     # home scorers
                     [
@@ -1006,6 +1030,20 @@ class PlayMatchAPI(APIView):
             fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
             fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
             fixture_qs.save()
+            record_monthly_fixture(
+                fixture_qs,
+                post_match_stats,
+                fixture_qs.home.manager_club.first(),
+                fixture_qs.away.manager_club.first(),
+            )
+            if fixture_qs.gw == {
+                LeagueChoices.PREMIER_LEAGUE: 38,
+                LeagueChoices.LA_LIGA: 38,
+                LeagueChoices.CHAMPIONSHIP: 46,
+            }.get(fixture_qs.league):
+                award_league_title_if_complete(
+                    fixture_qs.league, fixture_qs.start, fixture_qs.end
+                )
 
             # home scorers
             [

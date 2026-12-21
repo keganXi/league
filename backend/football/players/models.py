@@ -126,6 +126,10 @@ class PlayerForm(SeasonTimeStamp):
 
 class PlayerAwards(SeasonTimeStamp):
     title = models.CharField(max_length=100, choices=PremierLeagueAwardChoices.choices)
+    month = models.CharField(max_length=12, null=True, blank=True)
+    gameweek = models.IntegerField(null=True, blank=True)
+    contenders = models.JSONField(default=list, blank=True)
+    assessment_gameweeks = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f"{self.title}"
@@ -732,3 +736,22 @@ class ScoutingRun(models.Model):
 
     def __str__(self):
         return f"{self.league} GW{self.gameweek} {self.window}"
+
+
+class PlayerMatchPerformance(SeasonTimeStamp):
+    """Immutable player contribution snapshot for one completed league fixture."""
+    fixture = models.ForeignKey("clubs.SeasonFixture", on_delete=models.CASCADE, related_name="player_performances")
+    player = models.ForeignKey(Player, on_delete=models.CASCADE, related_name="match_performances")
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="player_match_performances")
+    gw = models.PositiveIntegerField()
+    match_rating = models.FloatField(default=0.0)
+    goals = models.PositiveIntegerField(default=0)
+    assists = models.PositiveIntegerField(default=0)
+    appeared = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("fixture", "player"), name="uniq_player_fixture_performance")]
+        ordering = ("-gw", "player__full_name")
+
+    def __str__(self):
+        return f"{self.player} | GW {self.gw} | {self.match_rating}"

@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 # models
-from clubs.models import Club, SeasonFixture, WatchToken
+from clubs.models import Club, LeagueTrophy, SeasonFixture, WatchToken
 
 # serializers
 from players.serializers import PlayerSerializer, PlayerTableSerializer
@@ -10,8 +10,29 @@ from players.serializers import PlayerSerializer, PlayerTableSerializer
 
 
 
+
+
+
+class LeagueTrophySerializer(serializers.ModelSerializer):
+    trophy_name = serializers.SerializerMethodField()
+    club_name = serializers.CharField(source="club.name", read_only=True)
+    manager_name = serializers.CharField(source="manager.full_name", read_only=True, allow_null=True)
+
+    def get_trophy_name(self, obj):
+        return {
+            "Premier League": "Premier League",
+            "La Liga": "La Liga",
+            "English Championship League": "Championship",
+        }.get(obj.league, obj.league)
+
+    class Meta:
+        model = LeagueTrophy
+        fields = ("id", "league", "trophy_name", "club_name", "manager_name", "season_start", "season_end")
+
+
 class ClubSerializer(serializers.ModelSerializer):
     player_club = PlayerSerializer(required=False, read_only=True, many=True)
+    league_trophies = LeagueTrophySerializer(many=True, read_only=True)
     
     class Meta:
         model = Club

@@ -1,3 +1,13 @@
+export interface LeagueTrophy {
+  id: number;
+  league: string;
+  trophy_name: string;
+  club_name?: string;
+  manager_name?: string | null;
+  season_start: number;
+  season_end: number;
+}
+
 import { Player } from "./player";
 
 export interface Club {
@@ -13,6 +23,7 @@ export interface Club {
   transfer_budget: number;
   form_rating: number;
   league_objective: number;
+  league_trophies: Array<LeagueTrophy>;
 }
 
 interface GWForm {

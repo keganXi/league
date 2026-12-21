@@ -18,6 +18,7 @@ from players.serializers import (
     ShortlistSerializer,
 )
 from utilities.utils import season_year
+from players.monthly_awards import maybe_award_monthly_honours
 
 # Create your views here.
 
@@ -65,6 +66,20 @@ class PotmAwardsAPI(APIView):
                 data={"detail": "POTM cannot be awarded yet."},
                 status=status.HTTP_400_BAD_REQUEST)
 
+        season = season_year()
+        maybe_award_monthly_honours(LeagueChoices.PREMIER_LEAGUE, season["start"], season["end"], int(gw))
+        saved_award = PlayerAwards.objects.filter(
+            title=PremierLeagueAwardChoices.PTOM,
+            start=season["start"], end=season["end"], gameweek=int(gw),
+        ).first()
+        if saved_award:
+            winner = Player.objects.filter(awards=saved_award).first()
+            return Response(PlayerSerializer(winner).data, status=status.HTTP_200_OK)
+        return Response(
+            {"detail": "The four-gameweek period is not fully completed or has no eligible players."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
         last_4 = list(
             PlayerForm.objects
             .order_by("-gw")
@@ -84,17 +99,40 @@ class PotmAwardsAPI(APIView):
             )
             .order_by("-potm_form")
         )
-        potm = players.first()
+        candidates = list(players[:4])
+        potm = candidates[0] if candidates else None
+        if potm is None:
+            return Response(
+                data={"detail": "No eligible Premier League players found for this award."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         season = season_year() # get currrent season e.g. 2026/2027
-        potm.awards.create(
+        contender_snapshot = [
+            {
+                "player_id": candidate.id,
+                "name": candidate.full_name,
+                "club": candidate.club.name if candidate.club else "Free Agent",
+                "position": candidate.position,
+                "form_rating": round(float(candidate.potm_form or 0), 2),
+            }
+            for candidate in candidates
+        ]
+        award = PlayerAwards.objects.create(
             title=PremierLeagueAwardChoices.PTOM,
             start=season["start"],
-            end=season["end"]
+            end=season["end"],
+            month=POTM_MONTHS[int(gw)],
+            gameweek=int(gw),
+            contenders=contender_snapshot,
+            assessment_gameweeks=last_4,
         )
+        potm.awards.add(award)
 
         # news
-        title=f"Premier League POTM for {POTM_MONTHS[gw]} {season['start']}/{season['end']}"
-        content=f"{potm.club} attacker {potm} has won the {POTM_MONTHS[gw]} Premier League Player of the Month award, with the likes of {players[1]}, {players[2]} and {players[3]} also in the running for this month's award, but the {potm.position} has had an excellent run of performances and no doubt would like to carry that onwards."
+        title=f"Premier League POTM for {POTM_MONTHS[int(gw)]} {season['start']}/{season['end']}"
+        runners_up = ", ".join(candidate.full_name for candidate in candidates[1:])
+        content=f"{potm.club} {potm.position} {potm} has won the {POTM_MONTHS[int(gw)]} Premier League Player of the Month award. {runners_up + ' were also among the leading contenders.' if runners_up else 'The winner stood clear of the field.'}"
         news = News.objects.create(
             title=title,
             content=content,
