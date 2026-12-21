@@ -573,7 +573,7 @@ const Watch: React.FC = () => {
                     {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
                         <ManagerMatchPreview
                             match={store.match.at(0)!}
-                            isLive={minuteState > 0 && minuteState < fullTime && !!careerId}
+                            isLive={minuteState > 0 && minuteState < fullTime && !!careerId && !isGeneratingMatch}
                             isPaused={!playState && !isGeneratingMatch}
                             onAction={onManagerAction}
                             isActionLoading={isManagerActionLoading}
@@ -601,6 +601,7 @@ const Watch: React.FC = () => {
                                 <span aria-hidden="true">{playState ? "Ⅱ" : "▶"}</span>
                                 {playState ? "Pause match" : "Resume match"}
                             </button>
+                            {isGeneratingMatch && <span className="text-[11px] text-white/45">Resolving next passage…</span>}
                             {new URLSearchParams(window.location.search).has("career_id") && (
                                 <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-xs font-medium text-emerald-100/80">
                                     {playState ? "Live match" : "Match paused"} · {Math.floor(minuteState)}′
