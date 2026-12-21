@@ -109,39 +109,40 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
     const tactics = team.squad.tactics;
 
     return (
-        <section className="rounded-2xl border border-emerald-300/15 bg-[#0c1713] p-5 text-white">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Manager matchday</p>
-                    <h2 className="mt-1 text-base font-semibold">Your selected starting XI</h2>
-                    <p className="mt-1 text-[11px] text-white/40">{clubName} · Confirm your team before kick-off.</p>
-                    <Link to="/" className="mt-2 inline-flex text-[10px] text-emerald-200/70 transition hover:text-emerald-100">← Back to headquarters</Link>
+        <section className="rounded-2xl border border-emerald-300/15 bg-[#0c1713] p-3 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Manager matchday</p>
+                    <h2 className="text-xs font-semibold">Your selected starting XI</h2>
+                    <span className="text-[10px] text-white/40">{clubName}</span>
+                    <Link to="/" className="text-[10px] text-emerald-200/70 transition hover:text-emerald-100">← Headquarters</Link>
                 </div>
-                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-[10px] text-emerald-100">{starters.length}/11 selected</span>
+                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-2.5 py-1 text-[9px] text-emerald-100">{starters.length}/11 selected</span>
             </div>
-            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-                <div className="grid gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.7fr)]">
+                <div className="grid max-h-[104px] grid-cols-2 gap-1 overflow-y-auto pr-1 sm:grid-cols-3">
                     {starters.map((player) => (
-                        <div key={player.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2">
-                            <span className="w-10 shrink-0 text-[9px] font-semibold text-emerald-200/70">{player.match_position}</span>
-                            <span className="truncate text-[11px] text-white/80">{player.full_name}</span>
+                        <div key={player.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.025] px-2 py-1">
+                            <span className="w-8 shrink-0 text-[8px] font-semibold text-emerald-200/70">{player.match_position}</span>
+                            <span className="truncate text-[10px] text-white/80">{player.full_name}</span>
                         </div>
                     ))}
                 </div>
-                <aside className="rounded-xl border border-white/[0.07] bg-black/15 p-3">
-                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Team instructions</p>
-                    <p className="mt-3 text-xs font-medium text-white/85">{(tactics?.identity || "balanced").replace(/_/g, " ")}</p>
-                    <p className="mt-2 text-[10px] text-white/50">Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</p>
-                    <p className="mt-1 text-[10px] text-white/50">Defensive line · {tactics?.out_of_possession?.defensive_line || "standard"}</p>
-                    <p className="mt-1 text-[10px] text-white/50">Pressing · {tactics?.out_of_possession?.pressing_intensity || "standard"}</p>
-                    <div className="mt-4 border-t border-white/[0.07] pt-3">
-                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Substitutes</p>
-                        <p className="mt-2 text-[10px] leading-5 text-white/55">{team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</p>
+                <aside className="flex min-w-0 flex-col justify-center rounded-lg border border-white/[0.06] bg-black/15 px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
+                        <span className="font-semibold uppercase tracking-wider text-white/35">Instructions</span>
+                        <span className="text-white/80">{(tactics?.identity || "balanced").replace(/_/g, " ")}</span>
+                        <span>Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</span>
+                        <span>Line · {tactics?.out_of_possession?.defensive_line || "standard"}</span>
+                        <span>Press · {tactics?.out_of_possession?.pressing_intensity || "standard"}</span>
                     </div>
+                    <p className="mt-1 truncate text-[9px] text-white/45">
+                        <span className="mr-1 font-semibold uppercase tracking-wider text-white/30">Bench</span>
+                        {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}
+                    </p>
                 </aside>
             </div>
         </section>
-    );
 };
 
 const Watch: React.FC = () => {
