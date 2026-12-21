@@ -178,6 +178,7 @@ const SkyNews: React.FC = () => {
                     <p className="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold">{selectedArticle.award_month} award winner</p>
                     <p className="text-2xl font-bold text-zinc-50 mt-2">{selectedArticle.potm_winner.name}</p>
                     <p className="text-sm text-zinc-300 mt-1">{selectedArticle.potm_winner.club} · {selectedArticle.potm_winner.position}</p>
+                    <p className="text-[11px] text-zinc-400 mt-3">Assessment window: {(selectedArticle.assessment_gameweeks || []).map((gameweek) => `GW${gameweek}`).join(", ") || "recorded award period"}</p>
                     <div className="mt-4 flex items-end gap-2">
                       <span className="text-3xl font-bold text-amber-200">{selectedArticle.potm_winner.form_rating.toFixed(2)}</span>
                       <span className="text-xs text-zinc-400 pb-1">average form across the award assessment window</span>
