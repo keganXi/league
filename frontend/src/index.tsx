@@ -9,7 +9,6 @@ import {
 // routes
 import WatchFixtures from "./routes/watch-fixtures";
 import Watch from "./routes/watch";
-import TrophyCabinet from "./routes/trophy-cabinet";
 
 
 const root = ReactDOM.createRoot(
@@ -33,10 +32,6 @@ const router = createBrowserRouter([
     element: <Watch />
   },
 
-  {
-    path: "/clubs/:clubId/trophy-cabinet",
-    element: <TrophyCabinet />
-  },
 ]);
 
 
