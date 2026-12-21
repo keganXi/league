@@ -38,6 +38,58 @@ const Trophy = ({ tone = "gold" }: { tone?: "gold" | "silver" | "bronze" }) => {
   );
 };
 
+const PremierLeagueTrophy = () => (
+  <svg viewBox="0 0 180 230" className="h-44 w-36 drop-shadow-[0_22px_22px_rgba(0,0,0,0.65)]" role="img" aria-label="Premier League trophy">
+    <defs>
+      <linearGradient id="pl-silver" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#53616b" />
+        <stop offset=".18" stopColor="#f8fbff" />
+        <stop offset=".38" stopColor="#8998a2" />
+        <stop offset=".55" stopColor="#ffffff" />
+        <stop offset=".78" stopColor="#65747e" />
+        <stop offset="1" stopColor="#dce5e9" />
+      </linearGradient>
+      <linearGradient id="pl-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#fff2a6" />
+        <stop offset=".42" stopColor="#d7a52e" />
+        <stop offset=".72" stopColor="#805018" />
+        <stop offset="1" stopColor="#f7d56a" />
+      </linearGradient>
+      <linearGradient id="pl-green" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#3d8c70" />
+        <stop offset=".5" stopColor="#07513f" />
+        <stop offset="1" stopColor="#062e29" />
+      </linearGradient>
+    </defs>
+    <ellipse cx="90" cy="216" rx="53" ry="8" fill="#000" opacity=".45" />
+    {/* crown */}
+    <path d="M54 34 L44 7 L66 24 L90 2 L114 24 L136 7 L126 34 Z" fill="url(#pl-gold)" stroke="#f9df83" strokeWidth="2" />
+    <path d="M54 34 Q90 43 126 34 L121 46 Q90 55 59 46 Z" fill="url(#pl-gold)" />
+    {[44,66,90,114,136].map((x,i)=><circle key={i} cx={x} cy={i===2?3:(i===0||i===4?8:24)} r="4" fill="#f7dc83" stroke="#8c5e1e" strokeWidth="1"/>)}
+    {/* neck and silver cup */}
+    <path d="M63 49 Q90 58 117 49 L121 69 L112 82 L68 82 L59 69 Z" fill="url(#pl-silver)" stroke="#e9eff2" strokeWidth="1.5" />
+    <path d="M65 80 C56 95 57 130 66 153 Q90 171 114 153 C123 130 124 95 115 80 Z" fill="url(#pl-silver)" stroke="#dce4e8" strokeWidth="1.5" />
+    <path d="M74 91 Q90 98 106 91" fill="none" stroke="#fff" strokeWidth="2" opacity=".7" />
+    {/* lion-inspired side handles */}
+    <path d="M61 67 C37 50 21 65 27 91 C31 108 44 111 55 103 M119 67 C143 50 159 65 153 91 C149 108 136 111 125 103" fill="none" stroke="url(#pl-gold)" strokeWidth="8" strokeLinecap="round" />
+    <path d="M26 85 Q17 79 21 70 Q29 66 34 74 M154 85 Q163 79 159 70 Q151 66 146 74" fill="none" stroke="#f5d77c" strokeWidth="3" strokeLinecap="round" />
+    {/* blue competition ribbons */}
+    <path d="M32 79 L18 174 L32 181 L45 83 Z" fill="#3188c7" stroke="#a8d9f5" strokeWidth="1" />
+    <path d="M148 79 L162 174 L148 181 L135 83 Z" fill="#3188c7" stroke="#a8d9f5" strokeWidth="1" />
+    <g fill="#fff" fontSize="6.5" fontWeight="bold" textAnchor="middle">
+      <text transform="translate(30 132) rotate(-82)">PREMIER LEAGUE</text>
+      <text transform="translate(150 132) rotate(82)">PREMIER LEAGUE</text>
+    </g>
+    <path d="M68 153 L112 153 L108 177 L72 177 Z" fill="url(#pl-silver)" />
+    <path d="M59 175 L121 175 L130 191 L50 191 Z" fill="url(#pl-green)" stroke="#73b69c" strokeWidth="1.5" />
+    <path d="M45 190 L135 190 L142 207 L38 207 Z" fill="url(#pl-green)" stroke="#a4c9b8" strokeWidth="1.5" />
+    <path d="M55 195 Q90 200 125 195" fill="none" stroke="#c2e5d5" opacity=".45" strokeWidth="2" />
+    <text x="90" y="202" textAnchor="middle" fill="#d9efe5" fontSize="6" letterSpacing="1">CHAMPIONS</text>
+    <text x="90" y="119" textAnchor="middle" fill="#42515a" fontSize="8" fontWeight="bold">PREMIER</text>
+    <text x="90" y="129" textAnchor="middle" fill="#42515a" fontSize="8" fontWeight="bold">LEAGUE</text>
+  </svg>
+);
+
 const TrophyCabinet: React.FC = () => {
   const { clubId } = useParams<{ clubId: string }>();
   const navigate = useNavigate();
@@ -118,7 +170,7 @@ const TrophyCabinet: React.FC = () => {
                       <div className="pointer-events-none absolute inset-x-3 top-3 h-28 rounded-full bg-amber-100/[0.07] blur-2xl transition group-hover:bg-amber-100/[0.12]" />
                       <div className="relative z-10 flex h-40 items-end justify-center [perspective:700px]">
                         <div className="origin-bottom transition duration-500 group-hover:-rotate-y-6 group-hover:scale-105 [transform:rotateY(-12deg)]">
-                          <Trophy tone={item.tone} />
+                          {item.title === "League honours" && club.league === "Premier League" ? <PremierLeagueTrophy /> : <Trophy tone={item.tone} />}
                         </div>
                       </div>
                       <div className="relative z-10 mt-2 h-2 w-full rounded-full bg-gradient-to-b from-[#d8c08b] via-[#77613b] to-[#292319] shadow-[0_7px_14px_rgba(0,0,0,0.65)]" />
@@ -135,8 +187,6 @@ const TrophyCabinet: React.FC = () => {
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-200/30" />
                 </div>
               </div>
-              <div className="pointer-events-none absolute inset-y-5 left-3 w-2 rounded-full bg-gradient-to-r from-white/20 to-transparent opacity-40" />
-              <div className="pointer-events-none absolute inset-y-5 right-3 w-2 rounded-full bg-gradient-to-l from-white/20 to-transparent opacity-40" />
             </section>
 
             <p className="mx-auto mt-5 max-w-2xl text-center text-[11px] leading-5 text-white/40">
