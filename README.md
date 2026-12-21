@@ -462,7 +462,7 @@ npm run build
 
 - Added serializable engine checkpoints at safe action boundaries. Checkpoints retain the match minute, possession-side orientation, ball target, through-ball state and pass context so later requests can resume the same match.
 - Added `advance_match_engine()` to advance a match in bounded chunks while retaining the existing action-resolution engine.
-- Added persisted live-session fields to `SeasonFixture` and migration `0004_live_match_session`.
+- Added persisted live-session fields to `SeasonFixture` and migrations `0004_live_match_session` and `0005_live_match_career`; each session is bound to its career save.
 - Career live matches advance in approximately one in-game-minute chunks. Existing full-time accounting runs after the final chunk.
 - Reopening a career fixture restores the saved match session and timeline.
 - Added a manager-action endpoint for substitutions, formation changes, team tactics and individual player roles. It validates career/fixture ownership, substitution limits, re-entry and positional eligibility.
