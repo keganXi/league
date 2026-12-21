@@ -21,6 +21,7 @@ from clubs.serializers import (
 )
 from game.fixtures.fixtures import CreateFixtures
 from game.match_engine.core import advance_match_engine, match_engine
+from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.schema.match_schema import Match, PlayerMatchStats, SubChanges, Timeline
 from game.squad.pre_match import pre_match
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
