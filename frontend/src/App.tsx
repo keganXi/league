@@ -7,7 +7,9 @@ import GameStart from "./components/onboarding/GameStart";
 import ManagerSetup from "./components/onboarding/ManagerSetup";
 import ClubSelection from "./components/onboarding/ClubSelection";
 import ManagerHome from "./components/manager/ManagerHome";
-import { CareerStart, CreatedManager, createManager } from "./api/manager";
+import { CareerSave, CareerStart, CreatedManager, createManager } from "./api/manager";
+import CareerSaves from "./components/onboarding/CareerSaves";
+import ManagerSquad from "./components/manager/ManagerSquad";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -24,7 +26,7 @@ import { useNavigate } from "react-router-dom";
 
 const App: React.FC = () => {
   const [screenState, setScreenState] = useState<number>(1);
-  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready">("start");
+  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad">("start");
   const [managerRecord, setManagerRecord] = useState<CreatedManager | null>(null);
   const [career, setCareer] = useState<CareerStart | null>(null);
   const navigate = useNavigate();
@@ -54,7 +56,12 @@ const App: React.FC = () => {
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050b0a]">
       <img src={Background} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full min-h-screen w-full object-cover opacity-25" />
-      {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} />}
+      {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} onCareerSaves={() => setEntryMode("career-saves")} />
+      {entryMode === "career-saves" && <CareerSaves onBack={() => setEntryMode("start")} onResume={(save: CareerSave) => {
+        setManagerRecord({ id: save.manager_id, name: save.manager_name, age: save.manager_age, image: save.manager_image, overall: save.manager_overall, attributes: {} });
+        setCareer({ career_id: save.career_id, manager_id: save.manager_id, manager_name: save.manager_name, club_id: save.club_id, club_name: save.club_name, board_trust: save.board_trust, budget_access_percentage: save.budget_access_percentage, club_transfer_budget: save.club_transfer_budget, available_transfer_budget: save.available_transfer_budget, objective: save.objective });
+        setEntryMode("career-ready");
+      }} /> }}
       {entryMode === "manager-setup" && <ManagerSetup onBack={() => setEntryMode("start")} onComplete={async (profile) => {
         const created = await createManager(profile);
         setManagerRecord(created);
@@ -68,8 +75,9 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} />
+        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} onOpenSquad={() => setEntryMode("career-squad")} />
       )}
+      {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "simulator" && (
         <div className={baseScreenStyle}>
           <div className="w-g-full">
