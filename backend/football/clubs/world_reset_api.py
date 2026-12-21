@@ -1,6 +1,7 @@
 import logging
 
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class ResetWorldAPI(APIView):
+    authentication_classes = [SessionAuthentication]
     permission_classes = [IsAdminUser]
 
     def post(self, request, format=None):
