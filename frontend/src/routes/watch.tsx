@@ -89,7 +89,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 
 const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
-    const [activeTab, setActiveTab] = useState<"manager" | "starting-xi">("starting-xi");
+    const [activeTab, setActiveTab] = useState<"tactics" | "manager" | "starting-xi">("starting-xi");
     let clubName = "";
     try {
         const session = JSON.parse(localStorage.getItem("TOUCHLINE_MANAGER_SESSION") || "{}");
@@ -116,7 +116,8 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                     <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-200/65">Manager</p>
                     <span className="text-[10px] text-white/35">{clubName}</span>
                 </div>
-                <div className="flex items-center gap-1 rounded-lg bg-black/25 p-0.5" role="tablist" aria-label="Manager matchday information">
+                <div className="flex items-center gap-1 rounded-lg bg-black/25 p-0.5" role="tablist" aria-label="Matchday information">
+                    <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Tactics</button>
                     <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Manager</button>
                     <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Starting XI <span className="ml-1 text-emerald-200/70">{starters.length}/11</span></button>
                 </div>
@@ -130,13 +131,17 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                         </div>
                     ))}
                 </div>
-            ) : (
+            ) : activeTab === "tactics" ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
                     <span className="text-white/80">{(tactics?.identity || "balanced").replace(/_/g, " ")}</span>
                     <span>Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</span>
                     <span>Line · {tactics?.out_of_possession?.defensive_line || "standard"}</span>
                     <span>Press · {tactics?.out_of_possession?.pressing_intensity || "standard"}</span>
-                    <span className="min-w-0 truncate text-white/40">Bench · {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</span>
+                </div>
+            ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
+                    <span className="text-white/80">Matchday squad</span>
+                    <span className="min-w-0 truncate text-white/55">Bench · {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</span>
                 </div>
             )}
         </section>
