@@ -678,6 +678,7 @@ class CareerScoutingAPI(APIView):
             "players": rows,
             "debug": {
                 "base_query": {"sql": base_debug["sql"], "count": base_debug["count"]},
+                "base_players": base_debug["players"],
                 "final_query": {"sql": final_debug["sql"], "count": final_debug["count"]},
                 "players": final_debug["players"],
             },
