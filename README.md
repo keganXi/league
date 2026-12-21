@@ -457,3 +457,15 @@ npm run build
 - After editing, re-fetch the changed GitHub files and verify the expected code is present.
 - Be explicit about whether tests/builds were actually run. Never report a passing test or build without running it.
 - Keep this README's feature list and latest handover section updated when significant features or architectural decisions change.
+
+### Live match management — initial playback controls
+
+- Added pause/resume controls to the career match-watch screen.
+- Playback now uses a cancellable timeout, so pausing cancels the pending visual tick instead of allowing a queued tick to advance after the pause.
+- Refined the matchday details modal with a constrained viewport height, internal scrolling, and a wider responsive layout to prevent it overflowing smaller screens.
+- Removed the match timeline debug console output.
+
+**Important architectural limitation:** the current `PlayMatchAPI` calls `match_engine()` synchronously and generates the complete match timeline before the frontend begins live playback. The pause control therefore pauses the *presentation* of an already simulated match; it does not yet pause the simulation engine. Substitutions, formation edits and tactical changes made during the watch must not be presented as affecting match outcomes until the engine is converted to resumable simulation checkpoints and the backend can accept/apply manager instructions between chunks.
+
+**Next implementation step:** introduce a persisted/resumable match session (including possession, ball target, minute, team/squad state and timeline), advance it in bounded simulation chunks, and expose a manager-action endpoint with validation for substitutions, formations and tactical instructions. Then connect the live modal to those actions and resume simulation from the saved checkpoint.
+
