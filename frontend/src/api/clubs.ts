@@ -1,5 +1,6 @@
 // utils
 import { Match } from "../store/match";
+import { Fixture } from "../store/fixture";
 import { apiUrl, LeagueChoices } from "../utils/utils";
 
 export const fetchClubs = async (
