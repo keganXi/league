@@ -137,3 +137,43 @@ export const fetchCareerSquad = async (careerId: number): Promise<CareerPlayer[]
   if (!res.ok) throw new Error(data.message || "Unable to load the squad.");
   return data.players as CareerPlayer[];
 };
+
+
+export interface CareerTacticsSlot {
+  key: string;
+  label: string;
+  position: string;
+  player_id: number | null;
+  role: string;
+}
+
+export interface CareerTacticsDraft {
+  formation: string;
+  starting_xi: CareerTacticsSlot[];
+  substitutes: number[];
+  tactics: {
+    mentality: string;
+    build_up: string;
+    defensive_line: string;
+    pressing: string;
+  };
+  updated_at?: string;
+}
+
+export const fetchCareerTactics = async (careerId: number): Promise<CareerTacticsDraft> => {
+  const res = await fetch(apiUrl.concat(`managers/career/tactics/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load your tactical draft.");
+  return data as CareerTacticsDraft;
+};
+
+export const saveCareerTactics = async (careerId: number, draft: CareerTacticsDraft): Promise<CareerTacticsDraft> => {
+  const res = await fetch(apiUrl.concat("managers/career/tactics/"), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, ...draft }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to save your tactical draft.");
+  return data as CareerTacticsDraft;
+};
