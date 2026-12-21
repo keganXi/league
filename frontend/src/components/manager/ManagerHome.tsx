@@ -185,21 +185,25 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     <div className="max-h-[440px] overflow-y-auto">
                       <table className="w-full text-left text-[11px]">
                         <thead className="sticky top-0 bg-[#101917] text-[9px] uppercase tracking-wider text-white/35">
-                          <tr><th className="px-3 py-3 font-medium">#</th><th className="px-2 py-3 font-medium">Club</th><th className="px-2 py-3 text-center font-medium">P</th><th className="px-2 py-3 text-center font-medium">GD</th><th className="px-4 py-3 text-right font-semibold text-white/55">Pts</th></tr>
+                          <tr><th className="px-2 py-3 font-medium">#</th><th className="px-2 py-3 font-medium">Club</th><th className="px-1.5 py-3 text-center font-medium">P</th><th className="px-1.5 py-3 text-center font-medium">GA</th><th className="px-1.5 py-3 text-center font-medium">GD</th><th className="px-1.5 py-3 text-center font-medium">W</th><th className="px-1.5 py-3 text-center font-medium">L</th><th className="px-1.5 py-3 text-center font-medium">D</th><th className="px-3 py-3 text-right font-semibold text-white/55">Pts</th></tr>
                         </thead>
                         <tbody>
                           {leagueData?.table.map((row) => (
                             <tr key={row.club_id} className={row.club_id === career.club_id ? "border-t border-emerald-300/15 bg-emerald-300/[0.07]" : "border-t border-white/[0.045]"}>
-                              <td className="px-3 py-2.5 tabular-nums text-white/40">{row.position}</td>
+                              <td className="px-2 py-2.5 tabular-nums text-white/40">{row.position}</td>
                               <td className="px-2 py-2.5">
                                 <div className="flex min-w-0 items-center gap-2">
                                   {row.image ? <img src={row.image.startsWith("http") ? row.image : `${serverUrl}${row.image}`} alt="" className="h-5 w-5 shrink-0 object-contain" /> : null}
                                   <span className={`truncate ${row.club_id === career.club_id ? "font-semibold text-emerald-100" : "text-white/75"}`}>{row.club}</span>
                                 </div>
                               </td>
-                              <td className="px-2 py-2.5 text-center tabular-nums text-white/45">{row.gp}</td>
-                              <td className="px-2 py-2.5 text-center tabular-nums text-white/45">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
-                              <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-white/85">{row.pts}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.gp}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.ga}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.wins}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.loses}</td>
+                              <td className="px-1.5 py-2.5 text-center tabular-nums text-white/45">{row.draws}</td>
+                              <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-white/85">{row.pts}</td>
                             </tr>
                           ))}
                         </tbody>
