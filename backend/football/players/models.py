@@ -126,6 +126,9 @@ class PlayerForm(SeasonTimeStamp):
 
 class PlayerAwards(SeasonTimeStamp):
     title = models.CharField(max_length=100, choices=PremierLeagueAwardChoices.choices)
+    month = models.CharField(max_length=12, null=True, blank=True)
+    gameweek = models.IntegerField(null=True, blank=True)
+    contenders = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f"{self.title}"
