@@ -325,5 +325,18 @@ export interface Match {
     spatial_snapshots?: Array<SpatialSnapshot>,
     manager_impact?: ManagerImpact,
     win_probability?: WinProbability
+    engine_state?: {
+        minute: number;
+        team_a_is_home: boolean;
+        ball_to?: string;
+        through_ball?: boolean;
+        through_ball_by_id?: string | null;
+        target_player_id?: string | null;
+        pass_from_player_id?: string | null;
+        pass_type?: string | null;
+    } | null;
+    simulation_minute?: number;
+    simulation_limit?: number | null;
+    simulation_status?: "ready" | "paused" | "completed";
 }
 
