@@ -517,7 +517,7 @@ class CareerScoutingAPI(APIView):
                         for trait in player.traits.all()
                     ],
                 })
-        sql = "\\n\\n".join(captured_sql) or str(rows.query)
+        sql = "\n\n".join(captured_sql) or str(rows.query)
         print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
         print("SQL:", sql, flush=True)
         print("PLAYER COUNT:", len(players), flush=True)
