@@ -51,23 +51,23 @@ type scoreboardType = {
 
 
 const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardType}> = ({ club, scoreboard }) => {
-    const logoDim: string = "h-14 w-14"; // compact team logo dimensions.
-    const scoreboardDim: string = "w-full flex items-center gap-3";
-    const teamNameDim: string = "w-full min-w-0";
+    const logoDim: string = "h-[105px] w-[115px]"; // team logo dimensions.
+    const scoreboardDim: string = "w-full flex space-x-8";
+    const teamNameDim: string = "pt-8 w-full";
 
     return(
-        <div className="flex items-center justify-center gap-3 text-base font-semibold sm:gap-5 sm:text-lg">
+        <div className="flex space-x-8 text-[30px] font-semibold">
             <div className={`${scoreboardDim} text-right`}>
                 <div className={teamNameDim}>
-                    <h1 className="max-w-[110px] truncate sm:max-w-[150px]">{ club?.home || ""}</h1>
+                    <h1>{ club?.home || ""}</h1>
                 </div>
 
                 <div>
-                    <img src={mediaUrl.concat(club?.home_image || "")} className={`${logoDim} object-contain`} />
+                    <img src={mediaUrl.concat(club?.home_image || "")} className="h-[115px] w-[125px]" />
                 </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 text-3xl font-bold tabular-nums sm:gap-3 sm:text-4xl">
+            <div className="flex space-x-6 pt-3 text-[55px]">
                 <h1>{scoreboard.homeScore}</h1>
                 <h1>-</h1>
                 <h1>{scoreboard.awayScore}</h1>
@@ -75,11 +75,11 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
             <div className={`${scoreboardDim} text-left`}>
                 <div>
-                    <img src={mediaUrl.concat(club?.away_image || "")} className={`${logoDim} object-contain`} />
+                    <img src={mediaUrl.concat(club?.away_image || "")} className="h-[115px] w-[125px]" />
                 </div>
 
                 <div className={teamNameDim}>
-                    <h1 className="max-w-[110px] truncate sm:max-w-[150px]">{ club?.away || ""}</h1>
+                    <h1>{ club?.away || ""}</h1>
                 </div>
             </div>
         </div>
@@ -327,9 +327,9 @@ const Watch: React.FC = () => {
             <div className={baseScreenStyle}>
 
 
-                <div className="w-full mt-3 space-y-3 sm:mt-4 sm:space-y-4">
+                <div className="w-g-full mt-[3%] space-y-6">
 
-                    <h1 className="text-center text-sm font-semibold sm:text-base">{ store.fixture.at(0)?.league}</h1>
+                    <h1 className="text-center text-g-lg font-semibold">{ store.fixture.at(0)?.league}</h1>
 
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
