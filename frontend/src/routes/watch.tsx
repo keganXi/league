@@ -196,6 +196,7 @@ const Watch: React.FC = () => {
         const watchToken = params.watchToken;
         const careerId = new URLSearchParams(window.location.search).get("career_id");
         setMatchSetupError("");
+        store.loadMatch([]);
         fetchFixture(watchToken || "").then(data => {
             store.loadFixture([data]);
         });
@@ -408,7 +409,14 @@ const Watch: React.FC = () => {
                                         Around the grounds · {otherMatchResults.length}
                                     </button>
                                 )}
-                                {matchSetupError && <p role="alert" className="text-sm text-red-400">{matchSetupError}</p>}
+                                {matchSetupError && (
+                                    <div role="alert" className="space-y-2">
+                                        <p className="text-sm text-red-400">{matchSetupError}</p>
+                                        {new URLSearchParams(window.location.search).has("career_id") && (
+                                            <Link to="/" className="inline-flex text-xs text-emerald-200 hover:text-emerald-100">Return to headquarters and edit your tactics →</Link>
+                                        )}
+                                    </div>
+                                )}
                                 {playError && <p className="text-sm text-red-400">{playError}</p>}
                                 <div className="flex flex-wrap justify-center gap-3">
                                     <button
