@@ -130,8 +130,8 @@ const ManagerMatchPreview: React.FC<{
         setBuildUp(tactics?.in_possession?.build_up || "mixed");
         setPressing(tactics?.out_of_possession?.pressing_intensity || "standard");
         setDefensiveLine(tactics?.out_of_possession?.defensive_line || "standard");
-        if (!playerOffId && starters.length) setPlayerOffId(String(starters[0].id));
-        if (!playerOnId && team.squad.subs.length) setPlayerOnId(String(team.squad.subs[0].id));
+        setPlayerOffId(starters.length ? String(starters[0].id) : "");
+        setPlayerOnId(team.squad.subs.length ? String(team.squad.subs[0].id) : "");
     }, [match]);
 
     if (!team) return null;
@@ -240,7 +240,7 @@ const ManagerMatchPreview: React.FC<{
                                                 <div key={player.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
                                                     <div className="min-w-0"><span className="mr-2 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="text-xs text-white/85">{player.full_name}</span></div>
                                                     {canManage && (
-                                                        <select aria-label={"Role for " + player.full_name} defaultValue={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
+                                                        <select aria-label={"Role for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
                                                             <option value="none">Standard role</option><option value="ball_playing_defender">Ball-playing defender</option><option value="no_nonsense_centre_back">No-nonsense defender</option><option value="deep_lying_playmaker">Deep-lying playmaker</option><option value="box_to_box_midfielder">Box-to-box midfielder</option><option value="inside_forward">Inside forward</option><option value="target_forward">Target forward</option><option value="sweeper_keeper">Sweeper keeper</option><option value="attacking_fullback">Attacking fullback</option><option value="underlapping_fullback">Underlapping fullback</option><option value="inverted_fullback">Inverted fullback</option><option value="defensive_fullback">Defensive fullback</option>
                                                         </select>
                                                     )}
