@@ -1133,16 +1133,10 @@ class PlayMatchAPI(APIView):
                         for item in away_goalkeeper
                     ]
 
-        convert_to_obj = (
-            json.loads(pre_match_data)
-            if isinstance(pre_match_data, str)
-            else pre_match_data
-        )
-        match = Match(**dict(convert_to_obj))
         live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         if live_session:
             # The gameweek pre-simulation above reuses fixture_qs for other
-            # fixtures; restore the requested fixture before persisting a chunk.
+            # fixtures; restore the requested fixture before loading its session.
             fixture_qs = self.model_class.objects.get_fixture(wt) if wt else None
             if fixture_qs is None:
                 return Response({"message": "A fixture token is required for live match sessions."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1159,6 +1153,15 @@ class PlayMatchAPI(APIView):
 
             if fixture_qs.live_match_data:
                 match = Match(**fixture_qs.live_match_data)
+            else:
+                convert_to_obj = (
+                    json.loads(pre_match_data)
+                    if isinstance(pre_match_data, str)
+                    else pre_match_data
+                )
+                if not isinstance(convert_to_obj, dict):
+                    return Response({"message": "Match setup data is required to start a live session."}, status=status.HTTP_400_BAD_REQUEST)
+                match = Match(**convert_to_obj)
 
             # Keep the human-controlled side out of autonomous manager reviews
             # and AI substitutions; the opposing manager remains AI-controlled.
@@ -1190,6 +1193,12 @@ class PlayMatchAPI(APIView):
             fixture_qs.live_match_career_id = None
             fixture_qs.save(update_fields=("live_match_data", "live_match_status", "live_match_career_id"))
         else:
+            convert_to_obj = (
+                json.loads(pre_match_data)
+                if isinstance(pre_match_data, str)
+                else pre_match_data
+            )
+            match = Match(**dict(convert_to_obj))
             post_match_stats = match_engine(
                 match.stats.home.squad, match.stats.away.squad, timeline=match
             )
