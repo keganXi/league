@@ -131,6 +131,14 @@ export const fetchCareerSaves = async (): Promise<CareerSave[]> => {
   return data.careers as CareerSave[];
 };
 
+export const deleteCareerSave = async (careerId: number): Promise<void> => {
+  const res = await fetch(apiUrl.concat(`managers/career/saves/${careerId}/`), {
+    method: "DELETE",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to delete this career save.");
+};
+
 export const fetchCareerSquad = async (careerId: number): Promise<CareerPlayer[]> => {
   const res = await fetch(apiUrl.concat(`managers/career/squad/?career_id=${careerId}`));
   const data = await res.json();
