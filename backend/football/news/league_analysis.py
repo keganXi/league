@@ -251,6 +251,28 @@ def _dialogue(topic, table, fixtures, season_start):
             },
         ]
 
+    if topic == "TITLE_RACE":
+        featured_club = top["club"]
+    elif topic == "DARK_HORSE":
+        featured_club = candidate["club"]
+    else:
+        featured_club = table[-1]["club"]
+    featured_players = _player_contributors(featured_club, season_start)
+    if featured_players:
+        player = featured_players[0]
+        form_note = (
+            f" and a recent form rating of {player['form_rating']}"
+            if player["form_rating"] else ""
+        )
+        lines.append({
+            "pundit": PANELISTS[4],
+            "text": (
+                f"One player worth highlighting for {featured_club.name} is {player['name']}. "
+                f"They have {player['goals']} goals and {player['assists']} assists"
+                f"{form_note}. Those contributions are becoming important to the team's season."
+            ),
+        })
+
     if upcoming:
         fixture = upcoming[0]
         lines.append({
