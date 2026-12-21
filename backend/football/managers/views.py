@@ -210,6 +210,16 @@ class CareerSavesAPI(APIView):
             })
         return Response({"careers": results}, status=status.HTTP_200_OK)
 
+    def delete(self, request, career_id):
+        try:
+            career = ManagerCareer.objects.select_related("manager").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        # The career's tactics draft and manager profile are removed by FK cascades.
+        career.delete()
+        return Response({"message": "Career save deleted."}, status=status.HTTP_200_OK)
+
 
 class CareerSquadAPI(APIView):
     """Return the selected career club's current squad and player attributes."""
