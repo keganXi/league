@@ -548,6 +548,12 @@ class CareerScoutingAPI(APIView):
         print("AVAILABLE LEAGUE MODEL VALUES:", available_leagues, flush=True)
         print("AVAILABLE CLUB QUERY SQL:", base_players.order_by("club__name").values("club_id", "club__name").distinct().query, flush=True)
         print("AVAILABLE CLUB ROWS:", list(base_players.order_by("club__name").values("club_id", "club__name").distinct()), flush=True)
+        club_ids = base_players.values_list("club_id", flat=True).distinct()
+        for club in Club.objects.filter(id__in=club_ids).order_by("name"):
+            print("CLUB MODEL:", {
+                field.attname: getattr(club, field.attname, None)
+                for field in club._meta.concrete_fields
+            }, flush=True)
 
         club_id = request.query_params.get("club_id", "").strip()
         if club_id:
