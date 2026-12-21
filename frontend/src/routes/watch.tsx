@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 // zustand
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
-import { GoalHighlight, Timeline as TimelineType } from "../store/match";
+import { GoalHighlight, Match as MatchType, Timeline as TimelineType } from "../store/match";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -86,6 +86,62 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
     );
 }
 
+
+
+const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
+    let clubName = "";
+    try {
+        const session = JSON.parse(localStorage.getItem("TOUCHLINE_MANAGER_SESSION") || "{}");
+        clubName = session?.career?.club_name || "";
+    } catch {
+        clubName = "";
+    }
+    const team = match.stats.home.name === clubName ? match.stats.home
+        : match.stats.away.name === clubName ? match.stats.away : null;
+    if (!team) return null;
+
+    const starters = [
+        ...team.squad.goalkeeper,
+        ...team.squad.defence,
+        ...team.squad.midfield,
+        ...team.squad.attack,
+    ];
+    const tactics = team.squad.tactics;
+
+    return (
+        <section className="rounded-2xl border border-emerald-300/15 bg-[#0c1713] p-5 text-white">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Manager matchday</p>
+                    <h2 className="mt-1 text-base font-semibold">Your selected starting XI</h2>
+                    <p className="mt-1 text-[11px] text-white/40">{clubName} · Confirm your team before kick-off.</p>
+                </div>
+                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-[10px] text-emerald-100">{starters.length}/11 selected</span>
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+                <div className="grid gap-2 sm:grid-cols-2">
+                    {starters.map((player) => (
+                        <div key={player.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2">
+                            <span className="w-10 shrink-0 text-[9px] font-semibold text-emerald-200/70">{player.match_position}</span>
+                            <span className="truncate text-[11px] text-white/80">{player.full_name}</span>
+                        </div>
+                    ))}
+                </div>
+                <aside className="rounded-xl border border-white/[0.07] bg-black/15 p-3">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Team instructions</p>
+                    <p className="mt-3 text-xs font-medium text-white/85">{tactics.identity.replaceAll("_", " ")}</p>
+                    <p className="mt-2 text-[10px] text-white/50">Build-up · {tactics.in_possession.build_up.replaceAll("_", " ")}</p>
+                    <p className="mt-1 text-[10px] text-white/50">Defensive line · {tactics.out_of_possession.defensive_line}</p>
+                    <p className="mt-1 text-[10px] text-white/50">Pressing · {tactics.out_of_possession.pressing_intensity}</p>
+                    <div className="mt-4 border-t border-white/[0.07] pt-3">
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Substitutes</p>
+                        <p className="mt-2 text-[10px] leading-5 text-white/55">{team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</p>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    );
+};
 
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
@@ -266,6 +322,10 @@ const Watch: React.FC = () => {
 
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
+
+                    {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
+                        <ManagerMatchPreview match={store.match.at(0)!} />
+                    )}
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
