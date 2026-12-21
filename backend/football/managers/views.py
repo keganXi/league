@@ -4,7 +4,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
-from django.db import transaction, models
+from django.db import transaction
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
@@ -14,7 +14,7 @@ from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
 
-from django.db.models import F, Sum, Q
+from django.db.models import F, Sum, Q, Prefetch
 from django.db.models.functions import Round
 
 # models
@@ -557,7 +557,7 @@ class CareerScoutingAPI(APIView):
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related(
             "traits",
-            models.Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]),
+            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),
         ).order_by("full_name")
         rows = []
         for player in players:
@@ -573,7 +573,7 @@ class CareerScoutingAPI(APIView):
                 _role_overall(player, position_group) if position_group else overall
             )
             player_age = _age(player, current_year)
-            recent_forms = [item.form for item in player.form.all()]
+            recent_forms = [item.form for item in list(player.form.all())[:5]]
             form_rating = (
                 round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
             )
