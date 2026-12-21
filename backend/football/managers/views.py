@@ -124,7 +124,7 @@ class CareerClubOptionsAPI(APIView):
         for club in clubs:
             squad = club.player_club.all().overall()
             squad_summary = squad.aggregate(quality=Avg("overall"))
-            objective = club.objective.order_by("-start", "-real_date").first()
+            objective = club.objective.filter(start=season_year()["start"]).order_by("-real_date").first()
             results.append({
                 "id": club.id,
                 "name": club.name,
@@ -177,5 +177,5 @@ class StartCareerAPI(APIView):
             "budget_access_percentage": career.budget_access_percentage,
             "club_transfer_budget": club.transfer_budget,
             "available_transfer_budget": career.available_transfer_budget,
-            "objective": club.objective.order_by("-start", "-real_date").values_list("expectancy", flat=True).first(),
+            "objective": club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
         }, status=status.HTTP_201_CREATED)
