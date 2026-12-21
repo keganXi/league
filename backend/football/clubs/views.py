@@ -387,6 +387,13 @@ class PromotionAPI(APIView):
                 LeagueChoices.CHAMPIONSHIP: championship_standing,
             }
             for career in ManagerCareer.objects.select_related("club").all():
+                league_fixtures = SeasonFixture.objects.filter(
+                    league=career.club.league,
+                    start=season_year()["start"],
+                )
+                if not league_fixtures.exists() or league_fixtures.filter(played=False).exists():
+                    continue
+
                 standings = standings_by_league.get(career.club.league, [])
                 final_position = next(
                     (index for index, row in enumerate(standings, start=1)
