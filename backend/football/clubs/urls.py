@@ -21,6 +21,7 @@ urlpatterns = [
     path("fixtures/lineup/", view=club_views.fixture_lineup_api, name="fixture-lineup-api"),
     path("fixtures/create/", view=club_views.create_fixture_api, name="create-fixture-api"),
     path("fixtures/all/", view=club_views.all_fixtures_api, name="all-fixtures-api"),
+    path("fixtures/results/", view=club_views.gameweek_results_api, name="gameweek-results-api"),
     path("fixtures/create/all/", view=club_views.create_all_fixtures_api, name="create-all-fixtures-api"),
     path("fixtures/play/", view=club_views.play_match_api, name="play-match-api"),
     path("fixtures/skip/", view=skip_simulation_api, name="skip-simulation-api"),
