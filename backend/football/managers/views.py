@@ -10,6 +10,7 @@ from django.db.models import Avg
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from players.models import AttributeRating, Player
+from players.style_badges import build_style_badges
 from utilities.utils import season_year
 
 from django.db.models import F, Sum, Q
@@ -572,6 +573,17 @@ class CareerScoutingAPI(APIView):
                 "league": player.club.league,
                 "value": player.value,
                 "transfer_status": player.transfer_status,
+                "style_badges": build_style_badges(
+                    speed=player.speed.overall(),
+                    dribbling=player.dribbling.overall(),
+                    vision=player.vision.overall(),
+                    passing=player.passing.overall(),
+                    positioning=player.positioning.overall(),
+                    interceptions=player.interceptions.overall(),
+                    tackling=player.tackling.overall(),
+                    physicality=player.physicality.overall(),
+                    position=player.position,
+                ),
                 "traits": [trait.title for trait in player.traits.all()],
             })
         rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
