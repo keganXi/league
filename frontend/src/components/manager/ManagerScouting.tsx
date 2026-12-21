@@ -150,7 +150,6 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
               <p className="text-sm text-white/60">No players match these filters.</p>
               {results?.counts && <p className="text-xs text-white/35">Database: {results.counts.in_league} · After club: {results.counts.after_club} · After search: {results.counts.after_search} · After position: {results.counts.after_position} · After age: {results.counts.after_age} · After overall: {results.counts.after_overall}</p>}
             </div>}
-            {(results?.total || 0) > 150 && <p className="border-t border-white/[0.06] px-5 py-3 text-center text-[11px] text-white/35">Showing the top 150 matches. Narrow your filters to see more specific players.</p>}
           </div>
         ) : <div className="flex min-h-[320px] items-center justify-center text-sm text-white/40">Searching players…</div>}
         {error && results && <div className="border-t border-rose-300/10 px-5 py-2 text-[11px] text-rose-300">{error}</div>}
