@@ -121,6 +121,7 @@ const ManagerMatchPreview: React.FC<{
     ] : [];
     const tactics = team?.squad.tactics;
     const manager = (team?.squad as any)?.manager || {};
+    const firstStarter = starters[0];
     const canManage = isLive && isPaused && !!onAction;
 
     useEffect(() => {
@@ -130,9 +131,9 @@ const ManagerMatchPreview: React.FC<{
         setBuildUp(tactics?.in_possession?.build_up || "mixed");
         setPressing(tactics?.out_of_possession?.pressing_intensity || "standard");
         setDefensiveLine(tactics?.out_of_possession?.defensive_line || "standard");
-        setPlayerOffId(starters.length ? String(starters[0].id) : "");
+        setPlayerOffId(firstStarter ? String(firstStarter.id) : "");
         setPlayerOnId(team.squad.subs.length ? String(team.squad.subs[0].id) : "");
-    }, [match]);
+    }, [match, team, manager.formation, tactics, firstStarter]);
 
     if (!team) return null;
 
