@@ -9,7 +9,7 @@ from clubs.models import LeagueChoices, WatchToken
 
 
 class Command(BaseCommand):
-    help = "Generate fixtures for all leagues with seeded club data."
+    help = "Generate fixtures for leagues with seeded player data."
 
     @transaction.atomic
     def handle(self, *args, **kwargs):
@@ -19,8 +19,7 @@ class Command(BaseCommand):
         CreateFixtures().create()  # Premier League
         CreateFixtures().create(LeagueChoices.CHAMPIONSHIP)
         CreateFixtures().create(LeagueChoices.LA_LIGA)
-        CreateFixtures().create(LeagueChoices.BUNDESLIGA)
 
         self.stdout.write(
-            self.style.SUCCESS("Successfully created fixtures for all seeded leagues!")
+            self.style.SUCCESS("Successfully created fixtures for all leagues with seeded player data!")
         )
