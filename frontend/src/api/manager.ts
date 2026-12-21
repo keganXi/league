@@ -206,3 +206,49 @@ export const saveCareerTactics = async (careerId: number, draft: CareerTacticsDr
   if (!res.ok) throw new Error(data.message || "Unable to save your tactical draft.");
   return data as CareerTacticsDraft;
 };
+
+
+export interface CareerLeagueStanding {
+  club_id: number;
+  club: string;
+  image: string;
+  position: number;
+  gp: number;
+  wins: number;
+  draws: number;
+  loses: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  pts: number;
+}
+
+export interface CareerDashboardFixture {
+  id: number;
+  watch_token: string;
+  gw: number;
+  home: string;
+  away: string;
+  home_image: string;
+  away_image: string;
+  home_score: number;
+  away_score: number;
+  played: boolean;
+  is_career_club_home: boolean;
+  is_career_club_away: boolean;
+}
+
+export interface CareerDashboardData {
+  league: string;
+  club_id: number;
+  table: CareerLeagueStanding[];
+  upcoming_fixtures: CareerDashboardFixture[];
+  recent_results: CareerDashboardFixture[];
+}
+
+export const fetchCareerDashboardData = async (careerId: number): Promise<CareerDashboardData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/dashboard-data/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load league information.");
+  return data as CareerDashboardData;
+};
