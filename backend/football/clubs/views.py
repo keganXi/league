@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
 from clubs.trophies import award_league_title_if_complete
 from players.monthly_awards import record_monthly_fixture
+from managers.models import ManagerCareer
 
 # serializers
 from clubs.serializers import (
@@ -378,6 +379,22 @@ class PromotionAPI(APIView):
             championship_standing = sorted(
                 championship, key=lambda x: (x["pts"], x["gd"]), reverse=True
             )
+
+            # Review the manager's board confidence once the season has reached
+            # its final matchweek. The review is idempotent per season.
+            standings_by_league = {
+                LeagueChoices.PREMIER_LEAGUE: premier_league_standing,
+                LeagueChoices.CHAMPIONSHIP: championship_standing,
+            }
+            for career in ManagerCareer.objects.select_related("club").all():
+                standings = standings_by_league.get(career.club.league, [])
+                final_position = next(
+                    (index for index, row in enumerate(standings, start=1)
+                     if row["club"] == career.club.name),
+                    None,
+                )
+                if final_position is not None:
+                    career.review_season(final_position, season_year()["start"])
 
             top_3 = [idx["club"] for idx in championship_standing[:3]]
             bottom_3 = [idx["club"] for idx in premier_league_standing[-3:]]
