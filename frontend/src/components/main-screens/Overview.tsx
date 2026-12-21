@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 // zustand
 import useStore from "../../store/store";
@@ -89,13 +90,22 @@ const SkyNews: React.FC = () => {
         )}
       </div>
 
-      {selectedArticle && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onClick={() => setSelectedArticle(null)}>
-          <section className="bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[900px] max-h-[88vh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
+      {selectedArticle && createPortal(
+        <div
+          className="fixed inset-0 z-[10000] bg-black/80 flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-6"
+          onClick={() => setSelectedArticle(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sky-news-dialog-title"
+            className="relative bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl w-full max-w-[1000px] max-h-[calc(100dvh-24px)] sm:max-h-[88dvh] overflow-y-auto my-auto"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="sticky top-0 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 p-6 flex justify-between gap-4">
               <div>
                 <p className={`text-[10px] uppercase tracking-[0.2em] font-bold ${categoryColor(selectedArticle.category)}`}>{categoryLabel(selectedArticle.category)} · {selectedArticle.league}</p>
-                <h2 className="text-xl font-bold mt-2">{selectedArticle.title}</h2>
+                <h2 id="sky-news-dialog-title" className="text-xl font-bold mt-2">{selectedArticle.title}</h2>
                 <p className="text-xs text-zinc-500 mt-1">Season {selectedArticle.season} · Latest completed gameweek {selectedArticle.gameweek}</p>
               </div>
               <button onClick={() => setSelectedArticle(null)} className="text-zinc-400 hover:text-white text-2xl leading-none" aria-label="Close discussion">×</button>
@@ -154,7 +164,8 @@ const SkyNews: React.FC = () => {
               </div>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
