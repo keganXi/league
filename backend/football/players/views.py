@@ -114,7 +114,7 @@ class PotmAwardsAPI(APIView):
         potm.awards.add(award)
 
         # news
-        title=f"Premier League POTM for {POTM_MONTHS[gw]} {season['start']}/{season['end']}"
+        title=f"Premier League POTM for {POTM_MONTHS[int(gw)]} {season['start']}/{season['end']}"
         runners_up = ", ".join(candidate.full_name for candidate in candidates[1:])
         content=f"{potm.club} {potm.position} {potm} has won the {POTM_MONTHS[int(gw)]} Premier League Player of the Month award. {runners_up + ' were also among the leading contenders.' if runners_up else 'The winner stood clear of the field.'}"
         news = News.objects.create(
