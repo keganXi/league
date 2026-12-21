@@ -36,7 +36,7 @@ const WatchFixtures: React.FC = () => {
         setPaginateState(0);
         store.loadFixture([]);
 
-        Promise.all([fetchGwFixtures(leagueState), fetchTable(leagueState), fetchClubs(leagueState)])
+        Promise.all([fetchGwFixtures(leagueState), fetchTable(leagueState), fetchClubs(leagueState.toLowerCase().replaceAll(" ", "-"))])
             .then(([fixtureData, tableData, clubData]) => {
                 if (!active) return;
 
