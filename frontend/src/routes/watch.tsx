@@ -137,19 +137,23 @@ const Watch: React.FC = () => {
 
     useEffect(() => {
         const watchToken = params.watchToken;
+        const careerId = new URLSearchParams(window.location.search).get("career_id");
+        setMatchSetupError("");
         fetchFixture(watchToken || "").then(data => {
             store.loadFixture([data]);
         });
-        preMatch(watchToken || "").then(data => {
-            if (watchToken === getWatchToken() || "") {
-                const getPreMatch = JSON.parse(localStorage.getItem("PRE_MATCH") || "");
+        preMatch(watchToken || "", careerId ? Number(careerId) : null).then(data => {
+            if (!careerId && watchToken === getWatchToken() && localStorage.getItem("PRE_MATCH")) {
+                const getPreMatch = JSON.parse(localStorage.getItem("PRE_MATCH") || "{}");
                 store.loadMatch([getPreMatch]);
-            }else{
-                store.loadMatch([data]); // load match data
+            } else {
+                store.loadMatch([data]);
                 localStorage.setItem("PRE_MATCH", JSON.stringify(data));
-                setWatchToken(watchToken || "")
+                setWatchToken(watchToken || "");
             }
-        })
+        }).catch((error: Error) => {
+            setMatchSetupError(error.message || "Unable to prepare this match.");
+        });
     }, []);
 
 
@@ -334,6 +338,7 @@ const Watch: React.FC = () => {
                                         Around the grounds · {otherMatchResults.length}
                                     </button>
                                 )}
+                                {matchSetupError && <p role="alert" className="text-sm text-red-400">{matchSetupError}</p>}
                                 {playError && <p className="text-sm text-red-400">{playError}</p>}
                                 <button
                                     className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200 disabled:cursor-wait disabled:opacity-60"
@@ -350,7 +355,7 @@ const Watch: React.FC = () => {
 
                         {minuteState === 94?
                          <Link to="/">
-                             <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Done</button>
+                             <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200">Done</button>
                          </Link> : null}
 
                     </div>
