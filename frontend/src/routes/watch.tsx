@@ -632,7 +632,7 @@ const Watch: React.FC = () => {
                                     <button
                                         className="rounded-full border border-white/20 px-5 py-2 text-sm text-white/75 transition hover:border-white/40 hover:bg-white/10 disabled:cursor-wait disabled:opacity-40"
                                         onClick={() => onPlay(true)}
-                                        disabled={isGeneratingMatch || !!matchSetupError || !store.match.at(0)}
+                                        disabled={isGeneratingMatch || !!matchSetupError || !store.match.at(0) || (!!careerId && store.match.at(0)?.simulation_status === "paused")}
                                     >
                                         Simulate
                                     </button>
