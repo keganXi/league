@@ -2,22 +2,13 @@
 
 The `urlpatterns` list routes URLs to views. For more information please see:
     https://docs.djangoproject.com/en/4.0/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.urls import path
 
 # views
 import clubs.views as club_views
 from clubs.skip_simulation import skip_simulation_api
+from clubs.world_reset_api import reset_world_api
 
 
 urlpatterns = [
@@ -33,4 +24,5 @@ urlpatterns = [
     path("fixtures/create/all/", view=club_views.create_all_fixtures_api, name="create-all-fixtures-api"),
     path("fixtures/play/", view=club_views.play_match_api, name="play-match-api"),
     path("fixtures/skip/", view=skip_simulation_api, name="skip-simulation-api"),
+    path("world/reset/", view=reset_world_api, name="reset-world-api"),
 ]
