@@ -36,17 +36,18 @@ const SkyNews: React.FC = () => {
     fetchLeagueAnalysis().then(setArticles).catch(console.error);
   }, []);
 
-  const categoryLabel = (category: string) => ({
+  const categoryLabels: Record<string, string> = {
     TITLE_RACE: "Title race",
     DARK_HORSE: "Dark horse watch",
     RELEGATION: "Relegation battle",
-  }[category] || "League analysis");
-
-  const categoryColor = (category: string) => ({
+  };
+  const categoryColors: Record<string, string> = {
     TITLE_RACE: "text-amber-300",
     DARK_HORSE: "text-emerald-300",
     RELEGATION: "text-rose-300",
-  }[category] || "text-sky-300");
+  };
+  const categoryLabel = (category: string) => categoryLabels[category] || "League analysis";
+  const categoryColor = (category: string) => categoryColors[category] || "text-sky-300";
 
   return (
     <div className="justify-center flex py-4 text-white">
