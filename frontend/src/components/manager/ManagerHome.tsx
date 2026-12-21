@@ -417,6 +417,66 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
           <p className="mt-10 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">TOUCHLINE · MANAGER CAREER</p>
         </section>
       </div>
+
+      {resetDialogOpen && !resetLoading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md">
+          <section role="dialog" aria-modal="true" aria-labelledby="world-reset-title" className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-rose-300/15 bg-[#0d1513] shadow-2xl">
+            <div className="border-b border-white/[0.07] px-6 py-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-200/65">Destructive action</p>
+              <h2 id="world-reset-title" className="mt-2 text-xl font-semibold text-white">{resetResult ? "Football world rebuilt" : "Reset the entire football world?"}</h2>
+              <p className="mt-2 text-sm leading-6 text-white/45">{resetResult ? "A fresh world has been generated. Your Django accounts and authentication data have been preserved." : "This clears the generated football world and career data, then rebuilds clubs, players, managers and fixtures from the source datasets."}</p>
+            </div>
+            {resetResult ? (
+              <div className="p-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {[
+                    ["Clubs", resetResult.counts.clubs], ["Players", resetResult.counts.players],
+                    ["Managers", resetResult.counts.managers], ["Fixtures", resetResult.counts.fixtures],
+                    ["News items", resetResult.counts.news], ["Scouting runs", resetResult.counts.scouting_runs],
+                  ].map(([label, value]) => <div key={label} className="rounded-xl border border-emerald-300/10 bg-emerald-300/[0.045] p-3"><p className="text-[10px] text-white/40">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-emerald-100">{value}</p></div>)}
+                </div>
+                <button type="button" onClick={onExit} className="mt-6 w-full rounded-xl bg-emerald-300 px-4 py-3 text-sm font-semibold text-[#07110d] hover:bg-emerald-200">Return to start</button>
+              </div>
+            ) : (
+              <div className="p-6">
+                <div className="rounded-xl border border-rose-300/10 bg-rose-300/[0.045] p-4">
+                  <p className="text-xs font-semibold text-rose-100/90">Generated data that will be deleted</p>
+                  <p className="mt-2 text-xs leading-5 text-white/50">Clubs, players, managers, fixtures, career saves, results, tactical drafts, transfers, scouting data, player form and statistics, awards and generated news.</p>
+                  <p className="mt-3 text-xs leading-5 text-emerald-100/65">Django users, staff accounts, authentication records and migrations are preserved.</p>
+                </div>
+                <label htmlFor="world-reset-confirmation" className="mt-5 block text-xs font-medium text-white/65">Type <strong className="text-white">RESET WORLD</strong> to confirm</label>
+                <input id="world-reset-confirmation" value={resetPhrase} onChange={(event) => setResetPhrase(event.target.value)} placeholder="RESET WORLD" autoComplete="off" className="mt-2 w-full rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-rose-300/40" />
+                {resetError && <p role="alert" className="mt-3 text-xs leading-5 text-rose-300">{resetError}</p>}
+                <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button type="button" onClick={() => setResetDialogOpen(false)} className="rounded-xl border border-white/10 px-4 py-3 text-xs font-medium text-white/65 hover:bg-white/[0.05]">Cancel</button>
+                  <button type="button" disabled={resetPhrase !== "RESET WORLD"} onClick={handleWorldReset} className="rounded-xl bg-rose-400 px-4 py-3 text-xs font-semibold text-[#1b080b] transition hover:bg-rose-300 disabled:cursor-not-allowed disabled:opacity-35">Reset and regenerate world</button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {resetLoading && (
+        <div className="fixed inset-0 z-[60] flex min-h-screen items-center justify-center overflow-hidden bg-[#070d0b] px-5 py-10" role="status" aria-live="polite" aria-label="Resetting and rebuilding the football world">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(16,185,129,0.16),transparent_48%)]" />
+          <div className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{backgroundImage:"linear-gradient(rgba(255,255,255,.25) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.25) 1px, transparent 1px)",backgroundSize:"44px 44px"}} />
+          <div className="relative w-full max-w-xl text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-emerald-200/20 bg-emerald-200/[0.07] shadow-[0_0_70px_rgba(16,185,129,0.12)]">
+              <div className="h-10 w-10 animate-spin rounded-full border-2 border-emerald-100/15 border-t-emerald-200" />
+            </div>
+            <p className="mt-9 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-200/65">Touchline · World operations</p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Rebuilding the football world</h2>
+            <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/45">The existing generated world is being cleared and a fresh football universe is being created. This may take a few moments.</p>
+            <div className="mx-auto mt-10 max-w-sm">
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/3 animate-[world-reset-progress_1.6s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-emerald-400/40 via-emerald-200 to-emerald-400/40" /></div>
+              <p className="mt-4 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">Resetting data · Regenerating datasets · Preparing new season</p>
+            </div>
+            <p className="mt-12 text-[10px] text-white/20">Please keep this window open until the process is complete.</p>
+          </div>
+          <style>{`@keyframes world-reset-progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(420%); } }`}</style>
+        </div>
+      )}
     </main>
   );
 };
