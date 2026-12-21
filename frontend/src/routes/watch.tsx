@@ -51,23 +51,23 @@ type scoreboardType = {
 
 
 const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardType}> = ({ club, scoreboard }) => {
-    const logoDim: string = "h-[105px] w-[115px]"; // team logo dimensions.
-    const scoreboardDim: string = "w-full flex space-x-8";
-    const teamNameDim: string = "pt-8 w-full";
+    const logoDim: string = "h-14 w-14"; // compact team logo dimensions.
+    const scoreboardDim: string = "w-full flex items-center gap-3";
+    const teamNameDim: string = "w-full min-w-0";
 
     return(
-        <div className="flex space-x-8 text-[30px] font-semibold">
+        <div className="flex items-center justify-center gap-3 text-base font-semibold sm:gap-5 sm:text-lg">
             <div className={`${scoreboardDim} text-right`}>
                 <div className={teamNameDim}>
-                    <h1>{ club?.home || ""}</h1>
+                    <h1 className="max-w-[110px] truncate sm:max-w-[150px]">{ club?.home || ""}</h1>
                 </div>
 
                 <div>
-                    <img src={mediaUrl.concat(club?.home_image || "")} className="h-[115px] w-[125px]" />
+                    <img src={mediaUrl.concat(club?.home_image || "")} className={`${logoDim} object-contain`} />
                 </div>
             </div>
 
-            <div className="flex space-x-6 pt-3 text-[55px]">
+            <div className="flex shrink-0 items-center gap-2 text-3xl font-bold tabular-nums sm:gap-3 sm:text-4xl">
                 <h1>{scoreboard.homeScore}</h1>
                 <h1>-</h1>
                 <h1>{scoreboard.awayScore}</h1>
@@ -75,11 +75,11 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
             <div className={`${scoreboardDim} text-left`}>
                 <div>
-                    <img src={mediaUrl.concat(club?.away_image || "")} className="h-[115px] w-[125px]" />
+                    <img src={mediaUrl.concat(club?.away_image || "")} className={`${logoDim} object-contain`} />
                 </div>
 
                 <div className={teamNameDim}>
-                    <h1>{ club?.away || ""}</h1>
+                    <h1 className="max-w-[110px] truncate sm:max-w-[150px]">{ club?.away || ""}</h1>
                 </div>
             </div>
         </div>
@@ -89,6 +89,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 
 const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
+    const [activeTab, setActiveTab] = useState<"manager" | "starting-xi">("starting-xi");
     let clubName = "";
     try {
         const session = JSON.parse(localStorage.getItem("TOUCHLINE_MANAGER_SESSION") || "{}");
@@ -109,39 +110,35 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
     const tactics = team.squad.tactics;
 
     return (
-        <section className="rounded-2xl border border-emerald-300/15 bg-[#0c1713] p-3 text-white">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                    <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Manager matchday</p>
-                    <h2 className="text-xs font-semibold">Your selected starting XI</h2>
-                    <span className="text-[10px] text-white/40">{clubName}</span>
-                    <Link to="/" className="text-[10px] text-emerald-200/70 transition hover:text-emerald-100">← Headquarters</Link>
+        <section className="rounded-xl border border-emerald-300/15 bg-[#0c1713] px-3 py-2 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-200/65">Manager</p>
+                    <span className="text-[10px] text-white/35">{clubName}</span>
                 </div>
-                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-2.5 py-1 text-[9px] text-emerald-100">{starters.length}/11 selected</span>
+                <div className="flex items-center gap-1 rounded-lg bg-black/25 p-0.5" role="tablist" aria-label="Manager matchday information">
+                    <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Manager</button>
+                    <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Starting XI <span className="ml-1 text-emerald-200/70">{starters.length}/11</span></button>
+                </div>
             </div>
-            <div className="mt-2 grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.7fr)]">
-                <div className="grid max-h-[104px] grid-cols-2 gap-1 overflow-y-auto pr-1 sm:grid-cols-3">
+            {activeTab === "starting-xi" ? (
+                <div className="mt-2 grid max-h-[76px] grid-cols-2 gap-1 overflow-y-auto pr-1 sm:grid-cols-4">
                     {starters.map((player) => (
-                        <div key={player.id} className="flex min-w-0 items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.025] px-2 py-1">
-                            <span className="w-8 shrink-0 text-[8px] font-semibold text-emerald-200/70">{player.match_position}</span>
-                            <span className="truncate text-[10px] text-white/80">{player.full_name}</span>
+                        <div key={player.id} className="flex min-w-0 items-center gap-1 rounded-md border border-white/[0.06] bg-white/[0.025] px-1.5 py-1">
+                            <span className="w-7 shrink-0 text-[8px] font-semibold text-emerald-200/70">{player.match_position}</span>
+                            <span className="truncate text-[9px] text-white/80">{player.full_name}</span>
                         </div>
                     ))}
                 </div>
-                <aside className="flex min-w-0 flex-col justify-center rounded-lg border border-white/[0.06] bg-black/15 px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
-                        <span className="font-semibold uppercase tracking-wider text-white/35">Instructions</span>
-                        <span className="text-white/80">{(tactics?.identity || "balanced").replace(/_/g, " ")}</span>
-                        <span>Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</span>
-                        <span>Line · {tactics?.out_of_possession?.defensive_line || "standard"}</span>
-                        <span>Press · {tactics?.out_of_possession?.pressing_intensity || "standard"}</span>
-                    </div>
-                    <p className="mt-1 truncate text-[9px] text-white/45">
-                        <span className="mr-1 font-semibold uppercase tracking-wider text-white/30">Bench</span>
-                        {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}
-                    </p>
-                </aside>
-            </div>
+            ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
+                    <span className="text-white/80">{(tactics?.identity || "balanced").replace(/_/g, " ")}</span>
+                    <span>Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</span>
+                    <span>Line · {tactics?.out_of_possession?.defensive_line || "standard"}</span>
+                    <span>Press · {tactics?.out_of_possession?.pressing_intensity || "standard"}</span>
+                    <span className="min-w-0 truncate text-white/40">Bench · {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</span>
+                </div>
+            )}
         </section>
     );
 };
@@ -330,9 +327,9 @@ const Watch: React.FC = () => {
             <div className={baseScreenStyle}>
 
 
-                <div className="w-g-full mt-[3%] space-y-6">
+                <div className="w-full mt-3 space-y-3 sm:mt-4 sm:space-y-4">
 
-                    <h1 className="text-center text-g-lg font-semibold">{ store.fixture.at(0)?.league}</h1>
+                    <h1 className="text-center text-sm font-semibold sm:text-base">{ store.fixture.at(0)?.league}</h1>
 
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
