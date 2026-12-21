@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 // zustand
 import useStore from "../../store/store";
@@ -64,6 +65,7 @@ const Clubs: React.FC = () => {
   const [managerState, setManagerState] = useState<Manager>();
   const [leagueState, setLeagueState] = useState<string | undefined>(undefined);
   const store = useStore();
+  const navigate = useNavigate();
 
   useEffect(() => {
     let league = leagueState;
@@ -170,6 +172,16 @@ const Clubs: React.FC = () => {
             src={mediaUrl.concat(clubState?.image || "")}
             alt={clubState?.name}
           />
+        </div>
+
+        <div className="mt-4 flex justify-center">
+          <button
+            disabled={!clubState?.id}
+            onClick={() => clubState?.id && navigate(`/clubs/${clubState.id}/trophy-cabinet`)}
+            className="rounded-full border border-amber-200/30 bg-gradient-to-r from-amber-200/15 to-amber-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-amber-100 shadow-lg transition hover:border-amber-200/60 hover:bg-amber-200/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            View trophy cabinet
+          </button>
         </div>
 
         <div className="justify-center flex">
