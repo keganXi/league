@@ -4,7 +4,7 @@ import "./index.css";
 // components
 import Navbar from "./components/Navbar";
 import GameStart from "./components/onboarding/GameStart";
-import ManagerSetup, { ManagerProfileDraft } from "./components/onboarding/ManagerSetup";
+import ManagerSetup from "./components/onboarding/ManagerSetup";
 import ClubSelection from "./components/onboarding/ClubSelection";
 import { CareerStart, CreatedManager, createManager } from "./api/manager";
 
@@ -24,7 +24,6 @@ import { useNavigate } from "react-router-dom";
 const App: React.FC = () => {
   const [screenState, setScreenState] = useState<number>(1);
   const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready">("start");
-  const [managerProfile, setManagerProfile] = useState<ManagerProfileDraft | null>(null);
   const [managerRecord, setManagerRecord] = useState<CreatedManager | null>(null);
   const [career, setCareer] = useState<CareerStart | null>(null);
   const navigate = useNavigate();
@@ -56,7 +55,6 @@ const App: React.FC = () => {
       <img src={Background} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full min-h-screen w-full object-cover opacity-25" />
       {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} />}
       {entryMode === "manager-setup" && <ManagerSetup onBack={() => setEntryMode("start")} onComplete={async (profile) => {
-        setManagerProfile(profile);
         const created = await createManager(profile);
         setManagerRecord(created);
         setEntryMode("club-selection");
