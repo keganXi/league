@@ -318,7 +318,7 @@ class CareerTacticsDraftAPI(APIView):
             return Response({"message": "One or more starting positions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            starter_ids = [int(item["player_id"]) for item in starting_xi]
+            starter_ids = [int(item["player_id"]) for item in starting_xi if item.get("player_id") is not None]
             bench_ids = [int(item) for item in substitutes]
         except (TypeError, ValueError, KeyError):
             return Response({"message": "One or more player selections are invalid."}, status=status.HTTP_400_BAD_REQUEST)
