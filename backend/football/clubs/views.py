@@ -1199,6 +1199,20 @@ class PlayMatchAPI(APIView):
                 else pre_match_data
             )
             match = Match(**dict(convert_to_obj))
+            for current_squad in (match.stats.home.squad, match.stats.away.squad):
+                for key, value in (current_squad.runtime_context or {}).items():
+                    current_squad.__dict__[key] = value
+
+            career_id = payload.get("career_id")
+            if career_id and wt:
+                active_career = ManagerCareer.objects.filter(pk=career_id).first()
+                active_fixture = self.model_class.objects.get_fixture(wt)
+                if active_career and active_fixture:
+                    if active_career.club_id == active_fixture.home_id:
+                        match.stats.home.squad.human_manager_controlled = True
+                    elif active_career.club_id == active_fixture.away_id:
+                        match.stats.away.squad.human_manager_controlled = True
+
             post_match_stats = match_engine(
                 match.stats.home.squad, match.stats.away.squad, timeline=match
             )
