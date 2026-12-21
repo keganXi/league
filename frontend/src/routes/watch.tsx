@@ -143,6 +143,7 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                 </aside>
             </div>
         </section>
+    );
 };
 
 const Watch: React.FC = () => {
