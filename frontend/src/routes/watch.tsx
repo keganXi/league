@@ -417,6 +417,9 @@ const Watch: React.FC = () => {
         try {
             const data = await playMatch(store.match.at(0), params.watchToken, true, careerId);
             store.loadMatch([data]);
+            if (data.simulation_status === "completed") {
+                potmAward(store.fixture.at(0)?.gw.toString() || "");
+            }
             setPlayState(true);
         } catch (error) {
             setPlayError(error instanceof Error ? error.message : "Unable to continue the live match.");
@@ -465,8 +468,10 @@ const Watch: React.FC = () => {
                 matchAudio("DEFAULT");
             }
 
-            const gw = store.fixture.at(0)?.gw.toString() || "";
-            potmAward(gw);
+            if (!careerId || simulateImmediately || data.simulation_status === "completed") {
+                const gw = store.fixture.at(0)?.gw.toString() || "";
+                potmAward(gw);
+            }
         } catch (error) {
             console.error("Unable to generate match:", error);
             setPlayError("The match could not be generated. Please try again.");
