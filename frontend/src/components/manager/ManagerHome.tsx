@@ -6,6 +6,7 @@ interface ManagerHomeProps {
   manager: CreatedManager;
   career: CareerStart;
   onExit: () => void;
+  onOpenSquad: () => void;
 }
 
 const money = (value: number) =>
@@ -15,7 +16,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad }) => {
   const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
