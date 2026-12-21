@@ -243,7 +243,6 @@ class CareerDashboardDataAPI(APIView):
 
         club = career.club
         season_start = season_year()["start"]
-        season_end = season_year()["end"]
         available_leagues = list(
             SeasonFixture.objects.filter(start=season_start)
             .exclude(league="Friendly")
@@ -405,6 +404,7 @@ class CareerDashboardDataAPI(APIView):
 
         return Response({
             "league": selected_league,
+            "career_league": club.league,
             "available_leagues": available_leagues,
             "club_id": club.id,
             "table": table,
