@@ -24,6 +24,80 @@ def player_match_stats(players: list[str, any], sub: bool=False):
     return stats
 
 
+
+def apply_career_tactics(squad):
+    """Apply the saved manager-career instructions after the AI matchup assessment."""
+    manager = getattr(squad, "manager", {}) or {}
+    saved = manager.get("career_tactics") if isinstance(manager, dict) else None
+    if not saved:
+        return
+
+    settings = saved.get("tactics", {}) or {}
+    tactics = squad.tactics
+
+    mentality = settings.get("mentality", "Balanced")
+    tactics.identity = {
+        "Very Defensive": "park_the_bus",
+        "Defensive": "park_the_bus",
+        "Balanced": "balanced",
+        "Positive": "possession",
+        "Attacking": "gegenpress",
+    }.get(mentality, "balanced")
+
+    build_up = settings.get("build_up", "Mixed")
+    tactics.in_possession.passing_directness = {
+        "Direct": "direct", "Mixed": "mixed", "Short Passing": "short"
+    }.get(build_up, "mixed")
+    tactics.in_possession.build_up = {
+        "Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out"
+    }.get(build_up, "mixed")
+    tactics.transitions.goalkeeper_distribution = {
+        "Direct": "long", "Mixed": "mixed", "Short Passing": "short"
+    }.get(build_up, "mixed")
+
+    tactics.out_of_possession.defensive_line = {
+        "Deep": "deep", "Standard": "standard", "High": "high"
+    }.get(settings.get("defensive_line", "Standard"), "standard")
+    tactics.out_of_possession.pressing_intensity = {
+        "Low": "low", "Medium": "standard", "High": "high"
+    }.get(settings.get("pressing", "Medium"), "standard")
+
+    role_map = {
+        "Defend": "no_nonsense_centre_back",
+        "Wing Back": "attacking_fullback",
+        "Ball Playing": "ball_playing_defender",
+        "Holding": "no_nonsense_centre_back",
+        "Deep Lying Playmaker": "deep_lying_playmaker",
+        "Box to Box": "box_to_box_midfielder",
+        "Inside Forward": "inside_forward",
+        "Target Forward": "target_forward",
+        "Sweeper Keeper": "sweeper_keeper",
+    }
+    for slot in saved.get("starting_xi", []):
+        player_id = slot.get("player_id")
+        if player_id is None:
+            continue
+        role_label = slot.get("role", "Balanced")
+        role = role_map.get(role_label, "none")
+        attacking_movement = {
+            "Stay Back": "balanced",
+            "Winger": "stay_wide",
+            "Wide Playmaker": "roam",
+            "Advanced Playmaker": "roam",
+            "Poacher": "get_forward",
+        }.get(role_label, "balanced")
+        defensive_duty = "stay_back" if role_label in {"Stay Back", "Holding", "Defend"} else (
+            "join_attack" if role_label == "Wing Back" else "balanced"
+        )
+        pressing = "press_more" if role_label == "Pressing Forward" else "standard"
+        tactics.player_instructions[str(player_id)] = {
+            "role": role,
+            "pressing": pressing,
+            "attacking_movement": attacking_movement,
+            "defensive_duty": defensive_duty,
+        }
+
+
 PreMatchDataType = dict[str, dict[str, list[dict[str, any]]]]
 
 def pre_match(home: PreMatchDataType, away: PreMatchDataType):
@@ -125,6 +199,10 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     away_assessment = configure_pre_match_tactics(match.stats.away.squad, match.stats.home.squad)
     match.stats.home.squad.pre_match_assessment = home_assessment
     match.stats.away.squad.pre_match_assessment = away_assessment
+
+    # A human manager's saved instructions take precedence over the AI matchup plan.
+    apply_career_tactics(match.stats.home.squad)
+    apply_career_tactics(match.stats.away.squad)
 
     # Specialist player roles are selected after the team-level plan is set.
     for stats in (match.stats.home, match.stats.away):
