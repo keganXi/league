@@ -274,6 +274,9 @@ const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
     const [ isGeneratingMatch, setIsGeneratingMatch ] = useState<boolean>(false);
     const [ playError, setPlayError ] = useState<string>("");
+    const [ managerActionError, setManagerActionError ] = useState<string>("");
+    const [ managerActionNotice, setManagerActionNotice ] = useState<string>("");
+    const [ isManagerActionLoading, setIsManagerActionLoading ] = useState<boolean>(false);
     const [ matchSetupError, setMatchSetupError ] = useState<string>("");
     const [ otherMatchResults, setOtherMatchResults ] = useState<Fixture[]>([]);
     const [ showAroundGrounds, setShowAroundGrounds ] = useState<boolean>(true);
@@ -294,6 +297,7 @@ const Watch: React.FC = () => {
     }, [minuteState, playState]);
     const params = useParams(); // router
     const store = useStore(); // zustand store
+    const careerId = new URLSearchParams(window.location.search).get("career_id");
 
     useEffect(() => {
         if (!isGeneratingMatch || !params.watchToken) return;
@@ -383,6 +387,48 @@ const Watch: React.FC = () => {
 
 
 
+    const onManagerAction = async (action: Record<string, unknown>): Promise<void> => {
+        if (!careerId || !params.watchToken || isManagerActionLoading) return;
+        setIsManagerActionLoading(true);
+        setManagerActionError("");
+        setManagerActionNotice("");
+        try {
+            const result = await manageLiveMatch(params.watchToken, careerId, action);
+            store.loadMatch([result.match]);
+            setManagerActionNotice(
+                `Change queued for ${Math.floor(result.applies_from_minute)}′, the next safe simulation checkpoint.`
+            );
+        } catch (error) {
+            setManagerActionError(error instanceof Error ? error.message : "Unable to apply this manager change.");
+        } finally {
+            setIsManagerActionLoading(false);
+        }
+    };
+
+    const advanceLiveChunk = async (): Promise<void> => {
+        if (!careerId || isGeneratingMatch || !params.watchToken) return;
+        setPlayState(false);
+        setIsGeneratingMatch(true);
+        setPlayError("");
+        try {
+            const data = await playMatch(store.match.at(0), params.watchToken, true, careerId);
+            store.loadMatch([data]);
+            setPlayState(true);
+        } catch (error) {
+            setPlayError(error instanceof Error ? error.message : "Unable to continue the live match.");
+        } finally {
+            setIsGeneratingMatch(false);
+        }
+    };
+
+    useEffect(() => {
+        const match = store.match.at(0);
+        if (!careerId || !playState || isGeneratingMatch || !match ||
+            match.simulation_status !== "paused" ||
+            minuteState < Number(match.simulation_minute || 0)) return;
+        advanceLiveChunk();
+    }, [careerId, minuteState, playState, isGeneratingMatch, store.match]);
+
     const onPlay = async (simulateImmediately = false): Promise<void> => {
         if (isGeneratingMatch) return;
 
@@ -391,7 +437,10 @@ const Watch: React.FC = () => {
         setPlayError("");
 
         try {
-            const data = await playMatch(store.match.at(0), params.watchToken);
+            const data = await playMatch(
+                store.match.at(0), params.watchToken,
+                !!careerId && !simulateImmediately, careerId
+            );
             store.loadMatch([data]);
             if (simulateImmediately) {
                 setMinuteState(fullTime);
@@ -448,7 +497,15 @@ const Watch: React.FC = () => {
                     <h1 className="text-center text-g-lg font-semibold">{ store.fixture.at(0)?.league}</h1>
 
                     {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
-                        <ManagerMatchPreview match={store.match.at(0)!} />
+                        <ManagerMatchPreview
+                            match={store.match.at(0)!}
+                            isLive={minuteState > 0 && minuteState < fullTime && !!careerId}
+                            isPaused={!playState}
+                            onAction={onManagerAction}
+                            isActionLoading={isManagerActionLoading}
+                            actionNotice={managerActionNotice}
+                            actionError={managerActionError}
+                        />
                     )}
 
                     {/* Scoreboard */}
