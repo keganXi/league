@@ -460,7 +460,7 @@ npm run build
 
 ### Live match management — resumable simulation foundation
 
-- Added serializable engine checkpoints at safe action boundaries. Checkpoints retain the match minute, possession-side orientation, ball target, through-ball state and pass context so later requests can resume the same match.
+- Added serializable engine checkpoints at safe action boundaries. Checkpoints retain the match minute, possession-side orientation, ball target, through-ball state, pass context, manager review state, spatial/assist context and player fatigue clocks so later requests can resume the same match without resetting those systems.
 - Added `advance_match_engine()` to advance a match in bounded chunks while retaining the existing action-resolution engine.
 - Added persisted live-session fields to `SeasonFixture` and migrations `0004_live_match_session` and `0005_live_match_career`; each session is bound to its career save.
 - Career live matches advance in approximately one in-game-minute chunks. Existing full-time accounting runs after the final chunk.
