@@ -457,10 +457,12 @@ class CareerScoutingAPI(APIView):
             Player.objects.filter(club__league=selected_league)
             .values_list("position", flat=True).distinct().order_by("position")
         )
-        if position:
-            if position not in available_positions:
-                return Response({"message": "That position is not available in this league."}, status=status.HTTP_400_BAD_REQUEST)
+        if position and position in available_positions:
             players = players.filter(position=position)
+        elif position:
+            # A league change can leave a stale position selected by the UI.
+            # Return an empty result rather than failing the entire search.
+            players = players.none()
 
         try:
             min_age = int(request.query_params.get("min_age", 16))
