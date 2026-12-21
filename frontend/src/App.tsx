@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./index.css";
 
 // components
@@ -25,12 +25,34 @@ import Exhibition from "./components/main-screens/Exhibition";
 import { baseScreenStyle, serverUrl } from "./utils/utils";
 import { useNavigate } from "react-router-dom";
 
+type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics";
+
+const readManagerSession = (): { manager: CreatedManager; career: CareerStart } | null => {
+  try {
+    const raw = localStorage.getItem("TOUCHLINE_MANAGER_SESSION");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.manager && parsed?.career ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 const App: React.FC = () => {
+  const [restoredSession] = useState(readManagerSession);
   const [screenState, setScreenState] = useState<number>(1);
-  const [entryMode, setEntryMode] = useState<"start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics">("start");
-  const [managerRecord, setManagerRecord] = useState<CreatedManager | null>(null);
-  const [career, setCareer] = useState<CareerStart | null>(null);
+  const [entryMode, setEntryMode] = useState<EntryMode>(restoredSession ? "career-ready" : "start");
+  const [managerRecord, setManagerRecord] = useState<CreatedManager | null>(restoredSession?.manager || null);
+  const [career, setCareer] = useState<CareerStart | null>(restoredSession?.career || null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (entryMode === "start") {
+      localStorage.removeItem("TOUCHLINE_MANAGER_SESSION");
+    } else if (entryMode === "career-ready" && managerRecord && career) {
+      localStorage.setItem("TOUCHLINE_MANAGER_SESSION", JSON.stringify({ manager: managerRecord, career }));
+    }
+  }, [entryMode, managerRecord, career]);
 
   const onScreenChange = (screen: number) => setScreenState(screen);
 
@@ -76,7 +98,7 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <ManagerHome manager={managerRecord} career={career} onExit={() => setEntryMode("start")} onOpenSquad={() => setEntryMode("career-squad")} onOpenTactics={() => setEntryMode("career-tactics")} />
+        <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
       )}
       {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "career-tactics" && career && <ManagerTactics career={career} onBack={() => setEntryMode("career-ready")} />}
