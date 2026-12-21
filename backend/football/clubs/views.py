@@ -453,6 +453,48 @@ class AllFixturesAPI(APIView):
 all_fixtures_api = AllFixturesAPI.as_view()
 
 
+class GameweekResultsAPI(APIView):
+    """Return completed results for the selected fixture's league and gameweek."""
+
+    model_class = SeasonFixture
+    serializer_class = SeasonFixtureSerializer
+
+    def get(self, request, format=None):
+        watch_token_value = request.GET.get("watch_token")
+        if not watch_token_value:
+            return Response(
+                {"message": "A watch token is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        selected_fixture = self.model_class.objects.get_fixture(watch_token_value)
+        if selected_fixture is None:
+            return Response(
+                {"message": "Fixture not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        results = (
+            self.model_class.objects.filter(
+                league=selected_fixture.league,
+                gw=selected_fixture.gw,
+                start=selected_fixture.start,
+                end=selected_fixture.end,
+                played=True,
+            )
+            .exclude(watch_token__token=watch_token_value)
+            .annotate(home_image=F("home__image"), away_image=F("away__image"))
+            .order_by("home__name")
+        )
+        return Response(
+            self.serializer_class(results, many=True).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+gameweek_results_api = GameweekResultsAPI.as_view()
+
+
 class CreateFixtureAPI(APIView):
     model_class = SeasonFixture
     serializer_class = SeasonFixtureSerializer
