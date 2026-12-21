@@ -223,7 +223,7 @@ export interface Timeline {
     min: number,
     home_score: number,
     away_score: number,
-    player: PlayerMatchStats,
+    player?: PlayerMatchStats | null,
     manager_event?: ManagerEvent,
     goal_highlight?: GoalHighlight
 }
