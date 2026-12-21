@@ -235,6 +235,19 @@ class ClubsAPI(APIView):
                     output_field=IntegerField(),
                 )
             ).values()[0]
+            club_data["league_trophies"] = list(
+                club_qs[0].league_trophies.values(
+                    "id", "league", "season_start", "season_end", "manager__full_name"
+                ).order_by("-season_start")
+            )
+            for trophy in club_data["league_trophies"]:
+                trophy["trophy_name"] = {
+                    LeagueChoices.PREMIER_LEAGUE: "Premier League",
+                    LeagueChoices.LA_LIGA: "La Liga",
+                    LeagueChoices.CHAMPIONSHIP: "Championship",
+                }.get(trophy["league"], trophy["league"])
+                trophy["manager_name"] = trophy.pop("manager__full_name")
+
             squad_data = attach_market_valuations(qs.values())
             return Response(
                 {"club": [club_data], "squad": squad_data}, status=status.HTTP_200_OK
