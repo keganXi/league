@@ -126,6 +126,29 @@ def _club_snapshot(row, season_start):
     }
 
 
+def _relevant_fixtures(topic, table, fixtures):
+    positions = {row["club"].id: row["position"] for row in table}
+    relevant = []
+    for fixture in fixtures:
+        home_position = positions.get(fixture.home_id, len(table))
+        away_position = positions.get(fixture.away_id, len(table))
+        if topic == "TITLE_RACE":
+            important = home_position <= 4 or away_position <= 4
+            direct = home_position <= 3 and away_position <= 3
+        elif topic == "RELEGATION":
+            cutoff = min(6, len(table))
+            important = home_position > len(table) - cutoff or away_position > len(table) - cutoff
+            direct = home_position > len(table) - cutoff and away_position > len(table) - cutoff
+        else:
+            important = home_position <= 5 or away_position <= 5
+            direct = home_position <= 3 and away_position <= 3
+        if important:
+            relevant.append((0 if direct else 1, fixture.gw, fixture))
+    relevant.sort(key=lambda item: (item[0], item[1]))
+    selected = [item[2] for item in relevant[:5]]
+    return selected or list(fixtures[:5])
+
+
 def _dialogue(topic, table, fixtures, season_start):
     top = table[0]
     second = table[1] if len(table) > 1 else None
@@ -297,6 +320,7 @@ def build_league_analysis():
         ))
 
         for topic, headline, summary in topics:
+            relevant_fixtures = _relevant_fixtures(topic, table, next_fixtures)
             articles.append({
                 "id": f"{league}-{season_start}-{topic}",
                 "news_type": "LEAGUE_ANALYSIS",
@@ -306,7 +330,7 @@ def build_league_analysis():
                 "gameweek": current_gameweek,
                 "title": headline,
                 "content": summary,
-                "dialogue": _dialogue(topic, table, next_fixtures, season_start),
+                "dialogue": _dialogue(topic, table, relevant_fixtures, season_start),
                 "table_snapshot": [_club_snapshot(row, season_start) for row in table],
                 "upcoming_fixtures": [
                     {
@@ -314,7 +338,7 @@ def build_league_analysis():
                         "home": fixture.home.name,
                         "away": fixture.away.name,
                     }
-                    for fixture in next_fixtures[:5]
+                    for fixture in relevant_fixtures[:5]
                 ],
             })
     return articles
