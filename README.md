@@ -458,14 +458,17 @@ npm run build
 - Be explicit about whether tests/builds were actually run. Never report a passing test or build without running it.
 - Keep this README's feature list and latest handover section updated when significant features or architectural decisions change.
 
-### Live match management — initial playback controls
+### Live match management — resumable simulation foundation
 
-- Added pause/resume controls to the career match-watch screen.
-- Playback now uses a cancellable timeout, so pausing cancels the pending visual tick instead of allowing a queued tick to advance after the pause.
-- Refined the matchday details modal with a constrained viewport height, internal scrolling, and a wider responsive layout to prevent it overflowing smaller screens.
-- Removed the match timeline debug console output.
+- Added serializable engine checkpoints at safe action boundaries. Checkpoints retain the match minute, possession-side orientation, ball target, through-ball state and pass context so later requests can resume the same match.
+- Added `advance_match_engine()` to advance a match in bounded chunks while retaining the existing action-resolution engine.
+- Added persisted live-session fields to `SeasonFixture` and migration `0004_live_match_session`.
+- Career live matches advance in approximately one in-game-minute chunks. Existing full-time accounting runs after the final chunk.
+- Reopening a career fixture restores the saved match session and timeline.
+- Added a manager-action endpoint for substitutions, formation changes, team tactics and individual player roles. It validates career/fixture ownership, substitution limits, re-entry and positional eligibility.
+- Human-controlled teams are excluded from autonomous manager reviews and AI substitutions; the opposing team remains AI-managed.
+- Connected the match-watch screen to the chunk endpoint and added editable controls to the responsive matchday modal. Changes are stored against the next safe engine checkpoint.
+- Added unit tests for checkpoint creation and restoration of possession/action context.
+- The matchday modal is constrained to the viewport and scrolls internally on smaller screens.
 
-**Important architectural limitation:** the current `PlayMatchAPI` calls `match_engine()` synchronously and generates the complete match timeline before the frontend begins live playback. The pause control therefore pauses the *presentation* of an already simulated match; it does not yet pause the simulation engine. Substitutions, formation edits and tactical changes made during the watch must not be presented as affecting match outcomes until the engine is converted to resumable simulation checkpoints and the backend can accept/apply manager instructions between chunks.
-
-**Next implementation step:** introduce a persisted/resumable match session (including possession, ball target, minute, team/squad state and timeline), advance it in bounded simulation chunks, and expose a manager-action endpoint with validation for substitutions, formations and tactical instructions. Then connect the live modal to those actions and resume simulation from the saved checkpoint.
-
+**Validation status:** the changes have been committed, but backend tests and the frontend production build have not yet been run in this environment. Apply the new migration before testing live career matches.
