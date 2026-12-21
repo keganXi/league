@@ -119,7 +119,7 @@ const SkyNews: React.FC = () => {
                 <div>
                   <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">League picture</h3>
                   <div className="space-y-2">
-                    {selectedArticle.table_snapshot.slice(0, 6).map((row) => (
+                    {selectedArticle.table_snapshot.map((row) => (
                       <div key={row.club} className="bg-zinc-900 rounded-lg p-3 flex items-center gap-3">
                         <span className="text-xs text-zinc-500 w-5">{row.position}</span>
                         <div className="min-w-0 flex-1">
