@@ -1141,7 +1141,10 @@ class PlayMatchAPI(APIView):
         match = Match(**dict(convert_to_obj))
         live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         if live_session:
-            if fixture_qs == "":
+            # The gameweek pre-simulation above reuses fixture_qs for other
+            # fixtures; restore the requested fixture before persisting a chunk.
+            fixture_qs = self.model_class.objects.get_fixture(wt) if wt else None
+            if fixture_qs is None:
                 return Response({"message": "A fixture token is required for live match sessions."}, status=status.HTTP_400_BAD_REQUEST)
             if fixture_qs.played:
                 return Response({"message": "This fixture has already been completed."}, status=status.HTTP_400_BAD_REQUEST)
