@@ -344,7 +344,11 @@ def match_engine(
     # Stop only at the beginning of a new engine action. An in-flight action
     # (pass, shot, tackle, etc.) is always resolved before pausing.
     simulation_limit = getattr(TIMELINE, "simulation_limit", None)
-    if simulation_limit is not None and MINUTE > float(simulation_limit):
+    if (
+        simulation_limit is not None
+        and MINUTE > float(simulation_limit)
+        and MINUTE < FULL_TIME
+    ):
         TIMELINE.engine_state = {
             "minute": MINUTE,
             "team_a_is_home": team_a is TIMELINE.stats.home.squad,
