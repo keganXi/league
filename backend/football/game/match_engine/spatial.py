@@ -149,7 +149,7 @@ def _manager_risk_appetite(squad, manager):
 
 def _apply_pressing_fatigue(player, minute, intensity):
     """Apply a small, rate-limited stamina cost while a player presses."""
-    last_minute = player.__dict__.get("_last_press_fatigue_minute")
+    last_minute = getattr(player, "last_press_fatigue_minute", None)
     if last_minute is not None and float(minute) - float(last_minute) < 1.0:
         return
     costs = {"low": 0.01, "standard": 0.015, "high": 0.025, "maximum": 0.035}
@@ -160,7 +160,7 @@ def _apply_pressing_fatigue(player, minute, intensity):
         - (costs.get(intensity, costs["standard"]) * (6.0 / fitness)),
     )
     player.__dict__["stamina"] = round(stamina, 2)
-    player.__dict__["_last_press_fatigue_minute"] = float(minute)
+    player.__dict__["last_press_fatigue_minute"] = float(minute)
 
 
 def _in_possession_profile(squad):
