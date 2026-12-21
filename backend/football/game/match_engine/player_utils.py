@@ -57,7 +57,7 @@ class PlayerAttributes:
         """
         player = self.player
         current_minute = max(0.0, float(minute or 0.0))
-        last_minute = float(player.__dict__.get("_fatigue_last_minute", 0.0))
+        last_minute = float(getattr(player, "fatigue_last_minute", 0.0) or 0.0)
         elapsed = max(0.0, current_minute - last_minute)
         fitness = max(0.0, min(10.0, float(getattr(player, "fitness", 5.0) or 0.0)))
         fitness_factor = 1.2 - (fitness * 0.025)
@@ -70,5 +70,5 @@ class PlayerAttributes:
         stamina = max(0.0, float(getattr(player, "stamina", 10.0)) - time_cost - action_cost)
         player.__dict__.update({
             "stamina": round(stamina, 2),
-            "_fatigue_last_minute": current_minute,
+            "fatigue_last_minute": current_minute,
         })
