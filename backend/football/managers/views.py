@@ -639,7 +639,7 @@ class CareerScoutingAPI(APIView):
                 "league": player.club.league,
                 "value": player.value,
                 "transfer_status": player.transfer_status,
-                "traits": list(player.traits.values_list("title", flat=True)),
+                "traits": [trait.title for trait in player.traits.all()],
             })
         counts["after_overall"] = len(rows)
         final_players = players.filter(id__in=final_player_ids).order_by("full_name")
