@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, fetchCareerDashboardData, fetchCareerNextFixture } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
+import ManagerScouting from "./ManagerScouting";
 
 interface ManagerHomeProps {
   manager: CreatedManager;
@@ -26,7 +27,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "league">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting">("overview");
 
   useEffect(() => {
     let active = true;
@@ -121,6 +122,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
           <div className="mt-7 flex gap-2 border-b border-white/[0.07] pb-3">
             <button type="button" onClick={() => setActiveTab("overview")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "overview" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Overview</button>
             <button type="button" onClick={() => setActiveTab("league")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "league" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>League &amp; fixtures</button>
+            <button type="button" onClick={() => setActiveTab("scouting")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "scouting" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Scouting</button>
           </div>
 
           {activeTab === "overview" ? (
@@ -229,7 +231,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               </div>
             </aside>
           </div>
-          ) : (
+          ) : activeTab === "league" ? (
             <div className="mt-8">
               <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
                 <div>
@@ -383,6 +385,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 </section>
               </div>
             </div>
+          ) : (
+            <ManagerScouting careerId={career.career_id} />
           )}
           <p className="mt-10 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">TOUCHLINE · MANAGER CAREER</p>
         </section>
