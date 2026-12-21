@@ -115,6 +115,7 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Manager matchday</p>
                     <h2 className="mt-1 text-base font-semibold">Your selected starting XI</h2>
                     <p className="mt-1 text-[11px] text-white/40">{clubName} · Confirm your team before kick-off.</p>
+                    <Link to="/" className="mt-2 inline-flex text-[10px] text-emerald-200/70 transition hover:text-emerald-100">← Back to headquarters</Link>
                 </div>
                 <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-[10px] text-emerald-100">{starters.length}/11 selected</span>
             </div>
