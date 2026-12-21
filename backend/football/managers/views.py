@@ -422,46 +422,111 @@ class CareerDashboardDataAPI(APIView):
 
 
 class CareerScoutingAPI(APIView):
-    """Search the player database across domestic leagues for a manager's scouting view."""
+    """Filter the player database for the manager recruitment centre."""
+
+    ATTRIBUTE_FIELDS = (
+        "gk", "passing", "vision", "positioning", "dribbling", "shooting",
+        "finishing", "interceptions", "tackling", "speed", "crossing",
+        "physicality",
+    )
+    POSITION_ALIASES = {
+        "LS": "ST", "RS": "ST",
+        "RCM": "CM", "LCM": "CM",
+        "LAM": "CAM", "RAM": "CAM",
+        "RCDM": "CDM", "LCDM": "CDM",
+        "RCB": "CB", "LCB": "CB",
+        "RWB": "RB", "LWB": "LB",
+    }
+    OVERALL_WEIGHTS = {
+        "CB": (("positioning", "tackling", "interceptions", "physicality"), 4),
+        "RB": (("positioning", "tackling", "interceptions", "crossing", "passing", "speed"), 6),
+        "LB": (("positioning", "tackling", "interceptions", "crossing", "passing", "speed"), 6),
+        "LW": (("positioning", "shooting", "dribbling", "crossing", "passing", "speed"), 6),
+        "RW": (("positioning", "shooting", "dribbling", "crossing", "passing", "speed"), 6),
+        "LM": (("positioning", "shooting", "dribbling", "crossing", "passing", "speed"), 6),
+        "RM": (("positioning", "shooting", "dribbling", "crossing", "passing", "speed"), 6),
+        "CDM": (("positioning", "interceptions", "physicality", "passing"), 4),
+        "CM": (("positioning", "vision", "passing"), 3),
+        "CAM": (("positioning", "vision", "passing"), 3),
+        "ST": (("positioning", "finishing", "shooting"), 3),
+        "GK": (("positioning", "gk"), 2),
+    }
+
+    @classmethod
+    def player_overall(cls, player):
+        position = cls.POSITION_ALIASES.get(player.position, player.position)
+        definition = cls.OVERALL_WEIGHTS.get(position)
+        if not definition:
+            return 0.0
+        fields, divisor = definition
+        scores = []
+        for field in fields:
+            attribute = getattr(player, field, None)
+            if attribute is None:
+                return 0.0
+            scores.append(float(attribute.rating) + float(attribute.improved))
+        return round(sum(scores) / divisor, 1)
 
     def get(self, request):
         career_id = request.query_params.get("career_id")
         try:
-            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+            ManagerCareer.objects.only("id").get(pk=career_id)
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
         available_leagues = list(
             Club.objects.exclude(league="Friendly")
-            .values_list("league", flat=True)
-            .distinct()
-            .order_by("league")
+            .values_list("league", flat=True).distinct().order_by("league")
         )
         selected_league = request.query_params.get("league") or "All leagues"
         if selected_league != "All leagues" and selected_league not in available_leagues:
             return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
 
-        players = (
-            Player.objects.filter(club__isnull=False)
-            .exclude(club__league="Friendly")
-            .select_related("club", "gk", "passing", "control", "vision", "positioning",
-                            "dribbling", "shooting", "finishing", "heading", "interceptions",
-                            "tackling", "speed", "fitness", "stamina", "crossing", "physicality")
-            .prefetch_related("traits")
-        )
+        base_players = Player.objects.filter(club__isnull=False).exclude(club__league="Friendly")
         if selected_league != "All leagues":
-            players = players.filter(club__league=selected_league)
+            base_players = base_players.filter(club__league=selected_league)
 
+        available_clubs = list(
+            base_players.order_by("club__name").values("club_id", "club__name").distinct()
+        )
+        clubs = [{"id": item["club_id"], "name": item["club__name"]} for item in available_clubs]
+
+        club_id = request.query_params.get("club_id", "").strip()
+        if club_id:
+            try:
+                club_id = int(club_id)
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid club."}, status=status.HTTP_400_BAD_REQUEST)
+            if not any(item["id"] == club_id for item in clubs):
+                return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
+            base_players = base_players.filter(club_id=club_id)
+
+        available_positions = list(
+            base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
+        )
+        counts = {
+            "in_league": Player.objects.filter(
+                club__isnull=False
+            ).exclude(club__league="Friendly").count()
+            if selected_league == "All leagues" else
+            Player.objects.filter(club__league=selected_league).count(),
+            "after_club": base_players.count(),
+        }
+
+        players = base_players
         search = str(request.query_params.get("search", "")).strip()
         if search:
-            players = players.filter(Q(full_name__icontains=search) | Q(club__name__icontains=search))
+            players = players.filter(
+                Q(full_name__icontains=search) | Q(club__name__icontains=search)
+            )
+        counts["after_search"] = players.count()
 
         position = str(request.query_params.get("position", "")).strip()
-        available_positions = list(
-            players.order_by().values_list("position", flat=True).distinct().order_by("position")
-        )
-        if position and position in available_positions:
+        if position:
+            if position not in available_positions:
+                return Response({"message": "That position is not available for the selected league and club."}, status=status.HTTP_400_BAD_REQUEST)
             players = players.filter(position=position)
+        counts["after_position"] = players.count()
 
         try:
             min_age = int(request.query_params.get("min_age", 16))
@@ -471,16 +536,19 @@ class CareerScoutingAPI(APIView):
             return Response({"message": "Age and overall filters must be valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
         if min_age < 0 or max_age > 100 or min_age > max_age or min_overall < 0 or min_overall > 10:
             return Response({"message": "Check your age and minimum overall filters."}, status=status.HTTP_400_BAD_REQUEST)
-        players = players.filter(age__gte=min_age, age__lte=max_age).order_by("full_name")
 
-        player_ids = list(players.values_list("id", flat=True))
-        overall_by_id = {
-            row["id"]: float(row.get("overall") or 0)
-            for row in Player.objects.filter(id__in=player_ids).overall()
-        }
+        players = players.filter(age__gte=min_age, age__lte=max_age)
+        counts["after_age"] = players.count()
+
+        attribute_fields = list(self.ATTRIBUTE_FIELDS)
+        players = players.select_related(
+            "club", "gk", "passing", "vision", "positioning", "dribbling",
+            "shooting", "finishing", "interceptions", "tackling", "speed",
+            "crossing", "physicality",
+        ).prefetch_related("traits").order_by("full_name")
         rows = []
         for player in players:
-            overall = round(overall_by_id.get(player.id, 0.0), 1)
+            overall = self.player_overall(player)
             if overall < min_overall:
                 continue
             rows.append({
@@ -490,6 +558,7 @@ class CareerScoutingAPI(APIView):
                 "age": player.age,
                 "position": player.position,
                 "overall": overall,
+                "club_id": player.club_id,
                 "club": player.club.name,
                 "club_image": player.club.image.url if player.club.image else "",
                 "league": player.club.league,
@@ -497,12 +566,16 @@ class CareerScoutingAPI(APIView):
                 "transfer_status": player.transfer_status,
                 "traits": list(player.traits.values_list("title", flat=True)),
             })
+        counts["after_overall"] = len(rows)
         rows.sort(key=lambda row: (-row["overall"], row["age"], row["name"].casefold()))
         return Response({
             "league": selected_league,
+            "selected_club_id": club_id or "",
             "available_leagues": available_leagues,
+            "available_clubs": clubs,
             "available_positions": available_positions,
             "total": len(rows),
+            "counts": counts,
             "players": rows[:150],
         }, status=status.HTTP_200_OK)
 
