@@ -646,7 +646,11 @@ class FixtureLineupAPI(APIView):
             career_id = request.query_params.get("career_id")
             if season_fixture.live_match_data and career_id:
                 active_career = ManagerCareer.objects.filter(pk=career_id).first()
-                if active_career and active_career.club_id in (season_fixture.home_id, season_fixture.away_id):
+                if (
+                    active_career
+                    and active_career.club_id in (season_fixture.home_id, season_fixture.away_id)
+                    and active_career.pk == season_fixture.live_match_career_id
+                ):
                     return Response(season_fixture.live_match_data, status=status.HTTP_200_OK)
 
             home_players = season_fixture.home.player_club.all()
@@ -1146,6 +1150,9 @@ class PlayMatchAPI(APIView):
             career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
             if career is None or career.club_id not in (fixture_qs.home_id, fixture_qs.away_id):
                 return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
+            if fixture_qs.live_match_career_id and fixture_qs.live_match_career_id != career.pk:
+                return Response({"message": "This live match is already associated with another career save."}, status=status.HTTP_403_FORBIDDEN)
+            fixture_qs.live_match_career_id = career.pk
 
             if fixture_qs.live_match_data:
                 match = Match(**fixture_qs.live_match_data)
@@ -1168,7 +1175,7 @@ class PlayMatchAPI(APIView):
             fixture_qs.live_match_status = post_match_stats.simulation_status
             fixture_qs.live_match_minute = float(post_match_stats.simulation_minute or 0.0)
             fixture_qs.save(update_fields=(
-                "live_match_data", "live_match_status", "live_match_minute"
+                "live_match_data", "live_match_status", "live_match_minute", "live_match_career_id"
             ))
             if post_match_stats.simulation_status != "completed":
                 return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
@@ -1177,7 +1184,8 @@ class PlayMatchAPI(APIView):
             # final live chunk has completed.
             fixture_qs.live_match_data = {}
             fixture_qs.live_match_status = "completed"
-            fixture_qs.save(update_fields=("live_match_data", "live_match_status"))
+            fixture_qs.live_match_career_id = None
+            fixture_qs.save(update_fields=("live_match_data", "live_match_status", "live_match_career_id"))
         else:
             post_match_stats = match_engine(
                 match.stats.home.squad, match.stats.away.squad, timeline=match
@@ -1595,6 +1603,8 @@ class LiveMatchManagementAPI(APIView):
         career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
         if career is None or career.club_id not in (fixture.home_id, fixture.away_id):
             return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
+        if fixture.live_match_career_id != career.pk:
+            return Response({"message": "This live match belongs to a different career save."}, status=status.HTTP_403_FORBIDDEN)
         if fixture.played or fixture.live_match_status == "completed":
             return Response({"message": "This match has already finished."}, status=status.HTTP_400_BAD_REQUEST)
         if fixture.live_match_status != "paused" or not fixture.live_match_data:
