@@ -352,9 +352,12 @@ const Watch: React.FC = () => {
 
         const timeout = window.setTimeout(() => {
             const nextMinute = parseFloat((minuteState + 0.1).toFixed(1));
-            const currentTimeline = store.match.at(0)?.timeline.find(
+            const timelineEntries = (store.match.at(0)?.timeline || []).filter(
                 item => parseFloat(Number(item.min).toFixed(1)) === minuteState
             );
+            const currentTimeline = timelineEntries.find(
+                item => item.manager_event || item.goal_highlight
+            ) || timelineEntries[0];
             const commentary = currentTimeline?.commentary || "";
 
             setMinuteState(nextMinute);
