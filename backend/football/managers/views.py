@@ -5,7 +5,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
@@ -493,21 +493,31 @@ class CareerScoutingAPI(APIView):
             "speed", "fitness", "stamina", "crossing", "physicality",
         )
         rows = queryset.select_related("club", *attribute_names).prefetch_related("traits")
-        sql = str(rows.query)
+        captured_sql = []
         players = []
-        for player in rows:
-            players.append({
-                "player_model": cls._debug_model_fields(player),
-                "club_model": cls._debug_model_fields(player.club),
-                "attribute_rating_models": {
-                    name: cls._debug_model_fields(getattr(player, name, None))
-                    for name in attribute_names
-                },
-                "trait_models": [
-                    {"id": trait.id, "title": trait.title}
-                    for trait in player.traits.all()
-                ],
-            })
+
+        def record_sql(execute, sql, params, many, context):
+            captured_sql.append(sql)
+            return execute(sql, params, many, context)
+
+        # Capture the main player SELECT and the separate prefetch query for
+        # traits, rather than presenting queryset.query as if it were every SQL
+        # statement executed for this payload.
+        with connection.execute_wrapper(record_sql):
+            for player in rows:
+                players.append({
+                    "player_model": cls._debug_model_fields(player),
+                    "club_model": cls._debug_model_fields(player.club),
+                    "attribute_rating_models": {
+                        name: cls._debug_model_fields(getattr(player, name, None))
+                        for name in attribute_names
+                    },
+                    "trait_models": [
+                        {"id": trait.id, "title": trait.title}
+                        for trait in player.traits.all()
+                    ],
+                })
+        sql = "\\n\\n".join(captured_sql) or str(rows.query)
         print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
         print("SQL:", sql, flush=True)
         print("PLAYER COUNT:", len(players), flush=True)
