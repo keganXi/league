@@ -131,7 +131,7 @@ class ManagerChoices(models.TextChoices):
 class Manager(models.Model):
     slug = models.SlugField(null=True)
     full_name = models.CharField(max_length=100)
-    image = models.ImageField(upload_to="upload/managers/", default=None, blank=True)
+    image = models.ImageField(upload_to="upload/managers/", default=None, blank=True, null=True)
     age = models.PositiveSmallIntegerField(default=38)
     club = models.ForeignKey(
         to=Club, on_delete=models.CASCADE, null=True, related_name="manager_club"
