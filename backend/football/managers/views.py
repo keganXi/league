@@ -608,7 +608,13 @@ class CareerScoutingAPI(APIView):
         if min_age < 0 or max_age > 100 or min_age > max_age or min_overall < 0 or min_overall > 10:
             return Response({"message": "Check your age and minimum overall filters."}, status=status.HTTP_400_BAD_REQUEST)
 
-        players = players.filter(age__gte=min_age, age__lte=max_age)
+        # Player.age stores the player's birth year, not their current age.
+        # Convert the requested age range into birth-year bounds before querying.
+        current_year = season_year()["start"]
+        players = players.filter(
+            age__gte=current_year - max_age,
+            age__lte=current_year - min_age,
+        )
         counts["after_age"] = players.count()
 
         players = players.select_related(
@@ -642,7 +648,7 @@ class CareerScoutingAPI(APIView):
                 "player_id": player.id,
                 "name": player.full_name,
                 "image": player.image.url if player.image else "",
-                "age": player.age,
+                "age": max(15, current_year - int(player.age)),
                 "position": player.position,
                 "overall": overall,
                 "club_id": player.club_id,
