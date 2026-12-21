@@ -1,15 +1,88 @@
 // utils
 import { apiUrl } from "../utils/utils";
 
+export interface CreatedManager {
+  id: number;
+  name: string;
+  age: number;
+  image: string;
+  overall: number;
+  attributes: Record<string, number>;
+}
+
+export interface CareerClub {
+  id: number;
+  name: string;
+  league: string;
+  image: string;
+  influence: number;
+  squad_quality: number;
+  squad_size: number;
+  objective: number | null;
+  transfer_budget: number;
+  available_transfer_budget: number;
+  board_trust: number;
+  budget_access_percentage: number;
+}
+
+export interface CareerStart {
+  career_id: number;
+  manager_id: number;
+  manager_name: string;
+  club_id: number;
+  club_name: string;
+  board_trust: number;
+  budget_access_percentage: number;
+  club_transfer_budget: number;
+  available_transfer_budget: number;
+  objective: number | null;
+}
 
 export const fetchManagers = async (club_id?: number, manager_id?: number) => {
-    let apiExt: string = "";
-    if (club_id !== undefined){
-        apiExt = "/?club_id=" + club_id;
-    }else if (manager_id !== undefined) {
-        apiExt = "/?manager_id=" + manager_id;
-    }
-    const res = await fetch(apiUrl.concat(`managers${apiExt}`));
-    const data = res.json();
-    return data;
-}
+  let apiExt = "";
+  if (club_id !== undefined) apiExt = "/?club_id=" + club_id;
+  else if (manager_id !== undefined) apiExt = "/?manager_id=" + manager_id;
+  const res = await fetch(apiUrl.concat(`managers${apiExt}`));
+  if (!res.ok) throw new Error("Unable to load managers.");
+  return res.json();
+};
+
+export const createManager = async (profile: {
+  name: string;
+  age: number;
+  image: File | null;
+}): Promise<CreatedManager> => {
+  const body = new FormData();
+  body.append("name", profile.name);
+  body.append("age", String(profile.age));
+  if (profile.image) body.append("image", profile.image);
+  const res = await fetch(apiUrl.concat("managers/create/"), {
+    method: "POST",
+    body,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to create your manager.");
+  return data as CreatedManager;
+};
+
+export const fetchCareerClubOptions = async (managerId: number): Promise<{
+  manager: { id: number; name: string; overall: number; influence: number };
+  clubs: CareerClub[];
+  message: string;
+}> => {
+  const res = await fetch(apiUrl.concat(`managers/career/clubs/?manager_id=${managerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load available clubs.");
+  return data;
+};
+
+export const startCareer = async (managerId: number, clubId: number): Promise<CareerStart> => {
+  const res = await fetch(apiUrl.concat("managers/career/start/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ manager_id: managerId, club_id: clubId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to start this career.");
+  return data as CareerStart;
+};
