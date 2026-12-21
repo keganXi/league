@@ -437,40 +437,39 @@ class CareerScoutingAPI(APIView):
             .distinct()
             .order_by("league")
         )
-        selected_league = request.query_params.get("league") or career.club.league
-        if selected_league not in available_leagues:
+        selected_league = request.query_params.get("league") or "All leagues"
+        if selected_league != "All leagues" and selected_league not in available_leagues:
             return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
 
         players = (
-            Player.objects.filter(club__league=selected_league)
+            Player.objects.filter(club__isnull=False)
+            .exclude(club__league="Friendly")
             .select_related("club", "gk", "passing", "control", "vision", "positioning",
                             "dribbling", "shooting", "finishing", "heading", "interceptions",
                             "tackling", "speed", "fitness", "stamina", "crossing", "physicality")
             .prefetch_related("traits")
         )
+        if selected_league != "All leagues":
+            players = players.filter(club__league=selected_league)
+
         search = str(request.query_params.get("search", "")).strip()
         if search:
             players = players.filter(Q(full_name__icontains=search) | Q(club__name__icontains=search))
 
         position = str(request.query_params.get("position", "")).strip()
         available_positions = list(
-            Player.objects.filter(club__league=selected_league)
-            .values_list("position", flat=True).distinct().order_by("position")
+            players.order_by().values_list("position", flat=True).distinct().order_by("position")
         )
         if position and position in available_positions:
             players = players.filter(position=position)
-        elif position:
-            # A league change can leave a stale position selected by the UI.
-            # Return an empty result rather than failing the entire search.
-            players = players.none()
 
         try:
             min_age = int(request.query_params.get("min_age", 16))
-            max_age = int(request.query_params.get("max_age", 45))
+            max_age = int(request.query_params.get("max_age", 100))
             min_overall = float(request.query_params.get("min_overall", 0))
         except (TypeError, ValueError):
             return Response({"message": "Age and overall filters must be valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
-        if min_age < 16 or max_age > 100 or min_age > max_age or min_overall < 0 or min_overall > 10:
+        if min_age < 0 or max_age > 100 or min_age > max_age or min_overall < 0 or min_overall > 10:
             return Response({"message": "Check your age and minimum overall filters."}, status=status.HTTP_400_BAD_REQUEST)
         players = players.filter(age__gte=min_age, age__lte=max_age).order_by("full_name")
 
@@ -491,9 +490,9 @@ class CareerScoutingAPI(APIView):
                 "age": player.age,
                 "position": player.position,
                 "overall": overall,
-                "club": player.club.name if player.club else "",
-                "club_image": player.club.image.url if player.club and player.club.image else "",
-                "league": selected_league,
+                "club": player.club.name,
+                "club_image": player.club.image.url if player.club.image else "",
+                "league": player.club.league,
                 "value": player.value,
                 "transfer_status": player.transfer_status,
                 "traits": list(player.traits.values_list("title", flat=True)),
@@ -506,7 +505,6 @@ class CareerScoutingAPI(APIView):
             "total": len(rows),
             "players": rows[:150],
         }, status=status.HTTP_200_OK)
-
 
 
 
