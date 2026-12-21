@@ -107,6 +107,27 @@ export interface CareerSave {
   created_at: string;
 }
 
+export interface CareerNextFixture {
+  id: number;
+  watch_token: string;
+  gw: number;
+  league: string;
+  start: number;
+  end: number;
+  home: string;
+  away: string;
+  home_image: string;
+  away_image: string;
+  is_home: boolean;
+}
+
+export const fetchCareerNextFixture = async (careerId: number): Promise<CareerNextFixture | null> => {
+  const res = await fetch(apiUrl.concat(`managers/career/next-fixture/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load your next fixture.");
+  return data.fixture as CareerNextFixture | null;
+};
+
 export interface CareerPlayer {
   id: number;
   name: string;
