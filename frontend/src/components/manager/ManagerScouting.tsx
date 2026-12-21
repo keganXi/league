@@ -68,6 +68,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
           <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/45">
             League
             <select value={league} onChange={(event) => { setLeague(event.target.value); setPosition(""); }} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+              <option value="All leagues">All leagues</option>
               {(results?.available_leagues || []).map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
