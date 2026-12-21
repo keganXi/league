@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import useStore from "../store/store";
 
 // api
-import { fetchGwFixtures } from "../api/clubs";
+import { fetchGwFixtures, fetchTable } from "../api/clubs";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -25,6 +25,7 @@ const WatchFixtures: React.FC = () => {
     const [paginateState, setPaginateState] = useState<number>(0);
     const [leagueState, setLeagueState] = useState<string>(LeagueChoices.PREMIER_LEAGUE);
     const [loadingState, setLoadingState] = useState<boolean>(true);
+    const [leaguePositions, setLeaguePositions] = useState<Record<string, number>>({});
     const store = useStore();
 
     useEffect(() => {
@@ -35,17 +36,27 @@ const WatchFixtures: React.FC = () => {
         setPaginateState(0);
         store.loadFixture([]);
 
-        fetchGwFixtures(leagueState)
-            .then((data) => {
+        Promise.all([fetchGwFixtures(leagueState), fetchTable(leagueState)])
+            .then(([fixtureData, tableData]) => {
                 if (!active) return;
 
-                const fixtures: Fixture[] = Array.isArray(data) ? data : [];
+                const fixtures: Fixture[] = Array.isArray(fixtureData) ? fixtureData : [];
+                const positions = Array.isArray(tableData)
+                    ? tableData.reduce((result: Record<string, number>, row: { club: string }, index: number) => {
+                        result[row.club] = index + 1;
+                        return result;
+                    }, {})
+                    : {};
+                setLeaguePositions(positions);
                 store.loadFixture(fixtures);
                 setFixtureState(fixtures[0]);
             })
             .catch((error) => {
                 console.error("Unable to load league fixtures:", error);
-                if (active) store.loadFixture([]);
+                if (active) {
+                    store.loadFixture([]);
+                    setLeaguePositions({});
+                }
             })
             .finally(() => {
                 if (active) setLoadingState(false);
@@ -113,6 +124,9 @@ const WatchFixtures: React.FC = () => {
                                         alt={fixtureState.home}
                                         className="h-[160px] w-[125px] object-contain"
                                     />
+                                    <p className="mt-2 text-center text-sm font-semibold text-white">
+                                        {leaguePositions[fixtureState.home] ? `${leaguePositions[fixtureState.home]}${leaguePositions[fixtureState.home] === 1 ? "st" : leaguePositions[fixtureState.home] === 2 ? "nd" : leaguePositions[fixtureState.home] === 3 ? "rd" : "th"} in league` : "Position unavailable"}
+                                    </p>
                                 </div>
                                 <div className="pt-10"><span>v</span></div>
                                 <div>
@@ -121,6 +135,9 @@ const WatchFixtures: React.FC = () => {
                                         alt={fixtureState.away}
                                         className="h-[160px] w-[125px] object-contain"
                                     />
+                                    <p className="mt-2 text-center text-sm font-semibold text-white">
+                                        {leaguePositions[fixtureState.away] ? `${leaguePositions[fixtureState.away]}${leaguePositions[fixtureState.away] === 1 ? "st" : leaguePositions[fixtureState.away] === 2 ? "nd" : leaguePositions[fixtureState.away] === 3 ? "rd" : "th"} in league` : "Position unavailable"}
+                                    </p>
                                 </div>
                                 <div className="pt-10"><h1>A</h1></div>
                             </div>
