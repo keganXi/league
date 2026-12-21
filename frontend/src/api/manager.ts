@@ -335,3 +335,40 @@ export const searchScoutingPlayers = async (careerId: number, filters: {
   if (!res.ok) throw new Error(data.message || "Unable to search players.");
   return data as ScoutingSearchResult;
 };
+
+
+export interface ResetWorldResult {
+  message: string;
+  counts: {
+    clubs: number;
+    players: number;
+    managers: number;
+    fixtures: number;
+    news: number;
+    scouting_runs: number;
+  };
+}
+
+export const resetFootballWorld = async (): Promise<ResetWorldResult> => {
+  const csrfCookie = document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith("csrftoken="));
+  const csrfToken = csrfCookie ? decodeURIComponent(csrfCookie.split("=")[1]) : "";
+
+  const res = await fetch(apiUrl.concat("clubs/world/reset/"), {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+    },
+    body: JSON.stringify({ confirmation: "RESET WORLD" }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || (res.status === 403
+      ? "A Django staff account is required to reset the football world."
+      : "Unable to reset the football world."));
+  }
+  return data as ResetWorldResult;
+};
