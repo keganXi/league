@@ -2,9 +2,9 @@
 from collections import Counter
 
 from django.db import transaction
-from django.db.models import Avg
+from django.db.models import Avg, Count, Sum
 
-from clubs.models import Club, LeagueChoices, SeasonFixture
+from clubs.models import LeagueChoices, SeasonFixture
 from managers.models import ManagerMonthlyAward, ManagerMatchResult
 from news.models import News
 from players.models import Player, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices
@@ -23,14 +23,13 @@ def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None)
     if fixture.league != LeagueChoices.PREMIER_LEAGUE:
         return
     season = {"start": fixture.start, "end": fixture.end}
-    for side, club, manager, opponent in (
-        (match.stats.home, fixture.home, home_manager, fixture.away),
-        (match.stats.away, fixture.away, away_manager, fixture.home),
+    for side, club, manager in (
+        (match.stats.home, fixture.home, home_manager),
+        (match.stats.away, fixture.away, away_manager),
     ):
         players = _rows(side)
         scorer_counts = Counter(side.scorers)
         assist_counts = Counter(side.assists)
-        appearances = {p.full_name for p in players}
         by_name = {p.full_name: p for p in club.player_club.all()}
         for performance in players:
             player = by_name.get(performance.full_name)
@@ -86,7 +85,7 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month):
     rows = list(PlayerMatchPerformance.objects.filter(
         fixture__league=league, start=start, end=end, gw__in=gameweeks, appeared=True,
     ).values("player_id", "player__full_name", "club__name").annotate(
-        appearances=__import__("django.db.models", fromlist=["Count"]).Count("id"),
+        appearances=Count("id"),
         average_rating=Avg("match_rating"),
     ))
     eligible = [r for r in rows if r["appearances"] >= 3]
@@ -97,8 +96,8 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month):
         stats = PlayerMatchPerformance.objects.filter(
             player_id=row["player_id"], start=start, end=end, gw__in=gameweeks,
         ).aggregate(
-            goals=__import__("django.db.models", fromlist=["Sum"]).Sum("goals"),
-            assists=__import__("django.db.models", fromlist=["Sum"]).Sum("assists"),
+            goals=Sum("goals"),
+            assists=Sum("assists"),
         )
         totals[row["player_id"]] = {"goals": stats["goals"] or 0, "assists": stats["assists"] or 0}
     max_goals = max((v["goals"] for v in totals.values()), default=0) or 1
