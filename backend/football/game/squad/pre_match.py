@@ -84,10 +84,8 @@ def apply_career_tactics(squad):
     }.get(settings.get("pressing", "Medium"), "standard")
 
     role_map = {
-        "Defend": "no_nonsense_centre_back",
         "Wing Back": "attacking_fullback",
         "Ball Playing": "ball_playing_defender",
-        "Holding": "no_nonsense_centre_back",
         "Deep Lying Playmaker": "deep_lying_playmaker",
         "Box to Box": "box_to_box_midfielder",
         "Inside Forward": "inside_forward",
