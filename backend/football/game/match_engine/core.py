@@ -467,8 +467,10 @@ def match_engine(
     ManagerDecisionEngine.review(team_b, team_a, TIMELINE, MINUTE)
 
     if MINUTE > 45:
-        Sub(team_a, timeline, MINUTE).rest()
-        Sub(team_b, timeline, MINUTE).rest()
+        if not getattr(team_a, "human_manager_controlled", False):
+            Sub(team_a, timeline, MINUTE).rest()
+        if not getattr(team_b, "human_manager_controlled", False):
+            Sub(team_b, timeline, MINUTE).rest()
 
     if minute < FULL_TIME:
         if BALL_TO == PositionChoices.ST:
