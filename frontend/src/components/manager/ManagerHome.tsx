@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, fetchCareerDashboardData, fetchCareerNextFixture } from "../../api/manager";
+import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, resetFootballWorld } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import ManagerScouting from "./ManagerScouting";
 
@@ -28,6 +28,25 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting">("overview");
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetPhrase, setResetPhrase] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const [resetResult, setResetResult] = useState<ResetWorldResult | null>(null);
+
+  const handleWorldReset = async () => {
+    if (resetPhrase !== "RESET WORLD" || resetLoading) return;
+    setResetLoading(true);
+    setResetError("");
+    try {
+      const result = await resetFootballWorld();
+      setResetResult(result);
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : "The world reset failed.");
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -98,6 +117,13 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               </div>
             </div>
             <button type="button" onClick={onExit} className="mt-4 w-full rounded-lg border border-white/[0.08] px-3 py-2 text-left text-[11px] text-white/45 transition hover:border-white/20 hover:text-white/75">Save & exit career</button>
+            <button
+              type="button"
+              onClick={() => { setResetPhrase(""); setResetError(""); setResetResult(null); setResetDialogOpen(true); }}
+              className="mt-2 w-full rounded-lg border border-rose-400/20 bg-rose-400/[0.045] px-3 py-2 text-left text-[11px] font-medium text-rose-200/75 transition hover:border-rose-400/40 hover:bg-rose-400/[0.09] hover:text-rose-100"
+            >
+              <span className="flex items-center justify-between gap-2"><span>Reset entire football world</span><span aria-hidden="true">↻</span></span>
+            </button>
           </div>
         </aside>
 
