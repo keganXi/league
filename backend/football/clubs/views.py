@@ -1726,6 +1726,16 @@ class LiveMatchManagementAPI(APIView):
                 squad.tactics = TacticalSettings(**current)
             except Exception as error:
                 return Response({"message": f"Invalid tactical instruction: {error}"}, status=status.HTTP_400_BAD_REQUEST)
+            squad.__dict__["tactical_instruction"] = {
+                "balanced": "balanced",
+                "gegenpress": "attacking",
+                "possession": "creative",
+                "counter_attack": "wide_play",
+                "explosive_counter": "attacking",
+                "park_the_bus": "protect_lead",
+                "positional_play": "central_play",
+                "direct_play": "wide_play",
+            }.get(squad.tactics.identity, "balanced")
             event_type = "TACTICAL_INSTRUCTION"
             description = "The manager updates the team's tactical instructions."
         elif action == "player_role":
