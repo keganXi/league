@@ -8,6 +8,11 @@ type Rating = {
 }
 
 
+export interface ManagerMonthlyAward {
+    id: number; club_name: string | null; month: string; start: number; end: number; gameweek: number;
+    wins: number; draws: number; losses: number; points: number; goals_for: number; goals_against: number;
+}
+
 export interface Manager {
     id: number,
     slug: string,
@@ -34,4 +39,5 @@ export interface Manager {
     // overall
     overall: number,
     league_trophies: Array<LeagueTrophy>,
+    monthly_awards: Array<ManagerMonthlyAward>,
 }
