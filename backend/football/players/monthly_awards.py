@@ -67,9 +67,21 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
         if period_end > completed_gw:
             continue
         gameweeks = list(range(period_end - 3, period_end + 1))
-        if SeasonFixture.objects.filter(
-            league=league, start=start, end=end, gw__in=gameweeks, played=False
-        ).exists():
+        period_fixtures = SeasonFixture.objects.filter(
+            league=league, start=start, end=end, gw__in=gameweeks
+        )
+        if period_fixtures.filter(played=False).exists():
+            continue
+        # Do not issue misleading awards for fixtures played before match-level
+        # snapshots were introduced (or for a partially persisted simulation).
+        fixture_count = period_fixtures.count()
+        if not fixture_count:
+            continue
+        if ManagerMatchResult.objects.filter(
+            fixture__in=period_fixtures
+        ).count() != fixture_count * 2:
+            continue
+        if period_fixtures.filter(player_performances__isnull=True).exists():
             continue
         if not PlayerAwards.objects.filter(
             title=PremierLeagueAwardChoices.PTOM, start=start, end=end, gameweek=period_end
