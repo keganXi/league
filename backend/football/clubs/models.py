@@ -669,10 +669,16 @@ class SeasonFixture(SeasonTimeStamp):
         super(SeasonFixture, self).save(*args, **kwargs)
 
 
+class LeagueTrophyChoices(models.TextChoices):
+    PREMIER_LEAGUE = "Premier League"
+    LA_LIGA = "La Liga"
+    CHAMPIONSHIP = "English Championship League", "Championship"
+
+
 class LeagueTrophy(models.Model):
     """A league title awarded once all fixtures in a season are complete."""
 
-    league = models.CharField(max_length=50, choices=LeagueChoices.choices)
+    league = models.CharField(max_length=50, choices=LeagueTrophyChoices.choices)
     club = models.ForeignKey(
         Club, on_delete=models.CASCADE, related_name="league_trophies"
     )
