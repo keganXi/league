@@ -1150,6 +1150,13 @@ class PlayMatchAPI(APIView):
             if fixture_qs.live_match_data:
                 match = Match(**fixture_qs.live_match_data)
 
+            # Keep the human-controlled side out of autonomous manager reviews
+            # and AI substitutions; the opposing manager remains AI-controlled.
+            if career.club_id == fixture_qs.home_id:
+                match.stats.home.squad.human_manager_controlled = True
+            else:
+                match.stats.away.squad.human_manager_controlled = True
+
             # Advance one in-game minute at a time. The engine stops only at a
             # completed action boundary, leaving a serializable state for the
             # next request and for manager instructions made while paused.
