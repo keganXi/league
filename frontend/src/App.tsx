@@ -56,7 +56,7 @@ const App: React.FC = () => {
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050b0a]">
       <img src={Background} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full min-h-screen w-full object-cover opacity-25" />
-      {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} onCareerSaves={() => setEntryMode("career-saves")} />
+      {entryMode === "start" && <GameStart onChoose={(mode) => setEntryMode(mode === "manager" ? "manager-setup" : "simulator")} onCareerSaves={() => setEntryMode("career-saves")} />}
       {entryMode === "career-saves" && <CareerSaves onBack={() => setEntryMode("start")} onResume={(save: CareerSave) => {
         setManagerRecord({ id: save.manager_id, name: save.manager_name, age: save.manager_age, image: save.manager_image, overall: save.manager_overall, attributes: {} });
         setCareer({ career_id: save.career_id, manager_id: save.manager_id, manager_name: save.manager_name, club_id: save.club_id, club_name: save.club_name, board_trust: save.board_trust, budget_access_percentage: save.budget_access_percentage, club_transfer_budget: save.club_transfer_budget, available_transfer_budget: save.available_transfer_budget, objective: save.objective });
