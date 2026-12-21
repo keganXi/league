@@ -128,8 +128,9 @@ def _award_manager_of_month(league, start, end, gw, gameweeks, month):
     results = ManagerMatchResult.objects.filter(league=league, start=start, end=end, gw__in=gameweeks, manager__isnull=False).select_related("manager", "club")
     totals = {}
     for result in results:
-        key = (result.manager_id, result.club_id)
+        key = result.manager_id
         row = totals.setdefault(key, {"manager": result.manager, "club": result.club, "wins": 0, "draws": 0, "losses": 0, "points": 0, "goals_for": 0, "goals_against": 0})
+        row["club"] = result.club
         row["goals_for"] += result.goals_for
         row["goals_against"] += result.goals_against
         if result.goals_for > result.goals_against:
