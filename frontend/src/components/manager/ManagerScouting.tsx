@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ScoutingPlayer, ScoutingSearchResult, searchScoutingPlayers } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
+import PlayerStyleBadges from "../PlayerStyleBadges";
 
 const money = (value: number) => new Intl.NumberFormat("en-GB", {
   style: "currency", currency: "GBP", maximumFractionDigits: 0,
@@ -166,26 +167,12 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => 
           {player.image ? <img src={player.image.startsWith("http") ? player.image : `${serverUrl}${player.image}`} alt="" className="h-full w-full object-cover" /> : null}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-white/85">{player.name}</p>
+          <div className="flex min-w-0 items-center gap-2"><p className="truncate text-sm font-medium text-white/85">{player.name}</p><PlayerStyleBadges badges={player.style_badges} /></div>
           <p className="mt-0.5 truncate text-[10px] text-white/35">{player.traits.length ? player.traits.join(" · ") : "No listed traits"}</p>
         </div>
       </div>
     </td>
-    <td className="px-3 py-3">
-      <div className="flex items-center gap-2.5">
-        {player.club_image ? (
-          <img
-            src={player.club_image.startsWith("http") ? player.club_image : `${serverUrl}${player.club_image}`}
-            alt=""
-            className="h-6 w-6 shrink-0 object-contain"
-            loading="lazy"
-          />
-        ) : (
-          <div className="h-6 w-6 shrink-0 rounded-full bg-white/[0.06]" aria-hidden="true" />
-        )}
-        <span className="text-xs text-white/65">{player.club}</span>
-      </div>
-    </td>
+    <td className="px-3 py-3 text-xs text-white/65">{player.club}</td>
     <td className="px-3 py-3 text-center text-xs tabular-nums text-white/65">{player.age}</td>
     <td className="px-3 py-3 text-center text-xs font-medium text-white/65">{player.position}</td>
     <td className="px-3 py-3 text-center"><span className="rounded-md bg-emerald-300/10 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-200">{player.overall.toFixed(1)}</span></td>
