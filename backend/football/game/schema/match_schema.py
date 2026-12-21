@@ -59,6 +59,8 @@ class PlayerMatchStats(Player):
     chance_creation_completion: int = 0
     sub: bool = False
     minutes_played: float = 0.0
+    fatigue_last_minute: float = 0.0
+    last_press_fatigue_minute: Optional[float] = None
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
@@ -99,6 +101,7 @@ class Squad(BaseModel):
     sub_changes: List[SubChanges] or List
     tactics: TacticalSettings = Field(default_factory=TacticalSettings)
     pre_match_assessment: dict = Field(default_factory=dict)
+    runtime_context: dict = Field(default_factory=dict)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
@@ -165,6 +168,7 @@ class Match(BaseModel):
     simulation_minute: float = 0.0
     simulation_limit: Optional[float] = None
     simulation_status: str = "ready"
+    engine_context: dict = Field(default_factory=dict)
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
