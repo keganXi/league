@@ -9,7 +9,7 @@ from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices
 from managers.models import ManagerCareer
-from players.models import AttributeRating
+from players.models import AttributeRating, Player
 from utilities.utils import season_year
 
 from django.db.models import F, Sum, Q
@@ -181,3 +181,75 @@ class StartCareerAPI(APIView):
             "available_transfer_budget": career.available_transfer_budget,
             "objective": club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
         }, status=status.HTTP_201_CREATED)
+
+
+class CareerSavesAPI(APIView):
+    """List saved manager careers so a player can leave and resume later."""
+    def get(self, request):
+        careers = ManagerCareer.objects.select_related("manager", "club").order_by("-created_at")
+        results = []
+        for career in careers:
+            manager = career.manager
+            results.append({
+                "career_id": career.id,
+                "manager_id": manager.id,
+                "manager_name": manager.full_name,
+                "manager_age": manager.age,
+                "manager_image": manager.image.url if manager.image else "",
+                "manager_overall": manager.manager_overall(),
+                "club_id": career.club_id,
+                "club_name": career.club.name,
+                "club_image": career.club.image.url if career.club.image else "",
+                "league": career.club.league,
+                "board_trust": career.board_trust,
+                "budget_access_percentage": career.budget_access_percentage,
+                "club_transfer_budget": career.club.transfer_budget,
+                "available_transfer_budget": career.available_transfer_budget,
+                "objective": career.club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
+                "created_at": career.created_at,
+            })
+        return Response({"careers": results}, status=status.HTTP_200_OK)
+
+
+class CareerSquadAPI(APIView):
+    """Return the selected career club's current squad and player attributes."""
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        players = career.club.player_club.all().overall().prefetch_related("traits", "alt_position").order_by("position", "full_name")
+        attribute_names = (
+            "gk", "passing", "control", "vision", "positioning", "dribbling",
+            "shooting", "finishing", "heading", "interceptions", "tackling",
+            "speed", "fitness", "stamina", "crossing", "physicality",
+        )
+        squad = []
+        for player in players:
+            attributes = {}
+            for name in attribute_names:
+                rating = getattr(player, name, None)
+                attributes[name] = round(float(rating.overall()), 1) if rating else 0.0
+            squad.append({
+                "id": player.id,
+                "name": player.full_name,
+                "image": player.image.url if player.image else "",
+                "age": player.age,
+                "position": player.position,
+                "overall": round(float(getattr(player, "overall", 0) or 0), 1),
+                "squad_status": player.squad_status,
+                "morale": player.morale,
+                "strong_foot": player.strong_foot,
+                "height": player.height,
+                "fitness": attributes["fitness"],
+                "attributes": attributes,
+                "traits": list(player.traits.values_list("title", flat=True)),
+                "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
+            })
+        return Response({
+            "career_id": career.id,
+            "club_name": career.club.name,
+            "players": squad,
+        }, status=status.HTTP_200_OK)
