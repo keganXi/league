@@ -90,6 +90,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
     const [activeTab, setActiveTab] = useState<"tactics" | "manager" | "starting-xi">("starting-xi");
+    const [isOpen, setIsOpen] = useState<boolean>(false);
     let clubName = "";
     try {
         const session = JSON.parse(localStorage.getItem("TOUCHLINE_MANAGER_SESSION") || "{}");
@@ -110,41 +111,39 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
     const tactics = team.squad.tactics;
 
     return (
-        <section className="rounded-xl border border-emerald-300/15 bg-[#0c1713] px-3 py-2 text-white">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-200/65">Manager</p>
-                    <span className="text-[10px] text-white/35">{clubName}</span>
-                </div>
-                <div className="flex items-center gap-1 rounded-lg bg-black/25 p-0.5" role="tablist" aria-label="Matchday information">
-                    <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Tactics</button>
-                    <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Manager</button>
-                    <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={`rounded-md px-3 py-1 text-[10px] font-medium transition ${activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75"}`}>Starting XI <span className="ml-1 text-emerald-200/70">{starters.length}/11</span></button>
-                </div>
+        <>
+            <div className="flex justify-center">
+                <button type="button" onClick={() => setIsOpen(true)} className="rounded-full border border-emerald-300/25 bg-emerald-300/[0.07] px-4 py-2 text-xs font-semibold text-emerald-100 transition hover:border-emerald-200/50 hover:bg-emerald-300/[0.13]">
+                    Matchday details <span className="ml-1 text-emerald-200/60">· {starters.length}/11 selected</span>
+                </button>
             </div>
-            {activeTab === "starting-xi" ? (
-                <div className="mt-2 grid max-h-[76px] grid-cols-2 gap-1 overflow-y-auto pr-1 sm:grid-cols-4">
-                    {starters.map((player) => (
-                        <div key={player.id} className="flex min-w-0 items-center gap-1 rounded-md border border-white/[0.06] bg-white/[0.025] px-1.5 py-1">
-                            <span className="w-7 shrink-0 text-[8px] font-semibold text-emerald-200/70">{player.match_position}</span>
-                            <span className="truncate text-[9px] text-white/80">{player.full_name}</span>
+            {isOpen && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsOpen(false); }}>
+                    <section role="dialog" aria-modal="true" aria-label="Manager matchday details" className="w-full max-w-xl rounded-2xl border border-emerald-300/20 bg-[#0c1713] p-4 text-white shadow-2xl sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Matchday details</p><h2 className="mt-1 text-base font-semibold">{clubName}</h2></div>
+                            <button type="button" aria-label="Close matchday details" onClick={() => setIsOpen(false)} className="rounded-lg px-3 py-1.5 text-lg text-white/55 transition hover:bg-white/10 hover:text-white">×</button>
                         </div>
-                    ))}
-                </div>
-            ) : activeTab === "tactics" ? (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
-                    <span className="text-white/80">{(tactics?.identity || "balanced").replace(/_/g, " ")}</span>
-                    <span>Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</span>
-                    <span>Line · {tactics?.out_of_possession?.defensive_line || "standard"}</span>
-                    <span>Press · {tactics?.out_of_possession?.pressing_intensity || "standard"}</span>
-                </div>
-            ) : (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-white/55">
-                    <span className="text-white/80">Matchday squad</span>
-                    <span className="min-w-0 truncate text-white/55">Bench · {team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</span>
+                        <div className="mt-4 flex items-center gap-1 rounded-lg bg-black/25 p-1" role="tablist" aria-label="Matchday information">
+                            <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Tactics</button>
+                            <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Manager</button>
+                            <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Starting XI <span className="ml-1 text-emerald-200/70">{starters.length}/11</span></button>
+                        </div>
+                        {activeTab === "starting-xi" ? (
+                            <div className="mt-3 grid max-h-[45vh] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                                {starters.map((player) => <div key={player.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2"><span className="w-9 shrink-0 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="truncate text-xs text-white/85">{player.full_name}</span></div>)}
+                            </div>
+                        ) : activeTab === "tactics" ? (
+                            <div className="mt-4 grid grid-cols-2 gap-2">
+                                {[[ "Mentality", (tactics?.identity || "balanced").replace(/_/g, " ") ], [ "Build-up", (tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ") ], [ "Defensive line", tactics?.out_of_possession?.defensive_line || "standard" ], [ "Pressing", tactics?.out_of_possession?.pressing_intensity || "standard" ]].map(([label, value]) => <div key={label} className="rounded-lg border border-white/[0.07] bg-white/[0.03] p-3"><p className="text-[10px] text-white/40">{label}</p><p className="mt-1 text-sm font-medium capitalize text-white/85">{value}</p></div>)}
+                            </div>
+                        ) : (
+                            <div className="mt-3"><p className="mb-2 text-xs text-white/45">Selected substitutes</p>{team.squad.subs.length > 0 ? <div className="grid max-h-[45vh] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">{team.squad.subs.map((player) => <div key={player.id} className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-xs text-white/80">{player.full_name}</div>)}</div> : <p className="rounded-lg bg-white/[0.03] p-3 text-xs text-white/45">No substitutes selected.</p>}</div>
+                        )}
+                    </section>
                 </div>
             )}
-        </section>
+        </>
     );
 };
 
@@ -336,12 +335,12 @@ const Watch: React.FC = () => {
 
                     <h1 className="text-center text-g-lg font-semibold">{ store.fixture.at(0)?.league}</h1>
 
-                    {/* Scoreboard */}
-                    <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
-
                     {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
                         <ManagerMatchPreview match={store.match.at(0)!} />
                     )}
+
+                    {/* Scoreboard */}
+                    <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
