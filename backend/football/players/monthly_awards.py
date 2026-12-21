@@ -116,9 +116,10 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month):
         contenders=[{"player_id": r["player_id"], "name": r["player__full_name"], "club": r["club__name"], "rating": r["average_rating"], "goals": r["goals"], "assists": r["assists"], "appearances": r["appearances"], "score": r["score"]} for r in eligible[:5]],
     )
     player.awards.add(award)
+    runners_up = ", ".join(f"{r['player__full_name']} ({r['club__name']})" for r in eligible[1:5])
     News.objects.create(
         title=f"Premier League Player of the Month: {month} {start}/{end}",
-        content=f"{player.full_name} of {winner['club__name']} wins Player of the Month with a {winner['average_rating']} average rating, {winner['goals']} goals and {winner['assists']} assists across GW{gameweeks[0]}–{gw}.",
+        content=f"{player.full_name} of {winner['club__name']} wins Player of the Month with a {winner['average_rating']} average rating, {winner['goals']} goals and {winner['assists']} assists across GW{gameweeks[0]}–{gw}. Leading contenders: {runners_up or 'none'}.",
         news_type="AWARDS", season=f"{start}/{end}",
     )
 
@@ -150,8 +151,9 @@ def _award_manager_of_month(league, start, end, gw, gameweeks, month):
         goals_for=winner["goals_for"], goals_against=winner["goals_against"],
         contenders=[{"manager": r["manager"].full_name, "club": r["club"].name, "wins": r["wins"], "draws": r["draws"], "losses": r["losses"], "points": r["points"], "goal_difference": r["goals_for"] - r["goals_against"]} for r in candidates[:5]],
     )
+    runners_up = ", ".join(f"{r['manager'].full_name} ({r['club'].name}, {r['points']} pts)" for r in candidates[1:5])
     News.objects.create(
         title=f"Premier League Manager of the Month: {month} {start}/{end}",
-        content=f"{winner['manager'].full_name} of {winner['club'].name} wins Manager of the Month with {winner['points']} points ({winner['wins']} wins, {winner['draws']} draws and {winner['losses']} losses) across GW{gameweeks[0]}–{gw}.",
+        content=f"{winner['manager'].full_name} of {winner['club'].name} wins Manager of the Month with {winner['points']} points ({winner['wins']} wins, {winner['draws']} draws and {winner['losses']} losses) across GW{gameweeks[0]}–{gw}. Leading contenders: {runners_up or 'none'}.",
         news_type="AWARDS", season=f"{start}/{end}",
     )
