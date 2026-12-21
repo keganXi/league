@@ -119,7 +119,8 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
             </div>
             {isOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsOpen(false); }}>
-                    <section role="dialog" aria-modal="true" aria-label="Manager matchday details" className="w-full max-w-xl rounded-2xl border border-emerald-300/20 bg-[#0c1713] p-4 text-white shadow-2xl sm:p-5">
+                    <section role="dialog" aria-modal="true" aria-label="Manager matchday details" className="flex max-h-[min(82vh,760px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#0c1713] text-white shadow-2xl">
+                        <div className="overflow-y-auto p-4 sm:p-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Matchday details</p><h2 className="mt-1 text-base font-semibold">{clubName}</h2></div>
                             <button type="button" aria-label="Close matchday details" onClick={() => setIsOpen(false)} className="rounded-lg px-3 py-1.5 text-lg text-white/55 transition hover:bg-white/10 hover:text-white">×</button>
@@ -140,6 +141,7 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                         ) : (
                             <div className="mt-3"><p className="mb-2 text-xs text-white/45">Selected substitutes</p>{team.squad.subs.length > 0 ? <div className="grid max-h-[45vh] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">{team.squad.subs.map((player) => <div key={player.id} className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-xs text-white/80">{player.full_name}</div>)}</div> : <p className="rounded-lg bg-white/[0.03] p-3 text-xs text-white/45">No substitutes selected.</p>}</div>
                         )}
+                        </div>
                     </section>
                 </div>
             )}
@@ -221,52 +223,41 @@ const Watch: React.FC = () => {
 
 
     useEffect(() => {
-        if(playState === true) {
-            while (minuteState < fullTime) {
-                setTimeout(() => {
-                    setMinuteState(state => parseFloat(Math.fround(state+0.1).toFixed(1)));
-                    const currentTimeline = store.match.at(0)?.timeline.find(
-                        item => parseFloat(Math.fround(item.min).toFixed(1)) === minuteState);
-                    console.log(currentTimeline)
-                    const commentary = currentTimeline?.commentary || "";
-                    // console.log(commentary)
+        if (!playState || minuteState >= fullTime) return;
 
-                    if (currentTimeline?.goal_highlight) {
-                        setActiveGoalHighlight(currentTimeline.goal_highlight);
-                        setPlayState(false);
-                    }
+        const timeout = window.setTimeout(() => {
+            const nextMinute = parseFloat((minuteState + 0.1).toFixed(1));
+            const currentTimeline = store.match.at(0)?.timeline.find(
+                item => parseFloat(Number(item.min).toFixed(1)) === minuteState
+            );
+            const commentary = currentTimeline?.commentary || "";
 
-                    if (currentTimeline?.manager_event || commentary.includes("GOAL!!!") || commentary.includes("EXQUISITE") || commentary.includes("SENSATIONAL") || commentary.includes("get's away") || commentary.includes("fails to get") || commentary.includes("dribbles") || commentary.includes("shot away") || commentary.includes("Quick") || commentary.includes("Wonderful") || commentary.includes("ball through") || commentary.includes("Sub") || commentary.includes("SAVED") || commentary.includes("CUT BACK") || commentary.includes("EARLY CROSS")){
+            setMinuteState(nextMinute);
 
-                        // const commentator = new BritishCommentator();
-                        // commentator.speak(commentary); // commentator
-
-                        setTimelineState([currentTimeline || undefined, ...timelineState || []]);
-
-                        const awayScore = currentTimeline?.away_score || 0;
-                        const homeScore = currentTimeline?.home_score || 0;
-
-                        const currentHomeScore = (
-                            scoreboardState.homeScore >= homeScore? scoreboardState.homeScore : scoreboardState.homeScore+1);
-                        const currentAwayScore = (
-                            scoreboardState.awayScore >= awayScore? scoreboardState.awayScore : scoreboardState.awayScore+1);
-
-                        setScoreboardState({
-                            homeScore: currentHomeScore,
-                            awayScore: currentAwayScore
-                        })
-
-                        // play goal sound when goal is scored
-                        if (commentary.includes("GOAL!!!")){
-                            matchAudio("GOAL");
-                        }
-                    }
-
-                }, 200);
-                break;
+            if (currentTimeline?.goal_highlight) {
+                setActiveGoalHighlight(currentTimeline.goal_highlight);
+                setPlayState(false);
             }
-        }
-    }, [playState, minuteState, scoreboardState])
+
+            if (currentTimeline && (
+                currentTimeline.manager_event ||
+                ["GOAL!!!", "EXQUISITE", "SENSATIONAL", "get's away", "fails to get", "dribbles", "shot away", "Quick", "Wonderful", "ball through", "Sub", "SAVED", "CUT BACK", "EARLY CROSS"].some(event => commentary.includes(event))
+            )) {
+                setTimelineState(previous => [currentTimeline, ...(previous || [])]);
+
+                const awayScore = currentTimeline.away_score || 0;
+                const homeScore = currentTimeline.home_score || 0;
+                setScoreboardState(previous => ({
+                    homeScore: Math.max(previous.homeScore, homeScore),
+                    awayScore: Math.max(previous.awayScore, awayScore),
+                }));
+
+                if (commentary.includes("GOAL!!!")) matchAudio("GOAL");
+            }
+        }, 200);
+
+        return () => window.clearTimeout(timeout);
+    }, [playState, minuteState, store.match]);
 
 
 
@@ -343,6 +334,27 @@ const Watch: React.FC = () => {
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
+
+                    {minuteState > 0 && minuteState < fullTime && (
+                        <div className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setPlayState(current => !current)}
+                                aria-label={playState ? "Pause match" : "Resume match"}
+                                className={playState
+                                    ? "inline-flex min-w-36 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/10"
+                                    : "inline-flex min-w-36 items-center justify-center gap-2 rounded-full bg-emerald-300 px-5 py-2.5 text-sm font-semibold text-[#07110d] shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-200"}
+                            >
+                                <span aria-hidden="true">{playState ? "Ⅱ" : "▶"}</span>
+                                {playState ? "Pause match" : "Resume match"}
+                            </button>
+                            {new URLSearchParams(window.location.search).has("career_id") && (
+                                <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-xs font-medium text-emerald-100/80">
+                                    {playState ? "Live match" : "Match paused"} · {Math.floor(minuteState)}′
+                                </span>
+                            )}
+                        </div>
+                    )}
 
                     <div className="text-center pt-6">
                         {minuteState === 0 ? (
