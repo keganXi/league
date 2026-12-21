@@ -1,6 +1,7 @@
 import logging
 import statistics
 from django.shortcuts import render
+from django.core.exceptions import EmptyResultSet
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -486,8 +487,14 @@ class CareerScoutingAPI(APIView):
 
     @staticmethod
     def _debug_queryset_payload(queryset):
-        """Return lightweight diagnostics without materializing duplicate model snapshots."""
-        return {"sql": str(queryset.query), "count": queryset.count()}
+        """Return lightweight diagnostics, including for querysets that match no rows."""
+        try:
+            sql = str(queryset.query)
+        except EmptyResultSet:
+            # Django raises while compiling an empty __in=[] queryset.
+            # This is a legitimate zero-result search, not an API error.
+            sql = "-- Query matches no rows (empty result set)."
+        return {"sql": sql, "count": queryset.count()}
 
     def get(self, request):
         print("\\n========== SCOUTING REQUEST RECEIVED ==========", flush=True)
