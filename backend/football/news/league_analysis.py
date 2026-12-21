@@ -1,5 +1,5 @@
 from clubs.models import Club, SeasonFixture
-from players.models import Player
+from players.models import Player, PlayerAwards, PremierLeagueAwardChoices
 
 
 PANELISTS = [
@@ -281,6 +281,111 @@ def _dialogue(topic, table, fixtures, season_start):
     return lines
 
 
+def _build_potm_articles(season_start, season_end):
+    """Build Sky News panel stories from the saved monthly award snapshots."""
+    awards = (
+        PlayerAwards.objects.filter(
+            title=PremierLeagueAwardChoices.PTOM,
+            start=season_start,
+            end=season_end,
+            month__isnull=False,
+        )
+        .prefetch_related("player_set__club")
+        .order_by("gameweek", "id")
+    )
+    articles = []
+    for award in awards:
+        winner = award.player_set.select_related("club").first()
+        if winner is None:
+            continue
+
+        contenders = award.contenders or []
+        winner_snapshot = next(
+            (item for item in contenders if item.get("player_id") == winner.id),
+            None,
+        )
+        winner_form = (
+            winner_snapshot.get("form_rating", 0)
+            if winner_snapshot else 0
+        )
+        winner_club = winner.club.name if winner.club else "Free Agent"
+        runners_up = [
+            item for item in contenders
+            if item.get("player_id") != winner.id
+        ]
+        title = f"{winner.full_name wins the {award.month} Premier League Player of the Month award"
+        content = (
+            f"{winner.full_name} of {winner_club} has been named the {award.month} "
+            f"Premier League Player of the Month after a standout run of form. "
+            f"The award was decided using the same four-gameweek form assessment as the in-game award."
+        )
+        dialogue = [
+            {
+                "pundit": PANELISTS[4],
+                "text": (
+                    f"{winner.full_name} deserves the recognition. The {winner.position} "
+                    f"averaged {winner_form:.2f} across the award's assessment window, "
+                    f"and that consistency is what separates a good month from an award-winning one."
+                ),
+            },
+            {
+                "pundit": PANELISTS[0],
+                "text": (
+                    f"What stands out is the level {winner.full_name} has maintained. "
+                    f"{winner_club} have had a player setting the standard when the pressure is on."
+                ),
+            },
+        ]
+        if runners_up:
+            challenger = runners_up[0]
+            dialogue.append({
+                "pundit": PANELISTS[2],
+                "text": (
+                    f"{challenger.get('name', 'The other contenders')} pushed the winner, "
+                    f"but the form figures gave {winner.full_name} the edge. "
+                    "That is a strong group of performances to be measured against."
+                ),
+            })
+        dialogue.append({
+            "pundit": PANELISTS[7],
+            "text": (
+                f"The next challenge for {winner.full_name} is to carry this level into "
+                f"the next run of fixtures. An award is a marker of progress, not a finish line."
+            ),
+        })
+
+        articles.append({
+            "id": f"premier-league-{season_start}-potm-{award.month.lower()}",
+            "news_type": "LEAGUE_ANALYSIS",
+            "category": "PLAYER_OF_THE_MONTH",
+            "league": "Premier League",
+            "season": f"{season_start}/{season_end}",
+            "gameweek": award.gameweek or 0,
+            "award_month": award.month,
+            "title": title,
+            "content": content,
+            "potm_winner": {
+                "name": winner.full_name,
+                "club": winner_club,
+                "position": winner.position,
+                "form_rating": winner_form,
+            },
+            "potm_contenders": [
+                {
+                    "name": item.get("name", ""),
+                    "club": item.get("club", ""),
+                    "position": item.get("position", ""),
+                    "form_rating": item.get("form_rating", 0),
+                }
+                for item in runners_up
+            ],
+            "dialogue": dialogue,
+            "table_snapshot": [],
+            "upcoming_fixtures": [],
+        })
+    return articles
+
+
 def build_league_analysis():
     """Create current, season-aware Sky News panel stories from saved league data."""
     latest_season = SeasonFixture.objects.order_by("-end").values_list("start", "end").first()
@@ -294,7 +399,7 @@ def build_league_analysis():
         .values_list("league", flat=True)
         .distinct()
     )
-    articles = []
+    articles = _build_potm_articles(season_start, season_end)
 
     for league in league_names:
         clubs = list(Club.objects.filter(league=league).order_by("name"))
