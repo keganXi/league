@@ -921,6 +921,10 @@ class ManagerDecisionEngine:
     @classmethod
     def review(cls, squad: Squad, opponent: Squad, match: Match, minute: float):
         manager = getattr(squad, "manager", {}) or {}
+        # A career manager owns their tactical decisions and substitutions.
+        # The AI continues to manage the opposing side normally.
+        if getattr(squad, "human_manager_controlled", False):
+            return
         if not manager:
             return
         last_review = float(squad.__dict__.get("_manager_last_review_minute", 0.0))
