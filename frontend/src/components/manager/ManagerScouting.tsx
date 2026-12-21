@@ -36,9 +36,6 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       min_overall: appliedFilters.minOverall.trim() ? Number(appliedFilters.minOverall) : 0,
     }).then((data) => {
       if (!active) return;
-      console.log("[Scouting] API response:", data);
-      console.log("[Scouting] Raw SQL:", data.debug?.final_query?.sql);
-      console.log("[Scouting] Players returned:", data.players);
       setResults(data);
     }).catch((err: Error) => {
       if (active) setError(err.message);
@@ -150,7 +147,6 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
             </table>
             {(results?.players.length || 0) === 0 && <div className="space-y-2 px-5 py-8 text-center">
               <p className="text-sm text-white/60">No players match these filters.</p>
-              {results?.counts && <p className="text-xs text-white/35">Database: {results.counts.in_league} · After club: {results.counts.after_club} · After search: {results.counts.after_search} · After position: {results.counts.after_position} · After age: {results.counts.after_age} · After overall: {results.counts.after_overall}</p>}
             </div>}
           </div>
         ) : <div className="flex min-h-[320px] items-center justify-center text-sm text-white/40">Searching players…</div>}
@@ -158,37 +154,6 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
         {loading && results && <div className="border-t border-white/[0.05] px-5 py-2 text-[11px] text-emerald-200/60">Updating results…</div>}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-amber-300/15 bg-[#101713]">
-        <div className="border-b border-white/[0.07] px-5 py-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-200/70">Developer diagnostics</p>
-          <h3 className="mt-1 text-sm font-semibold text-white/85">Raw scouting query data</h3>
-          <p className="mt-1 text-xs text-white/40">The SQL and model records returned by Django for this search.</p>
-        </div>
-        {results?.debug ? (
-          <div className="space-y-3 p-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-black/25 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">Base queryset</p>
-                <p className="mt-1 text-lg font-semibold text-white">{results.debug.base_query.count} players</p>
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-xs text-emerald-200">Show SQL</summary>
-                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/40 p-3 text-[10px] text-white/65">{results.debug.base_query.sql}</pre>
-                </details>
-              </div>
-              <div className="rounded-lg bg-black/25 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">Final queryset</p>
-                <p className="mt-1 text-lg font-semibold text-white">{results.debug.final_query.count} players</p>
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-xs text-emerald-200">Show SQL</summary>
-                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/40 p-3 text-[10px] text-white/65">{results.debug.final_query.sql}</pre>
-                </details>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <p className="p-5 text-xs text-white/40">No debug payload was returned by the API.</p>
-        )}
-      </section>
     </div>
   );
 };
