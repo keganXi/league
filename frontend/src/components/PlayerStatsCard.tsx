@@ -212,8 +212,15 @@ const PlayerStatsCard: React.FC = () => {
                 alt="Player Of The Month"
               />
               <p>Potm</p>
-              <p>x{player?.potm_awards}</p>
+              <p>x{player?.potm_award_history?.length ?? player?.potm_awards ?? 0}</p>
             </div>
+            {player?.potm_award_history?.length ? (
+              <div className="pl-7 space-y-1 text-xs text-zinc-300">
+                {player.potm_award_history.map((award) => (
+                  <p key={award.id}>{award.month || `GW ${award.gameweek}`} · {award.start}/{award.end}</p>
+                ))}
+              </div>
+            ) : null}
 
             <div className="flex items-center space-x-3">
               <img
