@@ -48,7 +48,8 @@ export const preMatch = async (watchToken: string, careerId?: number | null) => 
   const res = await fetch(
     apiUrl.concat(`clubs/fixtures/lineup/?watch_token=${watchToken}${careerQuery}`),
   );
-  const data = res.json();
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to prepare the match.");
   return data;
 };
 
