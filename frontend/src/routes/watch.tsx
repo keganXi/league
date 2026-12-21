@@ -130,10 +130,10 @@ const ManagerMatchPreview: React.FC<{ match: MatchType }> = ({ match }) => {
                 </div>
                 <aside className="rounded-xl border border-white/[0.07] bg-black/15 p-3">
                     <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Team instructions</p>
-                    <p className="mt-3 text-xs font-medium text-white/85">{tactics.identity.replace(/_/g, " ")}</p>
-                    <p className="mt-2 text-[10px] text-white/50">Build-up · {tactics.in_possession.build_up.replace(/_/g, " ")}</p>
-                    <p className="mt-1 text-[10px] text-white/50">Defensive line · {tactics.out_of_possession.defensive_line}</p>
-                    <p className="mt-1 text-[10px] text-white/50">Pressing · {tactics.out_of_possession.pressing_intensity}</p>
+                    <p className="mt-3 text-xs font-medium text-white/85">{(tactics?.identity || "balanced").replace(/_/g, " ")}</p>
+                    <p className="mt-2 text-[10px] text-white/50">Build-up · {(tactics?.in_possession?.build_up || "mixed").replace(/_/g, " ")}</p>
+                    <p className="mt-1 text-[10px] text-white/50">Defensive line · {tactics?.out_of_possession?.defensive_line || "standard"}</p>
+                    <p className="mt-1 text-[10px] text-white/50">Pressing · {tactics?.out_of_possession?.pressing_intensity || "standard"}</p>
                     <div className="mt-4 border-t border-white/[0.07] pt-3">
                         <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Substitutes</p>
                         <p className="mt-2 text-[10px] leading-5 text-white/55">{team.squad.subs.map((player) => player.full_name).join(" · ") || "No substitutes selected"}</p>
@@ -148,6 +148,7 @@ const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
     const [ isGeneratingMatch, setIsGeneratingMatch ] = useState<boolean>(false);
     const [ playError, setPlayError ] = useState<string>("");
+    const [ matchSetupError, setMatchSetupError ] = useState<string>("");
     const [ otherMatchResults, setOtherMatchResults ] = useState<Fixture[]>([]);
     const [ showAroundGrounds, setShowAroundGrounds ] = useState<boolean>(true);
     const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
