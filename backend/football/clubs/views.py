@@ -20,7 +20,7 @@ from clubs.serializers import (
     SeasonFixtureSerializer,
 )
 from game.fixtures.fixtures import CreateFixtures
-from game.match_engine.core import match_engine
+from game.match_engine.core import advance_match_engine, match_engine
 from game.schema.match_schema import Match, PlayerMatchStats
 from game.squad.pre_match import pre_match
 
@@ -1126,9 +1126,46 @@ class PlayMatchAPI(APIView):
             else pre_match_data
         )
         match = Match(**dict(convert_to_obj))
-        post_match_stats = match_engine(
-            match.stats.home.squad, match.stats.away.squad, timeline=match
-        )
+        live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
+        if live_session:
+            if fixture_qs == "":
+                return Response({"message": "A fixture token is required for live match sessions."}, status=status.HTTP_400_BAD_REQUEST)
+            if fixture_qs.played:
+                return Response({"message": "This fixture has already been completed."}, status=status.HTTP_400_BAD_REQUEST)
+
+            career_id = payload.get("career_id")
+            career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
+            if career is None or career.club_id not in (fixture_qs.home_id, fixture_qs.away_id):
+                return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
+
+            if fixture_qs.live_match_data:
+                match = Match(**fixture_qs.live_match_data)
+
+            # Advance one in-game minute at a time. The engine stops only at a
+            # completed action boundary, leaving a serializable state for the
+            # next request and for manager instructions made while paused.
+            next_checkpoint = min(
+                float(match.simulation_minute or 0.0) + 1.0, 92.0
+            )
+            post_match_stats = advance_match_engine(match, next_checkpoint)
+            fixture_qs.live_match_data = post_match_stats.dict()
+            fixture_qs.live_match_status = post_match_stats.simulation_status
+            fixture_qs.live_match_minute = float(post_match_stats.simulation_minute or 0.0)
+            fixture_qs.save(update_fields=(
+                "live_match_data", "live_match_status", "live_match_minute"
+            ))
+            if post_match_stats.simulation_status != "completed":
+                return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
+
+            # The existing post-match accounting below runs once, after the
+            # final live chunk has completed.
+            fixture_qs.live_match_data = {}
+            fixture_qs.live_match_status = "completed"
+            fixture_qs.save(update_fields=("live_match_data", "live_match_status"))
+        else:
+            post_match_stats = match_engine(
+                match.stats.home.squad, match.stats.away.squad, timeline=match
+            )
 
         if fixture_qs != "":
             fixture_qs = self.model_class.objects.get(watch_token__token=wt)
