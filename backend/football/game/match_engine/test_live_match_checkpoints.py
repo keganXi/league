@@ -11,10 +11,12 @@ class LiveMatchCheckpointTests(unittest.TestCase):
         home_player = SimpleNamespace(id=1)
         away_player = SimpleNamespace(id=2)
         home = SimpleNamespace(
-            goalkeeper=[], defence=[], midfield=[], attack=[home_player], subs=[]
+            goalkeeper=[], defence=[], midfield=[], attack=[home_player], subs=[],
+            runtime_context={},
         )
         away = SimpleNamespace(
-            goalkeeper=[], defence=[], midfield=[], attack=[away_player], subs=[]
+            goalkeeper=[], defence=[], midfield=[], attack=[away_player], subs=[],
+            runtime_context={},
         )
         match = SimpleNamespace(
             stats=SimpleNamespace(
@@ -25,6 +27,7 @@ class LiveMatchCheckpointTests(unittest.TestCase):
             simulation_minute=0.0,
             simulation_limit=None,
             simulation_status="ready",
+            engine_context={},
         )
         return match, home, away, home_player, away_player
 
@@ -65,6 +68,14 @@ class LiveMatchCheckpointTests(unittest.TestCase):
             "pass_type": "through",
         }
         match.simulation_minute = 12.4
+        away.runtime_context = {
+            "_manager_last_review_minute": 35.0,
+            "tactical_instruction": "creative",
+        }
+        match.engine_context = {
+            "_pending_assist_player_id": "1",
+            "_spatial_ball_carrier_id": "2",
+        }
 
         def finish_match(team_a, team_b, **kwargs):
             self.assertIs(team_a, away)
@@ -76,6 +87,10 @@ class LiveMatchCheckpointTests(unittest.TestCase):
             self.assertEqual(kwargs["target_player_id"], "2")
             self.assertEqual(kwargs["pass_from_player_id"], "1")
             self.assertEqual(kwargs["pass_type"], "through")
+            self.assertEqual(team_a.__dict__["_manager_last_review_minute"], 35.0)
+            self.assertEqual(team_a.__dict__["tactical_instruction"], "creative")
+            self.assertEqual(kwargs["timeline"].__dict__["_pending_assist_player_id"], "1")
+            self.assertEqual(kwargs["timeline"].__dict__["_spatial_ball_carrier_id"], "2")
             return kwargs["timeline"]
 
         with patch("game.match_engine.core.match_engine", side_effect=finish_match):
