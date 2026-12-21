@@ -121,9 +121,9 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
           <span className="text-[11px] text-white/35">{loading ? "Updating…" : "Sorted by overall"}</span>
         </div>
         {error && !results ? <p className="px-5 py-8 text-sm text-rose-300">{error}</p> : results ? (
-          <div className="overflow-x-auto">
+          <div className="max-h-[640px] min-h-[320px] overflow-auto">
             <table className="w-full min-w-[760px] text-left">
-              <thead className="bg-black/15 text-[10px] uppercase tracking-wider text-white/40">
+              <thead className="sticky top-0 z-10 bg-[#101917] text-[10px] uppercase tracking-wider text-white/40">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Player</th>
                   <th className="px-3 py-3 font-semibold">Club</th>
@@ -145,6 +145,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
             {(results?.total || 0) > 150 && <p className="border-t border-white/[0.06] px-5 py-3 text-center text-[11px] text-white/35">Showing the top 150 matches. Narrow your filters to see more specific players.</p>}
           </div>
         ) : <div className="flex min-h-[320px] items-center justify-center text-sm text-white/40">Searching players…</div>}
+        {error && results && <div className="border-t border-rose-300/10 px-5 py-2 text-[11px] text-rose-300">{error}</div>}
         {loading && results && <div className="border-t border-white/[0.05] px-5 py-2 text-[11px] text-emerald-200/60">Updating results…</div>}
       </section>
     </div>
