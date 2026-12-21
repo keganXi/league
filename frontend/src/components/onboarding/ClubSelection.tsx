@@ -66,7 +66,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
     <main className="relative z-10 min-h-screen overflow-y-auto px-5 py-10 text-white">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_80%_12%,rgba(39,174,112,0.13),transparent_38%),linear-gradient(115deg,rgba(5,12,12,0.97),rgba(7,15,17,0.92)_55%,rgba(4,9,12,0.98))]" />
       <div className="relative mx-auto max-w-6xl">
-        <button type="button" onClick={onBack} className="mb-8 text-sm text-white/50 transition hover:text-white">← Back to manager profile</button>
+        <button type="button" onClick={onBack} className="mb-8 text-sm text-white/50 transition hover:text-white">← Back to game mode</button>
         <div className="flex flex-col gap-6 border-b border-white/10 pb-7 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-300">Manager career · Step 02</p>
