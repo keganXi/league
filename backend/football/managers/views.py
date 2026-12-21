@@ -228,7 +228,12 @@ class CareerSavesAPI(APIView):
 
 
 class CareerDashboardDataAPI(APIView):
-    """Return the career club's league standings and nearby fixtures."""
+    """Return league tables, schedules and player leaderboards for a season league."""
+    MIDFIELD_POSITIONS = {
+        "CM", "RCM", "LCM", "CDM", "LCDM", "RCDM",
+        "CAM", "LAM", "RAM",
+    }
+
     def get(self, request):
         career_id = request.query_params.get("career_id")
         try:
@@ -237,14 +242,28 @@ class CareerDashboardDataAPI(APIView):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
         club = career.club
-        current_season = season_year()
-        season_start = current_season["start"]
+        season_start = season_year()["start"]
+        season_end = season_year()["end"]
+        available_leagues = list(
+            SeasonFixture.objects.filter(start=season_start)
+            .exclude(league="Friendly")
+            .values_list("league", flat=True)
+            .distinct()
+            .order_by("league")
+        )
+        if club.league not in available_leagues:
+            available_leagues.insert(0, club.league)
+
+        selected_league = request.query_params.get("league") or club.league
+        if selected_league not in available_leagues:
+            return Response({"message": "That league is not available in this season."}, status=status.HTTP_400_BAD_REQUEST)
+
         played_fixtures = SeasonFixture.objects.filter(
-            league=club.league, start=season_start, played=True
+            league=selected_league, start=season_start, played=True
         ).select_related("home", "away")
-        
+
         standings = {}
-        for league_club in Club.objects.filter(league=club.league).order_by("name"):
+        for league_club in Club.objects.filter(league=selected_league).order_by("name"):
             standings[league_club.id] = {
                 "club_id": league_club.id,
                 "club": league_club.name,
@@ -286,13 +305,12 @@ class CareerDashboardDataAPI(APIView):
             row["position"] = index
 
         base_fixtures = SeasonFixture.objects.filter(
-            league=club.league, start=season_start
+            league=selected_league, start=season_start
         ).select_related("home", "away", "watch_token")
-        upcoming_queryset = base_fixtures.filter(played=False).order_by("gw", "id")
-        upcoming = list(upcoming_queryset)
+        upcoming = list(base_fixtures.filter(played=False).order_by("gw", "id"))
         career_upcoming = [
             fixture for fixture in upcoming
-            if fixture.home_id == club.id or fixture.away_id == club.id
+            if selected_league == club.league and (fixture.home_id == club.id or fixture.away_id == club.id)
         ]
         opponent_counts = {}
         for fixture in career_upcoming:
@@ -304,8 +322,7 @@ class CareerDashboardDataAPI(APIView):
             })
             entry["fixtures_remaining"] += 1
         remaining_by_opponent = sorted(
-            opponent_counts.values(),
-            key=lambda item: item["club"].casefold(),
+            opponent_counts.values(), key=lambda item: item["club"].casefold()
         )
         recent = base_fixtures.filter(played=True).order_by("-gw", "-id")[:5]
 
@@ -321,18 +338,86 @@ class CareerDashboardDataAPI(APIView):
                 "home_score": fixture.home_score,
                 "away_score": fixture.away_score,
                 "played": fixture.played,
-                "is_career_club_home": fixture.home_id == club.id,
-                "is_career_club_away": fixture.away_id == club.id,
+                "is_career_club_home": selected_league == club.league and fixture.home_id == club.id,
+                "is_career_club_away": selected_league == club.league and fixture.away_id == club.id,
             }
 
+        players = (
+            Player.objects.filter(club__league=selected_league)
+            .select_related("club")
+            .prefetch_related("career_stats", "form")
+            .order_by("full_name")
+        )
+        player_rows = []
+        for player in players:
+            season_stats = [
+                item for item in player.career_stats.all()
+                if item.start == season_start
+            ]
+            goals = sum(item.goals for item in season_stats)
+            assists = sum(item.assists for item in season_stats)
+            appearances = sum(item.apps for item in season_stats)
+            current_forms = sorted(
+                (item for item in player.form.all() if item.start == season_start),
+                key=lambda item: item.gw,
+                reverse=True,
+            )[:5]
+            form_rating = (
+                round(sum(item.form for item in current_forms) / len(current_forms), 2)
+                if current_forms else None
+            )
+            player_rows.append({
+                "player_id": player.id,
+                "name": player.full_name,
+                "image": player.image.url if player.image else "",
+                "club": player.club.name,
+                "club_image": player.club.image.url if player.club.image else "",
+                "position": player.position,
+                "goals": goals,
+                "assists": assists,
+                "appearances": appearances,
+                "form_rating": form_rating,
+            })
+
+        top_scorers = sorted(
+            (row for row in player_rows if row["goals"] > 0),
+            key=lambda row: (row["goals"], row["assists"], row["name"]),
+            reverse=True,
+        )[:10]
+        top_assists = sorted(
+            (row for row in player_rows if row["assists"] > 0),
+            key=lambda row: (row["assists"], row["goals"], row["name"]),
+            reverse=True,
+        )[:10]
+        best_form = sorted(
+            (row for row in player_rows if row["form_rating"] is not None),
+            key=lambda row: (row["form_rating"], row["appearances"], row["name"]),
+            reverse=True,
+        )[:10]
+        midfield_form = sorted(
+            (
+                row for row in player_rows
+                if row["form_rating"] is not None and row["position"] in self.MIDFIELD_POSITIONS
+            ),
+            key=lambda row: (row["form_rating"], row["appearances"], row["name"]),
+            reverse=True,
+        )[:10]
+
         return Response({
-            "league": club.league,
+            "league": selected_league,
+            "available_leagues": available_leagues,
             "club_id": club.id,
             "table": table,
             "upcoming_fixtures": [serialize_fixture(item) for item in upcoming],
             "career_fixtures": [serialize_fixture(item) for item in career_upcoming],
             "remaining_by_opponent": remaining_by_opponent,
             "recent_results": [serialize_fixture(item) for item in recent],
+            "leaderboards": {
+                "top_scorers": top_scorers,
+                "top_assists": top_assists,
+                "best_form": best_form,
+                "midfield_form": midfield_form,
+            },
         }, status=status.HTTP_200_OK)
 
 
