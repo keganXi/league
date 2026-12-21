@@ -279,7 +279,7 @@ const Watch: React.FC = () => {
                                         </div>
                                     </div>
                                 )}
-                                {showAroundGrounds && (
+                                {isGeneratingMatch && showAroundGrounds && (
                                     <div className="fixed bottom-6 right-6 z-50 w-[min(390px,calc(100vw-2rem))] rounded-xl border border-white/20 bg-[#111318]/95 p-4 text-left shadow-2xl backdrop-blur-md">
                                         <div className="mb-3 flex items-start justify-between gap-3">
                                             <div>
@@ -325,7 +325,7 @@ const Watch: React.FC = () => {
                                         )}
                                     </div>
                                 )}
-                                {!showAroundGrounds && (
+                                {isGeneratingMatch && !showAroundGrounds && (
                                     <button
                                         type="button"
                                         className="fixed bottom-6 right-6 z-50 rounded-full border border-white/20 bg-[#111318]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-md hover:bg-white/10"
