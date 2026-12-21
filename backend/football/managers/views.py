@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices
-from managers.models import ManagerCareer
+from managers.models import ManagerCareer, ManagerTacticsDraft
 from players.models import AttributeRating, Player
 from utilities.utils import season_year
 
@@ -263,4 +263,89 @@ class CareerSquadAPI(APIView):
             "career_id": career.id,
             "club_name": career.club.name,
             "players": squad,
+        }, status=status.HTTP_200_OK)
+
+
+class CareerTacticsDraftAPI(APIView):
+    """Read and persist the editable tactical draft for a manager career."""
+    FORMATIONS = {"4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "3-4-3"}
+    TACTIC_OPTIONS = {
+        "mentality": {"Very Defensive", "Defensive", "Balanced", "Positive", "Attacking"},
+        "build_up": {"Direct", "Mixed", "Short Passing"},
+        "defensive_line": {"Deep", "Standard", "High"},
+        "pressing": {"Low", "Medium", "High"},
+    }
+
+    def _career(self, career_id):
+        try:
+            return ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return None
+
+    def get(self, request):
+        career = self._career(request.query_params.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
+        return Response({
+            "formation": draft.formation,
+            "starting_xi": draft.starting_xi,
+            "substitutes": draft.substitutes,
+            "tactics": draft.tactics,
+            "updated_at": draft.updated_at,
+        }, status=status.HTTP_200_OK)
+
+    def put(self, request):
+        career = self._career(request.data.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        formation = request.data.get("formation", "4-3-3")
+        starting_xi = request.data.get("starting_xi", [])
+        substitutes = request.data.get("substitutes", [])
+        tactics = request.data.get("tactics", {})
+
+        if formation not in self.FORMATIONS:
+            return Response({"message": "Choose a supported formation."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(starting_xi, list) or len(starting_xi) > 11:
+            return Response({"message": "Your starting XI can contain up to 11 players."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(substitutes, list) or len(substitutes) > 7:
+            return Response({"message": "Your substitutes list can contain up to 7 players."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(tactics, dict):
+            return Response({"message": "Tactical instructions must be an object."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            starter_ids = [int(item["player_id"]) for item in starting_xi]
+            bench_ids = [int(item) for item in substitutes]
+        except (TypeError, ValueError, KeyError):
+            return Response({"message": "One or more player selections are invalid."}, status=status.HTTP_400_BAD_REQUEST)
+
+        all_ids = starter_ids + bench_ids
+        if len(all_ids) != len(set(all_ids)):
+            return Response({"message": "A player can only appear once in your team and substitutes."}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_ids = set(career.club.player_club.filter(id__in=all_ids).values_list("id", flat=True))
+        if valid_ids != set(all_ids):
+            return Response({"message": "Select players from your current club squad only."}, status=status.HTTP_400_BAD_REQUEST)
+
+        clean_tactics = {}
+        for key, allowed in self.TACTIC_OPTIONS.items():
+            value = tactics.get(key, "Balanced" if key == "mentality" else ("Mixed" if key == "build_up" else ("Standard" if key == "defensive_line" else "Medium")))
+            if value not in allowed:
+                return Response({"message": "One or more tactical instructions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
+            clean_tactics[key] = value
+
+        draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
+        draft.formation = formation
+        draft.starting_xi = starting_xi
+        draft.substitutes = bench_ids
+        draft.tactics = clean_tactics
+        draft.save()
+        return Response({
+            "message": "Tactical draft saved.",
+            "formation": draft.formation,
+            "starting_xi": draft.starting_xi,
+            "substitutes": draft.substitutes,
+            "tactics": draft.tactics,
+            "updated_at": draft.updated_at,
         }, status=status.HTTP_200_OK)
