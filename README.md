@@ -478,6 +478,7 @@ npm run build
 
 - Added a destructive **Reset entire football world** action to the manager dashboard.
 - The dashboard opens a confirmation dialog and requires the exact phrase `RESET WORLD` before submitting.
+- While the reset request runs, a full-screen Touchline loading view blocks further interaction and shows an indeterminate animated progress bar; it does not display a fabricated completion percentage because the endpoint does not report incremental progress.
 - The existing backend reset service deletes generated football-world data and regenerates clubs, players, managers, fixtures and league objectives from the checked-in datasets, inside a database transaction.
 - Career saves, tactical drafts, manager match records, manager awards, transfers, scouting records, player form/stat records, news, fixtures, tokens and season objectives are cleared through their model relationships and explicit cleanup.
 - Django users, authentication/session data, migrations and application configuration are preserved.
