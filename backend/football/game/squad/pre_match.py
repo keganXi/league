@@ -218,6 +218,8 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     away_assessment = configure_pre_match_tactics(match.stats.away.squad, match.stats.home.squad)
     match.stats.home.squad.pre_match_assessment = home_assessment
     match.stats.away.squad.pre_match_assessment = away_assessment
+    match.stats.home.squad.__dict__["_manager_pre_match_assessment"] = home_assessment
+    match.stats.away.squad.__dict__["_manager_pre_match_assessment"] = away_assessment
 
     # Specialist player roles are selected after the team-level plan is set.
     for stats in (match.stats.home, match.stats.away):
