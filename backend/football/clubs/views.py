@@ -1740,12 +1740,9 @@ class LiveMatchManagementAPI(APIView):
         snapshot = ManagerDecisionEngine._record_tactical_snapshot(
             match, squad, manager, minute
         )
-        match.timeline.append(Timeline(
+        manager_timeline_event = Timeline(
             commentary=description,
             min=minute,
-            player=player_on if action == "substitution" else (
-                player if action == "player_role" else {}
-            ),
             manager_event={
                 "manager_name": manager.get("full_name", "The manager") if isinstance(manager, dict) else "The manager",
                 "manager_image": manager.get("image", "") if isinstance(manager, dict) else "",
@@ -1756,7 +1753,12 @@ class LiveMatchManagementAPI(APIView):
                 "event_type": event_type,
                 "tactical_snapshot": snapshot,
             },
-        ))
+        )
+        if action == "substitution":
+            manager_timeline_event.player = player_on
+        elif action == "player_role":
+            manager_timeline_event.player = player
+        match.timeline.append(manager_timeline_event)
         fixture.live_match_data = match.dict()
         fixture.save(update_fields=("live_match_data",))
         return Response({
