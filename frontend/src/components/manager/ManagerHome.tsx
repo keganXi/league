@@ -25,6 +25,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
+  const [selectedLeague, setSelectedLeague] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "league">("overview");
 
   useEffect(() => {
@@ -33,12 +34,23 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
       .then((fixture) => { if (active) setNextFixture(fixture); })
       .catch((error: Error) => { if (active) setFixtureError(error.message); })
       .finally(() => { if (active) setFixtureLoading(false); });
-    fetchCareerDashboardData(career.career_id)
-      .then((data) => { if (active) setLeagueData(data); })
+    return () => { active = false; };
+  }, [career.career_id]);
+
+  useEffect(() => {
+    let active = true;
+    setLeagueLoading(true);
+    setLeagueError("");
+    fetchCareerDashboardData(career.career_id, selectedLeague || undefined)
+      .then((data) => {
+        if (!active) return;
+        setLeagueData(data);
+        if (!selectedLeague && data.league) setSelectedLeague(data.league);
+      })
       .catch((error: Error) => { if (active) setLeagueError(error.message); })
       .finally(() => { if (active) setLeagueLoading(false); });
     return () => { active = false; };
-  }, [career.career_id]);
+  }, [career.career_id, selectedLeague]);
 
   const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
@@ -219,6 +231,19 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
           </div>
           ) : (
             <div className="mt-8">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Competition centre</p>
+                  <h2 className="mt-1 text-xl font-semibold">League overview</h2>
+                  <p className="mt-1 text-xs text-white/40">Explore standings, fixtures and player performance across the season.</p>
+                </div>
+                <label className="flex min-w-[240px] flex-col gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+                  Select league
+                  <select value={selectedLeague} onChange={(event) => setSelectedLeague(event.target.value)} className="rounded-lg border border-white/10 bg-[#101917] px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-white outline-none transition focus:border-emerald-300/40">
+                    {(leagueData?.available_leagues || []).map((league) => <option key={league} value={league}>{league}</option>)}
+                  </select>
+                </label>
+              </div>
               <div className="mt-6 space-y-6">
                 <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
                   <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
@@ -340,6 +365,20 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     </div>
                   </section>
                 )}
+                <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                  <div className="border-b border-white/[0.07] px-5 py-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Player rankings</p>
+                    <h3 className="mt-1 text-sm font-semibold">Season performance</h3>
+                  </div>
+                  {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading player rankings…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : (
+                    <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-4">
+                      <LeagueLeaderboard title="Top goalscorers" metric="goals" players={leagueData?.leaderboards.top_scorers || []} />
+                      <LeagueLeaderboard title="Top assists" metric="assists" players={leagueData?.leaderboards.top_assists || []} />
+                      <LeagueLeaderboard title="Best form" metric="form" players={leagueData?.leaderboards.best_form || []} />
+                      <LeagueLeaderboard title="Midfield form" metric="form" players={leagueData?.leaderboards.midfield_form || []} />
+                    </div>
+                  )}
+                </section>
               </div>
             </div>
           )}
@@ -349,6 +388,34 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     </main>
   );
 };
+
+const LeagueLeaderboard: React.FC<{
+  title: string;
+  metric: "goals" | "assists" | "form";
+  players: CareerDashboardData["leaderboards"]["top_scorers"];
+}> = ({ title, metric, players }) => (
+  <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+    <h4 className="mb-3 text-xs font-semibold text-white/85">{title}</h4>
+    {players.length ? <div className="space-y-2.5">
+      {players.map((player, index) => (
+        <div key={player.player_id} className="flex min-w-0 items-center gap-2">
+          <span className="w-4 shrink-0 text-[10px] tabular-nums text-white/30">{index + 1}</span>
+          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-white/[0.06]">
+            {player.image ? <img src={player.image.startsWith("http") ? player.image : `${serverUrl}${player.image}`} alt="" className="h-full w-full object-cover" /> : null}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-medium text-white/85">{player.name}</p>
+            <p className="truncate text-[10px] text-white/35">{player.club} · {player.position}</p>
+          </div>
+          <strong className="shrink-0 text-xs tabular-nums text-emerald-200">
+            {metric === "form" ? (player.form_rating ?? 0).toFixed(2) : player[metric]}
+            <span className="ml-1 text-[9px] font-normal text-white/35">{metric === "form" ? "/10" : metric === "goals" ? "G" : "A"}</span>
+          </strong>
+        </div>
+      ))}
+    </div> : <p className="py-4 text-[11px] text-white/35">No player data available yet.</p>}
+  </div>
+);
 
 const Metric: React.FC<{ label: string; value: string; note: string; accent?: boolean }> = ({ label, value, note, accent }) => (
   <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
