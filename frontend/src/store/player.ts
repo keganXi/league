@@ -8,6 +8,10 @@ export interface Form {
   form: number;
 }
 
+export interface PlayerPotmAward {
+  id: number; month: string | null; gameweek: number | null; start: number; end: number;
+}
+
 export interface Player {
   id: number;
   slug: string;
@@ -72,7 +76,8 @@ export interface Player {
   transfer_status: string;
   awards: [];
   form: Array<Form>;
-  potm_awards: number
+  potm_awards: number;
+  potm_award_history?: PlayerPotmAward[];
   form_rating: number;
   overall: number;
   style_badges?: PlayerStyleBadge[];
