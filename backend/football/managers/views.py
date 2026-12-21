@@ -466,49 +466,48 @@ class CareerScoutingAPI(APIView):
         return round(sum(scores) / divisor, 1)
 
     @staticmethod
-    def _debug_dump_players(label, queryset):
-        """
-        Temporary scouting diagnostics: print every concrete Player field plus
-        the related attribute and trait model data for every matching row.
-        """
+    def _debug_model_fields(instance):
+        if instance is None:
+            return None
+        data = {}
+        for field in instance._meta.concrete_fields:
+            value = getattr(instance, field.attname, None)
+            if hasattr(value, "name"):
+                value = value.name
+            elif hasattr(value, "isoformat"):
+                value = value.isoformat()
+            elif value is not None and not isinstance(value, (str, int, float, bool)):
+                value = str(value)
+            data[field.attname] = value
+        return data
+
+    @classmethod
+    def _debug_players_payload(cls, label, queryset):
+        """Return SQL and complete model-field snapshots for the matched players."""
         attribute_names = (
             "gk", "passing", "control", "vision", "positioning", "dribbling",
             "shooting", "finishing", "heading", "interceptions", "tackling",
             "speed", "fitness", "stamina", "crossing", "physicality",
         )
-        rows = queryset.select_related(
-            "club", *attribute_names
-        ).prefetch_related("traits")
-        print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
-        print(f"SQL: {rows.query}", flush=True)
-        print(f"PLAYER COUNT: {rows.count()}", flush=True)
+        rows = queryset.select_related("club", *attribute_names).prefetch_related("traits")
+        sql = str(rows.query)
+        players = []
         for player in rows:
-            player_data = {
-                field.attname: getattr(player, field.attname, None)
-                for field in player._meta.concrete_fields
-            }
-            related_attributes = {}
-            for name in attribute_names:
-                attribute = getattr(player, name, None)
-                related_attributes[name] = (
-                    {
-                        field.attname: getattr(attribute, field.attname, None)
-                        for field in attribute._meta.concrete_fields
-                    }
-                    if attribute else None
-                )
-            traits = list(player.traits.values("id", "title"))
-            print({
-                "player_model": player_data,
-                "club_model": (
-                    {field.attname: getattr(player.club, field.attname, None)
-                     for field in player.club._meta.concrete_fields}
-                    if player.club else None
-                ),
-                "attribute_rating_models": related_attributes,
-                "trait_models": traits,
-            }, flush=True)
+            players.append({
+                "player_model": cls._debug_model_fields(player),
+                "club_model": cls._debug_model_fields(player.club),
+                "attribute_rating_models": {
+                    name: cls._debug_model_fields(getattr(player, name, None))
+                    for name in attribute_names
+                },
+                "trait_models": list(player.traits.values("id", "title")),
+            })
+        print(f"\\n========== SCOUTING DEBUG: {label} ==========", flush=True)
+        print("SQL:", sql, flush=True)
+        print("PLAYER COUNT:", len(players), flush=True)
+        print("PLAYER MODEL DATA:", players, flush=True)
         print(f"========== END SCOUTING DEBUG: {label} ==========\\n", flush=True)
+        return {"sql": sql, "count": len(players), "players": players}
 
     def get(self, request):
         print("\\n========== SCOUTING REQUEST RECEIVED ==========", flush=True)
@@ -565,7 +564,7 @@ class CareerScoutingAPI(APIView):
                 return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
             base_players = base_players.filter(club_id=club_id)
 
-        self._debug_dump_players("BASE PLAYERS AFTER LEAGUE/CLUB FILTER", base_players)
+        base_debug = self._debug_players_payload("BASE PLAYERS AFTER LEAGUE/CLUB FILTER", base_players)
 
         available_positions = list(
             base_players.order_by().values_list("position", flat=True).distinct().order_by("position")
@@ -612,7 +611,7 @@ class CareerScoutingAPI(APIView):
             "shooting", "finishing", "heading", "interceptions", "tackling", "speed",
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related("traits").order_by("full_name")
-        self._debug_dump_players("FINAL PLAYERS AFTER SEARCH/POSITION/AGE FILTERS", players)
+        final_debug = self._debug_players_payload("FINAL PLAYERS AFTER SEARCH/POSITION/AGE FILTERS", players)
         rows = []
         for player in players:
             overall = self.player_overall(player)
@@ -653,6 +652,11 @@ class CareerScoutingAPI(APIView):
             "total": len(rows),
             "counts": counts,
             "players": rows,
+            "debug": {
+                "base_query": {"sql": base_debug["sql"], "count": base_debug["count"]},
+                "final_query": {"sql": final_debug["sql"], "count": final_debug["count"]},
+                "players": final_debug["players"],
+            },
         }, status=status.HTTP_200_OK)
 
 
