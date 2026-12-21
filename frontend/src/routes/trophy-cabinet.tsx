@@ -189,7 +189,7 @@ const TrophyCabinet: React.FC = () => {
                       <div className="pointer-events-none absolute inset-x-3 top-3 h-28 rounded-full bg-amber-100/[0.07] blur-2xl transition group-hover:bg-amber-100/[0.12]" />
                       <div className="relative z-10 flex h-40 items-end justify-center [perspective:700px]">
                         <div className="origin-bottom transition duration-500 group-hover:-rotate-y-6 group-hover:scale-105 [transform:rotateY(-12deg)]">
-                          {item.title === "League honours" && club.league === "Premier League" ? <PremierLeagueTrophy /> : <Trophy tone={item.tone} premierLeague={String(club.league).toLowerCase().includes("premier")} />}
+                          {item.title === "League honours" && String(club.league).toLowerCase().includes("premier") ? <Trophy tone={item.tone} premierLeague /> : <Trophy tone={item.tone} />}
                         </div>
                       </div>
                       <div className="relative z-10 mt-2 h-2 w-full rounded-full bg-gradient-to-b from-[#d8c08b] via-[#77613b] to-[#292319] shadow-[0_7px_14px_rgba(0,0,0,0.65)]" />
