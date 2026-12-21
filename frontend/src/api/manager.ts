@@ -248,7 +248,6 @@ export interface CareerLeaguePlayer {
   player_id: number;
   name: string;
   image: string;
-  club_id: number;
   club: string;
   club_image: string;
   position: string;
@@ -291,6 +290,7 @@ export interface ScoutingPlayer {
   player_id: number;
   name: string;
   image: string;
+  club_id: number;
   age: number;
   position: string;
   overall: number;
