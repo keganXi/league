@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
+from clubs.trophies import award_league_title_if_complete
 
 # serializers
 from clubs.serializers import (
@@ -662,6 +663,14 @@ class PlayMatchAPI(APIView):
                     fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
+                    if fixture_qs.gw == {
+                        LeagueChoices.PREMIER_LEAGUE: 38,
+                        LeagueChoices.LA_LIGA: 38,
+                        LeagueChoices.CHAMPIONSHIP: 46,
+                    }.get(fixture_qs.league):
+                        award_league_title_if_complete(
+                            fixture_qs.league, fixture_qs.start, fixture_qs.end
+                        )
 
                     # home scorers
                     [
@@ -1006,6 +1015,14 @@ class PlayMatchAPI(APIView):
             fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
             fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
             fixture_qs.save()
+            if fixture_qs.gw == {
+                LeagueChoices.PREMIER_LEAGUE: 38,
+                LeagueChoices.LA_LIGA: 38,
+                LeagueChoices.CHAMPIONSHIP: 46,
+            }.get(fixture_qs.league):
+                award_league_title_if_complete(
+                    fixture_qs.league, fixture_qs.start, fixture_qs.end
+                )
 
             # home scorers
             [
