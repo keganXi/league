@@ -3,6 +3,7 @@ from game.schema.match_schema import Match, PlayerMatchStats
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_analysis import build_match_analysis
 from game.match_engine.pre_match_strategy import configure_pre_match_tactics
+from game.schema.tactical_schema import PlayerTacticalInstructions
 
 
 def player_match_stats(players: list[str, any], sub: bool=False):
@@ -90,12 +91,12 @@ def apply_career_tactics(squad):
             "join_attack" if role_label == "Wing Back" else "balanced"
         )
         pressing = "press_more" if role_label == "Pressing Forward" else "standard"
-        tactics.player_instructions[str(player_id)] = {
-            "role": role,
-            "pressing": pressing,
-            "attacking_movement": attacking_movement,
-            "defensive_duty": defensive_duty,
-        }
+        tactics.player_instructions[str(player_id)] = PlayerTacticalInstructions(
+            role=role,
+            pressing=pressing,
+            attacking_movement=attacking_movement,
+            defensive_duty=defensive_duty,
+        )
 
 
 PreMatchDataType = dict[str, dict[str, list[dict[str, any]]]]
@@ -200,13 +201,13 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     match.stats.home.squad.pre_match_assessment = home_assessment
     match.stats.away.squad.pre_match_assessment = away_assessment
 
-    # A human manager's saved instructions take precedence over the AI matchup plan.
-    apply_career_tactics(match.stats.home.squad)
-    apply_career_tactics(match.stats.away.squad)
-
     # Specialist player roles are selected after the team-level plan is set.
     for stats in (match.stats.home, match.stats.away):
         ManagerDecisionEngine.prepare(stats.squad)
+
+    # A human manager's saved instructions take precedence over the AI role selection.
+    apply_career_tactics(match.stats.home.squad)
+    apply_career_tactics(match.stats.away.squad)
     analysis = build_match_analysis(match.stats.home, match.stats.away)
     match.manager_impact = analysis["manager_impact"]
     match.win_probability = analysis["win_probability"]
