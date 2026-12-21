@@ -432,6 +432,12 @@ const Watch: React.FC = () => {
     const onPlay = async (simulateImmediately = false): Promise<void> => {
         if (isGeneratingMatch) return;
 
+        if (!simulateImmediately && careerId && store.match.at(0)?.simulation_status === "paused") {
+            setPlayState(true);
+            matchAudio("DEFAULT");
+            return;
+        }
+
         setIsGeneratingMatch(true);
         setOtherMatchResults([]);
         setPlayError("");
