@@ -1,15 +1,10 @@
-from django.shortcuts import render
-from rest_framework.views import APIView
-from rest_framework import generics, status
+from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-# serializers
-from news.serializers import NewsSerializer
-
-# models
+from news.league_analysis import build_league_analysis
 from news.models import News
-
-# Create your views here.
+from news.serializers import NewsSerializer
 
 
 class NewsAPI(APIView):
@@ -21,4 +16,11 @@ class NewsAPI(APIView):
         serializer = self.serializer_class(qs, many=True)
         return Response(data=serializer.data, status=status.HTTP_200_OK)
 
+
+class LeagueAnalysisAPI(APIView):
+    def get(self, request, format=None):
+        return Response(build_league_analysis(), status=status.HTTP_200_OK)
+
+
 news_api = NewsAPI.as_view()
+league_analysis_api = LeagueAnalysisAPI.as_view()
