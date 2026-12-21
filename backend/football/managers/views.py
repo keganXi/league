@@ -216,8 +216,12 @@ class CareerSavesAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        # The career's tactics draft and manager profile are removed by FK cascades.
-        career.delete()
+        # Remove the career and its created manager profile together so the manager
+        # is not left attached to the club or blocked from starting a new career.
+        manager = career.manager
+        with transaction.atomic():
+            career.delete()
+            manager.delete()
         return Response({"message": "Career save deleted."}, status=status.HTTP_200_OK)
 
 
