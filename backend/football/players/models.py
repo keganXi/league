@@ -129,6 +129,7 @@ class PlayerAwards(SeasonTimeStamp):
     month = models.CharField(max_length=12, null=True, blank=True)
     gameweek = models.IntegerField(null=True, blank=True)
     contenders = models.JSONField(default=list, blank=True)
+    assessment_gameweeks = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f"{self.title}"
