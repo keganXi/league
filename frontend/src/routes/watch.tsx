@@ -527,6 +527,7 @@ const Watch: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setPlayState(current => !current)}
+                                disabled={isGeneratingMatch || isManagerActionLoading}
                                 aria-label={playState ? "Pause match" : "Resume match"}
                                 className={playState
                                     ? "inline-flex min-w-36 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/10"
