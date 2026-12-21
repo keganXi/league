@@ -51,19 +51,19 @@ type scoreboardType = {
 
 
 const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardType}> = ({ club, scoreboard }) => {
-    const logoDim: string = "h-[105px] w-[115px]"; // team logo dimensions.
+    const logoDim: string = "h-[90px] w-[100px]"; // team logo dimensions.
     const scoreboardDim: string = "w-full flex space-x-8";
-    const teamNameDim: string = "pt-8 w-full";
+    const teamNameDim: string = "pt-6 w-full";
 
     return(
-        <div className="flex space-x-8 text-[30px] font-semibold">
+        <div className="flex space-x-8 text-[24px] font-semibold">
             <div className={`${scoreboardDim} text-right`}>
                 <div className={teamNameDim}>
                     <h1>{ club?.home || ""}</h1>
                 </div>
 
                 <div>
-                    <img src={mediaUrl.concat(club?.home_image || "")} className="h-[115px] w-[125px]" />
+                    <img src={mediaUrl.concat(club?.home_image || "")} className={logoDim} />
                 </div>
             </div>
 
