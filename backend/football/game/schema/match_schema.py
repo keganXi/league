@@ -160,6 +160,11 @@ class Match(BaseModel):
     spatial_snapshots: List[dict] = Field(default_factory=list)
     manager_impact: dict = Field(default_factory=dict)
     win_probability: dict = Field(default_factory=dict)
+    # Serializable checkpoint state for live, resumable career matches.
+    engine_state: Optional[dict] = None
+    simulation_minute: float = 0.0
+    simulation_limit: Optional[float] = None
+    simulation_status: str = "ready"
 
     # def __init__(__pydantic_self__, **data: Any) -> None:
     #     __pydantic_self__.__pydantic_validator__.validate_python(
