@@ -126,6 +126,16 @@ def _club_snapshot(row, season_start):
     }
 
 
+def _dark_horse_row(table):
+    candidates = [row for row in table[3:-3] if row["played"] > 0]
+    if not candidates:
+        candidates = [row for row in table[2:5] if row["played"] > 0]
+    return (
+        max(candidates, key=lambda row: (row["points"], row["goal_difference"]))
+        if candidates else table[min(2, len(table) - 1)]
+    )
+
+
 def _relevant_fixtures(topic, table, fixtures):
     positions = {row["club"].id: row["position"] for row in table}
     relevant = []
@@ -140,8 +150,10 @@ def _relevant_fixtures(topic, table, fixtures):
             important = home_position > len(table) - cutoff or away_position > len(table) - cutoff
             direct = home_position > len(table) - cutoff and away_position > len(table) - cutoff
         else:
-            important = home_position <= 5 or away_position <= 5
-            direct = home_position <= 3 and away_position <= 3
+            candidate = _dark_horse_row(table)
+            candidate_position = candidate["position"]
+            important = fixture.home_id == candidate["club"].id or fixture.away_id == candidate["club"].id or home_position <= 3 or away_position <= 3
+            direct = (fixture.home_id == candidate["club"].id and away_position <= 6) or (fixture.away_id == candidate["club"].id and home_position <= 6)
         if important:
             relevant.append((0 if direct else 1, fixture.gw, fixture))
     relevant.sort(key=lambda item: (item[0], item[1]))
@@ -188,7 +200,7 @@ def _dialogue(topic, table, fixtures, season_start):
             },
         ]
     elif topic == "DARK_HORSE":
-        candidate = next((row for row in mid_table if row["played"] > 0), table[min(2, len(table) - 1)])
+        candidate = _dark_horse_row(table)
         lines = [
             {
                 "pundit": PANELISTS[2],
@@ -284,8 +296,6 @@ def build_league_analysis():
                 league=league, start=season_start, end=season_end, played=False
             ).select_related("home", "away").order_by("gw")[:12]
         )
-        if not next_fixtures:
-            continue
         current_gameweek = max((fixture.gw for fixture in played_fixtures), default=0)
         season = f"{season_start}/{season_end}"
         top = table[0]
@@ -295,16 +305,14 @@ def build_league_analysis():
             f"{top['club'].name} set the pace as the {league} race takes shape"
             if gap <= 6 else f"{top['club'].name} build an early cushion in the {league}"
         )
+        table_snapshot = [_club_snapshot(row, season_start) for row in table]
         topics = [
             ("TITLE_RACE", title, f"{top['club'].name} lead the table on {top['points']} points, "
              f"{gap} ahead of {runner_up['club'].name}. With Gameweek {current_gameweek} completed, "
              "the title picture is beginning to take shape."),
         ]
 
-        candidates = [row for row in table[3:-3] if row["played"] > 0]
-        if not candidates:
-            candidates = [row for row in table[2:5] if row["played"] > 0]
-        dark_horse = max(candidates, key=lambda row: (row["points"], row["goal_difference"])) if candidates else table[min(2, len(table) - 1)]
+        dark_horse = _dark_horse_row(table)
         topics.append((
             "DARK_HORSE",
             f"Could {dark_horse['club'].name} become this season's dark horse?",
@@ -331,7 +339,7 @@ def build_league_analysis():
                 "title": headline,
                 "content": summary,
                 "dialogue": _dialogue(topic, table, relevant_fixtures, season_start),
-                "table_snapshot": [_club_snapshot(row, season_start) for row in table],
+                "table_snapshot": table_snapshot,
                 "upcoming_fixtures": [
                     {
                         "gameweek": fixture.gw,
