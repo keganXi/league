@@ -314,6 +314,12 @@ export interface ScoutingSearchResult {
   debug?: {
     base_query: { sql: string; count: number };
     final_query: { sql: string; count: number };
+    base_players: Array<{
+      player_model: Record<string, unknown>;
+      club_model: Record<string, unknown> | null;
+      attribute_rating_models: Record<string, Record<string, unknown> | null>;
+      trait_models: Array<{ id: number; title: string }>;
+    }>;
     players: Array<{
       player_model: Record<string, unknown>;
       club_model: Record<string, unknown> | null;
