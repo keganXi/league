@@ -4,7 +4,7 @@ from typing import Any, List, Optional, Union
 # models
 from clubs.models import ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
 from players.models import PositionChoices
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # schema
 from game.schema.player_schema import Player
@@ -142,7 +142,15 @@ class HomeAndAway(BaseModel):
 class Timeline(BaseModel):
     model_config = ConfigDict(extra="allow")
     commentary: str
-    player: PlayerMatchStats = {}
+    player: Optional[PlayerMatchStats] = None
+
+    @field_validator("player", mode="before")
+    @classmethod
+    def empty_player_is_missing(cls, value):
+        # Older match timelines can contain an empty object for events that
+        # have no associated player. Treat it as an absent player instead of
+        # attempting to validate it as a complete PlayerMatchStats record.
+        return None if value == {} else value
     home_score: Optional[int] = 0
     away_score: Optional[int] = 0
     min: float
