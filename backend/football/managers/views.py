@@ -7,7 +7,7 @@ from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
 from django.db import transaction
 from django.db.models import Avg
 
-from clubs.models import Club, LeagueChoices
+from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from players.models import AttributeRating, Player
 from utilities.utils import season_year
@@ -223,6 +223,50 @@ class CareerSavesAPI(APIView):
             career.delete()
             manager.delete()
         return Response({"message": "Career save deleted."}, status=status.HTTP_200_OK)
+
+
+
+
+class CareerNextFixtureAPI(APIView):
+    """Return the next unplayed league fixture for this manager's career club."""
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        current_season = season_year()
+        fixture = (
+            SeasonFixture.objects
+            .filter(
+                league=career.club.league,
+                start=current_season["start"],
+                played=False,
+            )
+            .filter(Q(home=career.club) | Q(away=career.club))
+            .select_related("home", "away", "watch_token")
+            .order_by("gw", "id")
+            .first()
+        )
+        if fixture is None:
+            return Response({"fixture": None}, status=status.HTTP_200_OK)
+
+        return Response({
+            "fixture": {
+                "id": fixture.id,
+                "watch_token": fixture.watch_token.token,
+                "gw": fixture.gw,
+                "league": fixture.league,
+                "start": fixture.start,
+                "end": fixture.end,
+                "home": fixture.home.name,
+                "away": fixture.away.name,
+                "home_image": fixture.home.image.url if fixture.home.image else "",
+                "away_image": fixture.away.image.url if fixture.away.image else "",
+                "is_home": fixture.home_id == career.club_id,
+            }
+        }, status=status.HTTP_200_OK)
 
 
 class CareerSquadAPI(APIView):
