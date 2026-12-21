@@ -38,11 +38,12 @@ class ManagersAPI(generics.ListAPIView):
                 game_management_overall=Round(F("game_management__rating") + F("game_management__improved"), 1),
                 player_development_overall=Round(F("player_development__rating") + F("player_development__improved"), 1),
                 tactical_awareness_overall=Round(F("tactical_awareness__rating") + F("tactical_awareness__improved"), 1),
-                recruitment_overall=Round(F("recruitment__rating") + F("recruitment__improved"), 1)
+                recruitment_overall=Round(F("recruitment__rating") + F("recruitment__improved"), 1),
+                influence_overall=Round(F("influence__rating") + F("influence__improved"), 1)
             ).annotate(
                 overall=Round(
                     (F("man_management_overall") + F("game_management_overall") + F("player_development_overall") +
-                    F("recruitment_overall") + F("tactical_awareness_overall")) / 5, 1)
+                    F("recruitment_overall") + F("tactical_awareness_overall") + F("influence_overall")) / 6, 1)
             )
         return super().get_queryset()
         
