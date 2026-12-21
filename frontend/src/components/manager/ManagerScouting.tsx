@@ -176,7 +176,7 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => 
     <td className="px-3 py-3 text-center text-xs tabular-nums text-white/65">{player.age}</td>
     <td className="px-3 py-3 text-center text-xs font-medium text-white/65">{player.position}</td>
     <td className="px-3 py-3 text-center"><span className="rounded-md bg-emerald-300/10 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-200">{player.overall.toFixed(1)}</span></td>
-    <td className="px-3 py-3 text-right text-xs tabular-nums text-white/65">{money(player.value)}</td>
+    <td className="px-3 py-3 text-right text-xs tabular-nums text-white/65">{money(player.market_value)}</td>
     <td className="px-5 py-3 text-right text-[10px] text-white/45">{player.transfer_status}</td>
   </tr>
 );
