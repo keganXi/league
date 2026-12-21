@@ -15,7 +15,7 @@ import MatchReport from "../components/watch-screens/MatchReport";
 import { GoalHighlightModal } from "../components/watch-screens/GoalHighlights";
 
 // api
-import { fetchFixture, playMatch, preMatch } from "../api/clubs";
+import { fetchFixture, fetchGameweekResults, playMatch, preMatch } from "../api/clubs";
 import { potmAward } from "../api/player";
 
 // utils
@@ -89,6 +89,10 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 const Watch: React.FC = () => {
     const [ playState, setPlayState ] = useState<boolean>(false)
+    const [ isGeneratingMatch, setIsGeneratingMatch ] = useState<boolean>(false);
+    const [ playError, setPlayError ] = useState<string>("");
+    const [ otherMatchResults, setOtherMatchResults ] = useState<Fixture[]>([]);
+    const [ showAroundGrounds, setShowAroundGrounds ] = useState<boolean>(true);
     const [ showMatchReport, setShowMatchReport ] = useState<boolean>(false);
     const [ activeGoalHighlight, setActiveGoalHighlight ] = useState<GoalHighlight | null>(null);
     const [ minuteState, setMinuteState] = useState<number>(0);
@@ -106,6 +110,28 @@ const Watch: React.FC = () => {
     }, [minuteState, playState]);
     const params = useParams(); // router
     const store = useStore(); // zustand store
+
+    useEffect(() => {
+        if (!isGeneratingMatch || !params.watchToken) return;
+
+        let active = true;
+        const loadResults = async () => {
+            try {
+                const results = await fetchGameweekResults(params.watchToken || "");
+                if (active) setOtherMatchResults(results);
+            } catch (error) {
+                console.warn("Unable to refresh other match results:", error);
+            }
+        };
+
+        loadResults();
+        const interval = window.setInterval(loadResults, 1200);
+
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+        };
+    }, [isGeneratingMatch, params.watchToken]);
 
 
 
@@ -179,17 +205,28 @@ const Watch: React.FC = () => {
 
 
 
-    const onPlay: Function = () => {
-        playMatch(store.match.at(0), params.watchToken).then(data => {
+    const onPlay = async (): Promise<void> => {
+        if (isGeneratingMatch) return;
+
+        setIsGeneratingMatch(true);
+        setOtherMatchResults([]);
+        setPlayError("");
+
+        try {
+            const data = await playMatch(store.match.at(0), params.watchToken);
             store.loadMatch([data]);
             setPlayState(true);
             // play stadium audio
             matchAudio("DEFAULT");
-        });
-      const gw = store.fixture.at(0)?.gw.toString() || "";
-      console.log(gw)
-      potmAward(gw);
 
+            const gw = store.fixture.at(0)?.gw.toString() || "";
+            potmAward(gw);
+        } catch (error) {
+            console.error("Unable to generate match:", error);
+            setPlayError("The match could not be generated. Please try again.");
+        } finally {
+            setIsGeneratingMatch(false);
+        }
     }
 
 
@@ -199,6 +236,15 @@ const Watch: React.FC = () => {
 
     return(
         <div>
+            <style>{`
+                @keyframes watch-match-loading {
+                    0% { transform: translateX(-110%); }
+                    100% { transform: translateX(310%); }
+                }
+                .watch-match-loading {
+                    animation: watch-match-loading 1.4s ease-in-out infinite;
+                }
+            `}</style>
             <div className={`absolute z-20 italic right-[568px] top-[47px] text-center text-sm rounded-md py-0.5 h-fit w-[55px] border-2 font-semibold ${liveIndicator}`}>
                 <div className="justify-center flex space-x-1">
                     <span>Live</span>
@@ -220,8 +266,84 @@ const Watch: React.FC = () => {
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
                     <div className="text-center pt-6">
-                        {minuteState === 0?
-                         <button className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => onPlay()}>Play</button> : null}
+                        {minuteState === 0 ? (
+                            <div className="mx-auto w-full max-w-sm space-y-3">
+                                {isGeneratingMatch && (
+                                    <div className="space-y-2" role="status" aria-live="polite">
+                                        <p className="text-sm text-white/80">Generating match… the match engine is working.</p>
+                                        <div
+                                            className="h-2 w-full overflow-hidden rounded-full bg-white/15"
+                                            aria-label="Generating match"
+                                        >
+                                            <div className="watch-match-loading h-full w-1/3 rounded-full bg-white" />
+                                        </div>
+                                    </div>
+                                )}
+                                {isGeneratingMatch && showAroundGrounds && (
+                                    <div className="fixed bottom-6 right-6 z-50 w-[min(390px,calc(100vw-2rem))] rounded-xl border border-white/20 bg-[#111318]/95 p-4 text-left shadow-2xl backdrop-blur-md">
+                                        <div className="mb-3 flex items-start justify-between gap-3">
+                                            <div>
+                                                <p className="text-sm font-semibold">Around the grounds</p>
+                                                <p className="text-xs text-white/60">
+                                                    {store.fixture.at(0)?.league} · GW {store.fixture.at(0)?.gw}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/80">
+                                                    {otherMatchResults.length} {otherMatchResults.length === 1 ? "final" : "finals"}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Close Around the grounds"
+                                                    className="rounded-md px-2 py-1 text-white/60 hover:bg-white/10 hover:text-white"
+                                                    onClick={() => setShowAroundGrounds(false)}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {otherMatchResults.length > 0 ? (
+                                            <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                                                {otherMatchResults.map((result) => (
+                                                    <div
+                                                        key={result.id}
+                                                        className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2 text-xs"
+                                                    >
+                                                        <span className="min-w-0 flex-1 truncate text-right">{result.home}</span>
+                                                        <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 font-semibold tabular-nums">
+                                                            {result.home_score} - {result.away_score}
+                                                        </span>
+                                                        <span className="min-w-0 flex-1 truncate text-left">{result.away}</span>
+                                                        <span className="shrink-0 text-[10px] uppercase tracking-wide text-white/50">FT</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="py-3 text-center text-xs text-white/55">
+                                                Waiting for the other matches to finish…
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                                {isGeneratingMatch && !showAroundGrounds && (
+                                    <button
+                                        type="button"
+                                        className="fixed bottom-6 right-6 z-50 rounded-full border border-white/20 bg-[#111318]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-md hover:bg-white/10"
+                                        onClick={() => setShowAroundGrounds(true)}
+                                    >
+                                        Around the grounds · {otherMatchResults.length}
+                                    </button>
+                                )}
+                                {playError && <p className="text-sm text-red-400">{playError}</p>}
+                                <button
+                                    className="py-2 w-[100px] bg-g-black rounded-full text-sm hover:bg-white hover:text-g-black duration-200 disabled:cursor-wait disabled:opacity-60"
+                                    onClick={onPlay}
+                                    disabled={isGeneratingMatch}
+                                >
+                                    {isGeneratingMatch ? "Preparing…" : "Play"}
+                                </button>
+                            </div>
+                        ) : null}
 
                         {minuteState === 94?
                          <button className="mr-3 rounded-full border border-white/20 px-5 py-2 text-sm hover:bg-white hover:text-g-black duration-200" onClick={() => setShowMatchReport(true)}>Match report</button> : null}

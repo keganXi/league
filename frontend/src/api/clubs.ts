@@ -69,6 +69,17 @@ export const playMatch = async (
   return data;
 };
 
+export const fetchGameweekResults = async (watchToken: string): Promise<Fixture[]> => {
+  const res = await fetch(
+    apiUrl.concat(`clubs/fixtures/results/?watch_token=${encodeURIComponent(watchToken)}`),
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Unable to load gameweek results.");
+  }
+  return data as Fixture[];
+};
+
 export const fetchAllFixtures = async (
   gw: number,
   league: LeagueChoices | string,
