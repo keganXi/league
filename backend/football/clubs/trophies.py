@@ -12,13 +12,6 @@ LEAGUE_SEASON_GAMEWEEKS = {
     LeagueChoices.CHAMPIONSHIP: 46,
 }
 
-TROPHY_NAMES = {
-    LeagueChoices.PREMIER_LEAGUE: "Premier League",
-    LeagueChoices.LA_LIGA: "La Liga",
-    LeagueChoices.CHAMPIONSHIP: "Championship",
-}
-
-
 @transaction.atomic
 def award_league_title_if_complete(league, season_start, season_end):
     """Award the league title once every scheduled match in that season is played."""
@@ -80,14 +73,13 @@ def award_league_title_if_complete(league, season_start, season_end):
         key=lambda club: (
             standings[club.id]["points"],
             standings[club.id]["gf"] - standings[club.id]["ga"],
-            standings[club.id]["gf"],
         ),
         reverse=True,
     )
     champion = ranked_clubs[0]
     manager = champion.manager_club.order_by("id").first()
 
-    trophy, created = LeagueTrophy.objects.get_or_create(
+    trophy, _ = LeagueTrophy.objects.get_or_create(
         league=league,
         season_start=season_start,
         defaults={
