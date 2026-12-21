@@ -42,11 +42,13 @@ const SkyNews: React.FC = () => {
     TITLE_RACE: "Title race",
     DARK_HORSE: "Dark horse watch",
     RELEGATION: "Relegation battle",
+    PLAYER_OF_THE_MONTH: "Player of the Month",
   };
   const categoryColors: Record<string, string> = {
     TITLE_RACE: "text-amber-300",
     DARK_HORSE: "text-emerald-300",
     RELEGATION: "text-rose-300",
+    PLAYER_OF_THE_MONTH: "text-amber-300",
   };
   const categoryLabel = (category: string) => categoryLabels[category] || "League analysis";
   const categoryColor = (category: string) => categoryColors[category] || "text-sky-300";
@@ -76,7 +78,7 @@ const SkyNews: React.FC = () => {
           </button>
         ))}
 
-        {store.news.filter((item) => item.news_type !== "SCOUTING").map((item) => (
+        {store.news.filter((item) => item.news_type !== "SCOUTING" && !(item.news_type === "AWARDS" && /POTM|Player of the Month/i.test(item.title))).map((item) => (
           <button
             key={item.id}
             type="button"
@@ -170,6 +172,30 @@ const SkyNews: React.FC = () => {
                 </div>
               </div>
 
+              {selectedArticle.category === "PLAYER_OF_THE_MONTH" && selectedArticle.potm_winner ? (
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-zinc-900 p-5">
+                    <p className="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold">{selectedArticle.award_month} award winner</p>
+                    <p className="text-2xl font-bold text-zinc-50 mt-2">{selectedArticle.potm_winner.name}</p>
+                    <p className="text-sm text-zinc-300 mt-1">{selectedArticle.potm_winner.club} · {selectedArticle.potm_winner.position}</p>
+                    <div className="mt-4 flex items-end gap-2">
+                      <span className="text-3xl font-bold text-amber-200">{selectedArticle.potm_winner.form_rating.toFixed(2)}</span>
+                      <span className="text-xs text-zinc-400 pb-1">average form across the award assessment window</span>
+                    </div>
+                  </div>
+                  {!!selectedArticle.potm_contenders?.length && (
+                    <div>
+                      <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Other leading contenders</h3>
+                      {selectedArticle.potm_contenders.map((player) => (
+                        <div key={player.name} className="py-3 border-b border-zinc-800">
+                          <p className="text-sm font-semibold text-zinc-100">{player.name}</p>
+                          <p className="text-xs text-zinc-400">{player.club} · {player.position} · {player.form_rating.toFixed(2)} average form</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
               <div className="space-y-6">
                 <div>
                   <h3 className="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">League picture</h3>
@@ -207,6 +233,7 @@ const SkyNews: React.FC = () => {
                   ))}
                 </div>
               </div>
+              )}
             </div>
           </section>
         </div>,
