@@ -7,6 +7,7 @@ interface ManagerHomeProps {
   career: CareerStart;
   onExit: () => void;
   onOpenSquad: () => void;
+  onOpenTactics: () => void;
 }
 
 const money = (value: number) =>
@@ -16,7 +17,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics }) => {
   const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
@@ -40,10 +41,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               <span className="text-emerald-200">⌂</span> Home
             </div>
             <button type="button" onClick={onOpenSquad} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Squad</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
-            <div className="mt-1 flex items-center justify-between rounded-xl px-3 py-3 text-sm text-white/35">
-              <span className="flex items-center gap-3"><span>⚑</span> Tactics</span>
-              <span className="text-[9px] uppercase tracking-wider">Phase 3</span>
-            </div>
+            <button type="button" onClick={onOpenTactics} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⚑</span> Tactics</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <div className="mt-1 flex items-center justify-between rounded-xl px-3 py-3 text-sm text-white/35">
               <span className="flex items-center gap-3"><span>▤</span> Fixtures</span>
               <span className="text-[9px] uppercase tracking-wider">Later</span>
@@ -128,7 +126,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 </div>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                   <Priority number="01" title="Get to know the squad" description="Review player quality, positions, attributes and strengths." status="Next phase" />
-                  <Priority number="02" title="Set your tactical identity" description="Choose a formation, assign roles and shape your starting XI." status="Coming next" />
+                  <button type="button" onClick={onOpenTactics} className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.035] p-4 text-left transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.07]"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold tracking-wider text-emerald-200/70">02</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open tactics →</span></div><h4 className="mt-3 text-sm font-semibold">Set your tactical identity</h4><p className="mt-2 text-xs leading-5 text-white/40">Choose a formation, assign roles and shape your starting XI.</p></button>
                 </div>
               </div>
             </div>
