@@ -24,7 +24,7 @@ from game.match_engine.core import advance_match_engine, match_engine
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.schema.match_schema import Match, PlayerMatchStats, SubChanges, Timeline
 from game.squad.pre_match import pre_match
-from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
+from game.schema.tactical_schema import TacticalSettings
 from game.squad.squad import _fits_role
 
 # game
@@ -1611,6 +1611,12 @@ class LiveMatchManagementAPI(APIView):
             )
             if player_off is None or player_on is None:
                 return Response({"message": "Choose a player currently on the pitch and an available substitute."}, status=status.HTTP_400_BAD_REQUEST)
+            if not (
+                player_off.position == player_on.position
+                or player_off.position in player_on.alt_position
+                or player_on.position in player_off.alt_position
+            ):
+                return Response({"message": "That substitute is not eligible for the selected player's position."}, status=status.HTTP_400_BAD_REQUEST)
             used_names = {
                 name for change in squad.sub_changes for name in (change.on, change.off)
             }
