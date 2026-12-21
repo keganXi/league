@@ -409,10 +409,15 @@ const Watch: React.FC = () => {
             const timelineEntries = (store.match.at(0)?.timeline || []).filter(
                 item => parseFloat(Number(item.min).toFixed(1)) === minuteState
             );
-            const currentTimeline = timelineEntries.find(
-                item => item.manager_event || item.goal_highlight
-            ) || timelineEntries[0];
-            const commentary = currentTimeline?.commentary || "";
+            const currentTimeline = timelineEntries.find(item => item.goal_highlight)
+                || timelineEntries.find(item => item.commentary.includes("GOAL!!!"))
+                || timelineEntries.find(item => item.manager_event)
+                || timelineEntries[0];
+            const importantEvents = timelineEntries.filter(item =>
+                item.manager_event ||
+                item.goal_highlight ||
+                ["GOAL!!!", "EXQUISITE", "SENSATIONAL", "get's away", "fails to get", "dribbles", "shot away", "Quick", "Wonderful", "ball through", "Sub", "SAVED", "CUT BACK", "EARLY CROSS"].some(event => (item.commentary || "").includes(event))
+            );
 
             setMinuteState(nextMinute);
 
@@ -421,20 +426,19 @@ const Watch: React.FC = () => {
                 setPlayState(false);
             }
 
-            if (currentTimeline && (
-                currentTimeline.manager_event ||
-                ["GOAL!!!", "EXQUISITE", "SENSATIONAL", "get's away", "fails to get", "dribbles", "shot away", "Quick", "Wonderful", "ball through", "Sub", "SAVED", "CUT BACK", "EARLY CROSS"].some(event => commentary.includes(event))
-            )) {
-                setTimelineState(previous => [currentTimeline, ...(previous || [])]);
+            if (importantEvents.length > 0) {
+                setTimelineState(previous => [...importantEvents, ...(previous || [])]);
 
-                const awayScore = currentTimeline.away_score || 0;
-                const homeScore = currentTimeline.home_score || 0;
+                const awayScore = currentTimeline?.away_score || 0;
+                const homeScore = currentTimeline?.home_score || 0;
                 setScoreboardState(previous => ({
                     homeScore: Math.max(previous.homeScore, homeScore),
                     awayScore: Math.max(previous.awayScore, awayScore),
                 }));
 
-                if (commentary.includes("GOAL!!!")) matchAudio("GOAL");
+                if (importantEvents.some(item => (item.commentary || "").includes("GOAL!!!"))) {
+                    matchAudio("GOAL");
+                }
             }
         }, 200);
 
