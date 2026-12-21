@@ -298,7 +298,11 @@ export interface ScoutingPlayer {
   club: string;
   club_image: string;
   league: string;
-  value: number;
+  value: number; // Backwards-compatible alias of the calculated market value.
+  market_value: number;
+  value_change_amount: number;
+  value_change_percent: number;
+  form_rating: number;
   transfer_status: string;
   style_badges: PlayerStyleBadge[];
   traits: string[];
