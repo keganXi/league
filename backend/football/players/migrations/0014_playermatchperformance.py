@@ -15,6 +15,7 @@ class Migration(migrations.Migration):
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("start", models.IntegerField(null=True)),
                 ("end", models.IntegerField(null=True)),
+                ("real_date", models.DateTimeField(auto_now=True)),
                 ("gw", models.PositiveIntegerField()),
                 ("match_rating", models.FloatField(default=0.0)),
                 ("goals", models.PositiveIntegerField(default=0)),
