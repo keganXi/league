@@ -8,7 +8,8 @@ const money = (value: number) => new Intl.NumberFormat("en-GB", {
 
 const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [results, setResults] = useState<ScoutingSearchResult | null>(null);
-  const [league, setLeague] = useState("");
+  const [league, setLeague] = useState("All leagues");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [position, setPosition] = useState("");
   const [clubId, setClubId] = useState("");
   const [search, setSearch] = useState("");
@@ -19,28 +20,32 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
     searchScoutingPlayers(careerId, {
-      league: league || undefined,
+      league,
       position: position || undefined,
       club_id: clubId ? Number(clubId) : undefined,
-      search: search.trim() || undefined,
+      search: debouncedSearch || undefined,
       min_age: minAge.trim() ? Number(minAge) : 16,
       max_age: maxAge.trim() ? Number(maxAge) : 100,
       min_overall: minOverall.trim() ? Number(minOverall) : 0,
     }).then((data) => {
       if (!active) return;
       setResults(data);
-      if (!league && data.league) setLeague(data.league);
     }).catch((err: Error) => {
       if (active) setError(err.message);
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [careerId, league, clubId, position, search, minAge, maxAge, minOverall]);
+  }, [careerId, league, clubId, position, debouncedSearch, minAge, maxAge, minOverall]);
 
   const reset = () => {
     setPosition("");
@@ -113,9 +118,9 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Player database</p>
             <h3 className="mt-1 text-sm font-semibold">{league || results?.league || "All leagues"}{clubId ? ` · ${results?.available_clubs.find((club) => String(club.id) === clubId)?.name || "Selected club"}` : ""}</h3>
           </div>
-          <span className="text-[11px] text-white/35">Sorted by overall</span>
+          <span className="text-[11px] text-white/35">{loading ? "Updating…" : "Sorted by overall"}</span>
         </div>
-        {loading ? <p className="px-5 py-8 text-sm text-white/40">Searching players…</p> : error ? <p className="px-5 py-8 text-sm text-rose-300">{error}</p> : (
+        {error && !results ? <p className="px-5 py-8 text-sm text-rose-300">{error}</p> : results ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left">
               <thead className="bg-black/15 text-[10px] uppercase tracking-wider text-white/40">
@@ -139,7 +144,8 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
             </div>}
             {(results?.total || 0) > 150 && <p className="border-t border-white/[0.06] px-5 py-3 text-center text-[11px] text-white/35">Showing the top 150 matches. Narrow your filters to see more specific players.</p>}
           </div>
-        )}
+        ) : <div className="flex min-h-[320px] items-center justify-center text-sm text-white/40">Searching players…</div>}
+        {loading && results && <div className="border-t border-white/[0.05] px-5 py-2 text-[11px] text-emerald-200/60">Updating results…</div>}
       </section>
     </div>
   );
