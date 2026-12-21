@@ -2,9 +2,10 @@ import React from "react";
 
 interface GameStartProps {
   onChoose: (mode: "simulator" | "manager") => void;
+  onCareerSaves: () => void;
 }
 
-const GameStart: React.FC<GameStartProps> = ({ onChoose }) => (
+const GameStart: React.FC<GameStartProps> = ({ onChoose, onCareerSaves }) => (
   <main className="relative z-10 flex min-h-screen items-center justify-center overflow-hidden px-5 py-12 text-white">
     <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_18%_18%,rgba(39,174,112,0.18),transparent_38%),linear-gradient(115deg,rgba(5,12,12,0.96),rgba(7,15,17,0.86)_55%,rgba(4,9,12,0.96))]" />
     <div className="relative mx-auto w-full max-w-6xl">
@@ -52,7 +53,7 @@ const GameStart: React.FC<GameStartProps> = ({ onChoose }) => (
           </div>
         </button>
       </div>
-      <p className="mt-10 text-xs text-white/30">Choose a game mode to get started.</p>
+      <div className="mt-10 flex flex-wrap items-center gap-4"><p className="text-xs text-white/30">Choose a game mode to get started.</p><button type="button" onClick={onCareerSaves} className="text-xs font-medium text-emerald-200/80 transition hover:text-emerald-100">Load a career save →</button></div>
     </div>
   </main>
 );
