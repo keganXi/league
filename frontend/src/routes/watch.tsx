@@ -220,12 +220,12 @@ const ManagerMatchPreview: React.FC<{
                                             <p className="mb-2 text-xs font-semibold text-emerald-100">Make a substitution</p>
                                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                                 <label className="text-[11px] text-white/50">Take off
-                                                    <select value={playerOffId} onChange={event => setPlayerOffId(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
+                                                    <select value={playerOffId} onChange={event => setPlayerOffId(event.target.value)} disabled={isActionLoading} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
                                                         {starters.map(player => <option key={player.id} value={String(player.id)}>{player.full_name}</option>)}
                                                     </select>
                                                 </label>
                                                 <label className="text-[11px] text-white/50">Bring on
-                                                    <select value={playerOnId} onChange={event => setPlayerOnId(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
+                                                    <select value={playerOnId} onChange={event => setPlayerOnId(event.target.value)} disabled={isActionLoading} className="mt-1 w-full rounded-lg border border-white/10 bg-[#17241e] px-2.5 py-2 text-xs text-white">
                                                         {team.squad.subs.map(player => <option key={player.id} value={String(player.id)}>{player.full_name}</option>)}
                                                     </select>
                                                 </label>
@@ -240,7 +240,7 @@ const ManagerMatchPreview: React.FC<{
                                                 <div key={player.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
                                                     <div className="min-w-0"><span className="mr-2 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="text-xs text-white/85">{player.full_name}</span></div>
                                                     {canManage && (
-                                                        <select aria-label={"Role for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
+                                                        <select aria-label={"Role for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} disabled={isActionLoading} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
                                                             <option value="none">Standard role</option><option value="ball_playing_defender">Ball-playing defender</option><option value="no_nonsense_centre_back">No-nonsense defender</option><option value="deep_lying_playmaker">Deep-lying playmaker</option><option value="box_to_box_midfielder">Box-to-box midfielder</option><option value="inside_forward">Inside forward</option><option value="target_forward">Target forward</option><option value="sweeper_keeper">Sweeper keeper</option><option value="attacking_fullback">Attacking fullback</option><option value="underlapping_fullback">Underlapping fullback</option><option value="inverted_fullback">Inverted fullback</option><option value="defensive_fullback">Defensive fullback</option>
                                                         </select>
                                                     )}
@@ -506,7 +506,7 @@ const Watch: React.FC = () => {
                         <ManagerMatchPreview
                             match={store.match.at(0)!}
                             isLive={minuteState > 0 && minuteState < fullTime && !!careerId}
-                            isPaused={!playState}
+                            isPaused={!playState && !isGeneratingMatch}
                             onAction={onManagerAction}
                             isActionLoading={isManagerActionLoading}
                             actionNotice={managerActionNotice}
