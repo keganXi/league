@@ -225,7 +225,18 @@ class CareerSquadAPI(APIView):
             "shooting", "finishing", "heading", "interceptions", "tackling",
             "speed", "fitness", "stamina", "crossing", "physicality",
         )
-        players = career.club.player_club.all().select_related(*attribute_names).overall().prefetch_related("traits", "alt_position").order_by("position", "full_name")
+        # PlayerQuerySet.overall() ends with values(), so it returns dictionaries.
+        # Keep model instances for related fields and build a separate overall lookup.
+        player_overalls = {
+            row["id"]: row.get("overall")
+            for row in career.club.player_club.all().overall()
+        }
+        players = (
+            career.club.player_club.all()
+            .select_related(*attribute_names)
+            .prefetch_related("traits", "alt_position")
+            .order_by("position", "full_name")
+        )
         squad = []
         for player in players:
             attributes = {}
@@ -238,7 +249,7 @@ class CareerSquadAPI(APIView):
                 "image": player.image.url if player.image else "",
                 "age": player.age,
                 "position": player.position,
-                "overall": round(float(getattr(player, "overall", 0) or 0), 1),
+                "overall": round(float(player_overalls.get(player.id) or 0), 1),
                 "squad_status": player.squad_status,
                 "morale": player.morale,
                 "strong_foot": player.strong_foot,
