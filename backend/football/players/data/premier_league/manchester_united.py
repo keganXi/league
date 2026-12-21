@@ -1016,11 +1016,11 @@ PLAYERS = [
         # Vision
         "vision": 6.9,
         # Postioning
-        "positioning": 7.8,
+        "positioning": 7.6,
         # Dribbling
         "dribbling": 7.8,
         # Shooting
-        "shooting": 7.6,
+        "shooting": 7.5,
         # Finshing.
         "finishing": 6.4,
         # Interceptions
@@ -1030,9 +1030,9 @@ PLAYERS = [
         # Sprint Speed
         "speed": 8.2,
         # Crossing
-        "crossing": 7.7,
+        "crossing": 7.5,
         # Physicality
-        "physicality": 8.0,
+        "physicality": 7.7,
         # Fitness
         "fitness": 8.2,
         "traits": [],
@@ -1098,13 +1098,13 @@ PLAYERS = [
         # Goal Keeping
         "gk": 4.0,
         # Passing
-        "passing": 8.2,
+        "passing": 8.1,
         # Vision
-        "vision": 7.4,
+        "vision": 6.6,
         # Postioning
-        "positioning": 8.1,
+        "positioning": 7.6,
         # Dribbling
-        "dribbling": 7.9,
+        "dribbling": 7.8,
         # Shooting
         "shooting": 6.8,
         # Finshing.
@@ -1112,11 +1112,11 @@ PLAYERS = [
         # Interceptions
         "interceptions": 8.0,
         # Tackling
-        "tackling": 8.0,
+        "tackling": 7.9,
         # Sprint Speed
-        "speed": 8.2,
+        "speed": 7.9,
         # Crossing
-        "crossing": 8.3,
+        "crossing": 8.2,
         # Physicality
         "physicality": 8.0,
         # Fitness
