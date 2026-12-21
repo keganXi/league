@@ -125,6 +125,17 @@ const Clubs: React.FC = () => {
       >
         <td className="py-3 px-4">{props.name}</td>
         <td className="text-center text-sm">{props.influence}</td>
+        <td className="text-center">
+          <button
+            onClick={(event) => {
+              event.stopPropagation();
+              navigate(`/clubs/${props.id}/trophy-cabinet`);
+            }}
+            className="rounded-full border border-amber-200/25 bg-amber-200/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-100 transition hover:border-amber-200/60 hover:bg-amber-200/20"
+          >
+            Cabinet
+          </button>
+        </td>
       </tr>
     );
   };
@@ -272,6 +283,7 @@ const Clubs: React.FC = () => {
           <thead>
             <th></th>
             <th>Influence</th>
+            <th>Honours</th>
           </thead>
 
           <tbody>
