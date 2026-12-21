@@ -10,6 +10,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [results, setResults] = useState<ScoutingSearchResult | null>(null);
   const [league, setLeague] = useState("");
   const [position, setPosition] = useState("");
+  const [clubId, setClubId] = useState("");
   const [search, setSearch] = useState("");
   const [minAge, setMinAge] = useState("16");
   const [maxAge, setMaxAge] = useState("40");
@@ -24,6 +25,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
     searchScoutingPlayers(careerId, {
       league: league || undefined,
       position: position || undefined,
+      club_id: clubId ? Number(clubId) : undefined,
       search: search.trim() || undefined,
       min_age: minAge.trim() ? Number(minAge) : 16,
       max_age: maxAge.trim() ? Number(maxAge) : 100,
@@ -38,10 +40,11 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [careerId, league, position, search, minAge, maxAge, minOverall]);
+  }, [careerId, league, clubId, position, search, minAge, maxAge, minOverall]);
 
   const reset = () => {
     setPosition("");
+    setClubId("");
     setSearch("");
     setMinAge("16");
     setMaxAge("40");
@@ -67,9 +70,16 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
           </label>
           <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/45">
             League
-            <select value={league} onChange={(event) => { setLeague(event.target.value); setPosition(""); }} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+            <select value={league} onChange={(event) => { setLeague(event.target.value); setClubId(""); setPosition(""); }} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
               <option value="All leagues">All leagues</option>
               {(results?.available_leagues || []).map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+            Club
+            <select value={clubId} onChange={(event) => { setClubId(event.target.value); setPosition(""); }} className="rounded-lg border border-white/10 bg-[#0b1210] px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+              <option value="">All clubs</option>
+              {(results?.available_clubs || []).map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/45">
@@ -101,7 +111,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
         <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Player database</p>
-            <h3 className="mt-1 text-sm font-semibold">{league || results?.league || "Select a league"}</h3>
+            <h3 className="mt-1 text-sm font-semibold">{league || results?.league || "All leagues"}{clubId ? ` · ${results?.available_clubs.find((club) => String(club.id) === clubId)?.name || "Selected club"}` : ""}</h3>
           </div>
           <span className="text-[11px] text-white/35">Sorted by overall</span>
         </div>
@@ -123,7 +133,10 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
                 {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} />)}
               </tbody>
             </table>
-            {(results?.players.length || 0) === 0 && <p className="px-5 py-10 text-center text-sm text-white/35">No players match these filters.</p>}
+            {(results?.players.length || 0) === 0 && <div className="space-y-2 px-5 py-8 text-center">
+              <p className="text-sm text-white/60">No players match these filters.</p>
+              {results?.counts && <p className="text-xs text-white/35">Database: {results.counts.in_league} · After club: {results.counts.after_club} · After search: {results.counts.after_search} · After position: {results.counts.after_position} · After age: {results.counts.after_age} · After overall: {results.counts.after_overall}</p>}
+            </div>}
             {(results?.total || 0) > 150 && <p className="border-t border-white/[0.06] px-5 py-3 text-center text-[11px] text-white/35">Showing the top 150 matches. Narrow your filters to see more specific players.</p>}
           </div>
         )}
