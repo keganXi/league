@@ -463,7 +463,7 @@ const Clubs: React.FC = () => {
               <button onClick={() => setHonoursView(null)} className="text-zinc-400 hover:text-white text-2xl" aria-label="Close honours">×</button>
             </div>
             <div className="p-5">
-              {(honoursView === "club" ? clubState?.league_trophies : managerState?.league_trophies)?.length ? (
+              {((honoursView === "club" ? clubState?.league_trophies?.length : managerState?.league_trophies?.length) || (honoursView === "manager" ? managerState?.monthly_awards?.length : 0)) ? (
                 <div className="space-y-3">
                   {(honoursView === "club" ? clubState?.league_trophies : managerState?.league_trophies)?.map((trophy) => (
                     <div key={trophy.id} className="rounded-xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 to-zinc-900 p-4 flex items-center gap-4">
@@ -476,12 +476,23 @@ const Clubs: React.FC = () => {
                       </div>
                     </div>
                   ))}
+                  {honoursView === "manager" && managerState?.monthly_awards?.map((award) => (
+                    <div key={`motm-${award.id}`} className="rounded-xl border border-sky-500/20 bg-gradient-to-r from-sky-500/10 to-zinc-900 p-4 flex items-center gap-4">
+                      <span className="text-3xl" aria-hidden="true">🏆</span>
+                      <div>
+                        <p className="font-semibold text-sky-200">Manager of the Month · {award.month}</p>
+                        <p className="text-sm text-zinc-300">Season {award.start}/{award.end} · GW {award.gameweek}</p>
+                        <p className="text-xs text-zinc-400 mt-1">{award.points} points · {award.wins}W {award.draws}D {award.losses}L · GD {award.goals_for - award.goals_against}</p>
+                        {award.club_name && <p className="text-xs text-zinc-500 mt-1">With {award.club_name}</p>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="py-10 text-center">
                   <span className="text-4xl">🏆</span>
-                  <p className="font-semibold mt-3">No league titles recorded yet</p>
-                  <p className="text-xs text-zinc-500 mt-1">Titles won in completed seasons will appear here.</p>
+                  <p className="font-semibold mt-3">No honours recorded yet</p>
+                  <p className="text-xs text-zinc-500 mt-1">League titles and monthly awards will appear here.</p>
                 </div>
               )}
             </div>
