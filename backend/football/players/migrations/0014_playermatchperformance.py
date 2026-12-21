@@ -13,8 +13,8 @@ class Migration(migrations.Migration):
             name="PlayerMatchPerformance",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
-                ("start", models.IntegerField()),
-                ("end", models.IntegerField()),
+                ("start", models.IntegerField(null=True)),
+                ("end", models.IntegerField(null=True)),
                 ("gw", models.PositiveIntegerField()),
                 ("match_rating", models.FloatField(default=0.0)),
                 ("goals", models.PositiveIntegerField(default=0)),
