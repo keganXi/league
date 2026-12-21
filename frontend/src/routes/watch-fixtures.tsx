@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import useStore from "../store/store";
 
 // api
-import { fetchClubs, fetchGwFixtures, fetchTable } from "../api/clubs";
+import { fetchGwFixtures, fetchTable } from "../api/clubs";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -36,23 +36,14 @@ const WatchFixtures: React.FC = () => {
         setPaginateState(0);
         store.loadFixture([]);
 
-        Promise.all([fetchGwFixtures(leagueState), fetchTable(leagueState), fetchClubs(leagueState.toLowerCase().replaceAll(" ", "-"))])
-            .then(([fixtureData, tableData, clubData]) => {
+        Promise.all([fetchGwFixtures(leagueState), fetchTable(leagueState)])
+            .then(([fixtureData, tableData]) => {
                 if (!active) return;
 
                 const fixtures: Fixture[] = Array.isArray(fixtureData) ? fixtureData : [];
-                const clubNamesBySlug = Array.isArray(clubData)
-                    ? clubData.reduce((result: Record<string, string>, club: { name: string; slug: string }) => {
-                        result[club.slug] = club.name;
-                        return result;
-                    }, {})
-                    : {};
                 const positions = Array.isArray(tableData)
                     ? tableData.reduce((result: Record<string, number>, row: { club: string }, index: number) => {
-                        const slug = Object.keys(clubNamesBySlug).find(
-                            (clubSlug) => clubNamesBySlug[clubSlug] === row.club,
-                        );
-                        if (slug) result[slug] = index + 1;
+                        result[row.club] = index + 1;
                         return result;
                     }, {})
                     : {};
