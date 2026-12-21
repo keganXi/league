@@ -130,8 +130,9 @@ class ManagerChoices(models.TextChoices):
 
 class Manager(models.Model):
     slug = models.SlugField(null=True)
-    full_name = models.CharField(max_length=100, choices=ManagerChoices.choices)
-    image = models.ImageField(upload_to="upload/managers/", default=None)
+    full_name = models.CharField(max_length=100)
+    image = models.ImageField(upload_to="upload/managers/", default=None, blank=True)
+    age = models.PositiveSmallIntegerField(default=38)
     club = models.ForeignKey(
         to=Club, on_delete=models.CASCADE, null=True, related_name="manager_club"
     )
@@ -182,13 +183,53 @@ class Manager(models.Model):
                     self.player_development.overall(),
                     self.tactical_awareness.overall(),
                     self.recruitment.overall(),
+                    self.influence.overall(),
                 ]
             ),
             1,
         )
 
+    def save(self, *args, **kwargs):
+        self.slug = self.full_name.strip().replace(" ", "-").lower()
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.full_name}"
+
+
+class ManagerCareer(models.Model):
+    """A manager's active career and the board's control of its transfer funds."""
+    manager = models.OneToOneField(Manager, on_delete=models.CASCADE, related_name="career")
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="manager_careers")
+    board_trust = models.FloatField(default=25.0)
+    budget_access_percentage = models.FloatField(default=25.0)
+    last_reviewed_start = models.IntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def available_transfer_budget(self):
+        return int(self.club.transfer_budget * self.budget_access_percentage / 100)
+
+    def review_season(self, final_position, season_start):
+        if self.last_reviewed_start == season_start:
+            return False
+        objective = self.club.objective.filter(start=season_start).order_by("-real_date").first()
+        if objective is None:
+            return False
+        difference = objective.expectancy - final_position
+        if difference >= 3:
+            change = 15.0
+        elif difference >= 0:
+            change = 8.0
+        elif difference >= -2:
+            change = -10.0
+        else:
+            change = -20.0
+        self.board_trust = max(5.0, min(100.0, self.board_trust + change))
+        self.budget_access_percentage = self.board_trust
+        self.last_reviewed_start = season_start
+        self.save(update_fields=("board_trust", "budget_access_percentage", "last_reviewed_start"))
+        return True
 
 
 class ManagerMatchResult(models.Model):
