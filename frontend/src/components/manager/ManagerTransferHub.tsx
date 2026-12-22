@@ -26,7 +26,7 @@ const imageUrl = (path: string) =>
 
 const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [data, setData] = useState<CareerTransferHubData | null>(null);
-  const [league, setLeague] = useState(career.club_name ? "" : "");
+  const [league, setLeague] = useState("");
   const [tab, setTab] = useState<HubTab>("overview");
   const [selectedClub, setSelectedClub] = useState<number | "">("");
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
@@ -173,7 +173,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                   {visibleTransfers.map((transfer) => <div key={transfer.id} className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(transfer.player_image) ? <img src={imageUrl(transfer.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{transfer.player.slice(0, 1)}</span>}</div>
                     <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{transfer.player}</p><p className="mt-1 text-[10px] text-white/40">{transfer.position} · {transfer.from_club} → {transfer.to_club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{transfer.type} · {transfer.date ? new Date(transfer.date).toLocaleDateString("en-GB") : "Date unavailable"}</p></div>
-                    <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.fee ? money(transfer.fee) : "Undisclosed / loan"}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Transfer fee</p></div>
+                    <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.type === "Loan" ? "Loan" : transfer.fee ? money(transfer.fee) : "Free transfer"}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Transfer fee</p></div>
                   </div>)}
                 </div> : <p className="p-8 text-center text-sm text-white/40">No completed transfers match these filters.</p>}
               </section>
