@@ -327,11 +327,13 @@ class CareerDashboardDataAPI(APIView):
             opponent_counts.values(), key=lambda item: item["club"].casefold()
         )
         recent = base_fixtures.filter(played=True).order_by("-gw", "-id")[:5]
-        career_recent = base_fixtures.filter(
-            played=True
+        career_recent = SeasonFixture.objects.filter(
+            league=club.league,
+            start=season_start,
+            played=True,
         ).filter(
             Q(home_id=club.id) | Q(away_id=club.id)
-        ).order_by("-gw", "-id")[:5]
+        ).select_related("home", "away", "watch_token").order_by("-gw", "-id")[:5]
 
         def serialize_fixture(fixture):
             return {
