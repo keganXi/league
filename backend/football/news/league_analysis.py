@@ -4,13 +4,13 @@ from players.models import Player, PlayerAwards, PremierLeagueAwardChoices
 
 PANELISTS = [
     "Jamie Carragher",
-    "Tim Sherwood",
-    "Michael Owen",
-    "John Barnes",
     "Ian Wright",
-    "Alan Shearer",
-    "Gary Neville",
+    "Tim Sherwood",
     "Micah Richards",
+    "Thierry Henry",
+    "Gary Neville",
+    "Roy Keane",
+    "Paul Merson",
 ]
 
 
