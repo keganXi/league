@@ -155,6 +155,17 @@ const defaults = {
   transitions: { after_possession_lost: "regroup", after_possession_won: "hold_shape", goalkeeper_distribution: "mixed" },
 };
 const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
+const compatiblePositions: Record<string, string[]> = {
+  CB: ["CB", "LCB", "RCB"], LCB: ["LCB", "CB"], RCB: ["RCB", "CB"],
+  LB: ["LB", "LWB"], RB: ["RB", "RWB"], LWB: ["LWB", "LB"], RWB: ["RWB", "RB"],
+  LCM: ["LCM", "CM", "CAM"], RCM: ["RCM", "CM", "CDM"],
+  CM: ["CM", "LCM", "RCM", "CAM", "CDM"], CAM: ["CAM", "LAM", "RAM", "CM"],
+  LCDM: ["LCDM", "CDM", "CM", "CB"], RCDM: ["RCDM", "CDM", "CM", "CB"],
+  CDM: ["CDM", "CM", "CB"], LAM: ["LAM", "CAM", "LW", "LM"], RAM: ["RAM", "CAM", "RW", "RM"],
+  LM: ["LM", "LW", "CM"], RM: ["RM", "RW", "CM"], LW: ["LW", "LM", "CAM"], RW: ["RW", "RM", "CAM"],
+  ST: ["ST", "LS", "RS", "LW", "RW", "CAM"], LS: ["LS", "ST", "LW", "CAM"], RS: ["RS", "ST", "RW", "CAM"],
+  GK: ["GK"],
+};
 
 const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSlot[] =>
   formations[formation].map((slot) => {
@@ -221,7 +232,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     const player = players.find((item) => item.id === slot.player_id);
     if (!player) return [];
     const eligible = [player.position, ...player.alternate_positions];
-    return eligible.includes(slot.position) ? [] : [`${player.name} is out of position at ${slot.label}.`];
+    return (compatiblePositions[slot.position] || [slot.position]).some((position) => eligible.includes(position)) ? [] : [`${player.name} is out of position at ${slot.label}.`];
   });
 
   const changeFormation = (next: string) => {
@@ -277,7 +288,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
 
   const changeTactic = (section: "in_possession" | "out_of_possession" | "transitions", key: string, value: string | boolean) => setTactics((current: any) => ({ ...current, [section]: { ...current[section], [key]: value } }));
   const changeIdentity = (value: string) => setTactics((current) => ({ ...current, identity: value }));
-  const updatePlayerInstruction = (key: string, field: string, value: string) => setSlots((current) => current.map((slot) => slot.key === key ? { ...slot, instructions: { ...(slot.instructions || {}), [field]: value } } : slot));
+  const updatePlayerInstruction = (key: string, field: string, value: string) => setSlots((current: any) => current.map((slot: any) => slot.key === key ? { ...slot, instructions: { ...(slot.instructions || {}), [field]: value } } : slot));
 
   return (
     <main className="min-h-screen bg-[#080d0c] px-4 py-6 text-white sm:px-7 lg:px-10">
