@@ -199,8 +199,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Board confidence" value={`${career.board_trust}%`} note="Starting trust" />
-                <Metric label="Transfer budget" value={money(career.available_transfer_budget)} note={`${career.budget_access_percentage}% released by board`} accent />
-                <Metric label="Club budget" value={money(career.club_transfer_budget)} note="Total club allocation" />
+                <Metric label="Transfer budget" value={money(leagueData?.available_transfer_budget ?? career.available_transfer_budget)} note={`${leagueData?.budget_access_percentage ?? career.budget_access_percentage}% released by board`} accent />
+                <Metric label="Club budget" value={money(leagueData?.club_transfer_budget ?? career.club_transfer_budget)} note="Total club allocation" />
                 <div className={`rounded-xl border p-4 ${objectiveTone}`}>
                   <p className="text-[10px] opacity-70">Season objective</p>
                   <p className="mt-2 truncate text-xl font-semibold tracking-tight">{career.objective ? `Top ${career.objective}` : "Not set"}</p>
