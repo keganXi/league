@@ -12,6 +12,7 @@ import CareerSaves from "./components/onboarding/CareerSaves";
 import ManagerSquad from "./components/manager/ManagerSquad";
 import ManagerTactics from "./components/manager/ManagerTactics";
 import ManagerNews from "./components/manager/ManagerNews";
+import ManagerTransferHub from "./components/manager/ManagerTransferHub";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -102,7 +103,7 @@ const App: React.FC = () => {
         <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTransferHub={() => setEntryMode("career-transfer-hub")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenMoves={() => setEntryMode("career-moves")} onOpenPlayerAwards={() => setEntryMode("career-player-awards")} onOpenManagerAwards={() => setEntryMode("career-manager-awards")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
       )}
       {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
-      {entryMode === "career-transfer-hub" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} initialPanel="transfers" /> }
+      {entryMode === "career-transfer-hub" && career && <ManagerTransferHub career={career} onBack={() => setEntryMode("career-ready")} /> }
       {entryMode === "career-tactics" && career && <ManagerTactics career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "career-moves" && career && <ManagerNews mode="moves" onBack={() => setEntryMode("career-ready")} />}{entryMode === "career-player-awards" && career && <ManagerNews mode="player-awards" onBack={() => setEntryMode("career-ready")} />}{entryMode === "career-manager-awards" && career && <ManagerNews mode="manager-awards" onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "simulator" && (
