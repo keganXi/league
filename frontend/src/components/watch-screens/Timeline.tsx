@@ -243,7 +243,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
     const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
     return (
         <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
-            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-2.5 py-1.5">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
                     <h3 className="mt-1 truncate text-sm font-bold text-white">{club}</h3>
@@ -253,7 +253,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
                     <button type="button" onClick={() => setShowBench(true)} className={"rounded-md px-3 py-1.5 text-[10px] font-semibold transition " + (showBench ? "bg-white/10 text-white" : "text-white/40 hover:text-white")}>Bench <span className="ml-1 text-white/35">{squad?.subs?.length || 0}</span></button>
                 </div>
             </div>
-            <div className="max-h-[42vh] space-y-0.5 overflow-y-auto p-1.5 xl:max-h-[calc(100%-76px)]">
+            <div className="max-h-[38vh] space-y-0.5 overflow-y-auto p-1 xl:max-h-[calc(100%-68px)]">
                 {(showBench ? (squad?.subs || []) : players).map((player, index) => {
                     const role = squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none";
                     const stamina = Math.max(0, Math.min(10, Number(player.stamina || 0)));
@@ -348,7 +348,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-2">
                 {activeTab === "overview" && (
-                    <div className="flex min-h-full flex-col gap-3">
+                    <div className="flex min-h-full flex-col gap-2">
                         <section className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4">
                             {[
                                 { label: "Possession", home: Math.round(((props.match?.stats.home.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), away: Math.round(((props.match?.stats.away.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), suffix: "%" },
@@ -356,7 +356,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                                 { label: "Expected goals", home: (props.match?.stats.home.xg || 0).toFixed(2), away: (props.match?.stats.away.xg || 0).toFixed(2), suffix: "" },
                                 { label: "Passes", home: props.match?.stats.home.passes.total || 0, away: props.match?.stats.away.passes.total || 0, suffix: "" },
                             ].map(metric => (
-                                <div key={metric.label} className="bg-[#111e20] px-2.5 py-2 sm:px-3">
+                                <div key={metric.label} className="bg-[#111e20] px-2 py-1.5 sm:px-2.5">
                                     <p className="mb-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-white/35">{metric.label}</p>
                                     <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums text-white">
                                         <span>{metric.home}{metric.suffix}</span>
@@ -377,13 +377,13 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                                 <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">LIVE</p><h4 className="mt-0.5 text-[10px] font-semibold text-white">Match action</h4></div>
                                 <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
                             </div>
-                            <div className="p-2 sm:p-3"><TacticalReplay match={props.match} minute={props.minute}/></div>
+                            <div className="p-1.5 sm:p-2"><TacticalReplay match={props.match} minute={props.minute}/></div>
                         </section>
                         <section className="shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
                             <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2"><div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">Match timeline</p><h4 className="mt-0.5 text-[10px] font-bold text-white">Key moments</h4></div><span className="text-[9px] text-white/30">{recentEvents.length} events</span></div>
                             <div className="flex gap-2 overflow-x-auto p-2">
                                 {recentEvents.length ? recentEvents.map((event, index) => (
-                                    <div key={String(event.min) + "-" + index} className="flex min-w-[190px] max-w-[260px] shrink-0 gap-2 rounded-lg border border-white/[0.055] bg-black/15 px-3 py-2">
+                                    <div key={String(event.min) + "-" + index} className="flex min-w-[155px] max-w-[220px] shrink-0 gap-1.5 rounded-lg border border-white/[0.055] bg-black/15 px-2 py-1.5">
                                         <span className="pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/80">{event.min}′</span>
                                         <div className="min-w-0"><p className="mb-1 text-[8px] font-bold uppercase tracking-[0.14em] text-white/30">{eventLabel(event)}</p><p className="line-clamp-2 text-[10px] leading-relaxed text-white/70">{event.manager_event?.description || event.commentary}</p></div>
                                     </div>
