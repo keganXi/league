@@ -81,14 +81,14 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   ],
 };
 
-const roles = ["Balanced", "Defend", "Stay Back", "Wing Back", "Ball Playing", "Holding", "Deep Lying Playmaker", "Box to Box", "Advanced Playmaker", "Wide Playmaker", "Inside Forward", "Winger", "Pressing Forward", "Target Forward", "Poacher", "Sweeper Keeper"];
+const roles = ["Standard role", "Ball-playing defender", "No-nonsense defender", "Deep-lying playmaker", "Box-to-box midfielder", "Inside forward", "Target forward", "Sweeper keeper", "Attacking fullback", "Underlapping fullback", "Inverted fullback", "Defensive fullback"];
 const defaults = { mentality: "Balanced", build_up: "Mixed", defensive_line: "Standard", pressing: "Medium" };
 const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
 
 const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSlot[] =>
   formations[formation].map((slot) => {
     const existing = saved.find((item) => item.key === slot.key);
-    return { ...slot, player_id: existing?.player_id ?? null, role: existing?.role || "Balanced" };
+    return { ...slot, player_id: existing?.player_id ?? null, role: existing?.role || "Standard role" };
   });
 
 const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
