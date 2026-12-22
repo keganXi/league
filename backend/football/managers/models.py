@@ -287,3 +287,28 @@ class ManagerTacticsDraft(models.Model):
 
     def __str__(self):
         return f"{self.career.club.name} tactics draft"
+
+
+class ManagerJobSecurity(models.Model):
+    """Per-club, per-season board pressure and manager-review state."""
+    STATUS_CHOICES = [
+        ("secure", "Secure"), ("pressure", "Under pressure"),
+        ("rumours", "Dismissal rumours"), ("critical", "Critical"),
+        ("replaced", "Manager replaced"), ("vacant", "Manager position vacant"),
+    ]
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="manager_job_security")
+    manager = models.ForeignKey(Manager, on_delete=models.SET_NULL, null=True, blank=True, related_name="job_security_records")
+    season_start = models.IntegerField()
+    board_pressure = models.FloatField(default=0.0)
+    losing_streak = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="secure")
+    last_processed_gw = models.PositiveSmallIntegerField(default=0)
+    midseason_reviewed = models.BooleanField(default=False)
+    endseason_reviewed = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("club", "season_start"), name="uniq_club_manager_job_season")]
+        ordering = ("-season_start", "club__name")
+
+    def __str__(self):
+        return f"{self.club.name} manager security ({self.season_start})"
