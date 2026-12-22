@@ -1874,7 +1874,7 @@ class LiveMatchManagementAPI(APIView):
                 "LCDM": "LCDM", "RCDM": "RCDM", "LS": "LS", "RS": "RS",
             }.get(position, position)
             instruction = squad.tactics.player_instructions.get(str(player.id), {})
-            role = instruction.get("role", "none") if isinstance(instruction, dict) else "none"
+            role = instruction.get("role", "none") if isinstance(instruction, dict) else getattr(instruction, "role", "none")
             role_labels = {
                 "none": "Standard role",
                 "ball_playing_defender": "Ball-playing defender",
