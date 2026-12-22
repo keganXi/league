@@ -170,10 +170,21 @@ class StartCareerAPI(APIView):
         # The selected manager replaces the incumbent so match simulation
         # resolves the newly created career manager for this club.
         with transaction.atomic():
+            previous_manager = Manager.objects.filter(club=club).exclude(pk=manager.pk).first()
             Manager.objects.filter(club=club).exclude(pk=manager.pk).update(club=None)
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            previous_text = (
+                f"parted company with {previous_manager.full_name} and appointed {manager.full_name}"
+                if previous_manager else f"appointed {manager.full_name} as the new manager"
+            )
+            News.objects.create(
+                title=f"{club.name} appoint {manager.full_name} as manager"[:255],
+                content=f"{club.name} have {previous_text}. Simulated appointment announcement.",
+                news_type="SACKING",
+                season=f"{season_year()['start']}/{season_year()['end']}",
+            )
         return Response({
             "career_id": career.id,
             "manager_id": manager.id,
@@ -215,7 +226,7 @@ class ManagerMovesAPI(APIView):
             )
             if permanent_match:
                 previous_name, appointed_name = permanent_match.groups()
-            else:
+            elif "interim manager" in event.title.lower():
                 previous_match = re.search(
                     r"dismissal of (.+?),",
                     event.content,
@@ -223,6 +234,8 @@ class ManagerMovesAPI(APIView):
                 )
                 previous_name = previous_match.group(1) if previous_match else ""
                 appointed_name = f"Interim Manager - {club_name}"
+            else:
+                appointed_name = event.title.split(" appoint ", 1)[1].removesuffix(" as manager").strip()
 
             appointed = managers.get(appointed_name.strip())
             previous = managers.get(previous_name.strip())
