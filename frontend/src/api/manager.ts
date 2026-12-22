@@ -279,6 +279,9 @@ export interface CareerDashboardData {
   career_league: string;
   available_leagues: string[];
   club_id: number;
+  club_transfer_budget: number;
+  available_transfer_budget: number;
+  budget_access_percentage: number;
   table: CareerLeagueStanding[];
   upcoming_fixtures: CareerDashboardFixture[];
   career_fixtures: CareerDashboardFixture[];
