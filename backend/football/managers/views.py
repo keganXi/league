@@ -724,8 +724,9 @@ class CareerSquadAPI(APIView):
 
 
 class CareerTacticsDraftAPI(APIView):
-    """Read and persist the editable tactical draft for a manager career."""
+    """Read and persist two independent, pre-match tactical plans."""
     FORMATIONS = {"4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "3-4-3", "4-2-2-2", "4-1-2-1-2", "3-2-4-1"}
+    SLOT_KEYS = {"A", "B"}
 
     def _career(self, career_id):
         try:
@@ -733,29 +734,33 @@ class CareerTacticsDraftAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return None
 
+    @staticmethod
+    def _draft_payload(draft):
+        slots = draft.slots or {}
+        if not slots:
+            slots = {"A": {"formation": draft.formation, "starting_xi": draft.starting_xi, "substitutes": draft.substitutes, "tactics": draft.tactics}}
+        active = draft.active_slot if draft.active_slot in {"A", "B"} else "A"
+        active_data = slots.get(active) or slots.get("A") or {}
+        return {"slot_key": active, "slots": slots, "formation": active_data.get("formation", draft.formation), "starting_xi": active_data.get("starting_xi", draft.starting_xi), "substitutes": active_data.get("substitutes", draft.substitutes), "tactics": active_data.get("tactics", draft.tactics), "updated_at": draft.updated_at}
+
     def get(self, request):
         career = self._career(request.query_params.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
         draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
-        return Response({
-            "formation": draft.formation,
-            "starting_xi": draft.starting_xi,
-            "substitutes": draft.substitutes,
-            "tactics": draft.tactics,
-            "updated_at": draft.updated_at,
-        }, status=status.HTTP_200_OK)
+        return Response(self._draft_payload(draft), status=status.HTTP_200_OK)
 
     def put(self, request):
         career = self._career(request.data.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
-
+        slot_key = request.data.get("slot_key", "A")
+        if slot_key not in self.SLOT_KEYS:
+            return Response({"message": "Choose tactical slot A or B."}, status=status.HTTP_400_BAD_REQUEST)
         formation = request.data.get("formation", "4-3-3")
         starting_xi = request.data.get("starting_xi", [])
         substitutes = request.data.get("substitutes", [])
         tactics = request.data.get("tactics", {})
-
         if not isinstance(formation, str) or formation not in self.FORMATIONS:
             return Response({"message": "Choose a supported formation."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(starting_xi, list) or len(starting_xi) > 11:
@@ -764,36 +769,10 @@ class CareerTacticsDraftAPI(APIView):
             return Response({"message": "Your substitutes list can contain up to 7 players."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(tactics, dict):
             return Response({"message": "Tactical instructions must be an object."}, status=status.HTTP_400_BAD_REQUEST)
-
         valid_positions = set(PositionChoices.values)
-        if any(
-            not isinstance(item, dict)
-            or not isinstance(item.get("key"), str)
-            or not isinstance(item.get("position"), str)
-            or item.get("position") not in valid_positions
-            or not isinstance(item.get("role", "none"), str)
-            for item in starting_xi
-        ):
+        if any(not isinstance(item, dict) or not isinstance(item.get("key"), str) or not isinstance(item.get("position"), str) or item.get("position") not in valid_positions or not isinstance(item.get("role", "none"), str) for item in starting_xi):
             return Response({"message": "One or more starting positions or player roles are invalid."}, status=status.HTTP_400_BAD_REQUEST)
-
-        role_aliases = {
-            "Standard role": "none", "Balanced": "none",
-            "Ball-playing defender": "ball_playing_defender",
-            "No-nonsense defender": "no_nonsense_centre_back",
-            "Deep-lying playmaker": "deep_lying_playmaker",
-            "Box-to-box midfielder": "box_to_box_midfielder",
-            "Inside forward": "inside_forward", "Target forward": "target_forward",
-            "Sweeper keeper": "sweeper_keeper", "Attacking fullback": "attacking_fullback",
-            "Underlapping fullback": "underlapping_fullback",
-            "Inverted fullback": "inverted_fullback", "Defensive fullback": "defensive_fullback",
-            "Defend": "no_nonsense_centre_back", "Stay Back": "defensive_fullback",
-            "Wing Back": "attacking_fullback", "Ball Playing": "ball_playing_defender",
-            "Holding": "inverted_fullback", "Deep Lying Playmaker": "deep_lying_playmaker",
-            "Box to Box": "box_to_box_midfielder", "Advanced Playmaker": "deep_lying_playmaker",
-            "Wide Playmaker": "deep_lying_playmaker", "Inside Forward": "inside_forward",
-            "Winger": "none", "Pressing Forward": "none", "Target Forward": "target_forward",
-            "Poacher": "none", "Sweeper Keeper": "sweeper_keeper",
-        }
+        role_aliases = {"Standard role": "none", "Balanced": "none", "Ball-playing defender": "ball_playing_defender", "No-nonsense defender": "no_nonsense_centre_back", "Deep-lying playmaker": "deep_lying_playmaker", "Box-to-box midfielder": "box_to_box_midfielder", "Inside forward": "inside_forward", "Target forward": "target_forward", "Sweeper keeper": "sweeper_keeper", "Attacking fullback": "attacking_fullback", "Underlapping fullback": "underlapping_fullback", "Inverted fullback": "inverted_fullback", "Defensive fullback": "defensive_fullback", "Defend": "no_nonsense_centre_back", "Stay Back": "defensive_fullback", "Wing Back": "attacking_fullback", "Ball Playing": "ball_playing_defender", "Holding": "inverted_fullback", "Deep Lying Playmaker": "deep_lying_playmaker", "Box to Box": "box_to_box_midfielder", "Advanced Playmaker": "deep_lying_playmaker", "Wide Playmaker": "deep_lying_playmaker", "Inside Forward": "inside_forward", "Winger": "none", "Pressing Forward": "none", "Poacher": "none", "Sweeper Keeper": "sweeper_keeper"}
         try:
             for item in starting_xi:
                 instruction = {"role": role_aliases.get(item.get("role", "none"), item.get("role", "none"))}
@@ -801,58 +780,38 @@ class CareerTacticsDraftAPI(APIView):
                 PlayerTacticalInstructions.model_validate(instruction)
         except Exception as error:
             return Response({"message": f"One or more player instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
-
         try:
             starter_ids = [int(item["player_id"]) for item in starting_xi if item.get("player_id") is not None]
             bench_ids = [int(item) for item in substitutes]
         except (TypeError, ValueError, KeyError):
             return Response({"message": "One or more player selections are invalid."}, status=status.HTTP_400_BAD_REQUEST)
-
         all_ids = starter_ids + bench_ids
         if len(all_ids) != len(set(all_ids)):
             return Response({"message": "A player can only appear once in your team and substitutes."}, status=status.HTTP_400_BAD_REQUEST)
-
         valid_ids = set(career.club.player_club.filter(id__in=all_ids).values_list("id", flat=True))
         if valid_ids != set(all_ids):
             return Response({"message": "Select players from your current club squad only."}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Accept the old four-field draft format during migration, but persist
-        # the complete match-engine TacticalSettings schema from now on.
         if any(key in tactics for key in ("mentality", "build_up", "defensive_line", "pressing")):
             legacy = tactics
             tactics = TacticalSettings().model_dump()
-            tactics["identity"] = {
-                "Very Defensive": "park_the_bus", "Defensive": "park_the_bus",
-                "Balanced": "balanced", "Positive": "possession", "Attacking": "gegenpress",
-            }.get(legacy.get("mentality", "Balanced"), "balanced")
-            tactics["in_possession"]["build_up"] = {
-                "Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out",
-            }.get(legacy.get("build_up", "Mixed"), "mixed")
-            tactics["in_possession"]["passing_directness"] = {
-                "Direct": "direct", "Mixed": "mixed", "Short Passing": "short",
-            }.get(legacy.get("build_up", "Mixed"), "mixed")
-            tactics["out_of_possession"]["defensive_line"] = {
-                "Deep": "deep", "Standard": "standard", "High": "high",
-            }.get(legacy.get("defensive_line", "Standard"), "standard")
-            tactics["out_of_possession"]["pressing_intensity"] = {
-                "Low": "low", "Medium": "standard", "High": "high",
-            }.get(legacy.get("pressing", "Medium"), "standard")
+            tactics["identity"] = {"Very Defensive": "park_the_bus", "Defensive": "park_the_bus", "Balanced": "balanced", "Positive": "possession", "Attacking": "gegenpress"}.get(legacy.get("mentality", "Balanced"), "balanced")
+            tactics["in_possession"]["build_up"] = {"Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out"}.get(legacy.get("build_up", "Mixed"), "mixed")
+            tactics["in_possession"]["passing_directness"] = {"Direct": "direct", "Mixed": "mixed", "Short Passing": "short"}.get(legacy.get("build_up", "Mixed"), "mixed")
+            tactics["out_of_possession"]["defensive_line"] = {"Deep": "deep", "Standard": "standard", "High": "high"}.get(legacy.get("defensive_line", "Standard"), "standard")
+            tactics["out_of_possession"]["pressing_intensity"] = {"Low": "low", "Medium": "standard", "High": "high"}.get(legacy.get("pressing", "Medium"), "standard")
         try:
             clean_tactics = TacticalSettings.model_validate(tactics).model_dump()
         except Exception as error:
             return Response({"message": f"One or more tactical instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
-
         draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
+        slots = draft.slots or {}
+        slots[slot_key] = {"formation": formation, "starting_xi": starting_xi, "substitutes": bench_ids, "tactics": clean_tactics}
+        draft.slots = slots
+        draft.active_slot = slot_key
         draft.formation = formation
         draft.starting_xi = starting_xi
         draft.substitutes = bench_ids
         draft.tactics = clean_tactics
         draft.save()
-        return Response({
-            "message": "Tactical draft saved.",
-            "formation": draft.formation,
-            "starting_xi": draft.starting_xi,
-            "substitutes": draft.substitutes,
-            "tactics": draft.tactics,
-            "updated_at": draft.updated_at,
-        }, status=status.HTTP_200_OK)
+        return Response(self._draft_payload(draft), status=status.HTTP_200_OK)
+
