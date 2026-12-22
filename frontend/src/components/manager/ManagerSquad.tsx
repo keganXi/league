@@ -159,10 +159,6 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
 
           </section>
           <section className="min-w-0 space-y-4">
-            <div className="px-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p>
-              <h2 className="mt-1 text-lg font-semibold">Permanent transfers</h2>
-            </div>
         <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p><h2 className="mt-1 text-lg font-semibold">Permanent sales</h2><p className="mt-1 text-xs text-white/40">List squad players, review bids and decide when to sell.</p></div>
