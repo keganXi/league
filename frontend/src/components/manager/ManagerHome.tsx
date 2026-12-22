@@ -77,6 +77,20 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
 
+  const objectivePosition = leagueData?.league === leagueData?.career_league
+    ? leagueData.table.find((row) => row.club_id === career.club_id)?.position ?? null
+    : null;
+  const objectiveStatus = career.objective && objectivePosition !== null
+    ? objectivePosition > career.objective ? "below" : objectivePosition === career.objective ? "meeting" : "exceeding"
+    : "unknown";
+  const objectiveTone = objectiveStatus === "below"
+    ? "border-rose-400/30 bg-rose-400/[0.09] text-rose-200"
+    : objectiveStatus === "meeting"
+      ? "border-emerald-400/30 bg-emerald-400/[0.09] text-emerald-200"
+      : objectiveStatus === "exceeding"
+        ? "border-purple-400/30 bg-purple-400/[0.09] text-purple-200"
+        : "border-white/[0.07] bg-white/[0.025] text-white/90";
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d0c] text-white">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_75%_0%,rgba(16,185,129,0.12),transparent_36%)]" />
@@ -183,7 +197,11 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 <Metric label="Board confidence" value={`${career.board_trust}%`} note="Starting trust" />
                 <Metric label="Transfer budget" value={money(career.available_transfer_budget)} note={`${career.budget_access_percentage}% released by board`} accent />
                 <Metric label="Club budget" value={money(career.club_transfer_budget)} note="Total club allocation" />
-                <Metric label="Season objective" value={career.objective ? `Top ${career.objective}` : "Not set"} note="Board expectation" />
+                <div className={`rounded-xl border p-4 ${objectiveTone}`}>
+                  <p className="text-[10px] opacity-70">Season objective</p>
+                  <p className="mt-2 truncate text-xl font-semibold tracking-tight">{career.objective ? `Top ${career.objective}` : "Not set"}</p>
+                  <p className="mt-1 text-[10px] opacity-70">{objectivePosition !== null ? `Current position: ${objectivePosition}` : objectiveStatus === "unknown" ? "Board expectation" : "Position unavailable"}</p>
+                </div>
               </div>
 
               <section className="mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
