@@ -30,7 +30,13 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [loanDuration, setLoanDuration] = useState("12");
   const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
   const [loanWageContribution, setLoanWageContribution] = useState("50");
-  const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");\n\n  useEffect(() => {\n    if (initialPanel === "transfers") {\n      document.getElementById("transfer-hub-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });\n    }\n  }, [initialPanel]);
+  const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");
+
+  useEffect(() => {
+    if (initialPanel === "transfers") {
+      document.getElementById("transfer-hub-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [initialPanel]);
 
   useEffect(() => {
     let active = true;
