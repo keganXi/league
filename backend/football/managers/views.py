@@ -10,8 +10,8 @@ from django.db.models import Avg
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward
-from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PremierLeagueAwardChoices, PositionChoices
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer
+from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
@@ -810,6 +810,156 @@ class CareerNextFixtureAPI(APIView):
                 "is_home": fixture.home_id == career.club_id,
             }
         }, status=status.HTTP_200_OK)
+
+
+
+
+class CareerPlayerSalesAPI(APIView):
+    """Manage permanent transfer listings and incoming AI club bids."""
+
+    @staticmethod
+    def _career(career_id):
+        try:
+            return ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _payload(career):
+        players = Player.objects.filter(club=career.club).select_related("club").order_by("position", "full_name")
+        offers = CareerTransferOffer.objects.filter(seller_club=career.club).select_related("player", "buyer_club").order_by("-created_at")
+        offers_by_player = {}
+        for offer in offers:
+            offers_by_player.setdefault(offer.player_id, []).append({
+                "id": offer.id,
+                "buyer_club": offer.buyer_club.name,
+                "buyer_club_id": offer.buyer_club_id,
+                "asking_price": offer.asking_price,
+                "offer_amount": offer.offer_amount,
+                "status": offer.status,
+                "created_at": offer.created_at,
+            })
+        return {
+            "club": career.club.name,
+            "club_id": career.club_id,
+            "transfer_budget": career.club.transfer_budget,
+            "players": [{
+                "id": player.id,
+                "name": player.full_name,
+                "image": player.image.url if player.image else "",
+                "position": player.position,
+                "age": player.age,
+                "value": player.value,
+                "transfer_status": player.transfer_status,
+                "offers": offers_by_player.get(player.id, []),
+            } for player in players],
+        }
+
+    def get(self, request):
+        career = self._career(request.query_params.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(self._payload(career), status=status.HTTP_200_OK)
+
+    def post(self, request):
+        career = self._career(request.data.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        action = request.data.get("action")
+        try:
+            player_id = int(request.data.get("player_id"))
+        except (TypeError, ValueError):
+            player_id = None
+        if action not in {"list", "delist", "accept", "reject"}:
+            return Response({"message": "Choose a valid transfer action."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if action in {"list", "delist"}:
+            player = Player.objects.filter(pk=player_id, club=career.club).first()
+            if player is None:
+                return Response({"message": "That player is not part of your current squad."}, status=status.HTTP_404_NOT_FOUND)
+
+            if action == "delist":
+                player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+                player.save(update_fields=("transfer_status",))
+                CareerTransferOffer.objects.filter(player=player, seller_club=career.club, status="pending").update(status="rejected")
+                return Response({"message": f"{player.full_name} has been removed from the transfer list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+            try:
+                asking_price = int(request.data.get("asking_price"))
+            except (TypeError, ValueError):
+                return Response({"message": "Enter a valid asking price."}, status=status.HTTP_400_BAD_REQUEST)
+            if asking_price <= 0:
+                return Response({"message": "The asking price must be greater than zero."}, status=status.HTTP_400_BAD_REQUEST)
+
+            player.transfer_status = TransferStatusChoices.TRANSFER_LISTED
+            player.save(update_fields=("transfer_status",))
+            existing_buyer_ids = CareerTransferOffer.objects.filter(
+                player=player, seller_club=career.club, status="pending"
+            ).values_list("buyer_club_id", flat=True)
+            # Generate a small, initial set of realistic bids. Broader AI market
+            # activity and ongoing negotiations are handled in a later phase.
+            buyers = list(
+                Club.objects.exclude(pk=career.club_id)
+                .exclude(pk__in=existing_buyer_ids)
+                .filter(transfer_budget__gte=int(asking_price * 0.75))
+                .order_by("-influence", "name")[:3]
+            )
+            for index, buyer in enumerate(buyers):
+                offer_amount = int(asking_price * (0.78 + index * 0.06))
+                if offer_amount <= buyer.transfer_budget:
+                    CareerTransferOffer.objects.create(
+                        player=player, seller_club=career.club, buyer_club=buyer,
+                        asking_price=asking_price, offer_amount=offer_amount,
+                    )
+            return Response({"message": f"{player.full_name} has been listed for transfer.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+        try:
+            offer_id = int(request.data.get("offer_id"))
+        except (TypeError, ValueError):
+            return Response({"message": "Choose a valid offer."}, status=status.HTTP_400_BAD_REQUEST)
+        offer = CareerTransferOffer.objects.select_related("player", "buyer_club").filter(
+            pk=offer_id, seller_club=career.club, status="pending"
+        ).first()
+        if offer is None:
+            return Response({"message": "That offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
+
+        if action == "reject":
+            offer.status = "rejected"
+            offer.save(update_fields=("status",))
+            return Response({"message": "Offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+        with transaction.atomic():
+            offer = CareerTransferOffer.objects.select_for_update().select_related("player", "buyer_club", "seller_club").get(pk=offer.pk)
+            player = Player.objects.select_for_update().get(pk=offer.player_id)
+            buyer = Club.objects.select_for_update().get(pk=offer.buyer_club_id)
+            seller = Club.objects.select_for_update().get(pk=offer.seller_club_id)
+            if offer.status != "pending" or player.club_id != seller.id:
+                return Response({"message": "This offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
+            if buyer.transfer_budget < offer.offer_amount:
+                return Response({"message": f"{buyer.name} no longer has enough transfer budget for this offer."}, status=status.HTTP_409_CONFLICT)
+
+            buyer.transfer_budget -= offer.offer_amount
+            seller.transfer_budget += offer.offer_amount
+            buyer.save(update_fields=("transfer_budget",))
+            seller.save(update_fields=("transfer_budget",))
+            player.club = buyer
+            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            player.save(update_fields=("club", "transfer_status"))
+            Transfer.objects.create(
+                player=player, club_in=buyer, club_out=seller,
+                cost=offer.offer_amount, status=TransferStatus.PERMANENT,
+                start=__import__("utilities.utils", fromlist=["season_year"]).season_year()["start"],
+                end=__import__("utilities.utils", fromlist=["season_year"]).season_year()["end"],
+            )
+            offer.status = "accepted"
+            offer.save(update_fields=("status",))
+            CareerTransferOffer.objects.filter(player=player, seller_club=seller, status="pending").exclude(pk=offer.pk).update(status="rejected")
+
+        return Response({"message": f"{player.full_name} has been sold to {buyer.name}.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+
+career_player_sales_api = CareerPlayerSalesAPI.as_view()
 
 
 class CareerSquadAPI(APIView):
