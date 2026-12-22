@@ -82,7 +82,7 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   "3-5-2": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LCB", label: "LCB", position: "LCB", x: 24, y: 77 },
-    { key: "CB", label: "CB", position: "LCB", x: 50, y: 80 },
+    { key: "CB", label: "CB", position: "CB", x: 50, y: 80 },
     { key: "RCB", label: "RCB", position: "LCB", x: 76, y: 77 },
     { key: "LWB", label: "LWB", position: "LWB", x: 10, y: 53 },
     { key: "LCM", label: "LCM", position: "CM", x: 34, y: 56 },
@@ -262,7 +262,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     }
   };
 
-  const changeTactic = (section: "in_possession" | "out_of_possession" | "transitions", key: string, value: string | boolean) => setTactics((current) => ({ ...current, [section]: { ...current[section], [key]: value } }));
+  const changeTactic = (section: "in_possession" | "out_of_possession" | "transitions", key: string, value: string | boolean) => setTactics((current: any) => ({ ...current, [section]: { ...current[section], [key]: value } }));
   const changeIdentity = (value: string) => setTactics((current) => ({ ...current, identity: value }));
   const updatePlayerInstruction = (key: string, field: string, value: string) => setSlots((current) => current.map((slot) => slot.key === key ? { ...slot, instructions: { ...(slot.instructions || {}), [field]: value } } : slot));
 
@@ -378,14 +378,14 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
         )}
         {error && <p role="alert" className="mt-5 rounded-xl border border-rose-300/15 bg-rose-300/[0.06] p-3 text-xs text-rose-200">{error}</p>}
         {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.06] p-3 text-xs text-emerald-100">{notice}</p>}
-        <p className="mt-8 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">Your selections are stored as a draft. They do not alter the simulator's default lineup or match engine yet.</p>
+        <p className="mt-8 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">Your saved formation, roles and tactical instructions are applied to your career matches.</p>
       </div>
     </main>
   );
 };
 
 const TacticSelect: React.FC<{ label: string; value: string; options: string[]; onChange: (value: string) => void }> = ({ label, value, options, onChange }) => (
-  <label className="block"><span className="mb-1.5 block text-[10px] text-white/40">{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#111b18] px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-300/40">{options.map((option) => <option key={option}>{option}</option>)}</select></label>
+  <label className="block"><span className="mb-1.5 block text-[10px] text-white/40">{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#111b18] px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-300/40">{options.map((option) => <option key={option} value={option}>{option.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
 );
 
 export default ManagerTactics;
