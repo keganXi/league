@@ -333,16 +333,16 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 </div>
             )}
 
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-3 py-2 sm:px-4">
+            <div className="hidden">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-200/55">Live match centre</p>
                     <h3 className="mt-0.5 truncate text-sm font-bold text-white">{activeTab === "overview" ? "Match overview" : tabs.find(tab => tab.id === activeTab)?.title}</h3>
                 </div>
                 <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-white/50">{Math.floor(props.minute || 0)}′</span>
             </div>
-            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-2 py-1.5" aria-label="Match centre sections">
+            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-2 py-1" aria-label="Match centre sections">
                 {tabs.map(tab => (
-                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-md px-3 py-1.5 text-[9px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
+                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-md px-2.5 py-1 text-[9px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
                 ))}
             </nav>
 
@@ -374,7 +374,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
 
                         <section className="min-w-0 overflow-hidden rounded-lg border border-white/[0.08] bg-[#101b1d]">
                             <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
-                                <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">Live tactical view</p><h4 className="mt-0.5 text-xs font-bold text-white">Match action</h4></div>
+                                <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">LIVE</p><h4 className="mt-0.5 text-[10px] font-semibold text-white">Match action</h4></div>
                                 <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
                             </div>
                             <div className="p-2 sm:p-3"><TacticalReplay match={props.match} minute={props.minute}/></div>
