@@ -320,7 +320,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
     const eventLabel = (event: TimelineType) => event.manager_event?.title || (/GOAL!!!/i.test(event.commentary) ? "GOAL" : /yellow card/i.test(event.commentary) ? "BOOKING" : /red card|sent off/i.test(event.commentary) ? "RED CARD" : "MATCH EVENT");
 
     return (
-        <section className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0d1719]/95 shadow-[0_24px_70px_rgba(0,0,0,0.28)] backdrop-blur-xl">
+        <section className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d1719]/95 shadow-[0_24px_70px_rgba(0,0,0,0.28)] backdrop-blur-xl">
             {toastVisible && latestCommentary && (
                 <div role="status" aria-live="polite" className="fixed right-5 top-5 z-[100] flex w-[min(370px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#101a1d]/95 p-3 text-left text-white shadow-2xl backdrop-blur-xl">
                     {latestCommentary.manager_event?.manager_image ? <img src={serverUrl.concat(latestCommentary.manager_event.manager_image)} alt={latestCommentary.manager_event.manager_name || "Manager"} className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : latestCommentary.player?.image ? <img src={serverUrl.concat(latestCommentary.player.image)} alt="" className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">◉</span>}
@@ -333,37 +333,37 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 </div>
             )}
 
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-3 py-2 sm:px-4">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-200/55">Live match centre</p>
                     <h3 className="mt-0.5 truncate text-sm font-bold text-white">{activeTab === "overview" ? "Match overview" : tabs.find(tab => tab.id === activeTab)?.title}</h3>
                 </div>
                 <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-white/50">{Math.floor(props.minute || 0)}′</span>
             </div>
-            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-3 py-2" aria-label="Match centre sections">
+            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-2 py-1.5" aria-label="Match centre sections">
                 {tabs.map(tab => (
-                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-lg px-3.5 py-2 text-[10px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
+                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-md px-3 py-1.5 text-[9px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
                 ))}
             </nav>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-2">
                 {activeTab === "overview" && (
                     <div className="flex min-h-full flex-col gap-3">
-                        <section className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4">
+                        <section className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4">
                             {[
                                 { label: "Possession", home: Math.round(((props.match?.stats.home.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), away: Math.round(((props.match?.stats.away.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), suffix: "%" },
                                 { label: "Shots", home: props.match?.stats.home.shots || 0, away: props.match?.stats.away.shots || 0, suffix: "" },
                                 { label: "Expected goals", home: (props.match?.stats.home.xg || 0).toFixed(2), away: (props.match?.stats.away.xg || 0).toFixed(2), suffix: "" },
                                 { label: "Passes", home: props.match?.stats.home.passes.total || 0, away: props.match?.stats.away.passes.total || 0, suffix: "" },
                             ].map(metric => (
-                                <div key={metric.label} className="bg-[#111e20] px-3 py-2.5 sm:px-4">
+                                <div key={metric.label} className="bg-[#111e20] px-2.5 py-2 sm:px-3">
                                     <p className="mb-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-white/35">{metric.label}</p>
                                     <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums text-white">
                                         <span>{metric.home}{metric.suffix}</span>
                                         <span className="text-[9px] font-medium text-white/25">—</span>
                                         <span>{metric.away}{metric.suffix}</span>
                                     </div>
-                                    <div className="mt-2 flex h-1 overflow-hidden rounded-full bg-white/10">
+                                    <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-white/10">
                                         <span className="bg-cyan-400" style={{width: (Number(metric.home) + Number(metric.away)) > 0 ? (Number(metric.home) / (Number(metric.home) + Number(metric.away)) * 100) + "%" : "50%"}} />
                                         <span className="flex-1 bg-violet-400" />
                                     </div>
@@ -372,8 +372,8 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                         </section>
 
 
-                        <section className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
-                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2.5">
+                        <section className="min-w-0 overflow-hidden rounded-lg border border-white/[0.08] bg-[#101b1d]">
+                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
                                 <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">Live tactical view</p><h4 className="mt-0.5 text-xs font-bold text-white">Match action</h4></div>
                                 <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
                             </div>
