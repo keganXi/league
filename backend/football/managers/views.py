@@ -688,7 +688,7 @@ class CareerSquadAPI(APIView):
         players = (
             career.club.player_club.all()
             .select_related(*attribute_names)
-            .prefetch_related("traits", "alt_position")
+            .prefetch_related("traits", "alt_position", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]))
             .order_by("position", "full_name")
         )
         squad = []
@@ -697,6 +697,8 @@ class CareerSquadAPI(APIView):
             for name in attribute_names:
                 rating = getattr(player, name, None)
                 attributes[name] = round(float(rating.overall()), 1) if rating else 0.0
+            recent_forms = [item.form for item in player.form.all()]
+            form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
             squad.append({
                 "id": player.id,
                 "name": player.full_name,
@@ -709,6 +711,7 @@ class CareerSquadAPI(APIView):
                 "strong_foot": player.strong_foot,
                 "height": player.height,
                 "fitness": attributes["fitness"],
+                "form_rating": form_rating,
                 "attributes": attributes,
                 "traits": list(player.traits.values_list("title", flat=True)),
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
