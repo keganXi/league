@@ -1042,7 +1042,7 @@ def career_loan_position_group(position):
 
 
 class CareerLoanMarketAPI(APIView):
-    """Manager recommendations, outgoing loan listings and AI club responses."""
+    """Assistant coach loan recommendations, outgoing listings and AI club responses."""
 
     @staticmethod
     def _career(career_id):
@@ -1140,7 +1140,7 @@ class CareerLoanMarketAPI(APIView):
                 "overall": round(overall_by_player.get(player.id, 0), 1),
                 "appearances": apps,
                 "expected_playing_time": "Low",
-                "reason": "Manager assessment: " + "; ".join(reasons) + ".",
+                "reason": "Assistant coach assessment: " + "; ".join(reasons) + ".",
             })
         recommendations.sort(
             key=lambda item: (
