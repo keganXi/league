@@ -12,6 +12,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
 from clubs.trophies import award_league_title_if_complete
 from players.monthly_awards import record_monthly_fixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
+from managers.job_security import process_completed_fixture
 
 # serializers
 from clubs.serializers import (
@@ -837,6 +838,7 @@ class PlayMatchAPI(APIView):
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
                     record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
+                    process_completed_fixture(fixture_qs)
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
                         LeagueChoices.LA_LIGA: 38,
