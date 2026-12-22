@@ -1573,3 +1573,91 @@ class CareerTacticsDraftAPI(APIView):
         draft.save()
         return Response(self._draft_payload(draft), status=status.HTTP_200_OK)
 
+
+
+class CareerTransferHubAPI(APIView):
+    """League-wide completed transfer activity and club spending for the current season."""
+
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        season_start = season_year()["start"]
+        available_leagues = list(
+            SeasonFixture.objects.filter(start=season_start)
+            .exclude(league="Friendly")
+            .values_list("league", flat=True)
+            .distinct()
+            .order_by("league")
+        )
+        selected_league = request.query_params.get("league") or career.club.league
+        if selected_league not in available_leagues:
+            return Response({"message": "That league is not available in this season."}, status=status.HTTP_400_BAD_REQUEST)
+
+        league_clubs = list(Club.objects.filter(league=selected_league).order_by("name"))
+        club_rows = {
+            club.id: {
+                "club_id": club.id,
+                "club": club.name,
+                "image": club.image.url if club.image else "",
+                "incoming_count": 0,
+                "outgoing_count": 0,
+                "transfer_spend": 0,
+                "transfer_income": 0,
+            }
+            for club in league_clubs
+        }
+
+        transfers = list(
+            Transfer.objects.filter(start=season_start)
+            .filter(Q(club_in__league=selected_league) | Q(club_out__league=selected_league))
+            .select_related("player", "club_in", "club_out")
+            .order_by("-real_date", "-id")
+        )
+        transfer_rows = []
+        for transfer in transfers:
+            if transfer.club_in_id in club_rows:
+                club_rows[transfer.club_in_id]["incoming_count"] += 1
+                club_rows[transfer.club_in_id]["transfer_spend"] += int(transfer.cost or 0)
+            if transfer.club_out_id in club_rows:
+                club_rows[transfer.club_out_id]["outgoing_count"] += 1
+                club_rows[transfer.club_out_id]["transfer_income"] += int(transfer.cost or 0)
+            transfer_rows.append({
+                "id": transfer.id,
+                "player": transfer.player.full_name,
+                "player_image": transfer.player.image.url if transfer.player.image else "",
+                "position": transfer.player.position,
+                "from_club": transfer.club_out.name,
+                "from_club_id": transfer.club_out_id,
+                "from_club_image": transfer.club_out.image.url if transfer.club_out.image else "",
+                "to_club": transfer.club_in.name,
+                "to_club_id": transfer.club_in_id,
+                "to_club_image": transfer.club_in.image.url if transfer.club_in.image else "",
+                "fee": int(transfer.cost or 0),
+                "type": transfer.status,
+                "date": transfer.real_date,
+            })
+
+        clubs = list(club_rows.values())
+        for row in clubs:
+            row["net_spend"] = row["transfer_spend"] - row["transfer_income"]
+        clubs.sort(key=lambda row: (-row["transfer_spend"], row["club"].casefold()))
+
+        total_spend = sum(row["transfer_spend"] for row in clubs)
+        total_income = sum(row["transfer_income"] for row in clubs)
+        return Response({
+            "season_start": season_start,
+            "league": selected_league,
+            "available_leagues": available_leagues,
+            "summary": {
+                "total_spend": total_spend,
+                "total_income": total_income,
+                "net_spend": total_spend - total_income,
+                "completed_transfers": len(transfer_rows),
+            },
+            "clubs": clubs,
+            "transfers": transfer_rows,
+        }, status=status.HTTP_200_OK)
