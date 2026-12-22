@@ -628,10 +628,35 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
         "subs": [players_by_id[player_id] for player_id in substitute_ids],
         "formation": draft.formation.replace("-", ""),
     })
+    role_aliases = {
+        "Balanced": "none",
+        "Defend": "no_nonsense_centre_back",
+        "Stay Back": "defensive_fullback",
+        "Wing Back": "attacking_fullback",
+        "Ball Playing": "ball_playing_defender",
+        "Holding": "deep_lying_playmaker",
+        "Deep Lying Playmaker": "deep_lying_playmaker",
+        "Box to Box": "box_to_box_midfielder",
+        "Advanced Playmaker": "deep_lying_playmaker",
+        "Wide Playmaker": "deep_lying_playmaker",
+        "Inside Forward": "inside_forward",
+        "Winger": "none",
+        "Pressing Forward": "none",
+        "Target Forward": "target_forward",
+        "Poacher": "none",
+        "Sweeper Keeper": "sweeper_keeper",
+    }
+    player_instructions = {}
+    for slot in slots:
+        player_id = str(slot["player_id"])
+        role = role_aliases.get(slot.get("role", "Balanced"), "none")
+        if role != "none":
+            player_instructions[player_id] = {"role": role}
     manager_data["career_tactics"] = {
         "formation": draft.formation,
         "tactics": draft.tactics or {},
         "starting_xi": slots,
+        "player_instructions": player_instructions,
     }
 
 
@@ -1610,11 +1635,16 @@ class PlayMatchAPI(APIView):
 class LiveMatchManagementAPI(APIView):
     """Apply manager instructions to the persisted safe checkpoint of a live match."""
 
+    # Keep these role maps in lockstep with the five formations offered by
+    # CareerTacticsDraftAPI and the dashboard pitch editor.
     FORMATION_ROLES = {
-        "433": (["RCB", "LCB", "LB", "RB"], ["LCM", "CAM", "RCDM"], ["RW", "LW", "ST"]),
-        "343": (["CB", "RCB", "LCB", "LWB", "RWB"], ["RCDM", "LCDM"], ["RAM", "LAM", "ST"]),
-        "442": (["RCB", "LCB", "LB", "RB"], ["RCDM", "CM", "RM", "LM"], ["LS", "RS"]),
-        "3241": (["CB", "RB", "LB"], ["RCDM", "LCDM", "LAM", "RAM"], ["RW", "LW", "ST"]),
+        "4-3-3": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
+        "433": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
+        "4-2-3-1": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "CAM", "RAM", "ST"]),
+        "4-4-2": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LST", "RST"]),
+        "3-5-2": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LST", "RST"]),
+        "3-4-3": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
+        "343": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
     }
 
     def post(self, request, format=None):
@@ -1693,9 +1723,11 @@ class LiveMatchManagementAPI(APIView):
             description = f"{player_on.full_name} replaces {player_off.full_name}."
         elif action == "formation":
             formation = str(request.data.get("formation", ""))
-            if formation not in self.FORMATION_ROLES:
+            formation_key = formation.replace("-", "")
+            role_map = self.FORMATION_ROLES.get(formation) or self.FORMATION_ROLES.get(formation_key)
+            if role_map is None:
                 return Response({"message": "Choose a supported formation."}, status=status.HTTP_400_BAD_REQUEST)
-            defenders, midfielders, attackers = self.FORMATION_ROLES[formation]
+            defenders, midfielders, attackers = role_map
             available = [
                 player for group in ("defence", "midfield", "attack")
                 for player in getattr(squad, group)
@@ -1718,9 +1750,9 @@ class LiveMatchManagementAPI(APIView):
             squad.midfield = assign_roles(midfielders)
             squad.attack = assign_roles(attackers)
             if isinstance(manager, dict):
-                manager["formation"] = formation
-            squad.__dict__["_manager_formation"] = formation
-            squad.runtime_context["_manager_formation"] = formation
+                manager["formation"] = formation_key
+            squad.__dict__["_manager_formation"] = formation_key
+            squad.runtime_context["_manager_formation"] = formation_key
             event_type = "FORMATION_CHANGE"
             description = f"The team changes shape to {formation}."
         elif action == "tactics":
@@ -1805,6 +1837,79 @@ class LiveMatchManagementAPI(APIView):
         elif action == "player_role":
             manager_timeline_event.player = player
         match.timeline.append(manager_timeline_event)
+
+        # Mirror every in-match tactical change back into the career draft.
+        # This keeps the dashboard and the next match on the same saved setup.
+        draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
+        active_players = [
+            player
+            for group in ("goalkeeper", "defence", "midfield", "attack")
+            for player in getattr(squad, group)
+        ]
+        slot_rows = []
+        for player in active_players:
+            position = str(player.match_position or player.position)
+            key = {
+                "LCDM": "LDM", "RCDM": "RDM", "LS": "LST", "RS": "RST",
+            }.get(position, position)
+            instruction = squad.tactics.player_instructions.get(str(player.id), {})
+            role = instruction.get("role", "none") if isinstance(instruction, dict) else "none"
+            role_labels = {
+                "none": "Balanced",
+                "ball_playing_defender": "Ball Playing",
+                "no_nonsense_centre_back": "Defend",
+                "deep_lying_playmaker": "Deep Lying Playmaker",
+                "box_to_box_midfielder": "Box to Box",
+                "inside_forward": "Inside Forward",
+                "target_forward": "Target Forward",
+                "sweeper_keeper": "Sweeper Keeper",
+                "attacking_fullback": "Wing Back",
+                "underlapping_fullback": "Wing Back",
+                "inverted_fullback": "Holding",
+                "defensive_fullback": "Stay Back",
+            }
+            slot_rows.append({
+                "key": key,
+                "label": key,
+                "position": player.position,
+                "player_id": player.id,
+                "role": role_labels.get(role, "Balanced"),
+            })
+
+        tactics = squad.tactics
+        identity = tactics.identity
+        mentality = {
+            "park_the_bus": "Very Defensive",
+            "balanced": "Balanced",
+            "possession": "Positive",
+            "positional_play": "Positive",
+            "counter_attack": "Positive",
+            "explosive_counter": "Attacking",
+            "gegenpress": "Attacking",
+            "direct_play": "Attacking",
+        }.get(identity, "Balanced")
+        build_up = {
+            "play_out": "Short Passing",
+            "mixed": "Mixed",
+            "long_kick": "Direct",
+        }.get(tactics.in_possession.build_up, "Mixed")
+        defensive_line = {
+            "deep": "Deep", "standard": "Standard", "high": "High",
+        }.get(tactics.out_of_possession.defensive_line, "Standard")
+        pressing = {
+            "low": "Low", "standard": "Medium", "high": "High", "maximum": "High",
+        }.get(tactics.out_of_possession.pressing_intensity, "Medium")
+        draft.formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("433", "4-3-3")
+        draft.starting_xi = slot_rows
+        draft.substitutes = [player.id for player in squad.subs]
+        draft.tactics = {
+            "mentality": mentality,
+            "build_up": build_up,
+            "defensive_line": defensive_line,
+            "pressing": pressing,
+        }
+        draft.save(update_fields=("formation", "starting_xi", "substitutes", "tactics", "updated_at"))
+
         fixture.live_match_data = match.dict()
         fixture.save(update_fields=("live_match_data",))
         return Response({
