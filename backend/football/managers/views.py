@@ -327,6 +327,11 @@ class CareerDashboardDataAPI(APIView):
             opponent_counts.values(), key=lambda item: item["club"].casefold()
         )
         recent = base_fixtures.filter(played=True).order_by("-gw", "-id")[:5]
+        career_recent = base_fixtures.filter(
+            played=True
+        ).filter(
+            Q(home_id=club.id) | Q(away_id=club.id)
+        ).order_by("-gw", "-id")[:5]
 
         def serialize_fixture(fixture):
             return {
@@ -415,6 +420,7 @@ class CareerDashboardDataAPI(APIView):
             "career_fixtures": [serialize_fixture(item) for item in career_upcoming],
             "remaining_by_opponent": remaining_by_opponent,
             "recent_results": [serialize_fixture(item) for item in recent],
+            "career_recent_results": [serialize_fixture(item) for item in career_recent],
             "leaderboards": {
                 "top_scorers": top_scorers,
                 "top_assists": top_assists,
