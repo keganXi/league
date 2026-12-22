@@ -82,7 +82,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
   };
 
   const handleLoanAction = async (
-    action: "offer" | "withdraw" | "accept" | "reject",
+    action: "offer" | "withdraw" | "accept" | "reject" | "recall",
     details: {
       player_id?: number;
       listing_id?: number;
@@ -101,6 +101,8 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
       if (action === "accept") {
         setPlayers(await fetchCareerSquad(career.career_id));
         setSelected(null);
+      } else if (action === "recall") {
+        setPlayers(await fetchCareerSquad(career.career_id));
       } else if (action === "offer" || action === "withdraw") {
         if (action === "offer") setSelected(null);
         if (action === "withdraw") setPlayers(await fetchCareerSquad(career.career_id));
@@ -216,7 +218,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           </div>}
           {loans?.active_loans.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Currently out on loan</p>
-            <div className="mt-2 flex flex-wrap gap-2">{loans.active_loans.map((item) => <span key={item.id} className="rounded-lg border border-white/[0.08] px-3 py-2 text-[10px] text-white/60">{item.player_name} → {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek}</span>)}</div>
+            <div className="mt-2 flex flex-col gap-2">{loans.active_loans.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] px-3 py-2"><span className="text-[10px] text-white/60">{item.player_name} → {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek} · {item.recall_terms === "immediate" ? "Immediate recall" : item.recall_terms === "window" ? "Window-only recall" : "No recall clause"}</span><button type="button" disabled={loanBusy || !item.can_recall} onClick={() => handleLoanAction("recall", { listing_id: item.id })} className="rounded-lg border border-amber-200/20 px-3 py-1.5 text-[10px] text-amber-100/80 disabled:cursor-not-allowed disabled:opacity-30">{item.can_recall ? "Recall player" : item.recall_terms === "none" ? "No recall clause" : "Recall in transfer window"}</button></div>)}</div>
           </div> : null}
         </section>
 
