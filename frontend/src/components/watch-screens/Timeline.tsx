@@ -242,7 +242,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
     const staminaColor = (value: number) => value >= 7 ? "bg-emerald-400" : value >= 4 ? "bg-amber-300" : "bg-rose-400";
     const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
     return (
-        <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
+        <section className={"min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0 " + (side === "home" ? "xl:col-start-1 xl:row-start-1" : "xl:col-start-3 xl:row-start-1")}>
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
@@ -334,7 +334,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 <TeamPanel club={props.match?.stats.away.name || "Away"} squad={props.match?.stats.away.squad} match={props.match} minute={props.minute} side="away"/>
             </div>
 
-            <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:col-start-2 xl:row-start-1 xl:min-h-0">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
                     <div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">Match analysis</p><h3 className="mt-1 text-sm font-bold text-white">The numbers behind the match</h3></div>
                     <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[9px] font-semibold tabular-nums text-white/45">{Math.floor(props.minute || 0)}′</span>
