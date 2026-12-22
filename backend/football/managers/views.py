@@ -843,7 +843,7 @@ class CareerPlayerSalesAPI(APIView):
         return {
             "club": career.club.name,
             "club_id": career.club_id,
-            "transfer_budget": career.club.transfer_budget,
+            "transfer_budget": career.available_transfer_budget,
             "players": [{
                 "id": player.id,
                 "name": player.full_name,
@@ -910,7 +910,7 @@ class CareerPlayerSalesAPI(APIView):
                 .order_by("-influence", "name")[:3]
             )
             for index, buyer in enumerate(buyers):
-                offer_amount = int(asking_price * (0.78 + index * 0.06))
+                offer_amount = max(1, int(asking_price * (0.78 + index * 0.06)))
                 if offer_amount <= buyer.transfer_budget:
                     CareerTransferOffer.objects.create(
                         player=player, seller_club=career.club, buyer_club=buyer,
