@@ -662,10 +662,10 @@ class Transfer(SeasonTimeStamp):
     )
 
     def __str__(self):
-        return f"{self.status} | {self.player.name} - IN {self.club_in.name}, OUT {self.club_out.name} - {self.cost}"
+        return f"{self.status} | {self.player.full_name} - IN {self.club_in.name}, OUT {self.club_out.name} - {self.cost}"
 
     def save(self, *args, **kwargs):
-        self.slug = f"transfer {self.player.name} {self.status}".replace(
+        self.slug = f"transfer {self.player.full_name} {self.status}".replace(
             " ", "-"
         ).lower()
         super(Transfer, self).save(*args, **kwargs)
