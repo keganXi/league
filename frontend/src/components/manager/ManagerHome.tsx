@@ -226,6 +226,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       const isHome = fixture.is_career_club_home;
                       const clubScore = isHome ? fixture.home_score : fixture.away_score;
                       const opponentScore = isHome ? fixture.away_score : fixture.home_score;
+                      const opponent = isHome ? fixture.away : fixture.home;
                       const result = clubScore > opponentScore ? "W" : clubScore < opponentScore ? "L" : "D";
                       const resultStyle = result === "W"
                         ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
@@ -233,9 +234,13 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                           ? "border-rose-400/25 bg-rose-400/10 text-rose-300"
                           : "border-zinc-400/25 bg-zinc-400/10 text-zinc-300";
                       return (
-                        <div key={fixture.id} className="flex items-center justify-center gap-3 border-b border-white/[0.05] py-3 last:border-0">
-                          <span className={`flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-bold ${resultStyle}`} title={result === "W" ? "Win" : result === "D" ? "Draw" : "Loss"}>{result}</span>
-                          <span className="text-[10px] text-white/35">GW {fixture.gw}</span>
+                        <div key={fixture.id} className="flex items-center gap-3 border-b border-white/[0.05] py-3 last:border-0">
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-bold ${resultStyle}`} title={result === "W" ? "Win" : result === "D" ? "Draw" : "Loss"}>{result}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-medium text-white/80">{isHome ? "vs" : "at"} {opponent}</p>
+                            <p className="mt-1 text-[10px] text-white/35">GW {fixture.gw}</p>
+                          </div>
+                          <strong className="shrink-0 text-sm tabular-nums text-white">{clubScore}–{opponentScore}</strong>
                         </div>
                       );
                     })}
