@@ -6,13 +6,13 @@ from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Avg
+from django.db.models import Avg, Count, Max
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer
-from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement
+from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
@@ -1003,6 +1003,375 @@ class CareerPlayerSalesAPI(APIView):
             CareerTransferOffer.objects.filter(player=player, seller_club=seller, status="pending").exclude(pk=offer.pk).update(status="rejected", resolved_at=timezone.now())
 
         return Response({"message": f"{player.full_name} has been sold to {buyer.name}.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+
+def career_transfer_window_state(club):
+    """Use the next unplayed club fixture as the Career Mode gameweek clock."""
+    season_start = season_year()["start"]
+    fixtures = SeasonFixture.objects.filter(start=season_start, league=club.league)
+    next_gameweek = fixtures.filter(
+        Q(home_id=club.id) | Q(away_id=club.id),
+        played=False,
+    ).order_by("gw").values_list("gw", flat=True).first()
+    if next_gameweek is None:
+        latest = fixtures.aggregate(latest=Max("gw"))["latest"] or 0
+        next_gameweek = latest + 1
+
+    if 1 <= next_gameweek <= 4:
+        window = "SUMMER"
+    elif 20 <= next_gameweek <= 22:
+        window = "JANUARY"
+    else:
+        window = None
+    return {
+        "current_gameweek": next_gameweek,
+        "window": window,
+        "is_open": window is not None,
+        "label": "Summer" if window == "SUMMER" else "January" if window == "JANUARY" else "Closed",
+    }
+
+
+def career_loan_position_group(position):
+    if position == "GK":
+        return "goalkeeper", {"GK"}
+    if position in {"CB", "RCB", "LCB", "RB", "LB", "RWB", "LWB"}:
+        return "defence", {"CB", "RCB", "LCB", "RB", "LB", "RWB", "LWB"}
+    if position in {"CDM", "RCDM", "LCDM", "CM", "RCM", "LCM", "CAM", "LAM", "RAM"}:
+        return "midfield", {"CDM", "RCDM", "LCDM", "CM", "RCM", "LCM", "CAM", "LAM", "RAM"}
+    return "attack", {"ST", "LS", "RS", "LW", "RW", "LM", "RM"}
+
+
+class CareerLoanMarketAPI(APIView):
+    """Manager recommendations, outgoing loan listings and AI club responses."""
+
+    @staticmethod
+    def _career(career_id):
+        try:
+            return ManagerCareer.objects.select_related("club", "manager").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _interest_for_player(career, player, player_overall, playing_time):
+        _, positions = career_loan_position_group(player.position)
+        depth_limits = {"goalkeeper": 1, "defence": 4, "midfield": 5, "attack": 3}
+        group_name, _ = career_loan_position_group(player.position)
+        interested = []
+        clubs = Club.objects.exclude(pk=career.club_id).filter(
+            country=career.club.country
+        ).order_by("influence", "name")
+        for club in clubs:
+            positional_players = club.player_club.filter(position__in=positions)
+            depth = positional_players.count()
+            if depth > depth_limits[group_name]:
+                continue
+            ratings = [
+                float(row.get("overall") or 0)
+                for row in positional_players.overall()
+            ]
+            average_quality = sum(ratings) / len(ratings) if ratings else 0.0
+            if player_overall < max(4.5, average_quality - 1.5):
+                continue
+            # A club with a genuine positional gap is more likely to offer a role.
+            need_score = (depth_limits[group_name] - depth + 1) * 2
+            quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
+            development_fit = 1.0 if playing_time == "prospect" and player.age <= 23 else 0.0
+            interested.append((need_score + quality_fit + development_fit, club))
+        interested.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
+        return [club for _, club in interested[:3]]
+
+    @classmethod
+    def _payload(cls, career):
+        season_start = season_year()["start"]
+        window_state = career_transfer_window_state(career.club)
+        squad = list(
+            career.club.player_club.all().select_related("club").order_by("position", "full_name")
+        )
+        overall_by_player = {
+            row["id"]: float(row.get("overall") or 0)
+            for row in career.club.player_club.all().overall()
+        }
+        player_ids = [player.id for player in squad]
+        appearance_rows = PlayerMatchPerformance.objects.filter(
+            player_id__in=player_ids, start=season_start, appeared=True
+        ).values("player_id").annotate(appearances=Count("id"))
+        appearances = {row["player_id"]: row["appearances"] for row in appearance_rows}
+        current_gw = max(1, window_state["current_gameweek"] - 1)
+
+        grouped = {}
+        for player in squad:
+            group_name, _ = career_loan_position_group(player.position)
+            grouped.setdefault(group_name, []).append(player)
+        ranks = {}
+        for group_name, players in grouped.items():
+            ordered = sorted(players, key=lambda player: overall_by_player.get(player.id, 0), reverse=True)
+            ranks.update({player.id: index + 1 for index, player in enumerate(ordered)})
+
+        recommendations = []
+        for player in squad:
+            if player.transfer_status in {TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.LOAN_LISTED}:
+                continue
+            age = _age(player, season_start)
+            rank = ranks.get(player.id, 1)
+            apps = appearances.get(player.id, 0)
+            group_name, _ = career_loan_position_group(player.position)
+            group_depth = len(grouped.get(group_name, []))
+            expected_appearances = apps / current_gw
+            young_prospect = age <= 23 and rank >= 2 and group_depth >= 3
+            low_involvement = current_gw >= 3 and expected_appearances < 0.35 and rank >= 2
+            surplus_player = rank >= 3 and group_depth >= 4 and expected_appearances < 0.5
+            if not (young_prospect or low_involvement or surplus_player):
+                continue
+            reasons = []
+            if young_prospect:
+                reasons.append(f"aged {age} with development potential")
+            if rank >= 2:
+                reasons.append(f"{rank}{'th' if rank > 3 else 'nd' if rank == 2 else 'rd'} choice in {group_name}")
+            if low_involvement:
+                reasons.append("limited first-team appearances so far")
+            elif surplus_player:
+                reasons.append("strong competition for places")
+            recommendations.append({
+                "player_id": player.id,
+                "name": player.full_name,
+                "image": player.image.url if player.image else "",
+                "position": player.position,
+                "age": age,
+                "overall": round(overall_by_player.get(player.id, 0), 1),
+                "appearances": apps,
+                "expected_playing_time": "Low",
+                "reason": "Manager assessment: " + "; ".join(reasons) + ".",
+            })
+        recommendations.sort(
+            key=lambda item: (
+                item["age"] > 23,
+                item["appearances"],
+                -item["age"],
+                -item["overall"],
+            )
+        )
+
+        listings = CareerLoanListing.objects.filter(
+            career=career
+        ).select_related("player", "parent_club").prefetch_related(
+            "offers__borrower_club"
+        ).order_by("-created_at")
+        listing_rows = []
+        incoming_offers = []
+        active_loans = []
+        for listing in listings:
+            offers = []
+            for offer in listing.offers.all():
+                offer_row = {
+                    "id": offer.id,
+                    "borrower_club": offer.borrower_club.name,
+                    "status": offer.status,
+                    "created_at": offer.created_at,
+                }
+                offers.append(offer_row)
+                if offer.status == "pending":
+                    incoming_offers.append({
+                        **offer_row,
+                        "listing_id": listing.id,
+                        "player_id": listing.player_id,
+                        "player_name": listing.player.full_name,
+                        "duration_gameweeks": listing.duration_gameweeks,
+                        "playing_time": listing.playing_time,
+                        "wage_contribution_percent": listing.wage_contribution_percent,
+                        "recall_terms": listing.recall_terms,
+                    })
+            row = {
+                "id": listing.id,
+                "player_id": listing.player_id,
+                "player_name": listing.player.full_name,
+                "image": listing.player.image.url if listing.player.image else "",
+                "position": listing.player.position,
+                "duration_gameweeks": listing.duration_gameweeks,
+                "playing_time": listing.playing_time,
+                "wage_contribution_percent": listing.wage_contribution_percent,
+                "recall_terms": listing.recall_terms,
+                "status": listing.status,
+                "offers": offers,
+            }
+            listing_rows.append(row)
+            if listing.status == "loaned":
+                agreement = getattr(listing, "agreement", None)
+                if agreement:
+                    active_loans.append({
+                        **row,
+                        "borrower_club": agreement.borrower_club.name,
+                        "start_gameweek": agreement.start_gameweek,
+                        "end_gameweek": agreement.end_gameweek,
+                        "agreement_status": agreement.status,
+                    })
+
+        return {
+            "club": career.club.name,
+            "club_id": career.club_id,
+            "window": window_state,
+            "recommendations": recommendations,
+            "listings": listing_rows,
+            "incoming_offers": incoming_offers,
+            "active_loans": active_loans,
+        }
+
+    def get(self, request):
+        career = self._career(request.query_params.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(self._payload(career), status=status.HTTP_200_OK)
+
+    def post(self, request):
+        career = self._career(request.data.get("career_id"))
+        if career is None:
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        action = request.data.get("action")
+        window = career_transfer_window_state(career.club)
+        if action in {"offer", "accept"} and not window["is_open"]:
+            return Response({
+                "message": f"The transfer window is closed (current gameweek: {window['current_gameweek']}).",
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if action == "offer":
+            try:
+                player_id = int(request.data.get("player_id"))
+                duration = int(request.data.get("duration_gameweeks"))
+                wage_percent = int(request.data.get("wage_contribution_percent"))
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid player, loan duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
+            playing_time = request.data.get("playing_time")
+            recall_terms = request.data.get("recall_terms")
+            if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100:
+                return Response({"message": "Choose a supported loan duration and a wage contribution between 0% and 100%."}, status=status.HTTP_400_BAD_REQUEST)
+            if playing_time not in dict(CareerLoanListing.PLAYING_TIME_CHOICES):
+                return Response({"message": "Choose a valid playing-time expectation."}, status=status.HTTP_400_BAD_REQUEST)
+            if recall_terms not in dict(CareerLoanListing.RECALL_CHOICES):
+                return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
+            player = Player.objects.filter(pk=player_id, club=career.club).first()
+            if player is None:
+                return Response({"message": "That player is not part of your current squad."}, status=status.HTTP_404_NOT_FOUND)
+            if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED:
+                return Response({"message": "Remove the player from the permanent transfer list first."}, status=status.HTTP_400_BAD_REQUEST)
+            if CareerLoanListing.objects.filter(career=career, player=player, status__in=("listed", "loaned")).exists():
+                return Response({"message": "This player already has an active loan listing."}, status=status.HTTP_409_CONFLICT)
+
+            listing = CareerLoanListing.objects.create(
+                career=career,
+                player=player,
+                parent_club=career.club,
+                duration_gameweeks=duration,
+                playing_time=playing_time,
+                wage_contribution_percent=wage_percent,
+                recall_terms=recall_terms,
+            )
+            player.transfer_status = TransferStatusChoices.LOAN_LISTED
+            player.save(update_fields=("transfer_status",))
+            overall = next(
+                (float(row.get("overall") or 0) for row in career.club.player_club.all().overall() if row["id"] == player.id),
+                0.0,
+            )
+            buyers = self._interest_for_player(career, player, overall, playing_time)
+            for buyer in buyers:
+                CareerLoanOffer.objects.get_or_create(
+                    listing=listing, borrower_club=buyer, status="pending"
+                )
+            return Response({
+                "message": f"{player.full_name} has been offered out on loan. " + (
+                    f"{len(buyers)} club(s) have expressed interest." if buyers else
+                    "No clubs have expressed interest yet."
+                ),
+                "data": self._payload(career),
+            }, status=status.HTTP_200_OK)
+
+        if action == "withdraw":
+            try:
+                listing_id = int(request.data.get("listing_id"))
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid loan listing."}, status=status.HTTP_400_BAD_REQUEST)
+            listing = CareerLoanListing.objects.filter(
+                pk=listing_id, career=career, status="listed"
+            ).select_related("player").first()
+            if listing is None:
+                return Response({"message": "That loan listing is no longer available."}, status=status.HTTP_404_NOT_FOUND)
+            listing.status = "withdrawn"
+            listing.save(update_fields=("status", "updated_at"))
+            listing.player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            listing.player.save(update_fields=("transfer_status",))
+            listing.offers.filter(status="pending").update(status="rejected", resolved_at=timezone.now())
+            return Response({"message": "Player removed from the loan list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+        try:
+            offer_id = int(request.data.get("offer_id"))
+        except (TypeError, ValueError):
+            return Response({"message": "Choose a valid loan offer."}, status=status.HTTP_400_BAD_REQUEST)
+        offer = CareerLoanOffer.objects.select_related(
+            "listing__player", "listing__career", "listing__parent_club", "borrower_club"
+        ).filter(pk=offer_id, listing__career=career, status="pending").first()
+        if offer is None:
+            return Response({"message": "That loan offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
+
+        if action == "reject":
+            offer.status = "rejected"
+            offer.resolved_at = timezone.now()
+            offer.save(update_fields=("status", "resolved_at"))
+            return Response({"message": "Loan offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+        if action != "accept":
+            return Response({"message": "Choose a valid loan action."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            offer = CareerLoanOffer.objects.select_for_update().select_related(
+                "listing__player", "listing__parent_club", "borrower_club"
+            ).get(pk=offer.pk)
+            listing = CareerLoanListing.objects.select_for_update().select_related("player", "parent_club").get(pk=offer.listing_id)
+            player = Player.objects.select_for_update().get(pk=listing.player_id)
+            if offer.status != "pending" or listing.status != "listed" or player.club_id != listing.parent_club_id:
+                return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
+            current_gw = window["current_gameweek"]
+            max_gameweek = SeasonFixture.objects.filter(
+                start=season_year()["start"], league=career.club.league
+            ).aggregate(max_gw=Max("gw"))["max_gw"] or current_gw
+            end_gw = min(current_gw + listing.duration_gameweeks - 1, max_gameweek)
+            agreement = CareerLoanAgreement.objects.create(
+                listing=listing,
+                offer=offer,
+                player=player,
+                parent_club=listing.parent_club,
+                borrower_club=offer.borrower_club,
+                season_start=season_year()["start"],
+                start_gameweek=current_gw,
+                end_gameweek=end_gw,
+                playing_time=listing.playing_time,
+                wage_contribution_percent=listing.wage_contribution_percent,
+                recall_terms=listing.recall_terms,
+            )
+            player.club = offer.borrower_club
+            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            player.save(update_fields=("club", "transfer_status"))
+            Transfer.objects.create(
+                player=player,
+                club_in=offer.borrower_club,
+                club_out=listing.parent_club,
+                cost=0,
+                status=TransferStatus.LOAN,
+                start=season_year()["start"],
+                end=season_year()["end"],
+            )
+            listing.status = "loaned"
+            listing.save(update_fields=("status", "updated_at"))
+            offer.status = "accepted"
+            offer.resolved_at = timezone.now()
+            offer.save(update_fields=("status", "resolved_at"))
+            listing.offers.filter(status="pending").exclude(pk=offer.pk).update(
+                status="rejected", resolved_at=timezone.now()
+            )
+        return Response({
+            "message": f"{player.full_name} has joined {offer.borrower_club.name} on loan.",
+            "data": self._payload(career),
+        }, status=status.HTTP_200_OK)
+
+
+career_loan_market_api = CareerLoanMarketAPI.as_view()
 
 
 career_player_sales_api = CareerPlayerSalesAPI.as_view()
