@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
-interface Props { career: CareerStart; onBack: () => void; }
+interface Props { career: CareerStart; onBack: () => void; initialPanel?: "squad" | "transfers"; }
 
 const groups: Record<string, string[]> = {
   All: [],
@@ -14,7 +14,7 @@ const groups: Record<string, string[]> = {
 const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
 const attrLabel = (key: string) => key.replace(/_/g, " ").replace(/^./, (v) => v.toUpperCase());
 
-const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
+const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" }) => {
   const [players, setPlayers] = useState<CareerPlayer[]>([]);
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<CareerPlayer | null>(null);
@@ -30,7 +30,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
   const [loanDuration, setLoanDuration] = useState("12");
   const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
   const [loanWageContribution, setLoanWageContribution] = useState("50");
-  const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");
+  const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");\n\n  useEffect(() => {\n    if (initialPanel === "transfers") {\n      document.getElementById("transfer-hub-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });\n    }\n  }, [initialPanel]);
 
   useEffect(() => {
     let active = true;
@@ -160,7 +160,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
 
 
           </section>
-          <section className="min-w-0 space-y-4">
+          <section id="transfer-hub-panel" className="min-w-0 space-y-4 scroll-mt-6">
         <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p><h2 className="mt-1 text-lg font-semibold">Permanent sales</h2><p className="mt-1 text-xs text-white/40">List squad players, review bids and decide when to sell.</p></div>
