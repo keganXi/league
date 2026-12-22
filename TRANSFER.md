@@ -374,6 +374,7 @@ Branch: `feature/career-player-loans`.
 
 - A loan's agreed `end_gameweek` is treated as the final gameweek the player spends at the borrowing club.
 - The match-completion pipeline checks for due loans only after all fixtures in the relevant parent-club league gameweek have been played.
+- The loan API also checks for overdue agreements when the loan centre is loaded or used, so saves that had already passed a loan's end gameweek are caught up after this update. A return still requires the full parent-league round to be complete.
 - Due agreements are locked and processed once; the player is moved from the borrowing club back to the parent club.
 - The agreement is marked `completed`, and its listing is marked `completed`, removing it from active loans.
 - The player's transfer status is reset to `NOT_FOR_SALE`.
