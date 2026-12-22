@@ -204,7 +204,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 club_out=seller,
                 cost=fee,
                 status=TransferStatus.PERMANENT,
-                start=season_year()["start"],
+                start=season_start,
                 end=season_year()["end"],
             )
             locked_listing.status = "completed"
@@ -217,8 +217,30 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     return completed
 
 
+def _expire_previous_season_listings(season_start, league):
+    stale_listings = AIClubTransferListing.objects.filter(
+        status="active",
+        season_start__lt=season_start,
+        seller_club__league=league,
+    ).select_related("player", "seller_club")
+    for listing in stale_listings:
+        with transaction.atomic():
+            locked = AIClubTransferListing.objects.select_for_update().select_related(
+                "player", "seller_club"
+            ).get(pk=listing.pk)
+            if locked.status != "active":
+                continue
+            player = Player.objects.select_for_update().get(pk=locked.player_id)
+            if player.club_id == locked.seller_club_id and player.transfer_status == TransferStatusChoices.TRANSFER_LISTED:
+                player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+                player.save(update_fields=("transfer_status",))
+            locked.status = "withdrawn"
+            locked.save(update_fields=("status", "updated_at"))
+
+
 def process_ai_transfer_market(season_start, league, gameweek):
     """Run the AI permanent transfer market once after a full in-window league round."""
+    _expire_previous_season_listings(season_start, league)
     window_bounds = _window_bounds(int(gameweek))
     if window_bounds is None:
         return {"listed": 0, "completed": 0}

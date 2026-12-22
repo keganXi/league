@@ -1659,9 +1659,15 @@ class PlayMatchAPI(APIView):
                     fixture_qs.start, completed_league, completed_gameweek
                 )
                 from managers.ai_transfer_market import process_ai_transfer_market
-                process_ai_transfer_market(
-                    fixture_qs.start, completed_league, completed_gameweek
-                )
+                try:
+                    process_ai_transfer_market(
+                        fixture_qs.start, completed_league, completed_gameweek
+                    )
+                except Exception:
+                    logger.exception(
+                        "AI transfer market failed for %s season %s GW%s",
+                        completed_league, fixture_qs.start, completed_gameweek,
+                    )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 

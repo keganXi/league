@@ -462,6 +462,7 @@ The user approved Phase 5 on `feature/career-player-loans`. The first slice adds
 - Completed AI deals update both club budgets, player registration and the existing `Transfer` table. The existing Transfer Hub spend/income totals and completed-deal feed therefore reflect those moves automatically.
 - The Transfer Hub now has a **Transfer list** tab showing active AI listings in the selected league.
 - Summer and January registration periods follow the established Career Mode gameweek rules: summer GW1–4 and January GW20–22.
+- Uncompleted AI listings from an earlier season are withdrawn at the first processed round of the new season, and the player's transfer status is reset if they are still at the listing club.
 
 ### Current boundaries
 - This is the first AI-market slice: AI-to-AI permanent listings and purchases are implemented.
