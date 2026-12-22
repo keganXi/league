@@ -121,6 +121,20 @@ const roles = [
   { value: "inverted_fullback", label: "Inverted fullback" },
   { value: "defensive_fullback", label: "Defensive fullback" },
 ];
+const legacyRoleValues: Record<string, string> = {
+  "Standard role": "none", "Balanced": "none",
+  "Ball-playing defender": "ball_playing_defender", "Ball Playing": "ball_playing_defender",
+  "No-nonsense defender": "no_nonsense_centre_back", "Defend": "no_nonsense_centre_back",
+  "Deep-lying playmaker": "deep_lying_playmaker", "Deep Lying Playmaker": "deep_lying_playmaker",
+  "Box-to-box midfielder": "box_to_box_midfielder", "Box to Box": "box_to_box_midfielder",
+  "Inside forward": "inside_forward", "Inside Forward": "inside_forward",
+  "Target forward": "target_forward", "Target Forward": "target_forward",
+  "Sweeper keeper": "sweeper_keeper", "Sweeper Keeper": "sweeper_keeper",
+  "Attacking fullback": "attacking_fullback", "Wing Back": "attacking_fullback",
+  "Underlapping fullback": "underlapping_fullback",
+  "Inverted fullback": "inverted_fullback", "Holding": "inverted_fullback",
+  "Defensive fullback": "defensive_fullback", "Stay Back": "defensive_fullback",
+};
 const defaults = {
   identity: "balanced",
   in_possession: { passing_directness: "mixed", tempo: "standard", attacking_width: "balanced", build_up: "mixed", chance_creation: "mixed", wide_support: "balanced" },
@@ -132,7 +146,7 @@ const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${s
 const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSlot[] =>
   formations[formation].map((slot) => {
     const existing = saved.find((item) => item.key === slot.key);
-    return { ...slot, player_id: existing?.player_id ?? null, role: existing?.role || "none", instructions: existing?.instructions || { pressing: "standard", attacking_movement: "balanced", defensive_duty: "balanced" } };
+    return { ...slot, player_id: existing?.player_id ?? null, role: legacyRoleValues[existing?.role || ""] || existing?.role || "none", instructions: existing?.instructions || { pressing: "standard", attacking_movement: "balanced", defensive_duty: "balanced" } };
   });
 
 const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
@@ -292,7 +306,12 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
 
               {selected && <div className="mt-4 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.045] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[9px] uppercase tracking-[0.18em] text-emerald-200/65">Selected position</p><h3 className="mt-1 text-sm font-semibold">{selected.label} <span className="ml-1 text-xs font-normal text-white/40">· Preferred {selected.position}</span></h3></div>{selectedPlayer && <button type="button" onClick={clearSelectedSlot} className="text-[10px] text-rose-200/70 hover:text-rose-100">Remove player</button>}</div>
-                <div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-[10px] text-white/45" htmlFor="player-role">Player role</label><select id="player-role" value={selected.role} onChange={(event) => updateRole(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none">{roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <TacticSelect label="Player role" value={selected.role} options={roles.map((role) => role.value)} onChange={updateRole} />
+                  <TacticSelect label="Individual pressing" value={selected.instructions?.pressing || "standard"} options={["standard","press_more","hold_position"]} onChange={(value) => updatePlayerInstruction(selected.key,"pressing",value)} />
+                  <TacticSelect label="Attacking movement" value={selected.instructions?.attacking_movement || "balanced"} options={["balanced","stay_wide","cut_inside","get_forward","roam","drop_deeper"]} onChange={(value) => updatePlayerInstruction(selected.key,"attacking_movement",value)} />
+                  <TacticSelect label="Defensive duty" value={selected.instructions?.defensive_duty || "balanced"} options={["balanced","stay_back","join_attack","mark_tighter"]} onChange={(value) => updatePlayerInstruction(selected.key,"defensive_duty",value)} />
+                </div>
                 {selectedPlayer && <p className="mt-2 text-[10px] text-white/40">Selected: {selectedPlayer.name} · {selectedPlayer.position} · {selectedPlayer.overall.toFixed(1)} overall</p>}
               </div>}
             </section>
