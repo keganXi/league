@@ -136,7 +136,33 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           </div>
         </header>
 
-        <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+        <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)]">
+          <section className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+            <div className="mb-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Squad management</p>
+              <h2 className="mt-1 text-lg font-semibold">First-team squad</h2>
+              <p className="mt-1 text-xs text-white/40">Select a player to manage their transfer status, loan terms and attributes.</p>
+            </div>
+        <div className="flex flex-wrap gap-2">
+          {Object.keys(groups).map((name) => <button key={name} type="button" onClick={() => setFilter(name)} className={`rounded-lg px-4 py-2 text-xs transition ${filter === name ? "bg-emerald-300 text-[#07110d]" : "border border-white/[0.08] bg-white/[0.025] text-white/55 hover:text-white"}`}>{name}</button>)}
+        </div>
+
+        {loading ? <p className="mt-10 text-sm text-white/40">Loading squad…</p> : error ? <p role="alert" className="mt-8 text-sm text-rose-300">{error}</p> : visible.length === 0 ? <p className="mt-8 text-sm text-white/40">No players in this group.</p> :
+          <div className="mt-5 grid gap-2 sm:grid-cols-2 2xl:grid-cols-2">
+            {visible.map((player) => <button key={player.id} type="button" onClick={() => { setSelected(player); setAskingPrice(String(salePlayer(player.id)?.value || 0)); }} className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-emerald-300/25 hover:bg-white/[0.05]">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-lg text-white/35">{player.name.slice(0,1)}</span>}</div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{player.name}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · {player.age} years · {player.squad_status}</p><p className="mt-1 text-[10px] text-emerald-200/80">Market value · {formatMoney(salePlayer(player.id)?.market_value ?? player.market_value ?? 0)}</p><div className="mt-2 flex flex-wrap gap-1">{player.traits.slice(0,2).map((trait) => <span key={trait} className="rounded bg-emerald-300/[0.08] px-1.5 py-0.5 text-[9px] text-emerald-100/75">{trait}</span>)}</div></div>
+              <div className="text-right"><p className="text-xl font-semibold text-emerald-200">{player.overall.toFixed(1)}</p><p className="mt-1 text-[9px] text-white/30">OVERALL</p></div>
+            </button>)}
+          </div>}
+
+
+          </section>
+          <section className="min-w-0 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p>
+              <h2 className="mt-1 text-lg font-semibold">Permanent transfers</h2>
+        <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p><h2 className="mt-1 text-lg font-semibold">Permanent sales</h2><p className="mt-1 text-xs text-white/40">List squad players, review bids and decide when to sell.</p></div>
             <div className="rounded-lg border border-white/[0.07] bg-black/20 px-3 py-2"><p className="text-[9px] uppercase tracking-wider text-white/35">Club budget</p><p className="mt-1 text-sm font-semibold text-emerald-200">{formatMoney(sales?.transfer_budget || 0)}</p></div>
@@ -153,7 +179,9 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
         </section>
 
-        <section className="mt-4 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+
+            </div>
+        <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/65">Squad management</p>
@@ -198,18 +226,9 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           </div> : null}
         </section>
 
-        <div className="mt-6 flex flex-wrap gap-2">
-          {Object.keys(groups).map((name) => <button key={name} type="button" onClick={() => setFilter(name)} className={`rounded-lg px-4 py-2 text-xs transition ${filter === name ? "bg-emerald-300 text-[#07110d]" : "border border-white/[0.08] bg-white/[0.025] text-white/55 hover:text-white"}`}>{name}</button>)}
-        </div>
 
-        {loading ? <p className="mt-10 text-sm text-white/40">Loading squad…</p> : error ? <p role="alert" className="mt-8 text-sm text-rose-300">{error}</p> : visible.length === 0 ? <p className="mt-8 text-sm text-white/40">No players in this group.</p> :
-          <div className="mt-5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((player) => <button key={player.id} type="button" onClick={() => { setSelected(player); setAskingPrice(String(salePlayer(player.id)?.value || 0)); }} className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-emerald-300/25 hover:bg-white/[0.05]">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-lg text-white/35">{player.name.slice(0,1)}</span>}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{player.name}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · {player.age} years · {player.squad_status}</p><p className="mt-1 text-[10px] text-emerald-200/80">Market value · {formatMoney(salePlayer(player.id)?.market_value ?? player.market_value ?? 0)}</p><div className="mt-2 flex flex-wrap gap-1">{player.traits.slice(0,2).map((trait) => <span key={trait} className="rounded bg-emerald-300/[0.08] px-1.5 py-0.5 text-[9px] text-emerald-100/75">{trait}</span>)}</div></div>
-              <div className="text-right"><p className="text-xl font-semibold text-emerald-200">{player.overall.toFixed(1)}</p><p className="mt-1 text-[9px] text-white/30">OVERALL</p></div>
-            </button>)}
-          </div>}
+          </section>
+        </div>
 
         {selected && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}>
           <section role="dialog" aria-modal="true" aria-label={`${selected.name} player profile`} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#101917] p-5 shadow-2xl sm:p-7">
