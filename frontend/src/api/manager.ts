@@ -382,21 +382,36 @@ export const resetFootballWorld = async (): Promise<ResetWorldResult> => {
   return data as ResetWorldResult;
 };
 
-export interface ManagerMove {
-  id: number;
+export interface ManagerFeedEvent {
+  id: string;
+  type: "manager_move" | "player_of_month" | "manager_of_month";
+  title?: string;
   club: string;
   club_image: string;
-  appointed_manager: string;
-  appointed_manager_image: string;
-  previous_manager: string;
-  previous_manager_image: string;
   season: string;
   created_at: string;
+  month?: string;
+  appointed_manager?: string;
+  appointed_manager_image?: string;
+  previous_manager?: string;
+  previous_manager_image?: string;
+  player?: string;
+  player_image?: string;
+  manager?: string;
+  manager_image?: string;
+  league?: string;
+  goals?: number;
+  assists?: number;
+  average_rating?: number | null;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  points?: number;
 }
 
-export const fetchManagerMoves = async (): Promise<ManagerMove[]> => {
+export const fetchManagerMoves = async (): Promise<ManagerFeedEvent[]> => {
   const res = await fetch(apiUrl.concat("managers/career/manager-moves/"));
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Unable to load manager movements.");
-  return (data.moves || []) as ManagerMove[];
+  if (!res.ok) throw new Error(data.message || "Unable to load career updates.");
+  return (data.events || []) as ManagerFeedEvent[];
 };
