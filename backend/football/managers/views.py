@@ -688,7 +688,7 @@ class CareerSquadAPI(APIView):
         players = (
             career.club.player_club.all()
             .select_related(*attribute_names)
-            .prefetch_related("traits", "alt_position", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]))
+            .prefetch_related("traits", "alt_position", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
             .order_by("position", "full_name")
         )
         squad = []
