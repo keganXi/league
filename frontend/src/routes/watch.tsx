@@ -603,7 +603,7 @@ const Watch: React.FC = () => {
 
 
     return(
-        <div className="relative h-screen min-h-[680px] overflow-hidden bg-[#071012] text-white">
+        <div className="relative h-screen overflow-hidden bg-[#071012] text-white">
             <style>{`
                 @keyframes watch-match-loading {
                     0% { transform: translateX(-110%); }
@@ -612,7 +612,7 @@ const Watch: React.FC = () => {
                 .watch-match-loading { animation: watch-match-loading 1.4s ease-in-out infinite; }
             `}</style>
 
-            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col gap-3 overflow-y-auto px-3 pb-3 pt-3 sm:px-5 lg:overflow-hidden lg:px-6">
+            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col gap-3 overflow-y-auto px-3 pb-3 pt-3 sm:px-5 xl:overflow-y-auto 2xl:overflow-hidden 2xl:px-6">
                 <header className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                     <div>
                         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-300/70">Touchline · Matchday</p>
