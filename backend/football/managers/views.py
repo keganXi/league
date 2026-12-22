@@ -9,7 +9,8 @@ from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
-from players.models import AttributeRating, Player, PlayerForm
+from players.models import AttributeRating, Player, PlayerForm, PositionChoices
+from game.schema.tactical_schema import TacticalSettings
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
@@ -722,12 +723,6 @@ class CareerSquadAPI(APIView):
 class CareerTacticsDraftAPI(APIView):
     """Read and persist the editable tactical draft for a manager career."""
     FORMATIONS = {"4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "3-4-3", "4-2-2-2", "4-1-2-1-2"}
-    TACTIC_OPTIONS = {
-        "mentality": {"Very Defensive", "Defensive", "Balanced", "Positive", "Attacking"},
-        "build_up": {"Direct", "Mixed", "Short Passing"},
-        "defensive_line": {"Deep", "Standard", "High"},
-        "pressing": {"Low", "Medium", "High"},
-    }
 
     def _career(self, career_id):
         try:
@@ -767,8 +762,16 @@ class CareerTacticsDraftAPI(APIView):
         if not isinstance(tactics, dict):
             return Response({"message": "Tactical instructions must be an object."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if any(not isinstance(item, dict) or not isinstance(item.get("key"), str) or not isinstance(item.get("role", "Balanced"), str) for item in starting_xi):
-            return Response({"message": "One or more starting positions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
+        valid_positions = set(PositionChoices.values)
+        if any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("key"), str)
+            or not isinstance(item.get("position"), str)
+            or item.get("position") not in valid_positions
+            or not isinstance(item.get("role", "none"), str)
+            for item in starting_xi
+        ):
+            return Response({"message": "One or more starting positions or player roles are invalid."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             starter_ids = [int(item["player_id"]) for item in starting_xi if item.get("player_id") is not None]
@@ -784,12 +787,31 @@ class CareerTacticsDraftAPI(APIView):
         if valid_ids != set(all_ids):
             return Response({"message": "Select players from your current club squad only."}, status=status.HTTP_400_BAD_REQUEST)
 
-        clean_tactics = {}
-        for key, allowed in self.TACTIC_OPTIONS.items():
-            value = tactics.get(key, "Balanced" if key == "mentality" else ("Mixed" if key == "build_up" else ("Standard" if key == "defensive_line" else "Medium")))
-            if not isinstance(value, str) or value not in allowed:
-                return Response({"message": "One or more tactical instructions are invalid."}, status=status.HTTP_400_BAD_REQUEST)
-            clean_tactics[key] = value
+        # Accept the old four-field draft format during migration, but persist
+        # the complete match-engine TacticalSettings schema from now on.
+        if any(key in tactics for key in ("mentality", "build_up", "defensive_line", "pressing")):
+            legacy = tactics
+            tactics = TacticalSettings().model_dump()
+            tactics["identity"] = {
+                "Very Defensive": "park_the_bus", "Defensive": "park_the_bus",
+                "Balanced": "balanced", "Positive": "possession", "Attacking": "gegenpress",
+            }.get(legacy.get("mentality", "Balanced"), "balanced")
+            tactics["in_possession"]["build_up"] = {
+                "Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out",
+            }.get(legacy.get("build_up", "Mixed"), "mixed")
+            tactics["in_possession"]["passing_directness"] = {
+                "Direct": "direct", "Mixed": "mixed", "Short Passing": "short",
+            }.get(legacy.get("build_up", "Mixed"), "mixed")
+            tactics["out_of_possession"]["defensive_line"] = {
+                "Deep": "deep", "Standard": "standard", "High": "high",
+            }.get(legacy.get("defensive_line", "Standard"), "standard")
+            tactics["out_of_possession"]["pressing_intensity"] = {
+                "Low": "low", "Medium": "standard", "High": "high",
+            }.get(legacy.get("pressing", "Medium"), "standard")
+        try:
+            clean_tactics = TacticalSettings.model_validate(tactics).model_dump()
+        except Exception as error:
+            return Response({"message": f"One or more tactical instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
 
         draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
         draft.formation = formation
