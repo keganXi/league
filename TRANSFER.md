@@ -123,7 +123,7 @@ The user approved this phased plan:
 
 1. **Transfer centre UI and existing shortlist integration** — completed in the initial implementation.
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
-3. **Loan offers, acceptance and registration** — not started.
+3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
 4. **Recall mechanics and loan monitoring** — not started.
 5. **AI club transfer and loan activity** — not started.
 
@@ -243,6 +243,99 @@ Subsequent recorded commits:
 
 Latest recorded branch head at the time this section was written: `92f5d9328464c5d8aa38517ad90bea635fdf180e`. A later documentation commit updated this file; always inspect the live branch head before making changes.
 
+
+## Phase 3 — Outgoing loans (implemented; awaiting user testing)
+
+Branch: `feature/career-player-loans`
+
+This branch is based on `feature/career-permanent-player-sales`. It adds the first playable outgoing-loan workflow while keeping permanent sales separate.
+
+### Manager-led loan recommendations
+
+The manager proactively reviews the squad and recommends players who may benefit from a loan. Recommendations are calculated from:
+
+- Player age and development stage.
+- Competition and depth in the player's position group.
+- Relative squad-quality ranking.
+- First-team appearances recorded in the current season.
+
+The user remains in control: a recommendation does not automatically list or loan a player. The user chooses whether to offer the player out.
+
+### Loan terms available when offering a player
+
+The squad player profile now includes an **Offer for loan** section with:
+
+- Duration: 4, 8, 12 gameweeks, or the rest of the season.
+- Expected playing time: development prospect, squad player, regular starter, or important first-team player.
+- Receiving club wage contribution: 0–100%.
+- Recall terms: recall at any time, transfer windows only, or no recall clause.
+
+The wage contribution is currently stored as an agreement term. The existing game does not yet have a complete player-wage/payroll system, so this percentage does not currently debit or credit club finances.
+
+### AI club interest
+
+When a player is offered out, AI clubs in the same country are assessed using:
+
+- Squad depth in the player's position group.
+- The player's overall quality compared with the borrowing club's current options.
+- Whether the club has a genuine positional need.
+- Whether the loan is framed as a development move.
+
+Only clubs that meet the need/quality checks submit an offer. **A loan listing does not guarantee interest or an offer.** Broader ongoing AI loan activity remains part of Phase 5.
+
+### Accepting a loan
+
+- Incoming loan offers appear in the Outgoing Loans panel.
+- The user can accept or reject each offer.
+- Accepting registers the player at the borrowing club by updating the player's club.
+- A `Transfer` record is created with status `LOAN` and zero transfer fee.
+- A `CareerLoanAgreement` preserves the parent club, borrowing club, season, start/end gameweeks, expected playing time, wage contribution and recall terms.
+- The listing and accepted offer are marked accordingly; other pending offers for that listing are rejected.
+- The loaned player leaves the user's active squad.
+
+Migration: `backend/football/managers/migrations/0008_career_loan_market.py`.
+
+New models:
+- `CareerLoanListing`
+- `CareerLoanOffer`
+- `CareerLoanAgreement`
+
+New API route: `managers/career/loans/`.
+
+Frontend:
+- Added loan-market API types and actions in `frontend/src/api/manager.ts`.
+- Added manager recommendations, outgoing listings, incoming offers, active-loan summaries and loan-term controls to `frontend/src/components/manager/ManagerSquad.tsx`.
+
+### Transfer-window enforcement
+
+The loan API uses the Career Mode fixture schedule to determine the next unplayed gameweek for the user's club. It enforces these agreed rules:
+
+- Summer: gameweeks 1–4.
+- January: gameweeks 20–22.
+- New loan listings and offer acceptance are blocked outside those windows.
+- Rejecting an offer or withdrawing a listing remains possible when the window is closed.
+
+The January window is currently mapped to GW20–22 (three gameweeks). If the user later defines a different January start gameweek, update this mapping and this document together.
+
+### Phase 3 boundaries / not yet implemented
+
+- No automatic recall or loan expiry/return processing yet; that belongs to Phase 4.
+- No loan appearance/minute/development monitoring yet; that belongs to Phase 4.
+- No automatic AI club loan listings, AI-initiated recalls, or ongoing background AI market activity yet; those belong to Phase 5.
+- Wage contribution is stored but not applied to a wage ledger because the current game has no wage accounting model.
+- AI interest is assessed when the user lists a player; it is not yet a continuing simulation that can generate later interest.
+
+Latest recorded Phase 3 code commit before this documentation update: `2656490457fceeee3d120e0d143fb2ff18c65c46`.
+
+Pull command:
+
+```bash
+git checkout feature/career-player-loans
+git pull origin feature/career-player-loans
+```
+
+No frontend build or backend tests have been run for Phase 3. The implementation is awaiting manual testing.
+
 ## Known caveats / verification status
 
 - No frontend build or backend tests had been run for Phase 2 or the age/market-value updates at the time this document was written.
@@ -257,8 +350,9 @@ Latest recorded branch head at the time this section was written: `92f5d9328464c
 2. Check the current branch and latest commit before making changes; the user may have made local or remote changes since this document was written.
 3. Keep work on the relevant feature branch. Never silently switch to or modify `prod`.
 4. Preserve the agreed phase boundaries. Phase 2 must be manually tested before Phase 3 begins unless the user explicitly directs otherwise.
-5. Treat immediate offer generation as temporary until the user asks for the realistic time-based AI market.
+5. Treat immediate permanent-sale offer generation as temporary until the user asks for the realistic time-based AI market.
 6. Follow the confirmed manager-led loan suggestion behaviour: the manager proactively identifies suitable loan candidates using expected playing time, age, development needs and squad depth.
-7. Enforce the confirmed transfer windows: summer lasts 4 gameweeks and January lasts 3 gameweeks, using Career Mode gameweek progression.
-8. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
-9. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
+7. Enforce the confirmed transfer windows: summer lasts 4 gameweeks (GW1–4) and January lasts 3 gameweeks (currently GW20–22), using Career Mode gameweek progression.
+8. Phase 3 is implemented on `feature/career-player-loans` but still requires manual testing. Do not start Phase 4 until the user tests it or explicitly asks to proceed.
+9. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
+10. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
