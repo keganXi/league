@@ -200,7 +200,7 @@ const ManagerMatchPreview: React.FC<{
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <label className="block text-xs text-white/55">Formation
                                             <select value={formation} onChange={event => setFormation(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
-                                                <option value="433">4-3-3</option><option value="4231">4-2-3-1</option><option value="442">4-4-2</option><option value="352">3-5-2</option><option value="343">3-4-3</option>
+                                                <option value="433">4-3-3</option><option value="4231">4-2-3-1</option><option value="442">4-4-2</option><option value="352">3-5-2</option><option value="343">3-4-3</option><option value="4222">4-2-2-2 (double CAM)</option><option value="41212">4-1-2-1-2 (diamond)</option>
                                             </select>
                                         </label>
                                         <label className="block text-xs text-white/55">Mentality
