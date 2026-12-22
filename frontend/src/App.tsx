@@ -26,7 +26,7 @@ import Exhibition from "./components/main-screens/Exhibition";
 import { baseScreenStyle, serverUrl } from "./utils/utils";
 import { useNavigate } from "react-router-dom";
 
-type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics" | "career-news";
+type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics" | "career-moves" | "career-player-awards" | "career-manager-awards";
 
 const readManagerSession = (): { manager: CreatedManager; career: CareerStart } | null => {
   try {
