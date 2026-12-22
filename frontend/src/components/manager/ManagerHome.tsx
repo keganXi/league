@@ -226,7 +226,6 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       const isHome = fixture.is_career_club_home;
                       const clubScore = isHome ? fixture.home_score : fixture.away_score;
                       const opponentScore = isHome ? fixture.away_score : fixture.home_score;
-                      const opponent = isHome ? fixture.away : fixture.home;
                       const result = clubScore > opponentScore ? "W" : clubScore < opponentScore ? "L" : "D";
                       const resultStyle = result === "W"
                         ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
