@@ -74,7 +74,9 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const openArticleCount = channel === "x"
     ? transferNews.length
-    : articles.length + skyDeskNews.length;
+    : channel === "sky"
+      ? articles.length + skyDeskNews.length
+      : articles.length + generalNews.length;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d0c] text-white">
@@ -173,10 +175,10 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     <p className="mt-3 text-sm leading-6 text-white/55">Right, here is the big talking point: {article.content} Is this a genuine statement of intent, or is there still plenty to prove?</p>
                     <div className="mt-5 rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4">
                       <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-amber-100/55">Around the table</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {[first, second].map((name) => <span key={name} className="rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 text-[10px] text-white/70">{name}</span>)}
+                      <div className="mt-3 space-y-3">
+                        <div><p className="text-[11px] font-semibold text-amber-100/85">{first}</p><p className="mt-1 text-xs leading-5 text-white/50">Is this a genuine turning point, or do they need to show they can repeat it next week?</p></div>
+                        <div><p className="text-[11px] font-semibold text-amber-100/85">{second}</p><p className="mt-1 text-xs leading-5 text-white/50">The real question is what this says about the manager and the expectations around the club.</p></div>
                       </div>
-                      <p className="mt-3 text-xs leading-5 text-white/45">A more relaxed debate about what the result means, who deserves credit and which questions the manager needs to answer next.</p>
                     </div>
                   </article>
                 );
