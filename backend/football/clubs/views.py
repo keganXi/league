@@ -1909,7 +1909,7 @@ class LiveMatchManagementAPI(APIView):
         live_formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("-", "")
         draft.formation = {
             "433": "4-3-3", "4231": "4-2-3-1", "442": "4-4-2",
-            "352": "3-5-2", "343": "3-4-3",
+            "352": "3-5-2", "343": "3-4-3", "4222": "4-2-2-2", "41212": "4-1-2-1-2",
         }.get(live_formation, draft.formation)
         draft.starting_xi = slot_rows
         draft.substitutes = [player.id for player in squad.subs]
