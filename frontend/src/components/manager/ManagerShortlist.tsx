@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CareerShortlist, fetchCareerShortlist } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
@@ -17,6 +17,8 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
   const [shortlists, setShortlists] = useState<CareerShortlist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     let active = true;
@@ -29,7 +31,37 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
     return () => { active = false; };
   }, [clubId]);
 
-  const recommendations = shortlists.flatMap((item) => item.recommendations || []);
+
+  // A player can be recommended for multiple positional needs or windows.
+  // Render one row per player while preserving all relevant target roles.
+  const recommendations = useMemo(() => {
+    const priorityRank: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+    type UniqueRecommendation = CareerShortlist["recommendations"][number] & { target_positions: string[]; windows: string[] };
+    const unique = new Map<number, UniqueRecommendation>();
+    shortlists.flatMap((item) => item.recommendations || []).forEach((recommendation) => {
+      const playerId = recommendation.player.id;
+      const existing = unique.get(playerId);
+      if (!existing) {
+        unique.set(playerId, { ...recommendation, target_positions: [recommendation.target_position], windows: [recommendation.window] });
+        return;
+      }
+      if (!existing.target_positions.includes(recommendation.target_position)) existing.target_positions.push(recommendation.target_position);
+      if (!existing.windows.includes(recommendation.window)) existing.windows.push(recommendation.window);
+      const oldRank = priorityRank[existing.priority] || 0;
+      const newRank = priorityRank[recommendation.priority] || 0;
+      if (newRank > oldRank || (newRank === oldRank && recommendation.fit_score > existing.fit_score)) {
+        unique.set(playerId, { ...recommendation, target_positions: existing.target_positions, windows: existing.windows });
+      }
+    });
+    return Array.from(unique.values()).sort((a, b) =>
+      (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0) || b.fit_score - a.fit_score
+    );
+  }, [shortlists]);
+  const pageCount = Math.max(1, Math.ceil(recommendations.length / pageSize));
+  const visibleRecommendations = recommendations.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => { setPage(1); }, [clubId, recommendations.length]);
+
 
   return (
     <div className="mt-8 space-y-6">
@@ -49,7 +81,7 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
       ) : recommendations.length ? (
         <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
           <div className="divide-y divide-white/[0.06]">
-            {recommendations.map((item) => {
+            {visibleRecommendations.map((item) => {
               const player = item.player;
               const portrait = player.image ? player.image.startsWith("http") ? player.image : `${serverUrl}${player.image}` : "";
               return (
@@ -62,7 +94,7 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
                       <h3 className="text-sm font-semibold text-white">{player.full_name}</h3>
                       <span className={`rounded-full border px-2 py-1 text-[9px] font-semibold uppercase tracking-wider ${priorityTone[item.priority] || priorityTone.LOW}`}>{item.priority}</span>
                     </div>
-                    <p className="mt-1 text-xs text-white/40">{player.club_name || "Current club"} · {player.position} · Target: {item.target_position}</p>
+                    <p className="mt-1 text-xs text-white/40">{player.club_name || "Current club"} · {player.position} · Target: {item.target_positions.join(", ")}</p>
                     <p className="mt-2 max-w-2xl text-[11px] leading-5 text-white/45">{item.reason}</p>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -74,12 +106,22 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-white/35">Market value</p>
                     <p className="mt-1 text-sm font-semibold tabular-nums text-white/85">{money(item.market_value)}</p>
                     <p className="mt-1 text-[10px] text-white/35">Est. upfront {money(item.estimated_upfront)}</p>
-                    <p className="mt-1 text-[9px] uppercase tracking-wider text-emerald-200/55">{item.window === "JANUARY" ? "January window" : "Summer window"}</p>
+                    <p className="mt-1 text-[9px] uppercase tracking-wider text-emerald-200/55">{item.windows.map((window) => window === "JANUARY" ? "January" : "Summer").join(" + ")} window</p>
                   </div>
                 </article>
               );
             })}
           </div>
+          {pageCount > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-4 py-3 sm:px-5">
+              <p className="text-xs text-white/40">Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, recommendations.length)} of {recommendations.length} players</p>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Previous</button>
+                <span className="min-w-[76px] text-center text-xs tabular-nums text-white/45">Page {page} of {pageCount}</span>
+                <button type="button" disabled={page === pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Next</button>
+              </div>
+            </div>
+          )}
         </section>
       ) : (
         <div className="rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.015] px-6 py-16 text-center">
