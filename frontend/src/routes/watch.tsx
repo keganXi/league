@@ -137,7 +137,7 @@ const ManagerMatchPreview: React.FC<{
     const tactics = team?.squad.tactics;
     const manager = (team?.squad as any)?.manager || {};
     const firstStarter = starters[0];
-    const selectedMatchPlayer = selectedMatchPlayerId === null ? null : [...starters, ...team.squad.subs].find(player => player.id === selectedMatchPlayerId) || null;
+    const selectedMatchPlayer = !team || selectedMatchPlayerId === null ? null : [...starters, ...team.squad.subs].find(player => player.id === selectedMatchPlayerId) || null;
     const liveAttributeFields = ["gk", "passing", "vision", "positioning", "dribbling", "shooting", "finishing", "interceptions", "tackling", "speed", "crossing", "physicality", "stamina"];
     const liveForm = (player: typeof starters[number]) => player.form?.length ? player.form.slice(0, 5).reduce((sum, item) => sum + Number(item.form || 0), 0) / Math.min(player.form.length, 5) : 6.5;
     const liveFormTone = (rating: number) => rating >= 7 ? "text-emerald-300 bg-emerald-300/10 border-emerald-300/20" : rating >= 6 ? "text-amber-200 bg-amber-300/10 border-amber-300/20" : "text-rose-300 bg-rose-300/10 border-rose-300/20";
