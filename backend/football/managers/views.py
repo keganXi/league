@@ -783,6 +783,13 @@ class CareerTacticsDraftAPI(APIView):
             "Sweeper keeper": "sweeper_keeper", "Attacking fullback": "attacking_fullback",
             "Underlapping fullback": "underlapping_fullback",
             "Inverted fullback": "inverted_fullback", "Defensive fullback": "defensive_fullback",
+            "Defend": "no_nonsense_centre_back", "Stay Back": "defensive_fullback",
+            "Wing Back": "attacking_fullback", "Ball Playing": "ball_playing_defender",
+            "Holding": "inverted_fullback", "Deep Lying Playmaker": "deep_lying_playmaker",
+            "Box to Box": "box_to_box_midfielder", "Advanced Playmaker": "deep_lying_playmaker",
+            "Wide Playmaker": "deep_lying_playmaker", "Inside Forward": "inside_forward",
+            "Winger": "none", "Pressing Forward": "none", "Target Forward": "target_forward",
+            "Poacher": "none", "Sweeper Keeper": "sweeper_keeper",
         }
         try:
             for item in starting_xi:
