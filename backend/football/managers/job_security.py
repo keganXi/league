@@ -58,20 +58,26 @@ def _evaluate(club, fixture, table):
     position_gap = max(0, row["position"] - target)
     points_gap = max(0, target_row["points"] - row["points"]) if position_gap else 0
 
-    results = list(SeasonFixture.objects.filter(start=start, league=club.league, played=True)
-                   .filter(home=club) | SeasonFixture.objects.filter(start=start, league=club.league, played=True, away=club))
+    state, _ = ManagerJobSecurity.objects.get_or_create(club=club, season_start=start, defaults={"manager": club.manager_club.first()})
+    manager = club.manager_club.first()
+    if state.manager_id != getattr(manager, "pk", None):
+        state.manager = manager
+        state.losing_streak = 0
+        state.last_processed_gw = 0
+        state.manager_since_gw = fixture.gw if state.manager_id is None else fixture.gw + 1
+        state.status = "secure"
+    if fixture.gw <= state.last_processed_gw: return
+    results = list(SeasonFixture.objects.filter(
+        start=start, league=club.league, played=True, gw__gte=state.manager_since_gw
+    ).filter(home=club) | SeasonFixture.objects.filter(
+        start=start, league=club.league, played=True, gw__gte=state.manager_since_gw, away=club
+    ))
     results.sort(key=lambda x: (x.gw, x.pk), reverse=True)
     streak = 0
     for f in results:
         won = (f.home_id == club.pk and f.home_score > f.away_score) or (f.away_id == club.pk and f.away_score > f.home_score)
         if won or f.home_score == f.away_score: break
         streak += 1
-
-    state, _ = ManagerJobSecurity.objects.get_or_create(club=club, season_start=start, defaults={"manager": club.manager_club.first()})
-    manager = club.manager_club.first()
-    if state.manager_id != getattr(manager, "pk", None):
-        state.manager = manager; state.losing_streak = 0; state.last_processed_gw = 0; state.status = "secure"
-    if fixture.gw <= state.last_processed_gw: return
     state.last_processed_gw = fixture.gw
     state.losing_streak = streak
 
