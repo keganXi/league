@@ -119,6 +119,15 @@ The following features are represented in the current branch. Some areas have de
 - Player style badges in the scouting results.
 - Scouting results show the calculated market value rather than the legacy stored player value.
 - Board trust and transfer-budget access are represented on the career model and updated by season review logic.
+- Managerial Security Engine evaluates every club after completed league matches, escalates job pressure and rumours, performs mid-season/end-season reviews, and appoints replacements using manager quality, club influence (1–5), attraction and season-objective suitability.
+
+### Managerial security and recruitment
+
+- Every club's manager is assessed against the current season objective and league position after completed league matches.
+- Three consecutive defeats trigger scrutiny, four trigger dismissal rumours, and six can trigger dismissal before a formal review.
+- Mid-season reviews can dismiss managers for significant underperformance; end-season reviews tolerate a narrow six-point miss but penalise larger failures.
+- Replacement candidates are ranked by overall quality (preferring a rating within ±0.2 of the outgoing manager), objective fit and willingness to join. Club influence uses the game's 1–5 scale and is translated into a manager-influence expectation rather than compared as if both values shared a scale.
+- Simulated rumours and announcements are published through the existing News feed.
 
 ### Player and recruitment systems
 
