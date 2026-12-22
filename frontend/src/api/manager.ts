@@ -342,6 +342,7 @@ export interface CareerLoanListing {
   start_gameweek?: number;
   end_gameweek?: number;
   agreement_status?: string;
+  can_recall?: boolean;
 }
 
 export interface CareerLoanMarket {
@@ -368,7 +369,7 @@ export const fetchCareerLoans = async (careerId: number): Promise<CareerLoanMark
 
 export const manageCareerLoan = async (
   careerId: number,
-  action: "offer" | "withdraw" | "accept" | "reject",
+  action: "offer" | "withdraw" | "accept" | "reject" | "recall",
   details: {
     player_id?: number;
     listing_id?: number;
