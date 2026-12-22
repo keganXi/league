@@ -612,7 +612,7 @@ const Watch: React.FC = () => {
                 .watch-match-loading { animation: watch-match-loading 1.4s ease-in-out infinite; }
             `}</style>
 
-            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1760px] min-h-0 flex-col gap-2 overflow-hidden px-3 pb-2 pt-2 sm:px-4 xl:px-5">
+            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1760px] min-h-0 flex-col gap-2 overflow-y-auto px-3 pb-2 pt-2 sm:px-4 xl:overflow-hidden xl:px-5">
                 <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 py-0.5">
                     <div>
                         <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-emerald-300/70">Touchline · Matchday</p>
