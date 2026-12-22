@@ -53,7 +53,7 @@ type scoreboardType = {
 const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardType}> = ({ club, scoreboard }) => {
     const TeamIdentity = ({ name, image, align }: { name?: string; image?: string; align: "left" | "right" }) => (
         <div className={"flex min-w-0 flex-1 items-center gap-3 sm:gap-4 " + (align === "right" ? "flex-row-reverse text-right" : "text-left")}>
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] p-2 shadow-inner sm:h-20 sm:w-20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] p-2 shadow-inner sm:h-12 sm:w-12">
                 {image ? <img src={mediaUrl.concat(image)} alt={name || "Club crest"} className="h-full w-full object-contain" /> : <span className="text-xl font-black text-white/40">{(name || "?").slice(0, 1)}</span>}
             </div>
             <div className="min-w-0">
@@ -63,7 +63,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
         </div>
     );
     return (
-        <section className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#101a1d]/90 px-4 py-6 shadow-[0_24px_80px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:px-8 sm:py-8">
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 px-3 py-2.5 shadow-[0_16px_48px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:px-5 sm:py-3">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.13),transparent_58%)]" />
             <div className="relative flex items-center justify-between gap-3">
                 <TeamIdentity name={club?.home} image={club?.home_image} align="left" />
@@ -71,7 +71,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
                     <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Match centre
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-4xl font-black tabular-nums tracking-tight text-white sm:gap-4 sm:text-6xl">
+                    <div className="mt-1 flex items-center gap-2 text-3xl font-black tabular-nums tracking-tight text-white sm:gap-4 sm:text-4xl">
                         <span>{scoreboard.homeScore}</span><span className="text-white/20">:</span><span>{scoreboard.awayScore}</span>
                     </div>
                     <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.24em] text-white/35">Score</p>
@@ -603,7 +603,7 @@ const Watch: React.FC = () => {
 
 
     return(
-        <div className="relative min-h-screen overflow-x-hidden bg-[#071012] text-white">
+        <div className="relative h-screen min-h-[680px] overflow-hidden bg-[#071012] text-white">
             <style>{`
                 @keyframes watch-match-loading {
                     0% { transform: translateX(-110%); }
@@ -612,12 +612,12 @@ const Watch: React.FC = () => {
                 .watch-match-loading { animation: watch-match-loading 1.4s ease-in-out infinite; }
             `}</style>
 
-            <main className="relative z-10 mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-3 pb-16 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-                <header className="flex flex-wrap items-center justify-between gap-3">
+            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col gap-3 overflow-y-auto px-3 pb-3 pt-3 sm:px-5 lg:overflow-hidden lg:px-6">
+                <header className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                     <div>
                         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-300/70">Touchline · Matchday</p>
-                        <h1 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">{store.fixture.at(0)?.league || "Match centre"}</h1>
-                        <p className="mt-1 text-xs text-white/35">GW {store.fixture.at(0)?.gw ?? "—"} <span className="mx-1.5 text-white/15">/</span> Live match experience</p>
+                        <h1 className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-lg">{store.fixture.at(0)?.league || "Match centre"}</h1>
+                        <p className="mt-0.5 text-[10px] text-white/35">GW {store.fixture.at(0)?.gw ?? "—"} <span className="mx-1.5 text-white/15">/</span> Live match experience</p>
                     </div>
                     <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2">
                         <span className={"h-2 w-2 rounded-full " + (playState && minuteState < fullTime ? "animate-pulse bg-rose-400" : "bg-amber-300")} />
@@ -627,10 +627,10 @@ const Watch: React.FC = () => {
                 </header>
 
                 {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
-                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.045] px-4 py-3">
+                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.045] px-3 py-2">
                         <div className="min-w-0">
                             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">Manager's touchline</p>
-                            <p className="mt-1 text-xs text-white/55">Manage substitutions, roles and tactical changes while the match is paused.</p>
+                            <p className="mt-0.5 text-[10px] text-white/55">Manage substitutions, roles and tactical changes while the match is paused.</p>
                         </div>
                         <ManagerMatchPreview
                             match={store.match.at(0)!}
@@ -658,7 +658,7 @@ const Watch: React.FC = () => {
                 )}
 
                 {minuteState > 0 && minuteState < fullTime && (
-                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#101a1d]/90 px-4 py-3 shadow-xl backdrop-blur-xl sm:px-5">
+                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#101a1d]/90 px-3 py-2 shadow-xl backdrop-blur-xl">
                         <div>
                             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Match controls</p>
                             <p className="mt-1 text-xs text-white/65">{isGeneratingMatch ? "Resolving the next passage of play…" : playState ? "The match is running" : "The match is paused"}</p>
@@ -681,7 +681,7 @@ const Watch: React.FC = () => {
                     </section>
                 )}
 
-                <section className="pt-1">
+                <section className="shrink-0 pt-0">
                     {minuteState === 0 && (
                         <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101a1d]/90 p-5 text-center shadow-2xl backdrop-blur-xl sm:p-7">
                             {isGeneratingMatch ? (
