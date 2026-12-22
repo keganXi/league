@@ -15,6 +15,20 @@ import PlayerStyleBadges from "../PlayerStyleBadges";
 
 
 
+const ROLE_LABELS: Record<string, string> = {
+    ball_playing_defender: "Ball-playing defender",
+    no_nonsense_centre_back: "No-nonsense defender",
+    deep_lying_playmaker: "Deep-lying playmaker",
+    box_to_box_midfielder: "Box-to-box midfielder",
+    inside_forward: "Inside forward",
+    target_forward: "Target forward",
+    sweeper_keeper: "Sweeper keeper",
+    attacking_fullback: "Attacking fullback",
+    underlapping_fullback: "Underlapping fullback",
+    inverted_fullback: "Inverted fullback",
+    defensive_fullback: "Defensive fullback",
+};
+
 interface TimelineTypes {
     match?: Match | undefined,
     timeline?: Array<TimelineType| undefined> | undefined
@@ -285,6 +299,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
     const [activeTab, setActiveTab] = useState<"stats" | "tactics" | "manager" | "highlights">("stats");
     const [toastVisible, setToastVisible] = useState(false);
     const latestCommentary = props.timeline?.[0];
+    const recentEvents = (props.timeline || []).filter((event): event is TimelineType => !!event).slice(0, 4);
     const timelineNav: Array<{ id: "stats" | "tactics" | "manager" | "highlights"; title: string; screen: JSX.Element }> = [
         { id: "stats", title: "Match stats", screen: <Stats stats={props.match?.stats}/> },
         { id: "tactics", title: "Tactical view", screen: <TacticalReplay match={props.match} minute={props.minute}/> },
@@ -332,11 +347,11 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 <div className="min-h-[220px] p-3 sm:p-5">{timelineNav.find(item => item.id === activeTab)?.screen}</div>
             </section>
 
-            {(props.timeline || []).length > 0 && (
+            {recentEvents.length > 0 && (
                 <section className="rounded-2xl border border-white/10 bg-[#101a1d]/80 p-4 backdrop-blur-xl">
                     <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Latest commentary</h3><span className="text-[9px] text-white/30">Live feed</span></div>
                     <div className="space-y-2">
-                        {(props.timeline || []).slice(0, 4).map((event, index) => (
+                        {recentEvents.map((event, index) => (
                             <div key={String(event.min) + "-" + index} className="flex gap-3 rounded-xl bg-white/[0.025] px-3 py-2.5">
                                 <span className="w-8 shrink-0 pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/70">{event.min}′</span>
                                 <p className="text-[11px] leading-relaxed text-white/65">{event.manager_event?.description || event.commentary}</p>
