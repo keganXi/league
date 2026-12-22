@@ -180,6 +180,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
   const [substitutes, setSubstitutes] = useState<number[]>([]);
   const [tactics, setTactics] = useState(defaults);
   const [selectedSlot, setSelectedSlot] = useState<string | null>("GK");
+  const [instructionTab, setInstructionTab] = useState<"identity" | "possession" | "defending" | "transitions">("identity");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -307,7 +308,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
                 <select value={formation} onChange={(event) => changeFormation(event.target.value)} className="rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/50">{Object.keys(formations).map((item) => <option key={item} value={item}>{item}</option>)}</select>
               </div>
 
-              <div className="relative mx-auto aspect-[0.82] w-full max-w-[560px] overflow-hidden rounded-2xl border border-emerald-200/20 bg-[#123b2d] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+              <div className="relative mx-auto aspect-[0.95] w-full max-w-[420px] overflow-hidden rounded-2xl border border-emerald-200/20 bg-[#123b2d] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
                 <div className="absolute inset-3 rounded-xl border border-white/35" />
                 <div className="absolute inset-x-3 top-1/2 border-t border-white/30" />
                 <div className="absolute left-1/2 top-1/2 h-[18%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30" />
@@ -359,18 +360,24 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
               </div>
 
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
-                <h2 className="text-sm font-semibold">Match-engine team instructions</h2><p className="mt-1 text-[11px] text-white/35">Every option below maps directly to the match engine's TacticalSettings schema.</p>
-                <div className="mt-4 space-y-4">
-                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Tactical identity</h3><TacticSelect label="Identity" value={tactics.identity} options={["balanced","gegenpress","possession","counter_attack","explosive_counter","park_the_bus","positional_play","direct_play"]} onChange={changeIdentity} /></div>
-                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">In possession</h3><div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><h2 className="text-sm font-semibold">Match-engine instructions</h2><p className="mt-1 text-[11px] text-white/35">Configure each phase of your team's play.</p></div>
+                  <span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2.5 py-1 text-[9px] text-emerald-100/70">Engine settings</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.06] bg-black/20 p-1 sm:grid-cols-4" role="tablist" aria-label="Match engine instruction categories">
+                  {([{id:"identity",label:"Identity"},{id:"possession",label:"In possession"},{id:"defending",label:"Out of possession"},{id:"transitions",label:"Transitions"}] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={instructionTab === tab.id} onClick={() => setInstructionTab(tab.id)} className={`rounded-lg px-2 py-2.5 text-[10px] font-medium transition ${instructionTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow" : "text-white/45 hover:bg-white/[0.05] hover:text-white/80"}`}>{tab.label}</button>)}
+                </div>
+                <div className="mt-4 min-h-[190px]" role="tabpanel">
+                  {instructionTab === "identity" && <div className="space-y-3"><div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Tactical identity</h3><p className="mb-3 text-[11px] text-white/35">Choose the overall approach your team should follow.</p><TacticSelect label="Identity" value={tactics.identity} options={["balanced","gegenpress","possession","counter_attack","explosive_counter","park_the_bus","positional_play","direct_play"]} onChange={changeIdentity} /></div></div>}
+                  {instructionTab === "possession" && <div><h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">In possession</h3><div className="grid gap-3 sm:grid-cols-2">
                     <TacticSelect label="Passing directness" value={tactics.in_possession.passing_directness} options={["short","mixed","direct"]} onChange={(v) => changeTactic("in_possession","passing_directness",v)} />
                     <TacticSelect label="Tempo" value={tactics.in_possession.tempo} options={["slow","standard","fast"]} onChange={(v) => changeTactic("in_possession","tempo",v)} />
                     <TacticSelect label="Attacking width" value={tactics.in_possession.attacking_width} options={["narrow","balanced","wide"]} onChange={(v) => changeTactic("in_possession","attacking_width",v)} />
                     <TacticSelect label="Build-up" value={tactics.in_possession.build_up} options={["play_out","mixed","long_kick"]} onChange={(v) => changeTactic("in_possession","build_up",v)} />
                     <TacticSelect label="Chance creation" value={tactics.in_possession.chance_creation} options={["work_ball_into_box","mixed","early_crosses","shoot_on_sight"]} onChange={(v) => changeTactic("in_possession","chance_creation",v)} />
                     <TacticSelect label="Wide support" value={tactics.in_possession.wide_support} options={["overlap","underlap","balanced","none"]} onChange={(v) => changeTactic("in_possession","wide_support",v)} />
-                  </div></div>
-                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Out of possession</h3><div className="grid gap-3 sm:grid-cols-2">
+                  </div></div>}
+                  {instructionTab === "defending" && <div><h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Out of possession</h3><div className="grid gap-3 sm:grid-cols-2">
                     <TacticSelect label="Pressing intensity" value={tactics.out_of_possession.pressing_intensity} options={["low","standard","high","maximum"]} onChange={(v) => changeTactic("out_of_possession","pressing_intensity",v)} />
                     <TacticSelect label="Defensive line" value={tactics.out_of_possession.defensive_line} options={["deep","standard","high"]} onChange={(v) => changeTactic("out_of_possession","defensive_line",v)} />
                     <TacticSelect label="Defensive width" value={tactics.out_of_possession.defensive_width} options={["narrow","balanced","wide"]} onChange={(v) => changeTactic("out_of_possession","defensive_width",v)} />
@@ -379,12 +386,12 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
                     <TacticSelect label="Defensive compactness" value={tactics.out_of_possession.defensive_compactness} options={["narrow","standard","wide"]} onChange={(v) => changeTactic("out_of_possession","defensive_compactness",v)} />
                     <TacticSelect label="Block" value={tactics.out_of_possession.block} options={["low","mid","high"]} onChange={(v) => changeTactic("out_of_possession","block",v)} />
                     <label className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-white/70"><input type="checkbox" checked={tactics.out_of_possession.offside_trap} onChange={(e) => changeTactic("out_of_possession","offside_trap",e.target.checked)} /> Offside trap</label>
-                  </div></div>
-                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Transitions</h3><div className="grid gap-3 sm:grid-cols-2">
+                  </div></div>}
+                  {instructionTab === "transitions" && <div><h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Transitions</h3><div className="grid gap-3 sm:grid-cols-2">
                     <TacticSelect label="After possession lost" value={tactics.transitions.after_possession_lost} options={["counter_press","regroup"]} onChange={(v) => changeTactic("transitions","after_possession_lost",v)} />
                     <TacticSelect label="After possession won" value={tactics.transitions.after_possession_won} options={["counter","explosive_counter","hold_shape"]} onChange={(v) => changeTactic("transitions","after_possession_won",v)} />
                     <TacticSelect label="Goalkeeper distribution" value={tactics.transitions.goalkeeper_distribution} options={["short","mixed","long"]} onChange={(v) => changeTactic("transitions","goalkeeper_distribution",v)} />
-                  </div></div>
+                  </div></div>}
                 </div>
               </div>
 
