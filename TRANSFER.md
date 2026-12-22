@@ -125,8 +125,8 @@ The user approved this phased plan:
 1. **Transfer centre UI and existing shortlist integration** — completed in the initial implementation.
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
-4. **Recall mechanics and loan monitoring** — implemented on `feature/career-player-loans`; awaiting manual testing.
-5. **AI club transfer and loan activity** — not started.
+4. **Recall mechanics and loan returns** — implemented and manually confirmed working by the user.
+5. **AI club transfer and loan activity** — in progress; Phase 5A permanent AI-to-AI market simulation implemented.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
 
@@ -447,3 +447,25 @@ The user clarified that **Transfer Hub is not the user's own club's transfer-man
 Branch: `feature/career-player-loans`.
 
 This feature is implemented but has not yet been verified with a frontend build or backend tests. Check actual season transfer records in a Career Mode save, especially permanent fees, loan entries and cross-league transfers.
+
+
+## Phase 5A — AI club permanent transfer market (2026-12-22)
+
+The user approved Phase 5 on `feature/career-player-loans`. The first slice adds persistent AI-club transfer listings and completed AI-to-AI permanent deals, driven by completed Career Mode gameweeks.
+
+### Implemented in Phase 5A
+- AI market processing runs only after the relevant league's full gameweek has been completed, using the existing match-progression hook.
+- A unique `AIClubMarketRun` record makes each league/season/gameweek run idempotent; replaying a completed match response cannot duplicate the same market round.
+- AI clubs (excluding clubs controlled by a Career Mode save) can list one surplus player per club in each transfer window.
+- Surplus assessment uses position-group depth, player quality/ranking and age. Asking prices are based on the existing player market-valuation helper.
+- Other AI clubs assess available listings against positional depth, average squad quality and transfer budget. A club can complete at most one AI purchase per window.
+- Completed AI deals update both club budgets, player registration and the existing `Transfer` table. The existing Transfer Hub spend/income totals and completed-deal feed therefore reflect those moves automatically.
+- The Transfer Hub now has a **Transfer list** tab showing active AI listings in the selected league.
+- Summer and January registration periods follow the established Career Mode gameweek rules: summer GW1–4 and January GW20–22.
+
+### Current boundaries
+- This is the first AI-market slice: AI-to-AI permanent listings and purchases are implemented.
+- AI clubs do not yet initiate loans or recalls; those remain a subsequent Phase 5 step.
+- AI offers to the user's own listed players still use the existing career-sale flow. The immediate test offers on user listings have not yet been replaced by the later time-based negotiation system.
+- The market simulation is league-local for this first pass; cross-league recruitment and negotiation/counter-offer logic are not included.
+- No backend tests or frontend build have been run for this change. Manual Career Mode testing is required.

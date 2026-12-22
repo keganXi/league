@@ -125,6 +125,11 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         seller_club__league=clubs[0].league if clubs else "",
         listed_gameweek__lt=gameweek,
     ).select_related("player", "seller_club").order_by("listed_gameweek", "asking_price")
+    listed_player_ids = list(active_listings.values_list("player_id", flat=True))
+    listing_overall = {
+        row["id"]: float(row.get("overall") or 0)
+        for row in Player.objects.filter(pk__in=listed_player_ids).overall()
+    }
 
     for buyer in clubs:
         already_bought = AIClubTransferListing.objects.filter(
@@ -161,15 +166,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 continue
             if _group_for(listing.player.position) != needed_group:
                 continue
-            player_overall = float(
-                listing.player.__dict__.get("_market_overall", 0) or 0
-            )
-            if not player_overall:
-                player_overall = float(
-                    listing.player.gk.overall() if listing.player.position == "GK" and listing.player.gk
-                    else listing.player.positioning.overall() if listing.player.positioning
-                    else 0
-                )
+            player_overall = listing_overall.get(listing.player_id, 0.0)
             if average_quality and player_overall < average_quality - 1.2:
                 continue
             if buyer.transfer_budget < listing.asking_price:
