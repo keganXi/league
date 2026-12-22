@@ -612,12 +612,12 @@ const Watch: React.FC = () => {
                 .watch-match-loading { animation: watch-match-loading 1.4s ease-in-out infinite; }
             `}</style>
 
-            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col gap-3 overflow-y-auto px-3 pb-3 pt-3 sm:px-5 xl:overflow-y-auto 2xl:overflow-hidden 2xl:px-6">
-                <header className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1760px] min-h-0 flex-col gap-2 overflow-hidden px-3 pb-2 pt-2 sm:px-4 xl:px-5">
+                <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 py-0.5">
                     <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-300/70">Touchline · Matchday</p>
-                        <h1 className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-lg">{store.fixture.at(0)?.league || "Match centre"}</h1>
-                        <p className="mt-0.5 text-[10px] text-white/35">GW {store.fixture.at(0)?.gw ?? "—"} <span className="mx-1.5 text-white/15">/</span> Live match experience</p>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-emerald-300/70">Touchline · Matchday</p>
+                        <h1 className="mt-0.5 text-sm font-bold tracking-tight text-white sm:text-base">{store.fixture.at(0)?.league || "Match centre"}</h1>
+                        <p className="mt-0.5 text-[9px] text-white/35">GW {store.fixture.at(0)?.gw ?? "—"} <span className="mx-1.5 text-white/15">/</span> Career matchday</p>
                     </div>
                     <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2">
                         <span className={"h-2 w-2 rounded-full " + (playState && minuteState < fullTime ? "animate-pulse bg-rose-400" : "bg-amber-300")} />
@@ -627,10 +627,10 @@ const Watch: React.FC = () => {
                 </header>
 
                 {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
-                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.045] px-3 py-2">
+                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300/15 bg-[#0d1b17]/90 px-3 py-1.5">
                         <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">Manager's touchline</p>
-                            <p className="mt-0.5 text-[10px] text-white/55">Manage substitutions, roles and tactical changes while the match is paused.</p>
+                            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">Manager's touchline</p>
+                            <p className="mt-0.5 text-[9px] text-white/45">Pause to change substitutions, roles and tactics.</p>
                         </div>
                         <ManagerMatchPreview
                             match={store.match.at(0)!}
@@ -658,7 +658,7 @@ const Watch: React.FC = () => {
                 )}
 
                 {minuteState > 0 && minuteState < fullTime && (
-                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#101a1d]/90 px-3 py-2 shadow-xl backdrop-blur-xl">
+                    <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#101a1d]/95 px-3 py-1.5 shadow-xl backdrop-blur-xl">
                         <div>
                             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Match controls</p>
                             <p className="mt-1 text-xs text-white/65">{isGeneratingMatch ? "Resolving the next passage of play…" : playState ? "The match is running" : "The match is paused"}</p>
