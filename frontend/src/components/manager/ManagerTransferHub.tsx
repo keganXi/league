@@ -1,0 +1,187 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  CareerStart,
+  CareerTransferHubData,
+  fetchCareerTransferHub,
+} from "../../api/manager";
+import { serverUrl } from "../../utils/utils";
+
+interface Props {
+  career: CareerStart;
+  onBack: () => void;
+}
+
+type HubTab = "overview" | "clubs" | "transfers";
+type TransferFilter = "all" | "Permanent" | "Loan";
+
+const money = (value: number) =>
+  new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+
+const imageUrl = (path: string) =>
+  path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
+
+const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
+  const [data, setData] = useState<CareerTransferHubData | null>(null);
+  const [league, setLeague] = useState(career.club_name ? "" : "");
+  const [tab, setTab] = useState<HubTab>("overview");
+  const [selectedClub, setSelectedClub] = useState<number | "">("");
+  const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchCareerTransferHub(career.career_id, league || undefined)
+      .then((result) => {
+        if (!active) return;
+        setData(result);
+        if (!league) setLeague(result.league);
+      })
+      .catch((reason: Error) => {
+        if (active) setError(reason.message || "Unable to load transfer activity.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [career.career_id, league]);
+
+  const clubs = data?.clubs ?? [];
+  const transfers = data?.transfers ?? [];
+  const selectedClubData = clubs.find((club) => club.club_id === selectedClub);
+  const clubTransfers = useMemo(
+    () => transfers.filter((transfer) =>
+      selectedClub === "" ||
+      transfer.from_club_id === selectedClub ||
+      transfer.to_club_id === selectedClub
+    ),
+    [transfers, selectedClub],
+  );
+  const visibleTransfers = useMemo(
+    () => clubTransfers.filter((transfer) =>
+      transferFilter === "all" || transfer.type === transferFilter
+    ),
+    [clubTransfers, transferFilter],
+  );
+
+  const tabs: { id: HubTab; label: string }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "clubs", label: "Club activity" },
+    { id: "transfers", label: "All transfers" },
+  ];
+
+  return (
+    <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-[1450px]">
+        <button type="button" onClick={onBack} className="mb-7 text-xs text-white/45 transition hover:text-white">← Back to club headquarters</button>
+        <header className="flex flex-col justify-between gap-5 border-b border-white/[0.07] pb-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/75">Career workspace / League activity</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Transfer Hub</h1>
+            <p className="mt-2 text-sm text-white/40">Track completed signings, departures and transfer spending across the league.</p>
+          </div>
+          <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+            League
+            <select value={league} onChange={(event) => { setSelectedClub(""); setLeague(event.target.value); }} className="min-w-[220px] rounded-xl border border-white/10 bg-[#101917] px-4 py-3 text-sm font-medium normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+              {(data?.available_leagues ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+        </header>
+
+        <nav className="mt-6 flex flex-wrap gap-2 border-b border-white/[0.07] pb-3">
+          {tabs.map((item) => (
+            <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${tab === item.id ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {loading ? <p className="mt-10 text-sm text-white/40">Loading league transfer activity…</p> :
+          error ? <p role="alert" className="mt-8 rounded-xl border border-rose-300/15 bg-rose-300/[0.05] p-4 text-sm text-rose-200">{error}</p> :
+          data && <>
+            {tab === "overview" && <>
+              <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "League transfer spend", value: money(data.summary.total_spend), tone: "text-emerald-200" },
+                  { label: "League transfer income", value: money(data.summary.total_income), tone: "text-sky-200" },
+                  { label: "League net spend", value: money(data.summary.net_spend), tone: "text-amber-200" },
+                  { label: "Completed transfers", value: String(data.summary.completed_transfers), tone: "text-white" },
+                ].map((item) => <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/35">{item.label}</p>
+                  <p className={`mt-3 text-2xl font-semibold tracking-tight ${item.tone}`}>{item.value}</p>
+                </div>)}
+              </section>
+              <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">League ranking</p><h2 className="mt-1 text-lg font-semibold">Biggest spenders</h2></div>
+                  <button type="button" onClick={() => setTab("clubs")} className="text-xs text-emerald-200/80 hover:text-emerald-100">View club activity →</button>
+                </div>
+                {clubs.length ? <div className="mt-4 divide-y divide-white/[0.06]">
+                  {clubs.slice(0, 8).map((club, index) => <button key={club.club_id} type="button" onClick={() => { setSelectedClub(club.club_id); setTab("clubs"); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[0.025]">
+                    <span className="w-5 text-xs tabular-nums text-white/30">{index + 1}</span>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(club.image) ? <img src={imageUrl(club.image)} alt="" className="h-full w-full object-contain p-1" /> : <span className="text-xs text-white/40">{club.club.slice(0, 1)}</span>}</div>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{club.club}</span>
+                    <span className="text-xs tabular-nums text-emerald-200">{money(club.transfer_spend)}</span>
+                  </button>)}
+                </div> : <p className="mt-5 text-sm text-white/40">No clubs found for this league.</p>}
+              </section>
+            </>}
+
+            {tab === "clubs" && <>
+              <section className="mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                <div className="border-b border-white/[0.07] p-5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Club-by-club breakdown</p>
+                  <h2 className="mt-1 text-lg font-semibold">Transfer spending & income</h2>
+                  <p className="mt-1 text-xs text-white/40">Select a club to inspect its completed arrivals and departures.</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left text-xs">
+                    <thead className="bg-black/20 text-[10px] uppercase tracking-wider text-white/35"><tr><th className="px-5 py-3">Club</th><th className="px-4 py-3 text-right">In</th><th className="px-4 py-3 text-right">Out</th><th className="px-4 py-3 text-right">Spend</th><th className="px-4 py-3 text-right">Income</th><th className="px-5 py-3 text-right">Net spend</th></tr></thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {clubs.map((club) => <tr key={club.club_id} onClick={() => setSelectedClub(club.club_id)} className={`cursor-pointer transition hover:bg-white/[0.035] ${selectedClub === club.club_id ? "bg-emerald-300/[0.06]" : ""}`}>
+                        <td className="px-5 py-3"><div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(club.image) ? <img src={imageUrl(club.image)} alt="" className="h-full w-full object-contain p-1" /> : null}</div><span className="font-medium">{club.club}</span></div></td>
+                        <td className="px-4 py-3 text-right tabular-nums">{club.incoming_count}</td><td className="px-4 py-3 text-right tabular-nums">{club.outgoing_count}</td>
+                        <td className="px-4 py-3 text-right tabular-nums text-emerald-200">{money(club.transfer_spend)}</td><td className="px-4 py-3 text-right tabular-nums text-sky-200">{money(club.transfer_income)}</td><td className="px-5 py-3 text-right tabular-nums">{money(club.net_spend)}</td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              {selectedClubData && <section className="mt-5 rounded-2xl border border-emerald-300/15 bg-[#101917] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/65">Selected club</p><h3 className="mt-1 text-lg font-semibold">{selectedClubData.club}</h3></div><button type="button" onClick={() => setSelectedClub("")} className="text-xs text-white/45 hover:text-white">Clear selection</button></div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3"><div><p className="text-[10px] text-white/35">Incoming spend</p><p className="mt-1 text-lg font-semibold text-emerald-200">{money(selectedClubData.transfer_spend)}</p></div><div><p className="text-[10px] text-white/35">Outgoing income</p><p className="mt-1 text-lg font-semibold text-sky-200">{money(selectedClubData.transfer_income)}</p></div><div><p className="text-[10px] text-white/35">Net spend</p><p className="mt-1 text-lg font-semibold">{money(selectedClubData.net_spend)}</p></div></div>
+                <button type="button" onClick={() => setTab("transfers")} className="mt-4 text-xs text-emerald-200/80 hover:text-emerald-100">View this club's transfers →</button>
+              </section>}
+            </>}
+
+            {tab === "transfers" && <>
+              <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#101917] p-4">
+                <div><p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/65">Completed deals</p><p className="mt-1 text-sm font-semibold">{visibleTransfers.length} transfers shown</p></div>
+                <div className="flex flex-wrap gap-2">
+                  <select aria-label="Filter by club" value={selectedClub} onChange={(event) => setSelectedClub(event.target.value ? Number(event.target.value) : "")} className="rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white"><option value="">All clubs</option>{clubs.map((club) => <option key={club.club_id} value={club.club_id}>{club.club}</option>)}</select>
+                  <select aria-label="Filter by transfer type" value={transferFilter} onChange={(event) => setTransferFilter(event.target.value as TransferFilter)} className="rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white"><option value="all">All deal types</option><option value="Permanent">Permanent</option><option value="Loan">Loans</option></select>
+                </div>
+              </section>
+              <section className="mt-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                {visibleTransfers.length ? <div className="divide-y divide-white/[0.06]">
+                  {visibleTransfers.map((transfer) => <div key={transfer.id} className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(transfer.player_image) ? <img src={imageUrl(transfer.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{transfer.player.slice(0, 1)}</span>}</div>
+                    <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{transfer.player}</p><p className="mt-1 text-[10px] text-white/40">{transfer.position} · {transfer.from_club} → {transfer.to_club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{transfer.type} · {transfer.date ? new Date(transfer.date).toLocaleDateString("en-GB") : "Date unavailable"}</p></div>
+                    <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.fee ? money(transfer.fee) : "Undisclosed / loan"}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Transfer fee</p></div>
+                  </div>)}
+                </div> : <p className="p-8 text-center text-sm text-white/40">No completed transfers match these filters.</p>}
+              </section>
+            </>}
+          </>}
+      </div>
+    </main>
+  );
+};
+
+export default ManagerTransferHub;
