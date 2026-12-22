@@ -34,7 +34,9 @@ const Portrait: React.FC<{ name: string; image?: string; size?: "sm" | "lg" }> =
 
 const ManagerNews: React.FC<{ onBack: () => void; mode: "moves" | "player-awards" | "manager-awards" }> = ({ onBack, mode }) => {
   const [events, setEvents] = useState<ManagerFeedEvent[]>([]);
-  const [loading, setLoading] = useState(true);\n  const [leagues, setLeagues] = useState<string[]>([]);\n  const [selectedLeague, setSelectedLeague] = useState("All leagues");
+  const [loading, setLoading] = useState(true);
+  const [leagues, setLeagues] = useState<string[]>([]);
+  const [selectedLeague, setSelectedLeague] = useState("All leagues");
   const [error, setError] = useState("");
 
   useEffect(() => {
