@@ -36,52 +36,55 @@ def apply_career_tactics(squad):
     settings = saved.get("tactics", {}) or {}
     tactics = squad.tactics
 
-    mentality = settings.get("mentality", "Balanced")
-    tactics.identity = {
-        "Very Defensive": "park_the_bus",
-        "Defensive": "park_the_bus",
-        "Balanced": "balanced",
-        "Positive": "possession",
-        "Attacking": "gegenpress",
-    }.get(mentality, "balanced")
-    tactics.in_possession.tempo = {
-        "Very Defensive": "slow",
-        "Defensive": "standard",
-        "Balanced": "standard",
-        "Positive": "standard",
-        "Attacking": "fast",
-    }.get(mentality, "standard")
-    tactics.out_of_possession.block = {
-        "Very Defensive": "low",
-        "Defensive": "mid",
-        "Balanced": "mid",
-        "Positive": "high",
-        "Attacking": "high",
-    }.get(mentality, "mid")
-    tactics.transitions.after_possession_lost = (
-        "counter_press" if mentality in {"Positive", "Attacking"} else "regroup"
-    )
-    tactics.transitions.after_possession_won = (
-        "counter" if mentality == "Attacking" else "hold_shape"
-    )
-
-    build_up = settings.get("build_up", "Mixed")
-    tactics.in_possession.passing_directness = {
-        "Direct": "direct", "Mixed": "mixed", "Short Passing": "short"
-    }.get(build_up, "mixed")
-    tactics.in_possession.build_up = {
-        "Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out"
-    }.get(build_up, "mixed")
-    tactics.transitions.goalkeeper_distribution = {
-        "Direct": "long", "Mixed": "mixed", "Short Passing": "short"
-    }.get(build_up, "mixed")
-
-    tactics.out_of_possession.defensive_line = {
-        "Deep": "deep", "Standard": "standard", "High": "high"
-    }.get(settings.get("defensive_line", "Standard"), "standard")
-    tactics.out_of_possession.pressing_intensity = {
-        "Low": "low", "Medium": "standard", "High": "high"
-    }.get(settings.get("pressing", "Medium"), "standard")
+    # New career drafts persist the same nested schema consumed by the match
+    # engine. Legacy four-field drafts are translated for backwards compatibility.
+    if any(key in settings for key in ("in_possession", "out_of_possession", "transitions")):
+        current = tactics.model_dump()
+        current["identity"] = settings.get("identity", current["identity"])
+        for section in ("in_possession", "out_of_possession", "transitions"):
+            if isinstance(settings.get(section), dict):
+                current[section].update(settings[section])
+        tactics = type(tactics).model_validate(current)
+        squad.tactics = tactics
+    else:
+        mentality = settings.get("mentality", "Balanced")
+        tactics.identity = {
+            "Very Defensive": "park_the_bus",
+            "Defensive": "park_the_bus",
+            "Balanced": "balanced",
+            "Positive": "possession",
+            "Attacking": "gegenpress",
+        }.get(mentality, "balanced")
+        tactics.in_possession.tempo = {
+            "Very Defensive": "slow", "Defensive": "standard",
+            "Balanced": "standard", "Positive": "standard", "Attacking": "fast",
+        }.get(mentality, "standard")
+        tactics.out_of_possession.block = {
+            "Very Defensive": "low", "Defensive": "mid",
+            "Balanced": "mid", "Positive": "high", "Attacking": "high",
+        }.get(mentality, "mid")
+        tactics.transitions.after_possession_lost = (
+            "counter_press" if mentality in {"Positive", "Attacking"} else "regroup"
+        )
+        tactics.transitions.after_possession_won = (
+            "counter" if mentality == "Attacking" else "hold_shape"
+        )
+        build_up = settings.get("build_up", "Mixed")
+        tactics.in_possession.passing_directness = {
+            "Direct": "direct", "Mixed": "mixed", "Short Passing": "short"
+        }.get(build_up, "mixed")
+        tactics.in_possession.build_up = {
+            "Direct": "long_kick", "Mixed": "mixed", "Short Passing": "play_out"
+        }.get(build_up, "mixed")
+        tactics.transitions.goalkeeper_distribution = {
+            "Direct": "long", "Mixed": "mixed", "Short Passing": "short"
+        }.get(build_up, "mixed")
+        tactics.out_of_possession.defensive_line = {
+            "Deep": "deep", "Standard": "standard", "High": "high"
+        }.get(settings.get("defensive_line", "Standard"), "standard")
+        tactics.out_of_possession.pressing_intensity = {
+            "Low": "low", "Medium": "standard", "High": "high"
+        }.get(settings.get("pressing", "Medium"), "standard")
 
     role_map = {
         "Standard role": "none",
@@ -113,24 +116,30 @@ def apply_career_tactics(squad):
         player_id = slot.get("player_id")
         if player_id is None:
             continue
-        role_label = slot.get("role", "Balanced")
-        role = role_map.get(role_label, "none")
-        attacking_movement = {
-            "Stay Back": "balanced",
-            "Winger": "stay_wide",
-            "Wide Playmaker": "roam",
-            "Advanced Playmaker": "roam",
-            "Poacher": "get_forward",
-        }.get(role_label, "balanced")
-        defensive_duty = "stay_back" if role_label in {"Stay Back", "Holding", "Defend"} else (
-            "join_attack" if role_label == "Wing Back" else "balanced"
-        )
-        pressing = "press_more" if role_label == "Pressing Forward" else "standard"
-        tactics.player_instructions[str(player_id)] = PlayerTacticalInstructions(
-            role=role,
-            pressing=pressing,
-            attacking_movement=attacking_movement,
-            defensive_duty=defensive_duty,
+        role_label = slot.get("role", "none")
+        role = role_map.get(role_label, role_label if role_label in {
+            "none", "ball_playing_defender", "no_nonsense_centre_back",
+            "deep_lying_playmaker", "box_to_box_midfielder", "inside_forward",
+            "target_forward", "sweeper_keeper", "attacking_fullback",
+            "underlapping_fullback", "inverted_fullback", "defensive_fullback",
+        } else "none")
+        legacy_instruction = {
+            "role": role,
+            "pressing": "press_more" if role_label == "Pressing Forward" else "standard",
+            "attacking_movement": {
+                "Winger": "stay_wide", "Wide Playmaker": "roam",
+                "Advanced Playmaker": "roam", "Poacher": "get_forward",
+            }.get(role_label, "balanced"),
+            "defensive_duty": (
+                "stay_back" if role_label in {"Stay Back", "Holding", "Defend"}
+                else "join_attack" if role_label == "Wing Back" else "balanced"
+            ),
+        }
+        saved_instruction = slot.get("instructions", {})
+        if isinstance(saved_instruction, dict):
+            legacy_instruction.update(saved_instruction)
+        tactics.player_instructions[str(player_id)] = PlayerTacticalInstructions.model_validate(
+            legacy_instruction
         )
 
 
