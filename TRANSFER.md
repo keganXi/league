@@ -366,7 +366,7 @@ No frontend build or backend tests have been run for Phase 3. The implementation
 - This is a frontend validation fix only; no backend or migration changes.
 
 
-## Phase 4 — Loan expiry, returns and recall (implemented; awaiting manual testing)
+## Phase 4 — Loan expiry, returns and recall (implemented; manually tested)
 
 Branch: `feature/career-player-loans`.
 
@@ -396,4 +396,14 @@ Branch: `feature/career-player-loans`.
 - Wage contribution remains a stored term only; there is no wage ledger.
 - No AI-initiated recalls or background AI loan activity; those remain Phase 5 work.
 
-No backend tests or frontend build have been run for Phase 4. The feature is awaiting manual testing.
+The user manually confirmed on 2026-12-22 that loan expiry/return and recall work in their save. No automated backend tests or frontend build have been run.
+
+
+## Workspace Transfer Hub entry (2026-12-22)
+
+- Added a dedicated **Transfer Hub** entry to the Manager Career workspace sidebar.
+- It opens the existing Squad Management screen and scrolls directly to the Transfer Market column, keeping squad administration and transfer administration in one shared screen rather than creating a duplicate transfer workflow.
+- The regular **Squad** entry still opens at the top of Squad Management.
+- Added the `career-transfer-hub` entry mode in `frontend/src/App.tsx` and the `onOpenTransferHub` callback in `ManagerHome.tsx`.
+- `ManagerSquad` accepts optional `initialPanel="transfers"` and scrolls to the transfer-market panel on entry.
+- This is a navigation/accessibility improvement; it does not yet implement Phase 5 AI club market activity.
