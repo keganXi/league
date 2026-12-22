@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale } from "../../api/manager";
+import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface Props { career: CareerStart; onBack: () => void; }
@@ -24,6 +24,13 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
   const [saleError, setSaleError] = useState("");
   const [saleBusy, setSaleBusy] = useState(false);
   const [askingPrice, setAskingPrice] = useState("");
+  const [loans, setLoans] = useState<CareerLoanMarket | null>(null);
+  const [loanError, setLoanError] = useState("");
+  const [loanBusy, setLoanBusy] = useState(false);
+  const [loanDuration, setLoanDuration] = useState("12");
+  const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
+  const [loanWageContribution, setLoanWageContribution] = useState("50");
+  const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");
 
   useEffect(() => {
     let active = true;
@@ -38,6 +45,14 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
     fetchCareerPlayerSales(career.career_id)
       .then((data) => { if (active) setSales(data); })
       .catch((reason: Error) => { if (active) setSaleError(reason.message); });
+    return () => { active = false; };
+  }, [career.career_id]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCareerLoans(career.career_id)
+      .then((data) => { if (active) setLoans(data); })
+      .catch((reason: Error) => { if (active) setLoanError(reason.message); });
     return () => { active = false; };
   }, [career.career_id]);
 
@@ -63,6 +78,37 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
       setSaleError(reason instanceof Error ? reason.message : "Unable to complete this transfer action.");
     } finally {
       setSaleBusy(false);
+    }
+  };
+
+  const handleLoanAction = async (
+    action: "offer" | "withdraw" | "accept" | "reject",
+    details: {
+      player_id?: number;
+      listing_id?: number;
+      offer_id?: number;
+      duration_gameweeks?: number;
+      playing_time?: string;
+      wage_contribution_percent?: number;
+      recall_terms?: string;
+    } = {},
+  ) => {
+    setLoanBusy(true);
+    setLoanError("");
+    try {
+      const result = await manageCareerLoan(career.career_id, action, details);
+      setLoans(result.data);
+      if (action === "accept") {
+        setPlayers(await fetchCareerSquad(career.career_id));
+        setSelected(null);
+      } else if (action === "offer" || action === "withdraw") {
+        if (action === "offer") setSelected(null);
+        if (action === "withdraw") setPlayers(await fetchCareerSquad(career.career_id));
+      }
+    } catch (reason) {
+      setLoanError(reason instanceof Error ? reason.message : "Unable to complete this loan action.");
+    } finally {
+      setLoanBusy(false);
     }
   };
 
@@ -107,6 +153,51 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
         </section>
 
+        <section className="mt-4 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/65">Squad management</p>
+              <h2 className="mt-1 text-lg font-semibold">Outgoing loans</h2>
+              <p className="mt-1 text-xs text-white/40">The manager identifies players who need minutes. You decide who to offer out.</p>
+            </div>
+            <div className={`rounded-lg border px-3 py-2 ${loans?.window.is_open ? "border-emerald-300/20 bg-emerald-300/[0.06]" : "border-white/[0.08] bg-black/20"}`}>
+              <p className="text-[9px] uppercase tracking-wider text-white/35">Transfer window</p>
+              <p className="mt-1 text-xs font-semibold">{loans?.window.label || "Loading"} · GW {loans?.window.current_gameweek ?? "—"}</p>
+            </div>
+          </div>
+          {loanError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] px-3 py-2 text-xs text-rose-200">{loanError}</p>}
+          {!loans?.window.is_open && loans && <p className="mt-3 text-[10px] text-amber-100/70">The loan market is closed. New loan listings and acceptances are available during the summer (GW1–4) and January (GW20–22) windows.</p>}
+          <div className="mt-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Manager's loan recommendations</p>
+            {loans?.recommendations.length ? <div className="mt-2 grid gap-2 lg:grid-cols-2">
+              {loans.recommendations.slice(0, 6).map((item) => <div key={item.player_id} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+                <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.name} <span className="font-normal text-white/35">· {item.position}, {item.age}</span></p><p className="mt-1 text-[10px] text-white/45">{item.reason}</p></div>
+                <button type="button" disabled={!loans.window.is_open || loanBusy} onClick={() => { const player = players.find((entry) => entry.id === item.player_id); if (player) { setSelected(player); setLoanDuration("12"); setLoanPlayingTime(item.age <= 23 ? "prospect" : "regular"); setLoanWageContribution("50"); setLoanRecallTerms("immediate"); } }} className="shrink-0 rounded-lg border border-sky-200/20 bg-sky-200/[0.07] px-3 py-2 text-[10px] font-semibold text-sky-100 disabled:opacity-35">Offer for loan</button>
+              </div>)}
+            </div> : <p className="mt-2 text-xs text-white/35">The manager has not identified any players who currently need a loan move.</p>}
+          </div>
+          {loans?.incoming_offers.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming loan offers · {loans.incoming_offers.length}</p>
+            <div className="mt-2 space-y-2">
+              {loans.incoming_offers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+                <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold">{offer.player_name}</p><p className="mt-1 text-[10px] text-white/40">{offer.borrower_club} · {offer.duration_gameweeks} GWs · Pays {offer.wage_contribution_percent}% wages</p></div>
+                <p className="text-[10px] text-sky-100/70">{offer.playing_time.replace(/_/g, " ")} · {offer.recall_terms.replace(/_/g, " ")}</p>
+                <div className="flex gap-2"><button type="button" disabled={loanBusy || !loans.window.is_open} onClick={() => handleLoanAction("accept", { offer_id: offer.id })} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">Accept</button><button type="button" disabled={loanBusy} onClick={() => handleLoanAction("reject", { offer_id: offer.id })} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60 disabled:opacity-40">Reject</button></div>
+              </div>)}
+            </div>
+          </div> : null}
+          {loans?.listings.some((item) => item.status === "listed") && <div className="mt-5 border-t border-white/[0.06] pt-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Players offered out</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {loans.listings.filter((item) => item.status === "listed").map((item) => <div key={item.id} className="flex items-center gap-2 rounded-lg border border-sky-200/15 bg-sky-200/[0.04] px-3 py-2"><span className="text-[10px] text-sky-100/80">{item.player_name} · {item.offers.filter((offer) => offer.status === "pending").length} offers</span><button type="button" disabled={loanBusy} onClick={() => handleLoanAction("withdraw", { listing_id: item.id })} className="text-[10px] text-white/45 hover:text-white">Withdraw</button></div>)}
+            </div>
+          </div>}
+          {loans?.active_loans.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Currently out on loan</p>
+            <div className="mt-2 flex flex-wrap gap-2">{loans.active_loans.map((item) => <span key={item.id} className="rounded-lg border border-white/[0.08] px-3 py-2 text-[10px] text-white/60">{item.player_name} → {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek}</span>)}</div>
+          </div> : null}
+        </section>
+
         <div className="mt-6 flex flex-wrap gap-2">
           {Object.keys(groups).map((name) => <button key={name} type="button" onClick={() => setFilter(name)} className={`rounded-lg px-4 py-2 text-xs transition ${filter === name ? "bg-emerald-300 text-[#07110d]" : "border border-white/[0.08] bg-white/[0.025] text-white/55 hover:text-white"}`}>{name}</button>)}
         </div>
@@ -129,6 +220,27 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
               return <div className="mt-5 rounded-xl border border-white/[0.08] bg-black/15 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold">Permanent transfer</p><p className="mt-1 text-[10px] text-white/40">{isListed ? "This player is on the transfer list." : "Set an asking price to invite offers from other clubs."}</p></div>{isListed ? <button type="button" disabled={saleBusy} onClick={() => handleSaleAction("delist", selected.id)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/65 hover:bg-white/[0.05] disabled:opacity-40">Remove from list</button> : <div className="flex items-center gap-2"><input aria-label="Asking price" type="number" min="1" value={askingPrice} onChange={(event) => setAskingPrice(event.target.value)} className="w-32 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/40" /><button type="button" disabled={saleBusy || !askingPrice || Number(askingPrice) <= 0} onClick={() => handleSaleAction("list", selected.id)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">List player</button></div>}</div>
                 {listedPlayer?.offers.filter((offer) => offer.status !== "pending").length ? <p className="mt-3 text-[10px] text-white/35">Previous bids: {listedPlayer.offers.filter((offer) => offer.status !== "pending").length}</p> : null}
+              </div>;
+            })()}
+            {(() => {
+              const currentListing = loans?.listings.find((item) => item.player_id === selected.id && (item.status === "listed" || item.status === "loaned"));
+              return <div className="mt-4 rounded-xl border border-sky-200/15 bg-sky-200/[0.035] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold">Offer for loan</p><p className="mt-1 text-[10px] text-white/40">{currentListing ? "This player already has an active loan listing." : "Set the terms and let interested clubs respond."}</p></div>{currentListing && <span className="rounded-md bg-sky-200/[0.08] px-2 py-1 text-[9px] text-sky-100/80">{currentListing.status === "loaned" ? "Out on loan" : "Listed"}</span>}</div>
+                {!currentListing && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="text-[10px] text-white/50">Loan duration
+                    <select value={loanDuration} onChange={(event) => setLoanDuration(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white"><option value="4">4 gameweeks</option><option value="8">8 gameweeks</option><option value="12">12 gameweeks</option><option value="38">Rest of season</option></select>
+                  </label>
+                  <label className="text-[10px] text-white/50">Expected playing time
+                    <select value={loanPlayingTime} onChange={(event) => setLoanPlayingTime(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white"><option value="prospect">Develop as a prospect</option><option value="squad">Squad player</option><option value="regular">Regular starter</option><option value="important">Important first-team player</option></select>
+                  </label>
+                  <label className="text-[10px] text-white/50">Wages paid by receiving club (%)
+                    <input type="number" min="0" max="100" value={loanWageContribution} onChange={(event) => setLoanWageContribution(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white" />
+                  </label>
+                  <label className="text-[10px] text-white/50">Recall conditions
+                    <select value={loanRecallTerms} onChange={(event) => setLoanRecallTerms(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white"><option value="immediate">Recall at any time</option><option value="window">Transfer windows only</option><option value="none">No recall clause</option></select>
+                  </label>
+                  <div className="sm:col-span-2"><button type="button" disabled={loanBusy || !loans?.window.is_open || !/^\\d+$/.test(loanWageContribution) || Number(loanWageContribution) < 0 || Number(loanWageContribution) > 100} onClick={() => handleLoanAction("offer", { player_id: selected.id, duration_gameweeks: Number(loanDuration), playing_time: loanPlayingTime, wage_contribution_percent: Number(loanWageContribution), recall_terms: loanRecallTerms })} className="rounded-lg bg-sky-200 px-4 py-2.5 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{loanBusy ? "Processing…" : "Offer player for loan"}</button></div>
+                </div>}
               </div>;
             })()}
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"><ProfileMetric label="Overall" value={selected.overall.toFixed(1)} /><ProfileMetric label="Fitness" value={selected.fitness.toFixed(1)} /><ProfileMetric label="Height" value={`${selected.height} cm`} /><ProfileMetric label="Market value" value={formatMoney(salePlayer(selected.id)?.market_value ?? selected.market_value ?? 0)} /></div>
