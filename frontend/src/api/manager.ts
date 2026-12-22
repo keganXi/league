@@ -381,6 +381,63 @@ export const fetchCareerShortlist = async (clubId: number): Promise<CareerShortl
 };
 
 
+
+
+export interface CareerSaleOffer {
+  id: number;
+  buyer_club: string;
+  buyer_club_id: number;
+  asking_price: number;
+  offer_amount: number;
+  status: "pending" | "accepted" | "rejected";
+  created_at: string;
+}
+
+export interface CareerSalePlayer {
+  id: number;
+  name: string;
+  image: string;
+  position: string;
+  age: number;
+  value: number;
+  transfer_status: string;
+  offers: CareerSaleOffer[];
+}
+
+export interface CareerPlayerSales {
+  club: string;
+  club_id: number;
+  transfer_budget: number;
+  players: CareerSalePlayer[];
+}
+
+export const fetchCareerPlayerSales = async (careerId: number): Promise<CareerPlayerSales> => {
+  const res = await fetch(apiUrl.concat(`managers/career/player-sales/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load transfer activity.");
+  return data as CareerPlayerSales;
+};
+
+export const manageCareerPlayerSale = async (
+  careerId: number,
+  action: "list" | "delist" | "accept" | "reject",
+  playerId?: number,
+  askingPrice?: number,
+  offerId?: number,
+): Promise<{ message: string; data: CareerPlayerSales }> => {
+  const res = await fetch(apiUrl.concat("managers/career/player-sales/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      career_id: careerId, action, player_id: playerId,
+      asking_price: askingPrice, offer_id: offerId,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to update the transfer listing.");
+  return data;
+};
+
 export interface ResetWorldResult {
   message: string;
   counts: {
