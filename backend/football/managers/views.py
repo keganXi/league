@@ -949,8 +949,8 @@ class CareerPlayerSalesAPI(APIView):
             Transfer.objects.create(
                 player=player, club_in=buyer, club_out=seller,
                 cost=offer.offer_amount, status=TransferStatus.PERMANENT,
-                start=__import__("utilities.utils", fromlist=["season_year"]).season_year()["start"],
-                end=__import__("utilities.utils", fromlist=["season_year"]).season_year()["end"],
+                start=season_year()["start"],
+                end=season_year()["end"],
             )
             offer.status = "accepted"
             offer.save(update_fields=("status",))
