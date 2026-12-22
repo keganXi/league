@@ -283,6 +283,7 @@ export interface CareerDashboardData {
   career_fixtures: CareerDashboardFixture[];
   remaining_by_opponent: CareerOpponentFixtureCount[];
   recent_results: CareerDashboardFixture[];
+  career_recent_results: CareerDashboardFixture[];
   leaderboards: CareerLeagueLeaderboards;
 }
 
