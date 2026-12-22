@@ -56,64 +56,125 @@ def _evaluate(club, fixture, table):
     row = next((x for x in table if x["club"].pk == club.pk), None)
     if not row: return
     target_row = table[target - 1]
-    position_gap = max(0, row["position"] - target)
-    points_gap = max(0, target_row["points"] - row["points"]) if position_gap else 0
 
-    state, _ = ManagerJobSecurity.objects.get_or_create(club=club, season_start=start, defaults={"manager": club.manager_club.first()})
+    state, _ = ManagerJobSecurity.objects.get_or_create(
+        club=club, season_start=start,
+        defaults={"manager": club.manager_club.first()},
+    )
     manager = club.manager_club.first()
     if state.manager_id != getattr(manager, "pk", None):
+        # A managerial change starts a new evaluation period. Never carry
+        # forward the previous incumbent's form or gameweek pressure.
         state.manager = manager
         state.losing_streak = 0
         state.last_processed_gw = 0
         state.manager_since_gw = fixture.gw if state.manager_id is None else fixture.gw + 1
+        state.board_pressure = 0.0
         state.status = "secure"
-    if fixture.gw <= state.last_processed_gw: return
-    results = list(SeasonFixture.objects.filter(
-        start=start, league=club.league, played=True, gw__gte=state.manager_since_gw
-    ).filter(home=club) | SeasonFixture.objects.filter(
-        start=start, league=club.league, played=True, gw__gte=state.manager_since_gw, away=club
-    ))
-    results.sort(key=lambda x: (x.gw, x.pk), reverse=True)
+    if fixture.gw <= state.last_processed_gw:
+        return
+
+    tenure_results = list(
+        SeasonFixture.objects.filter(
+            start=start, league=club.league, played=True,
+            gw__gte=state.manager_since_gw,
+        ).filter(home=club)
+        | SeasonFixture.objects.filter(
+            start=start, league=club.league, played=True,
+            gw__gte=state.manager_since_gw, away=club,
+        )
+    )
+    tenure_results.sort(key=lambda x: (x.gw, x.pk), reverse=True)
     streak = 0
-    for f in results:
-        won = (f.home_id == club.pk and f.home_score > f.away_score) or (f.away_id == club.pk and f.away_score > f.home_score)
-        if won or f.home_score == f.away_score: break
-        streak += 1
+    tenure_points = 0
+    for result in tenure_results:
+        is_home = result.home_id == club.pk
+        goals_for = result.home_score if is_home else result.away_score
+        goals_against = result.away_score if is_home else result.home_score
+        if goals_for > goals_against:
+            tenure_points += 3
+        elif goals_for == goals_against:
+            tenure_points += 1
+    for result in tenure_results:
+        is_home = result.home_id == club.pk
+        goals_for = result.home_score if is_home else result.away_score
+        goals_against = result.away_score if is_home else result.home_score
+        if goals_for < goals_against:
+            streak += 1
+        else:
+            break
+
+    tenure_matches = len(tenure_results)
+    target_ppg = (
+        target_row["points"] / target_row["played"]
+        if target_row["played"] else 1.5
+    )
+    expected_tenure_points = target_ppg * tenure_matches
+    objective_points_gap = max(0.0, expected_tenure_points - tenure_points)
+
     state.last_processed_gw = fixture.gw
     state.losing_streak = streak
-
-    pressure = position_gap * 9.0 + max(0, points_gap - 3) * 1.8
-    if streak >= 3: pressure += 12 + (streak - 3) * 12
-    if row["played"] >= 5 and position_gap >= 3: pressure += 8
+    # Pressure is calculated only from matches managed by the incumbent.
+    pressure = max(0.0, objective_points_gap - 2.0) * 3.0
+    if streak >= 3:
+        pressure += 12 + (streak - 3) * 12
+    if tenure_matches >= 5 and objective_points_gap >= 6:
+        pressure += 12
     state.board_pressure = round(min(100.0, pressure), 1)
     previous = state.status
-    state.status = "critical" if pressure >= 75 or streak >= 5 else "rumours" if pressure >= 48 or streak >= 4 else "pressure" if pressure >= 24 or streak >= 3 else "secure"
+    state.status = (
+        "critical" if pressure >= 75 or streak >= 5
+        else "rumours" if pressure >= 48 or streak >= 4
+        else "pressure" if pressure >= 24 or streak >= 3
+        else "secure"
+    )
 
     max_gw = 46 if club.league == "English Championship League" else 38
     mid_gw = max_gw // 2
-    to_mid, to_end = mid_gw - fixture.gw, max_gw - fixture.gw
-    if state.status in ("pressure", "rumours", "critical") and (1 <= to_mid <= 4 or 1 <= to_end <= 4):
-        checkpoint = "mid-season" if 1 <= to_mid <= 4 else "end-of-season"
-        _publish(club, start, f"Manager under pressure at {club.name} ahead of {checkpoint} review",
-                 f"The board is monitoring results at {club.name}. The club is {position_gap} place(s) below its season objective and {points_gap} point(s) behind target pace. Simulated career-world reporting.", "GENERAL")
-    if state.status in ("rumours", "critical") and previous not in ("rumours", "critical"):
-        _publish(club, start, f"Growing uncertainty over {club.name} manager",
-                 f"Results have intensified scrutiny at {club.name}; the board is considering its options. Simulated career-world report.")
+    mid_window = max(1, mid_gw - 4) <= fixture.gw <= mid_gw
+    end_window = max(mid_gw + 1, max_gw - 4) <= fixture.gw <= max_gw
+    review_window = mid_window or end_window
+    if review_window and state.status in ("pressure", "rumours", "critical"):
+        checkpoint = "mid-season" if mid_window else "end-of-season"
+        _publish(
+            club, start, f"Manager under pressure at {club.name} ahead of {checkpoint} review",
+            f"The board is monitoring the manager's results since appointment. "
+            f"Across {tenure_matches} matches in charge, the club has earned {tenure_points} "
+            f"points against an objective pace of {expected_tenure_points:.1f}. "
+            "Simulated career-world reporting.", "GENERAL",
+        )
+    # Rumours are tied to the 3–4 match evaluation window. A six-game
+    # losing run can still create an exceptional emergency story.
+    if (
+        state.status in ("rumours", "critical")
+        and previous not in ("rumours", "critical")
+        and (review_window or streak >= 6)
+    ):
+        _publish(
+            club, start, f"Growing uncertainty over {club.name} manager",
+            f"Results under the current manager have intensified scrutiny at {club.name}. "
+            "The board is considering its options. Simulated career-world report.",
+        )
 
     mid_due = fixture.gw >= mid_gw and not state.midseason_reviewed
     end_due = fixture.gw >= max_gw and not state.endseason_reviewed
     if mid_due:
         state.midseason_reviewed = True
-        if points_gap >= 12 or position_gap >= 5:
-            state.board_pressure = max(state.board_pressure, 78.0); state.status = "critical"
     if end_due:
         state.endseason_reviewed = True
-        if points_gap > 6 or position_gap >= 3:
-            state.board_pressure = max(state.board_pressure, 82.0); state.status = "critical"
 
-    sack = (streak >= 6 or state.board_pressure >= 88
-            or (mid_due and (points_gap >= 12 or position_gap >= 5))
-            or (end_due and (points_gap > 6 or position_gap >= 3)))
+    # Do not make a newly appointed manager answer for inherited league
+    # position. Objective-based dismissal requires at least five matches
+    # under the incumbent; emergency dismissal requires six defeats in
+    # that manager's own tenure.
+    objective_failure = tenure_matches >= 5 and objective_points_gap >= (
+        12.0 if mid_due else 6.0 if end_due else float("inf")
+    )
+    sack = (
+        (streak >= 6 and tenure_matches >= 6)
+        or (mid_due and objective_failure)
+        or (end_due and objective_failure)
+    )
     if sack and manager:
         old_name = manager.full_name
         successor = _replacement(club, manager, target)
