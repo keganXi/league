@@ -314,14 +314,22 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     };
     try {
       const savedResponse = await saveCareerTactics(career.career_id, currentDraft, slotKey);
-      const nextDraft = savedResponse.slots?.[nextSlot] || savedSlots[nextSlot] || null;
-      setSavedSlots(savedResponse.slots || savedSlots);
+      const nextDraft = savedResponse.slots?.[nextSlot] || savedSlots[nextSlot] || {
+        formation: "4-3-3",
+        starting_xi: [],
+        substitutes: [],
+        tactics: defaults,
+      };
+      // Persist the newly selected slot too, so the next pre-match setup uses it
+      // even if the manager leaves the tactics screen without making another edit.
+      const switchedResponse = await saveCareerTactics(career.career_id, nextDraft, nextSlot);
+      setSavedSlots(switchedResponse.slots || { ...savedResponse.slots, [nextSlot]: nextDraft });
       setSlotKey(nextSlot);
-      const nextFormation = nextDraft && formations[nextDraft.formation] ? nextDraft.formation : "4-3-3";
+      const nextFormation = formations[nextDraft.formation] ? nextDraft.formation : "4-3-3";
       setFormation(nextFormation);
-      setSlots(buildSlots(nextFormation, nextDraft?.starting_xi || []));
-      setSubstitutes(nextDraft?.substitutes || []);
-      const nextTactics: any = nextDraft?.tactics || defaults;
+      setSlots(buildSlots(nextFormation, nextDraft.starting_xi || []));
+      setSubstitutes(nextDraft.substitutes || []);
+      const nextTactics: any = nextDraft.tactics || defaults;
       setTactics({ ...defaults, ...nextTactics, in_possession: { ...defaults.in_possession, ...(nextTactics.in_possession || {}) }, out_of_possession: { ...defaults.out_of_possession, ...(nextTactics.out_of_possession || {}) }, transitions: { ...defaults.transitions, ...(nextTactics.transitions || {}) } });
       setSelectedSlot("GK");
       setPlayerCardId(null);
