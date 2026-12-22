@@ -221,7 +221,7 @@ class ManagerMovesAPI(APIView):
             appointed_name = ""
             previous_name = ""
             permanent_match = re.search(
-                r"parted company with (.+?) and appointed (.+?)\\.",
+                r"parted company with (.+?) and appointed (.+?)\.",
                 event.content,
                 re.IGNORECASE,
             )
