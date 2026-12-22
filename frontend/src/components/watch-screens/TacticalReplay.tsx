@@ -141,7 +141,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     }, [match, replayMinute, snapshots, spatialSnapshot]);
 
     return (
-        <div className="px-3 space-y-3 text-white">
+        <div className="px-1 space-y-2 text-white">
             <div className="flex justify-between items-center text-xs">
                 <div>
                     <p className="font-semibold text-sm">Tactical shape</p>
@@ -244,7 +244,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </details>
 
             <div className="relative w-full overflow-hidden rounded-lg border border-white/20"
-                style={{ height: "320px", background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)" }}>
+                style={{ height: "220px", background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)" }}>
                 <div className="absolute inset-2 border border-white/60 rounded-sm pointer-events-none" />
                 <div className="absolute top-2 bottom-2 left-1/2 border-l border-white/60 pointer-events-none" />
                 <div className="absolute rounded-full border border-white/60 pointer-events-none"
