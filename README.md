@@ -115,6 +115,7 @@ The following features are represented in the current branch. Some areas have de
 - Squad screen with player attributes, traits, alternate positions, morale and fitness.
 - Editable tactical draft with formation, starting XI, substitutes and team instructions.
 - Scouting database with league, club, position, search, age and minimum-overall filters.
+- Newsroom with separate Sky Sports analysis, talkSPORT debate coverage and X-style transfer journalist posts, driven by the simulated career world.
 - Player style badges in the scouting results.
 - Scouting results show the calculated market value rather than the legacy stored player value.
 - Board trust and transfer-budget access are represented on the career model and updated by season review logic.
@@ -271,6 +272,7 @@ The manager scouting API accepts filters including `league`, `club_id`, `search`
 - `ManagerSquad.tsx` — squad information.
 - `ManagerTactics.tsx` — formation, team selection and tactical draft.
 - `ManagerScouting.tsx` — player search and market values.
+- `ManagerNews.tsx` — career newsroom with Sky Sports, talkSPORT and X transfer-feed views.
 - `PlayerStyleBadges.tsx` — shared player-style badge display.
 
 ### Simulator and match-watch screens
@@ -473,6 +475,14 @@ npm run build
 
 **Validation status:** the changes have been committed, but backend tests and the frontend production build have not yet been run in this environment. Apply the new migration before testing live career matches.
 
+
+### Career newsroom
+
+- Added a News entry to the manager workspace sidebar and a dedicated newsroom screen.
+- Sky Sports displays season-aware league analysis with the requested pundit panel and includes generated transfer stories.
+- talkSPORT presents the same career-world storylines in a more conversational debate layout with the requested panel roster.
+- The X-style feed turns generated transfer news into short journalist posts attributed in rotation to Fabrizio Romano, Samuel Luckhurst, David Ornstein and Florian Plettenberg.
+- These are simulated career-world media items, not live external feeds or real statements from the named journalists and pundits. The workspace uses the existing `/api/news/all/` and `/api/news/league-analysis/` endpoints; no external social/news API credentials are required.
 
 ### Global football-world reset
 
