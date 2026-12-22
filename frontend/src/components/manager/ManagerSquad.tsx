@@ -158,7 +158,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/65">Squad management</p>
               <h2 className="mt-1 text-lg font-semibold">Outgoing loans</h2>
-              <p className="mt-1 text-xs text-white/40">The manager identifies players who need minutes. You decide who to offer out.</p>
+              <p className="mt-1 text-xs text-white/40">The assistant coach reviews squad depth, development needs and likely minutes. You decide who to offer out.</p>
             </div>
             <div className={`rounded-lg border px-3 py-2 ${loans?.window.is_open ? "border-emerald-300/20 bg-emerald-300/[0.06]" : "border-white/[0.08] bg-black/20"}`}>
               <p className="text-[9px] uppercase tracking-wider text-white/35">Transfer window</p>
@@ -168,13 +168,13 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           {loanError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] px-3 py-2 text-xs text-rose-200">{loanError}</p>}
           {!loans?.window.is_open && loans && <p className="mt-3 text-[10px] text-amber-100/70">The loan market is closed. New loan listings and acceptances are available during the summer (GW1–4) and January (GW20–22) windows.</p>}
           <div className="mt-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Loan recommendations</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Assistant coach recommendations</p>
             {loans?.recommendations.length ? <div className="mt-2 grid gap-2 lg:grid-cols-2">
               {loans.recommendations.slice(0, 6).map((item) => <div key={item.player_id} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
                 <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.name} <span className="font-normal text-white/35">· {item.position}, {item.age}</span></p><p className="mt-1 text-[10px] text-white/45">{item.reason}</p></div>
                 <button type="button" disabled={!loans.window.is_open || loanBusy} onClick={() => { const player = players.find((entry) => entry.id === item.player_id); if (player) { setSelected(player); setLoanDuration("12"); setLoanPlayingTime(item.age <= 23 ? "prospect" : "regular"); setLoanWageContribution("50"); setLoanRecallTerms("immediate"); } }} className="shrink-0 rounded-lg border border-sky-200/20 bg-sky-200/[0.07] px-3 py-2 text-[10px] font-semibold text-sky-100 disabled:opacity-35">Offer for loan</button>
               </div>)}
-            </div> : <p className="mt-2 text-xs text-white/35">The manager has not identified any players who currently need a loan move.</p>}
+            </div> : <p className="mt-2 text-xs text-white/35">The assistant coach has not identified any players who currently need a loan move.</p>}
           </div>
           {loans?.incoming_offers.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming loan offers · {loans.incoming_offers.length}</p>
