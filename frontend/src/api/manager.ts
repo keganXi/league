@@ -409,9 +409,18 @@ export interface ManagerFeedEvent {
   points?: number;
 }
 
-export const fetchManagerMoves = async (): Promise<ManagerFeedEvent[]> => {
-  const res = await fetch(apiUrl.concat("managers/career/manager-moves/"));
+export interface ManagerFeedResponse {
+  events: ManagerFeedEvent[];
+  leagues: string[];
+}
+
+export const fetchManagerMoves = async (league = "All leagues"): Promise<ManagerFeedResponse> => {
+  const query = league === "All leagues" ? "" : `?league=${encodeURIComponent(league)}`;
+  const res = await fetch(apiUrl.concat(`managers/career/manager-moves/${query}`));
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to load career updates.");
-  return (data.events || []) as ManagerFeedEvent[];
+  return {
+    events: (data.events || []) as ManagerFeedEvent[],
+    leagues: (data.leagues || []) as string[],
+  };
 };
