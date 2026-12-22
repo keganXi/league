@@ -884,6 +884,8 @@ class CareerPlayerSalesAPI(APIView):
         career = self._career(request.query_params.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        from managers.loan_management import process_due_loan_returns_for_career
+        process_due_loan_returns_for_career(career)
         return Response(self._payload(career), status=status.HTTP_200_OK)
 
     def post(self, request):
@@ -1229,6 +1231,8 @@ class CareerLoanMarketAPI(APIView):
         career = self._career(request.data.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        from managers.loan_management import process_due_loan_returns_for_career
+        process_due_loan_returns_for_career(career)
         action = request.data.get("action")
         window = career_transfer_window_state(career.club)
         if action in {"offer", "accept"} and not window["is_open"]:
