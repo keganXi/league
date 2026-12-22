@@ -194,6 +194,8 @@ export interface CareerTacticsDraft {
     transitions: Record<string, string>;
   };
   updated_at?: string;
+  slot_key?: "A" | "B";
+  slots?: Record<string, Omit<CareerTacticsDraft, "slots" | "slot_key">>;
 }
 
 export const fetchCareerTactics = async (careerId: number): Promise<CareerTacticsDraft> => {
@@ -203,11 +205,11 @@ export const fetchCareerTactics = async (careerId: number): Promise<CareerTactic
   return data as CareerTacticsDraft;
 };
 
-export const saveCareerTactics = async (careerId: number, draft: CareerTacticsDraft): Promise<CareerTacticsDraft> => {
+export const saveCareerTactics = async (careerId: number, draft: CareerTacticsDraft, slotKey: "A" | "B" = "A"): Promise<CareerTacticsDraft> => {
   const res = await fetch(apiUrl.concat("managers/career/tactics/"), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ career_id: careerId, ...draft }),
+    body: JSON.stringify({ career_id: careerId, ...draft, slot_key: slotKey }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to save your tactical draft.");
