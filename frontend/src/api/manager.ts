@@ -346,6 +346,41 @@ export const searchScoutingPlayers = async (careerId: number, filters: {
 };
 
 
+export interface CareerShortlistRecommendation {
+  id: number;
+  target_position: string;
+  window: "JANUARY" | "SUMMER";
+  priority: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  fit_score: number;
+  current_overall: number;
+  projected_ceiling: number;
+  market_value: number;
+  estimated_upfront: number;
+  reason: string;
+  player: {
+    id: number;
+    full_name: string;
+    image: string;
+    position: string;
+    club_name?: string;
+  };
+}
+
+export interface CareerShortlist {
+  id: number;
+  club: number;
+  club_name: string;
+  recommendations: CareerShortlistRecommendation[];
+}
+
+export const fetchCareerShortlist = async (clubId: number): Promise<CareerShortlist[]> => {
+  const res = await fetch(apiUrl.concat(`players/shortlist/?club_id=${clubId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load the club shortlist.");
+  return data as CareerShortlist[];
+};
+
+
 export interface ResetWorldResult {
   message: string;
   counts: {
