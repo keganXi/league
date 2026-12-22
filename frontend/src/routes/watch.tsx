@@ -105,8 +105,16 @@ const ManagerMatchPreview: React.FC<{
     const [tempo, setTempo] = useState("standard");
     const [attackingWidth, setAttackingWidth] = useState("balanced");
     const [chanceCreation, setChanceCreation] = useState("mixed");
+    const [passingDirectness, setPassingDirectness] = useState("mixed");
+    const [wideSupport, setWideSupport] = useState("balanced");
     const [pressing, setPressing] = useState("standard");
     const [defensiveLine, setDefensiveLine] = useState("standard");
+    const [defensiveWidth, setDefensiveWidth] = useState("balanced");
+    const [pressingTrigger, setPressingTrigger] = useState("standard");
+    const [marking, setMarking] = useState("zonal");
+    const [defensiveCompactness, setDefensiveCompactness] = useState("standard");
+    const [offsideTrap, setOffsideTrap] = useState(false);
+    const [defensiveBlock, setDefensiveBlock] = useState("mid");
     const [afterLost, setAfterLost] = useState("regroup");
     const [afterWon, setAfterWon] = useState("hold_shape");
     const [goalkeeperDistribution, setGoalkeeperDistribution] = useState("mixed");
@@ -138,8 +146,16 @@ const ManagerMatchPreview: React.FC<{
         setTempo(tactics?.in_possession?.tempo || "standard");
         setAttackingWidth(tactics?.in_possession?.attacking_width || "balanced");
         setChanceCreation(tactics?.in_possession?.chance_creation || "mixed");
+        setPassingDirectness(tactics?.in_possession?.passing_directness || "mixed");
+        setWideSupport(tactics?.in_possession?.wide_support || "balanced");
         setPressing(tactics?.out_of_possession?.pressing_intensity || "standard");
         setDefensiveLine(tactics?.out_of_possession?.defensive_line || "standard");
+        setDefensiveWidth(tactics?.out_of_possession?.defensive_width || "balanced");
+        setPressingTrigger(tactics?.out_of_possession?.pressing_trigger || "standard");
+        setMarking(tactics?.out_of_possession?.marking || "zonal");
+        setDefensiveCompactness(tactics?.out_of_possession?.defensive_compactness || "standard");
+        setOffsideTrap(!!tactics?.out_of_possession?.offside_trap);
+        setDefensiveBlock(tactics?.out_of_possession?.block || "mid");
         setAfterLost(tactics?.transitions?.after_possession_lost || "regroup");
         setAfterWon(tactics?.transitions?.after_possession_won || "hold_shape");
         setGoalkeeperDistribution(tactics?.transitions?.goalkeeper_distribution || "mixed");
@@ -159,8 +175,19 @@ const ManagerMatchPreview: React.FC<{
                     tempo,
                     attacking_width: attackingWidth,
                     chance_creation: chanceCreation,
+                    passing_directness: passingDirectness,
+                    wide_support: wideSupport,
                 },
-                out_of_possession: { pressing_intensity: pressing, defensive_line: defensiveLine },
+                out_of_possession: {
+                    pressing_intensity: pressing,
+                    defensive_line: defensiveLine,
+                    defensive_width: defensiveWidth,
+                    pressing_trigger: pressingTrigger,
+                    marking,
+                    defensive_compactness: defensiveCompactness,
+                    offside_trap: offsideTrap,
+                    block: defensiveBlock,
+                },
                 transitions: {
                     after_possession_lost: afterLost,
                     after_possession_won: afterWon,
@@ -228,6 +255,28 @@ const ManagerMatchPreview: React.FC<{
                                                 <option value="work_ball_into_box">Work ball into box</option><option value="mixed">Mixed</option><option value="early_crosses">Early crosses</option><option value="shoot_on_sight">Shoot on sight</option>
                                             </select>
                                         </label>
+                                        <label className="block text-xs text-white/55">Passing directness
+                                            <select value={passingDirectness} onChange={event => setPassingDirectness(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="short">Short</option><option value="mixed">Mixed</option><option value="direct">Direct</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Wide support
+                                            <select value={wideSupport} onChange={event => setWideSupport(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="overlap">Overlap</option><option value="underlap">Underlap</option><option value="balanced">Balanced</option><option value="none">None</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Defensive width
+                                            <select value={defensiveWidth} onChange={event => setDefensiveWidth(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="narrow">Narrow</option><option value="balanced">Balanced</option><option value="wide">Wide</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Pressing trigger
+                                            <select value={pressingTrigger} onChange={event => setPressingTrigger(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="standard">Standard</option><option value="back_pass">Back pass</option><option value="poor_touch">Poor touch</option><option value="wide_area">Wide area</option><option value="goalkeeper">Goalkeeper</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Marking
+                                            <select value={marking} onChange={event => setMarking(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="zonal">Zonal</option><option value="man_to_man">Man-to-man</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Defensive compactness
+                                            <select value={defensiveCompactness} onChange={event => setDefensiveCompactness(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="narrow">Narrow</option><option value="standard">Standard</option><option value="wide">Wide</option></select>
+                                        </label>
+                                        <label className="block text-xs text-white/55">Defensive block
+                                            <select value={defensiveBlock} onChange={event => setDefensiveBlock(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white"><option value="low">Low</option><option value="mid">Mid</option><option value="high">High</option></select>
+                                        </label>
+                                        <label className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-white/70"><input type="checkbox" checked={offsideTrap} disabled={!canManage || isActionLoading} onChange={event => setOffsideTrap(event.target.checked)} /> Offside trap</label>
                                         <label className="block text-xs text-white/55">After losing possession
                                             <select value={afterLost} onChange={event => setAfterLost(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
                                                 <option value="regroup">Regroup</option><option value="counter_press">Counter-press</option>
@@ -293,9 +342,14 @@ const ManagerMatchPreview: React.FC<{
                                                 <div key={player.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
                                                     <div className="min-w-0"><span className="mr-2 text-[10px] font-semibold text-emerald-200/70">{player.match_position}</span><span className="text-xs text-white/85">{player.full_name}</span></div>
                                                     {canManage && (
+                                                        <div className="flex flex-wrap items-center gap-1.5">
                                                         <select aria-label={"Role for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.role || "none"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { role: event.target.value } })} disabled={isActionLoading} className="max-w-44 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white">
                                                             <option value="none">Standard role</option><option value="ball_playing_defender">Ball-playing defender</option><option value="no_nonsense_centre_back">No-nonsense defender</option><option value="deep_lying_playmaker">Deep-lying playmaker</option><option value="box_to_box_midfielder">Box-to-box midfielder</option><option value="inside_forward">Inside forward</option><option value="target_forward">Target forward</option><option value="sweeper_keeper">Sweeper keeper</option><option value="attacking_fullback">Attacking fullback</option><option value="underlapping_fullback">Underlapping fullback</option><option value="inverted_fullback">Inverted fullback</option><option value="defensive_fullback">Defensive fullback</option>
                                                         </select>
+                                                        <select aria-label={"Pressing instruction for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.pressing || "standard"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { pressing: event.target.value } })} disabled={isActionLoading} className="max-w-32 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white"><option value="standard">Standard press</option><option value="press_more">Press more</option><option value="hold_position">Hold position</option></select>
+                                                        <select aria-label={"Movement instruction for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.attacking_movement || "balanced"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { attacking_movement: event.target.value } })} disabled={isActionLoading} className="max-w-36 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white"><option value="balanced">Balanced movement</option><option value="stay_wide">Stay wide</option><option value="cut_inside">Cut inside</option><option value="get_forward">Get forward</option><option value="roam">Roam</option><option value="drop_deeper">Drop deeper</option></select>
+                                                        <select aria-label={"Defensive duty for " + player.full_name} value={tactics?.player_instructions?.[String(player.id)]?.defensive_duty || "balanced"} onChange={event => onAction?.({ action: "player_role", player_id: String(player.id), instruction: { defensive_duty: event.target.value } })} disabled={isActionLoading} className="max-w-36 rounded-md border border-white/10 bg-[#17241e] px-2 py-1.5 text-[10px] text-white"><option value="balanced">Balanced duty</option><option value="stay_back">Stay back</option><option value="join_attack">Join attack</option><option value="mark_tighter">Mark tighter</option></select>
+                                                    </div>
                                                     )}
                                                 </div>
                                             ))}
