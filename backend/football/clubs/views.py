@@ -587,20 +587,22 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
     if len(goalkeeper_slots) != 1:
         raise ValueError("Your formation must contain exactly one goalkeeper.")
 
-    defenders = {"LB", "LCB", "RCB", "RB", "LWB", "RWB", "CB"}
-    midfielders = {"LCM", "CM", "RCM", "LCDM", "RCDM", "LAM", "CAM", "RAM", "LM", "RM"}
-    attackers = {"LW", "RW", "ST", "LS", "RS"}
+    formation_groups = {
+        "4-3-3": ({"LB", "LCB", "RCB", "RB"}, {"LCM", "CM", "RCM"}, {"LW", "ST", "RW"}),
+        "4-2-3-1": ({"LB", "LCB", "RCB", "RB"}, {"LCDM", "RCDM"}, {"LW", "CAM", "RW", "ST"}),
+        "4-2-2-2": ({"LB", "LCB", "RCB", "RB"}, {"LCDM", "RCDM"}, {"LAM", "RAM", "LS", "RS"}),
+        "4-1-2-1-2": ({"LB", "LCB", "RCB", "RB"}, {"CDM", "LCM", "RCM"}, {"CAM", "LS", "RS"}),
+        "4-4-2": ({"LB", "LCB", "RCB", "RB"}, {"LM", "LCM", "RCM", "RM"}, {"LS", "RS"}),
+        "3-5-2": ({"LCB", "CB", "RCB"}, {"LWB", "LCM", "CM", "RCM", "RWB"}, {"LS", "RS"}),
+        "3-4-3": ({"LCB", "CB", "RCB"}, {"LM", "LCM", "RCM", "RM"}, {"LW", "ST", "RW"}),
+    }
+    defenders, midfielders, attackers = formation_groups[draft.formation]
     attack, midfield, defence = [], [], []
 
     for slot in slots:
         key = slot.get("key")
         player = players_by_id[int(slot["player_id"])]
-        match_position = {
-            "LCDM": "LCDM",
-            "RCDM": "RCDM",
-            "LS": "LS",
-            "RS": "RS",
-        }.get(key, key)
+        match_position = slot.get("position") or key
         entry = {"match_position": match_position, "players": [player]}
         if key == "GK":
             continue
