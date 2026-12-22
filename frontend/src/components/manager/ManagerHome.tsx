@@ -186,6 +186,52 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 <Metric label="Season objective" value={career.objective ? `Top ${career.objective}` : "Not set"} note="Board expectation" />
               </div>
 
+              <section className="mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
+                <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Club form</p>
+                    <h3 className="mt-1 text-sm font-semibold">Last five results</h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] text-white/35">W</span><span className="h-2 w-2 rounded-sm bg-emerald-400" />
+                    <span className="ml-1 text-[9px] text-white/35">D</span><span className="h-2 w-2 rounded-sm bg-zinc-400" />
+                    <span className="ml-1 text-[9px] text-white/35">L</span><span className="h-2 w-2 rounded-sm bg-rose-400" />
+                  </div>
+                </div>
+                {leagueLoading ? (
+                  <p className="px-5 py-5 text-xs text-white/40">Loading recent results…</p>
+                ) : leagueError ? (
+                  <p className="px-5 py-5 text-xs text-rose-300">{leagueError}</p>
+                ) : leagueData?.career_recent_results?.length ? (
+                  <div className="grid gap-x-5 px-5 py-2 sm:grid-cols-2 xl:grid-cols-5">
+                    {leagueData.career_recent_results.slice(0, 5).reverse().map((fixture) => {
+                      const isHome = fixture.is_career_club_home;
+                      const clubScore = isHome ? fixture.home_score : fixture.away_score;
+                      const opponentScore = isHome ? fixture.away_score : fixture.home_score;
+                      const opponent = isHome ? fixture.away : fixture.home;
+                      const result = clubScore > opponentScore ? "W" : clubScore < opponentScore ? "L" : "D";
+                      const resultStyle = result === "W"
+                        ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+                        : result === "L"
+                          ? "border-rose-400/25 bg-rose-400/10 text-rose-300"
+                          : "border-zinc-400/25 bg-zinc-400/10 text-zinc-300";
+                      return (
+                        <div key={fixture.id} className="flex items-center gap-3 border-b border-white/[0.05] py-3 last:border-0">
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-bold ${resultStyle}`} title={result === "W" ? "Win" : result === "D" ? "Draw" : "Loss"}>{result}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-medium text-white/80">{isHome ? "vs" : "at"} {opponent}</p>
+                            <p className="mt-1 text-[10px] text-white/35">GW {fixture.gw}</p>
+                          </div>
+                          <strong className="shrink-0 text-sm tabular-nums text-white">{clubScore}–{opponentScore}</strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="px-5 py-5 text-xs text-white/40">No completed league matches yet. Your results will appear here.</p>
+                )}
+              </section>
+
               <section className="mt-6 overflow-hidden rounded-2xl border border-emerald-300/15 bg-[#101917]">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-4">
                   <div>
