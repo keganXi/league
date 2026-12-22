@@ -400,6 +400,7 @@ export interface CareerSalePlayer {
   position: string;
   age: number;
   value: number;
+  market_value: number;
   transfer_status: string;
   offers: CareerSaleOffer[];
 }
