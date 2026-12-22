@@ -3,7 +3,7 @@ import { apiUrl } from "../utils/utils";
 
 export const fetchNews = async () => {
   const res = await fetch(apiUrl.concat("news/all/"));
-  if (!res.ok) throw new Error("Unable to load Sky News.");
+  if (!res.ok) throw new Error("Unable to load news.");
   return res.json();
 };
 
