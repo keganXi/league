@@ -141,6 +141,7 @@ export interface CareerPlayer {
   strong_foot: string;
   height: number;
   fitness: number;
+  form_rating: number;
   attributes: Record<string, number>;
   traits: string[];
   alternate_positions: string[];
