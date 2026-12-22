@@ -300,6 +300,96 @@ export const fetchCareerDashboardData = async (careerId: number, league?: string
 };
 
 
+export interface CareerLoanRecommendation {
+  player_id: number;
+  name: string;
+  image: string;
+  position: string;
+  age: number;
+  overall: number;
+  appearances: number;
+  expected_playing_time: string;
+  reason: string;
+}
+
+export interface CareerLoanOffer {
+  id: number;
+  listing_id: number;
+  player_id: number;
+  player_name: string;
+  borrower_club: string;
+  status: "pending" | "accepted" | "rejected";
+  duration_gameweeks: number;
+  playing_time: string;
+  wage_contribution_percent: number;
+  recall_terms: string;
+  created_at: string;
+}
+
+export interface CareerLoanListing {
+  id: number;
+  player_id: number;
+  player_name: string;
+  image: string;
+  position: string;
+  duration_gameweeks: number;
+  playing_time: string;
+  wage_contribution_percent: number;
+  recall_terms: string;
+  status: "listed" | "loaned" | "completed" | "withdrawn";
+  offers: { id: number; borrower_club: string; status: string; created_at: string }[];
+  borrower_club?: string;
+  start_gameweek?: number;
+  end_gameweek?: number;
+  agreement_status?: string;
+}
+
+export interface CareerLoanMarket {
+  club: string;
+  club_id: number;
+  window: {
+    current_gameweek: number;
+    window: "SUMMER" | "JANUARY" | null;
+    is_open: boolean;
+    label: string;
+  };
+  recommendations: CareerLoanRecommendation[];
+  listings: CareerLoanListing[];
+  incoming_offers: CareerLoanOffer[];
+  active_loans: CareerLoanListing[];
+}
+
+export const fetchCareerLoans = async (careerId: number): Promise<CareerLoanMarket> => {
+  const res = await fetch(apiUrl.concat(`managers/career/loans/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load loan activity.");
+  return data as CareerLoanMarket;
+};
+
+export const manageCareerLoan = async (
+  careerId: number,
+  action: "offer" | "withdraw" | "accept" | "reject",
+  details: {
+    player_id?: number;
+    listing_id?: number;
+    offer_id?: number;
+    duration_gameweeks?: number;
+    playing_time?: string;
+    wage_contribution_percent?: number;
+    recall_terms?: string;
+  } = {},
+): Promise<{ message: string; data: CareerLoanMarket }> => {
+  const res = await fetch(apiUrl.concat("managers/career/loans/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, action, ...details }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to complete this loan action.");
+  return data as { message: string; data: CareerLoanMarket };
+};
+
+
 export interface ScoutingPlayer {
   player_id: number;
   name: string;
