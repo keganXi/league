@@ -70,10 +70,11 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     () => news.filter((item) => item.news_type !== "TRANSFERS"),
     [news],
   );
+  const skyDeskNews = useMemo(() => [...generalNews, ...transferNews], [generalNews, transferNews]);
 
   const openArticleCount = channel === "x"
     ? transferNews.length
-    : articles.length + generalNews.length;
+    : articles.length + skyDeskNews.length;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d0c] text-white">
@@ -148,15 +149,15 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   )}
                 </article>
               ))}
-              {generalNews.map((item) => (
+              {skyDeskNews.map((item) => (
                 <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-sky-200/70">Sky Sports · {item.news_type}</p>
+                  <p className="text-[9px] font-semibold uppercase tracking-wider text-sky-200/70">Sky Sports · {item.news_type === "TRANSFERS" ? "Transfer desk" : item.news_type}</p>
                   <h3 className="mt-3 text-lg font-semibold leading-7">{item.title}</h3>
                   <p className="mt-2 text-sm leading-6 text-white/50">{item.content}</p>
                   <p className="mt-4 text-[10px] text-white/30">{item.season}</p>
                 </article>
               ))}
-              {!articles.length && !generalNews.length && <EmptyFeed message="There are no analysis stories yet. Stories will appear as your football world develops." />}
+              {!articles.length && !skyDeskNews.length && <EmptyFeed message="There are no analysis stories yet. Stories will appear as your football world develops." />}
             </div>
           ) : channel === "talksport" ? (
             <div className="mt-5 grid gap-4 xl:grid-cols-2">
