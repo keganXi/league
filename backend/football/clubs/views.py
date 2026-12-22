@@ -1650,7 +1650,7 @@ class PlayMatchAPI(APIView):
 class LiveMatchManagementAPI(APIView):
     """Apply manager instructions to the persisted safe checkpoint of a live match."""
 
-    # Keep these role maps in lockstep with the five formations offered by
+    # Keep these role maps in lockstep with the formations offered by
     # CareerTacticsDraftAPI and the dashboard pitch editor.
     FORMATION_ROLES = {
         "4-3-3": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
@@ -1907,7 +1907,7 @@ class LiveMatchManagementAPI(APIView):
         live_formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("-", "")
         draft.formation = {
             "433": "4-3-3", "4231": "4-2-3-1", "442": "4-4-2",
-            "352": "3-5-2", "343": "3-4-3", "4222": "4-2-2-2", "41212": "4-1-2-1-2",
+            "352": "3-5-2", "343": "3-4-3", "4222": "4-2-2-2", "41212": "4-1-2-1-2", "3241": "3-2-4-1",
         }.get(live_formation, draft.formation)
         draft.starting_xi = slot_rows
         draft.substitutes = [player.id for player in squad.subs]
