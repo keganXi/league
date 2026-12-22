@@ -431,7 +431,31 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
     def_xi = []
     mid_xi = []
     att_xi = []
-    if formation == "433":  # FORMATION 4-3-3
+    engine_formations = {
+        "433": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
+        "4231": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LW", "CAM", "RW", "ST"]),
+        "4222": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LAM", "RAM", "LS", "RS"]),
+        "41212": (["LB", "LCB", "RCB", "RB"], ["CDM", "LCM", "RCM"], ["CAM", "LS", "RS"]),
+        "442": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LS", "RS"]),
+        "352": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LS", "RS"]),
+        "343": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
+    }
+    if formation in engine_formations:
+        defender_roles, midfield_roles, attack_roles = engine_formations[formation]
+        def_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in defender_roles
+        ]
+        mid_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in midfield_roles
+        ]
+        att_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in attack_roles
+        ]
+        subs = []
+    elif formation == "433":  # FORMATION 4-3-3
         all_players = [
             *cb_xi[3:],
             *lb_xi[2:],
@@ -693,41 +717,6 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
             ]
             random.shuffle(options)
             subs += options[:total]
-
-    elif formation in {"4231", "4222", "41212"}:
-        # These formations are built from the same PositionChoices slots used
-        # by the career editor and live-match formation controls.
-        layouts = {
-            "4231": (
-                ["LB", "LCB", "RCB", "RB"],
-                ["LCDM", "RCDM"],
-                ["LW", "CAM", "RW", "ST"],
-            ),
-            "4222": (
-                ["LB", "LCB", "RCB", "RB"],
-                ["LCDM", "RCDM"],
-                ["LAM", "RAM", "LS", "RS"],
-            ),
-            "41212": (
-                ["LB", "LCB", "RCB", "RB"],
-                ["CDM", "LCM", "RCM"],
-                ["CAM", "LS", "RS"],
-            ),
-        }
-        defender_roles, midfield_roles, attack_roles = layouts[formation]
-        def_xi = [
-            {"match_position": getattr(PositionChoices, role), "players": []}
-            for role in defender_roles
-        ]
-        mid_xi = [
-            {"match_position": getattr(PositionChoices, role), "players": []}
-            for role in midfield_roles
-        ]
-        att_xi = [
-            {"match_position": getattr(PositionChoices, role), "players": []}
-            for role in attack_roles
-        ]
-        subs = []
 
     return _finalize_unique_squad(
         att_xi, mid_xi, def_xi,
