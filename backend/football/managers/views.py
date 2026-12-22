@@ -721,7 +721,7 @@ class CareerSquadAPI(APIView):
 
 class CareerTacticsDraftAPI(APIView):
     """Read and persist the editable tactical draft for a manager career."""
-    FORMATIONS = {"4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "3-4-3"}
+    FORMATIONS = {"4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "3-4-3", "4-2-2-2", "4-1-2-1-2"}
     TACTIC_OPTIONS = {
         "mentality": {"Very Defensive", "Defensive", "Balanced", "Positive", "Attacking"},
         "build_up": {"Direct", "Mixed", "Short Passing"},
