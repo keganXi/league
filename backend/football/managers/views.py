@@ -10,7 +10,7 @@ from django.db.models import Avg
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from players.models import AttributeRating, Player, PlayerForm, PositionChoices
-from game.schema.tactical_schema import TacticalSettings
+from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
@@ -772,6 +772,25 @@ class CareerTacticsDraftAPI(APIView):
             for item in starting_xi
         ):
             return Response({"message": "One or more starting positions or player roles are invalid."}, status=status.HTTP_400_BAD_REQUEST)
+
+        role_aliases = {
+            "Standard role": "none", "Balanced": "none",
+            "Ball-playing defender": "ball_playing_defender",
+            "No-nonsense defender": "no_nonsense_centre_back",
+            "Deep-lying playmaker": "deep_lying_playmaker",
+            "Box-to-box midfielder": "box_to_box_midfielder",
+            "Inside forward": "inside_forward", "Target forward": "target_forward",
+            "Sweeper keeper": "sweeper_keeper", "Attacking fullback": "attacking_fullback",
+            "Underlapping fullback": "underlapping_fullback",
+            "Inverted fullback": "inverted_fullback", "Defensive fullback": "defensive_fullback",
+        }
+        try:
+            for item in starting_xi:
+                instruction = {"role": role_aliases.get(item.get("role", "none"), item.get("role", "none"))}
+                instruction.update(item.get("instructions", {}) or {})
+                PlayerTacticalInstructions.model_validate(instruction)
+        except Exception as error:
+            return Response({"message": f"One or more player instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             starter_ids = [int(item["player_id"]) for item in starting_xi if item.get("player_id") is not None]
