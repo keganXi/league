@@ -1763,7 +1763,13 @@ class LiveMatchManagementAPI(APIView):
 
             defensive_positions = {"LB", "RB", "LCB", "RCB", "CB", "LWB", "RWB"}
             attacking_positions = {"ST", "LS", "RS", "LW", "RW"}
+            formation_key = str(manager.get("formation", getattr(squad, "_manager_formation", "")))
+            formation_roles = self.FORMATION_ROLES.get(formation_key) or self.FORMATION_ROLES.get(formation_key.replace("-", ""))
             def group_for(position):
+                if formation_roles:
+                    for group_name, roles in zip(active_groups, formation_roles):
+                        if position in roles:
+                            return group_name
                 if position in defensive_positions:
                     return "defence"
                 if position in attacking_positions:
