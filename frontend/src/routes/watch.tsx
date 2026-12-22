@@ -63,7 +63,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
         </div>
     );
     return (
-        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 px-3 py-2.5 shadow-[0_16px_48px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:px-5 sm:py-3">
+        <section className="relative overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 px-3 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.2)] backdrop-blur-xl sm:px-4 sm:py-2">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.13),transparent_58%)]" />
             <div className="relative flex items-center justify-between gap-3">
                 <TeamIdentity name={club?.home} image={club?.home_image} align="left" />
@@ -71,7 +71,7 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
                     <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Match centre
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-3xl font-black tabular-nums tracking-tight text-white sm:gap-4 sm:text-4xl">
+                    <div className="mt-1 flex items-center gap-2 text-2xl font-black tabular-nums tracking-tight text-white sm:gap-3 sm:text-3xl">
                         <span>{scoreboard.homeScore}</span><span className="text-white/20">:</span><span>{scoreboard.awayScore}</span>
                     </div>
                     <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.24em] text-white/35">Score</p>
