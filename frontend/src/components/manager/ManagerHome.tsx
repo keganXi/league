@@ -9,7 +9,9 @@ interface ManagerHomeProps {
   onExit: () => void;
   onOpenSquad: () => void;
   onOpenTactics: () => void;
-  onOpenNews: () => void;
+  onOpenMoves: () => void;
+  onOpenPlayerAwards: () => void;
+  onOpenManagerAwards: () => void;
   onOpenFixture: (watchToken: string) => void;
 }
 
@@ -20,7 +22,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics, onOpenNews, onOpenFixture }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
@@ -111,7 +113,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             </div>
             <button type="button" onClick={onOpenSquad} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Squad</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenTactics} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⚑</span> Tactics</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
-            <button type="button" onClick={onOpenNews} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>↔</span> Manager moves</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
+            <div className="mt-1 space-y-1"><button type="button" onClick={onOpenMoves} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>↔</span> Manager moves</button><button type="button" onClick={onOpenPlayerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>★</span> Player of the Month</button><button type="button" onClick={onOpenManagerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>◆</span> Manager of the Month</button></div>
             <button type="button" disabled={!nextFixture} onClick={() => nextFixture && onOpenFixture(nextFixture.watch_token)} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:text-white/30">
               <span className="flex items-center gap-3"><span>▤</span> Fixtures</span>
               <span className="text-[9px] uppercase tracking-wider text-emerald-200">{nextFixture ? "Next match" : "No fixture"}</span>
