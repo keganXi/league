@@ -8,6 +8,8 @@ from django.db import transaction
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
+from news.models import News
+import re
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from players.models import AttributeRating, Player, PlayerForm, PositionChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
@@ -184,6 +186,59 @@ class StartCareerAPI(APIView):
             "available_transfer_budget": career.available_transfer_budget,
             "objective": club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
         }, status=status.HTTP_201_CREATED)
+
+
+class ManagerMovesAPI(APIView):
+    """Return confirmed manager appointments and the managers they replaced."""
+
+    def get(self, request):
+        clubs = {club.name: club for club in Club.objects.all()}
+        managers = {manager.full_name: manager for manager in Manager.objects.all()}
+        events = News.objects.filter(
+            news_type="SACKING",
+            title__icontains=" appoint ",
+        ).order_by("-created_at")[:50]
+        results = []
+
+        for event in events:
+            club_name = event.title.split(" appoint ", 1)[0].strip()
+            club = clubs.get(club_name)
+            if not club:
+                continue
+
+            appointed_name = ""
+            previous_name = ""
+            permanent_match = re.search(
+                r"parted company with (.+?) and appointed (.+?)\\.",
+                event.content,
+                re.IGNORECASE,
+            )
+            if permanent_match:
+                previous_name, appointed_name = permanent_match.groups()
+            else:
+                previous_match = re.search(
+                    r"dismissal of (.+?),",
+                    event.content,
+                    re.IGNORECASE,
+                )
+                previous_name = previous_match.group(1) if previous_match else ""
+                appointed_name = f"Interim Manager - {club_name}"
+
+            appointed = managers.get(appointed_name.strip())
+            previous = managers.get(previous_name.strip())
+            results.append({
+                "id": event.pk,
+                "club": club.name,
+                "club_image": club.image.url if club.image else "",
+                "appointed_manager": appointed.full_name if appointed else appointed_name,
+                "appointed_manager_image": appointed.image.url if appointed and appointed.image else "",
+                "previous_manager": previous.full_name if previous else previous_name,
+                "previous_manager_image": previous.image.url if previous and previous.image else "",
+                "season": event.season,
+                "created_at": event.created_at,
+            })
+
+        return Response({"moves": results}, status=status.HTTP_200_OK)
 
 
 class CareerSavesAPI(APIView):
