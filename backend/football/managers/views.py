@@ -827,7 +827,18 @@ class CareerPlayerSalesAPI(APIView):
 
     @staticmethod
     def _payload(career):
-        players = Player.objects.filter(club=career.club).select_related("club").order_by("position", "full_name")
+        current_year = season_year()["start"]
+        players = Player.objects.filter(club=career.club).select_related(
+            "gk", "passing", "control", "vision", "positioning", "dribbling",
+            "shooting", "finishing", "heading", "interceptions", "tackling",
+            "speed", "fitness", "stamina", "crossing", "physicality", "club",
+        ).prefetch_related(
+            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw"))
+        ).order_by("position", "full_name")
+        player_overalls = {
+            row["id"]: row.get("overall")
+            for row in career.club.player_club.all().overall()
+        }
         offers = CareerTransferOffer.objects.filter(seller_club=career.club).select_related("player", "buyer_club").order_by("-created_at")
         offers_by_player = {}
         for offer in offers:
@@ -840,20 +851,30 @@ class CareerPlayerSalesAPI(APIView):
                 "status": offer.status,
                 "created_at": offer.created_at,
             })
-        return {
-            "club": career.club.name,
-            "club_id": career.club_id,
-            "transfer_budget": career.available_transfer_budget,
-            "players": [{
+        player_rows = []
+        for player in players:
+            age = _age(player, current_year)
+            recent_forms = [item.form for item in list(player.form.all())[:5]]
+            form_rating = sum(recent_forms) / len(recent_forms) if recent_forms else 6.5
+            market_value = _market_valuation(
+                float(player_overalls.get(player.id) or 0), age, form_rating
+            )["market_value"]
+            player_rows.append({
                 "id": player.id,
                 "name": player.full_name,
                 "image": player.image.url if player.image else "",
                 "position": player.position,
-                "age": player.age,
-                "value": player.value,
+                "age": age,
+                "value": market_value,
+                "market_value": market_value,
                 "transfer_status": player.transfer_status,
                 "offers": offers_by_player.get(player.id, []),
-            } for player in players],
+            })
+        return {
+            "club": career.club.name,
+            "club_id": career.club_id,
+            "transfer_budget": career.available_transfer_budget,
+            "players": player_rows,
         }
 
     def get(self, request):
@@ -1018,11 +1039,16 @@ class CareerSquadAPI(APIView):
                 attributes[name] = round(float(rating.overall()), 1) if rating else 0.0
             recent_forms = [item.form for item in player.form.all()]
             form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
+            player_age = _age(player, season_year()["start"])
+            valuation = _market_valuation(
+                float(player_overalls.get(player.id) or 0), player_age, form_rating
+            )
             squad.append({
                 "id": player.id,
                 "name": player.full_name,
                 "image": player.image.url if player.image else "",
-                "age": player.age,
+                "age": player_age,
+                "market_value": valuation["market_value"],
                 "position": player.position,
                 "overall": round(float(player_overalls.get(player.id) or 0), 1),
                 "squad_status": player.squad_status,
