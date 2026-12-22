@@ -303,6 +303,7 @@ class ManagerJobSecurity(models.Model):
     losing_streak = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="secure")
     last_processed_gw = models.PositiveSmallIntegerField(default=0)
+    manager_since_gw = models.PositiveSmallIntegerField(default=1)
     midseason_reviewed = models.BooleanField(default=False)
     endseason_reviewed = models.BooleanField(default=False)
 
