@@ -136,7 +136,7 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     <h3 className="mt-3 text-lg font-semibold leading-7 text-white">{article.title}</h3>
                     <p className="mt-2 text-sm leading-6 text-white/50">{article.content}</p>
                   </div>
-                  {article.dialogue?.length > 0 && (
+                  {article.dialogue.length > 0 && (
                     <div className="space-y-3 p-5">
                       <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/30">The panel</p>
                       {article.dialogue.map((line, index) => (
@@ -203,7 +203,7 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-semibold text-white">{journalist}</p>
                           <span className="text-[10px] text-white/30">· Transfer correspondent</span>
-                          <span className="ml-auto text-[9px] text-white/25">{formatDate((item as News & { created_at?: string }).created_at)}</span>
+                          <span className="ml-auto text-[9px] text-white/25">{formatDate(item.created_at)}</span>
                         </div>
                         <p className="mt-3 text-sm font-semibold leading-6 text-white/90">{item.title}</p>
                         <p className="mt-2 text-sm leading-6 text-white/55">{item.content}</p>
