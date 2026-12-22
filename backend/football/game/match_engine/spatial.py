@@ -642,7 +642,7 @@ def build_spatial_snapshot(
                     elif specialist_role == "target_forward" and group == "attack":
                         anchor = (clamp(anchor[0] + (direction * 3.0)), 50.0 + ((anchor[1] - 50.0) * 0.35))
 
-                    if group == "defence" and player_position in ("LB", "RB", "LWB", "RWB"):
+                    if player_position in ("LB", "RB", "LWB", "RWB"):
                         # Manager-selected specialist roles take precedence over
                         # the legacy team-wide wide_support instruction.
                         if specialist_role == "attacking_fullback":
