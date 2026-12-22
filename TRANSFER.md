@@ -125,7 +125,7 @@ The user approved this phased plan:
 1. **Transfer centre UI and existing shortlist integration** — completed in the initial implementation.
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
-4. **Recall mechanics and loan monitoring** — not started.
+4. **Recall mechanics and loan monitoring** — implemented on `feature/career-player-loans`; awaiting manual testing.
 5. **AI club transfer and loan activity** — not started.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
@@ -320,8 +320,8 @@ The January window is currently mapped to GW20–22 (three gameweeks). If the us
 
 ### Phase 3 boundaries / not yet implemented
 
-- No automatic recall or loan expiry/return processing yet; that belongs to Phase 4.
-- No loan appearance/minute/development monitoring yet; that belongs to Phase 4.
+- Loan expiry and manager-initiated recall are implemented in Phase 4 (see below).
+- Loan appearance/minute/development monitoring remains outstanding and is a follow-up within Phase 4.
 - No automatic AI club loan listings, AI-initiated recalls, or ongoing background AI market activity yet; those belong to Phase 5.
 - Wage contribution is stored but not applied to a wage ledger because the current game has no wage accounting model.
 - AI interest is assessed when the user lists a player; it is not yet a continuing simulation that can generate later interest.
@@ -364,3 +364,35 @@ No frontend build or backend tests have been run for Phase 3. The implementation
 - Fixed the wage-contribution input validation in `ManagerSquad.tsx`: the regular expression was double-escaped, so valid numeric values such as `50` were rejected and the **Offer player for loan** button remained disabled.
 - The button still correctly requires an open transfer window and a wage contribution between 0 and 100.
 - This is a frontend validation fix only; no backend or migration changes.
+
+
+## Phase 4 — Loan expiry, returns and recall (implemented; awaiting manual testing)
+
+Branch: `feature/career-player-loans`.
+
+### Automatic expiry and return
+
+- A loan's agreed `end_gameweek` is treated as the final gameweek the player spends at the borrowing club.
+- The match-completion pipeline checks for due loans only after all fixtures in the relevant parent-club league gameweek have been played.
+- Due agreements are locked and processed once; the player is moved from the borrowing club back to the parent club.
+- The agreement is marked `completed`, and its listing is marked `completed`, removing it from active loans.
+- The player's transfer status is reset to `NOT_FOR_SALE`.
+- A player sent out on loan is removed from the parent club's saved starting XI/substitutes so matchday validation does not reference a player registered elsewhere. On return, the player is back in the squad but is not automatically reinserted into the saved XI; the manager can select them again.
+
+### Manager-initiated recall
+
+- Active loans with `immediate` terms can be recalled at any time.
+- Loans with `window` terms can only be recalled while the Career Mode transfer window is open (Summer GW1–4 or January GW20–22).
+- Loans with `none` terms cannot be recalled early.
+- The active-loan panel displays a recall control only when the agreement permits it; otherwise it explains why recall is unavailable.
+- A recalled agreement is marked `recalled` and its listing is marked `completed`; the player returns to the parent club.
+
+### Current Phase 4 scope / limitations
+
+- Return processing is tied to completed Career Mode league gameweeks, not wall-clock time or merely opening the squad page.
+- Expiry waits until the full parent-club league round is complete, preventing a player from returning halfway through that round.
+- Loan appearance/minute/development tracking is not yet implemented.
+- Wage contribution remains a stored term only; there is no wage ledger.
+- No AI-initiated recalls or background AI loan activity; those remain Phase 5 work.
+
+No backend tests or frontend build have been run for Phase 4. The feature is awaiting manual testing.
