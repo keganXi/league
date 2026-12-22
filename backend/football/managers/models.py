@@ -315,3 +315,33 @@ class ManagerJobSecurity(models.Model):
 
     def __str__(self):
         return f"{self.club.name} manager security ({self.season_start})"
+
+
+class CareerTransferOffer(models.Model):
+    """An AI club's permanent bid for a player listed by a career manager."""
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("accepted", "Accepted"),
+        ("rejected", "Rejected"),
+    ]
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_transfer_offers")
+    seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_sales")
+    buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
+    asking_price = models.PositiveBigIntegerField()
+    offer_amount = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("player", "buyer_club", "status"),
+                condition=models.Q(status="pending"),
+                name="uniq_pending_career_player_bid",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.buyer_club.name} bid for {self.player.full_name}"
