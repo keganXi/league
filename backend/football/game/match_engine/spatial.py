@@ -240,6 +240,7 @@ def _defensive_profile(squad):
         "pressing_trigger": getattr(instructions, "pressing_trigger", "standard"),
         "marking": getattr(instructions, "marking", "zonal"),
         "defensive_compactness": "narrow" if identity == "park_the_bus" else getattr(instructions, "defensive_compactness", "standard"),
+        "defensive_width": getattr(instructions, "defensive_width", "balanced"),
         "offside_trap": bool(getattr(instructions, "offside_trap", False)),
         "block": "low" if identity == "park_the_bus" else block,
         "defensive_line": "deep" if identity == "park_the_bus" else line,
@@ -678,8 +679,9 @@ def build_spatial_snapshot(
                             anchor = (clamp(anchor[0] - (direction * 1.0)), anchor[1])
                 else:
                     compactness = profile.get("defensive_compactness", "standard")
-                    lateral_scale = {"narrow": 0.68, "standard": 1.0, "wide": 1.25}.get(compactness, 1.0)
-                    anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * lateral_scale)))
+                    compactness_scale = {"narrow": 0.68, "standard": 1.0, "wide": 1.25}.get(compactness, 1.0)
+                    width_scale = {"narrow": 0.82, "balanced": 1.0, "wide": 1.18}.get(profile.get("defensive_width", "balanced"), 1.0)
+                    anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * compactness_scale * width_scale)))
                     if group == "defence" and offside_trap_active:
                         ball_in_opponent_half = (
                             ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0
