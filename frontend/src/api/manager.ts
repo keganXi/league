@@ -175,6 +175,11 @@ export interface CareerTacticsSlot {
   position: string;
   player_id: number | null;
   role: string;
+  instructions?: {
+    pressing?: string;
+    attacking_movement?: string;
+    defensive_duty?: string;
+  };
 }
 
 export interface CareerTacticsDraft {
@@ -182,10 +187,10 @@ export interface CareerTacticsDraft {
   starting_xi: CareerTacticsSlot[];
   substitutes: number[];
   tactics: {
-    mentality: string;
-    build_up: string;
-    defensive_line: string;
-    pressing: string;
+    identity: string;
+    in_possession: Record<string, string>;
+    out_of_possession: Record<string, string | boolean>;
+    transitions: Record<string, string>;
   };
   updated_at?: string;
 }
