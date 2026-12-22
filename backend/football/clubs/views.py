@@ -647,11 +647,23 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
         "Sweeper Keeper": "sweeper_keeper",
     }
     player_instructions = {}
+    engine_roles = {
+        "none", "ball_playing_defender", "no_nonsense_centre_back",
+        "deep_lying_playmaker", "box_to_box_midfielder", "inside_forward",
+        "target_forward", "sweeper_keeper", "attacking_fullback",
+        "underlapping_fullback", "inverted_fullback", "defensive_fullback",
+    }
     for slot in slots:
         player_id = str(slot["player_id"])
-        role = role_aliases.get(slot.get("role", "Balanced"), "none")
-        if role != "none":
-            player_instructions[player_id] = {"role": role}
+        saved_role = slot.get("role", "none")
+        role = role_aliases.get(saved_role, saved_role if saved_role in engine_roles else "none")
+        instructions = slot.get("instructions", {})
+        player_instructions[player_id] = {
+            "role": role,
+            "pressing": (instructions or {}).get("pressing", "standard"),
+            "attacking_movement": (instructions or {}).get("attacking_movement", "balanced"),
+            "defensive_duty": (instructions or {}).get("defensive_duty", "balanced"),
+        }
     manager_data["career_tactics"] = {
         "formation": draft.formation,
         "tactics": draft.tactics or {},
