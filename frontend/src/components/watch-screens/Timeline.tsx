@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 
 // icons
-import Timer from "../../assets/icons/timer.svg";
 import { serverUrl } from "../../utils/utils";
 
 // zustand
@@ -219,272 +218,136 @@ const PlayerPerformanceCard: React.FC<{
 };
 
 
-const Lineup: React.FC<TimelineTypes> = (props) => {
+const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?: number; side: "home" | "away" }> = ({ club, squad, match, minute = 0, side }) => {
+    const [showBench, setShowBench] = useState(false);
     const [selectedPlayer, setSelectedPlayer] = useState<PlayerMatchStats | null>(null);
-    const positionAlign = (props.isHome? "left-44 text-sm": "right-44 text-sm")
-    const formAlign = (props.isHome? "left-[420px] text-sm": "right-[420px] text-sm")
-
-
-    return(
-        <div className="space-y-4">
-
-            { 
-                props.squad?.goalkeeper.map((item) => (
-                <p key={item.id}>
-                    <span className="inline-flex items-center gap-1.5">
-                        {item.full_name}
-                        <PlayerStyleBadges badges={item.style_badges} />
-                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
-                    </span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-            
-            { 
-                props.squad?.defence.map((item) => (
-                <p key={item.id}>
-                    <span className="inline-flex items-center gap-1.5">
-                        {item.full_name}
-                        <PlayerStyleBadges badges={item.style_badges} />
-                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
-                    </span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-
-            { 
-                props.squad?.midfield.map((item) => (
-                <p key={item.id}>
-                    <span className="inline-flex items-center gap-1.5">
-                        {item.full_name}
-                        <PlayerStyleBadges badges={item.style_badges} />
-                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
-                    </span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </p>))
-            }
-
-            { 
-                props.squad?.attack.map((item) => (
-                <div key={item.id}>
-                    <span className="inline-flex items-center gap-1.5">
-                        {item.full_name}
-                        <PlayerStyleBadges badges={item.style_badges} />
-                        {props.minute === 94 && <button type="button" onClick={() => setSelectedPlayer(item)} aria-label={"View " + item.full_name + " match stats"} title="View match stats" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-emerald-300/40 text-[9px] font-bold text-emerald-300 transition hover:bg-emerald-300 hover:text-[#0b1420]">i</button>}
-                    </span>
-                    <span className={`absolute ${positionAlign}`}>{item.match_position}</span>
-                    <span className={`absolute ${formAlign}`}>
-                    {props.minute == 94? item.form_stat : 6.0}
-                    </span>
-
-                    <div className={staminaBar(item.stamina, positionAlign, props.minute)} />
-                </div>))
-            }
-            {selectedPlayer && props.minute === 94 && <PlayerPerformanceCard player={selectedPlayer} match={props.match} onClose={() => setSelectedPlayer(null)} />}
-        </div>
-    );
-}
-
-
-
-const Team: React.FC<TimelineTypes> = (props) => {
-    const [ navigationState, setNavigationState ] = useState<TeamTypes["navigation"]>({
-        lineup: true,
-        bench: false,
-    });
-
-    const buttonStyle = "rounded-full bg-g-black w-[100px] py-2 hover:bg-white hover:text-g-black duration-200 text-sm";
-
-    const onLineupStyle = (navigationState["lineup"]? "bg-white text-g-black" : "");
-    const onBenchStyle = (navigationState["bench"]? "bg-white text-g-black" : "");
-
-    const navigation = (navigation: TeamTypes["navigation"]) => {
-        setNavigationState(navigation);
-    }
-
-    return(
-        <div className="space-y-3">
-            <div className="flex">
-                <div className="w-full">
-                    <button className={`${buttonStyle} ${onLineupStyle}`} onClick={() => 
-                        navigation({lineup: true, bench: false })
-                        }>Lineup</button>
+    const players = [
+        ...(squad?.goalkeeper || []), ...(squad?.defence || []),
+        ...(squad?.midfield || []), ...(squad?.attack || []),
+    ];
+    const staminaColor = (value: number) => value >= 7 ? "bg-emerald-400" : value >= 4 ? "bg-amber-300" : "bg-rose-400";
+    const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
+    return (
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl">
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+                <div className="min-w-0">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
+                    <h3 className="mt-1 truncate text-sm font-bold text-white">{club}</h3>
                 </div>
-
-                <div className="w-full">
-                    <button className={`${buttonStyle} ${onBenchStyle}`} onClick={() => 
-                        navigation({lineup: false, bench: true})
-                        }>Bench</button>
+                <div className="flex shrink-0 rounded-lg border border-white/10 bg-black/20 p-1">
+                    <button type="button" onClick={() => setShowBench(false)} className={"rounded-md px-3 py-1.5 text-[10px] font-semibold transition " + (!showBench ? "bg-white/10 text-white" : "text-white/40 hover:text-white")}>XI</button>
+                    <button type="button" onClick={() => setShowBench(true)} className={"rounded-md px-3 py-1.5 text-[10px] font-semibold transition " + (showBench ? "bg-white/10 text-white" : "text-white/40 hover:text-white")}>Bench <span className="ml-1 text-white/35">{squad?.subs?.length || 0}</span></button>
                 </div>
             </div>
-
-            { navigationState["lineup"]? <Lineup squad={props.squad} match={props.match} isHome={props.isHome} minute={props.minute}/> : <Bench squad={props.squad} isHome={props.isHome} minute={props.minute}/> }  
-
-        </div>
+            <div className="space-y-1 p-2.5">
+                {(showBench ? (squad?.subs || []) : players).map((player, index) => {
+                    const role = squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none";
+                    const stamina = Math.max(0, Math.min(10, Number(player.stamina || 0)));
+                    const rating = Number(player.form_stat || 0);
+                    return (
+                        <div key={player.id} className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition hover:bg-white/[0.045]">
+                            <span className="w-5 shrink-0 text-[9px] font-bold tabular-nums text-white/25">{String(index + 1).padStart(2, "0")}</span>
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/[0.05]">
+                                {player.image ? <img src={serverUrl.concat(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-[10px] font-bold text-white/40">{player.full_name.split(" ").map(part => part[0]).slice(0,2).join("")}</span>}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate text-[11px] font-semibold text-white/85">{player.full_name}</span>
+                                    <PlayerStyleBadges badges={player.style_badges} />
+                                </div>
+                                <div className="mt-1 flex items-center gap-2">
+                                    <span className="shrink-0 text-[9px] text-white/35">{player.match_position || player.position}</span>
+                                    {role !== "none" && <span className="truncate text-[9px] text-emerald-200/60">{ROLE_LABELS[role] || role.replace(/_/g, " ")}</span>}
+                                </div>
+                                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                                    <div className={"h-full rounded-full " + staminaColor(stamina)} style={{ width: (stamina * 10) + "%" }} />
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                                <span className={"text-[11px] font-bold tabular-nums " + ratingColor(rating)}>{rating ? rating.toFixed(1) : "—"}</span>
+                                {minute === 94 && <button type="button" onClick={() => setSelectedPlayer(player)} className="text-[9px] font-semibold text-emerald-200/65 opacity-70 transition hover:text-emerald-200 hover:opacity-100">Stats ↗</button>}
+                            </div>
+                        </div>
+                    );
+                })}
+                {(showBench ? squad?.subs?.length : players.length) === 0 && <p className="px-3 py-6 text-center text-[10px] text-white/35">No players available.</p>}
+            </div>
+            <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-2 text-[9px] text-white/35">
+                <span>{showBench ? "Substitutes" : "Starting XI"}</span>
+                <span>Stamina</span>
+            </div>
+            {selectedPlayer && minute === 94 && <PlayerPerformanceCard player={selectedPlayer} match={match} onClose={() => setSelectedPlayer(null)} />}
+        </section>
     );
-}
-
-
+};
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
-    const [ idState, setIDState ] = useState<number>(3);
-    const [ toastVisible, setToastVisible ] = useState(false);
+    const [activeTab, setActiveTab] = useState<"stats" | "tactics" | "manager" | "highlights">("stats");
+    const [toastVisible, setToastVisible] = useState(false);
     const latestCommentary = props.timeline?.[0];
-
+    const timelineNav: Array<{ id: "stats" | "tactics" | "manager" | "highlights"; title: string; screen: JSX.Element }> = [
+        { id: "stats", title: "Match stats", screen: <Stats stats={props.match?.stats}/> },
+        { id: "tactics", title: "Tactical view", screen: <TacticalReplay match={props.match} minute={props.minute}/> },
+        { id: "manager", title: "Manager notes", screen: <TacticalSetup match={props.match}/> },
+        { id: "highlights", title: "Highlights", screen: <GoalHighlights match={props.match} highlights={(props.match?.timeline || []).filter(item => item.goal_highlight).map(item => item.goal_highlight!)}/> },
+    ];
     useEffect(() => {
         if (!latestCommentary) return;
         setToastVisible(true);
         const text = latestCommentary.commentary || "";
-        const isImportant = Boolean(
-            latestCommentary.manager_event ||
-            /goal|red card|sent off|injur|substitution|penalty/i.test(text)
-        );
-        const timeout = window.setTimeout(
-            () => setToastVisible(false),
-            isImportant ? 8500 : 5200
-        );
+        const important = Boolean(latestCommentary.manager_event || /goal|red card|sent off|injur|substitution|penalty/i.test(text));
+        const timeout = window.setTimeout(() => setToastVisible(false), important ? 8500 : 5200);
         return () => window.clearTimeout(timeout);
     }, [latestCommentary]);
-    const timelineNav: Array<TimelineNavTypes> = [
-        {
-            id: 2,
-            title: "Stats",
-            screen: <Stats stats={props.match?.stats}/>
-        },
-        {
-            id: 3,
-            title: "Tactics",
-            screen: <TacticalReplay match={props.match} minute={props.minute}/>
-        },
-        {
-            id: 4,
-            title: "Manager",
-            screen: <TacticalSetup match={props.match}/>
-        },
-        {
-            id: 5,
-            title: "Highlights",
-            screen: <GoalHighlights
-                match={props.match}
-                highlights={(props.match?.timeline || [])
-                    .filter(item => item.goal_highlight)
-                    .map(item => item.goal_highlight!)}
-            />
-        },
-    ];
 
-
-    return(
-        <div className="flex h-[400px]">
-
+    return (
+        <section className="space-y-5">
             {toastVisible && latestCommentary && (
-                <div
-                    role="status"
-                    aria-live="polite"
-                    className="fixed right-6 top-6 z-[100] flex w-[min(360px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-xl border border-violet-300/30 bg-[#171426]/95 p-3 text-left text-white shadow-2xl shadow-black/40 backdrop-blur-md animate-commentary-toast"
-                >
-                    {latestCommentary.manager_event?.manager_image ? (
-                        <img
-                            src={serverUrl.concat(latestCommentary.manager_event.manager_image)}
-                            alt={latestCommentary.manager_event.manager_name || "Manager"}
-                            className="h-12 w-10 shrink-0 rounded-md object-cover"
-                        />
-                    ) : latestCommentary.player?.image ? (
-                        <img
-                            src={serverUrl.concat(latestCommentary.player.image)}
-                            alt=""
-                            className="h-12 w-10 shrink-0 rounded-md object-cover"
-                        />
-                    ) : (
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-400/15 text-lg text-violet-200">◉</span>
-                    )}
+                <div role="status" aria-live="polite" className="fixed right-5 top-5 z-[100] flex w-[min(370px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#101a1d]/95 p-3 text-left text-white shadow-2xl backdrop-blur-xl">
+                    {latestCommentary.manager_event?.manager_image ? <img src={serverUrl.concat(latestCommentary.manager_event.manager_image)} alt={latestCommentary.manager_event.manager_name || "Manager"} className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : latestCommentary.player?.image ? <img src={serverUrl.concat(latestCommentary.player.image)} alt="" className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">◉</span>}
                     <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-violet-200">
-                            <span>{latestCommentary.min}'</span>
-                            <span>{latestCommentary.manager_event?.title || "Match commentary"}</span>
-                        </div>
-                        {latestCommentary.manager_event && (
-                            <p className="mb-0.5 truncate text-[11px] font-semibold text-white">
-                                {latestCommentary.manager_event.manager_name} · {latestCommentary.manager_event.club}
-                            </p>
-                        )}
-                        <p className="line-clamp-2 text-xs leading-relaxed text-gray-200">
-                            {latestCommentary.manager_event?.description || latestCommentary.commentary}
-                        </p>
+                        <div className="mb-1 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-emerald-200"><span>{latestCommentary.min}′</span><span>{latestCommentary.manager_event?.title || "Match update"}</span></div>
+                        {latestCommentary.manager_event && <p className="truncate text-[10px] font-semibold text-white">{latestCommentary.manager_event.manager_name} · {latestCommentary.manager_event.club}</p>}
+                        <p className="line-clamp-2 text-[11px] leading-relaxed text-white/75">{latestCommentary.manager_event?.description || latestCommentary.commentary}</p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => setToastVisible(false)}
-                        aria-label="Dismiss commentary notification"
-                        className="self-start rounded-md px-1.5 text-lg leading-none text-gray-400 hover:bg-white/10 hover:text-white"
-                    >
-                        ×
-                    </button>
+                    <button type="button" onClick={() => setToastVisible(false)} aria-label="Dismiss commentary notification" className="self-start rounded-lg px-1.5 text-lg leading-none text-white/35 hover:bg-white/10 hover:text-white">×</button>
                 </div>
             )}
 
-            {/* home team */}
-            <div className="w-1/2 text-left">
-                <Team squad={props.match?.stats.home.squad} match={props.match} isHome={true} minute={props.minute}/>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <TeamPanel club={props.match?.stats.home.name || "Home"} squad={props.match?.stats.home.squad} match={props.match} minute={props.minute} side="home"/>
+                <TeamPanel club={props.match?.stats.away.name || "Away"} squad={props.match?.stats.away.squad} match={props.match} minute={props.minute} side="away"/>
             </div>
-            
 
-            {/* timeline */}
-            <div className="w-full bg-gradient-to-b from-g-dark-blue py-4 space-y-5">
+            <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">Match analysis</p><h3 className="mt-1 text-sm font-bold text-white">The numbers behind the match</h3></div>
+                    <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[9px] font-semibold tabular-nums text-white/45">{Math.floor(props.minute || 0)}′</span>
+                </div>
+                <div className="flex gap-1 overflow-x-auto border-b border-white/[0.06] px-3 py-2">
+                    {timelineNav.filter(item => (item.id !== "highlights") || props.minute === 94).map(item => (
+                        <button key={item.id} type="button" onClick={() => setActiveTab(item.id)} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-semibold transition " + (activeTab === item.id ? "bg-emerald-300 text-[#07110d]" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{item.title}</button>
+                    ))}
+                </div>
+                <div className="min-h-[220px] p-3 sm:p-5">{timelineNav.find(item => item.id === activeTab)?.screen}</div>
+            </section>
 
-                {/* timeline navigation */}
-                <div className="justify-center flex text-sm space-x-2">
-                    {timelineNav
-                        .filter(item => (item.id !== 2 && item.id !== 5) || props.minute === 94)
-                        .map(item => (
-                            <button
-                                className={`py-2 px-4 rounded-full duration-200 ${idState === item.id ? "bg-white text-g-black" : "bg-g-black hover:bg-white hover:text-g-black"}`}
-                                key={item.id}
-                                onClick={() => setIDState(item.id)}
-                            >
-                                {item.title}
-                            </button>
+            {(props.timeline || []).length > 0 && (
+                <section className="rounded-2xl border border-white/10 bg-[#101a1d]/80 p-4 backdrop-blur-xl">
+                    <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Latest commentary</h3><span className="text-[9px] text-white/30">Live feed</span></div>
+                    <div className="space-y-2">
+                        {(props.timeline || []).slice(0, 4).map((event, index) => (
+                            <div key={String(event.min) + "-" + index} className="flex gap-3 rounded-xl bg-white/[0.025] px-3 py-2.5">
+                                <span className="w-8 shrink-0 pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/70">{event.min}′</span>
+                                <p className="text-[11px] leading-relaxed text-white/65">{event.manager_event?.description || event.commentary}</p>
+                            </div>
                         ))}
-                </div>
-
-
-                <div className="font-semibold text-center justify-center flex">
-                    <p className="flex space-x-2">
-                        <img src={Timer} /><span>'{props.minute}</span>
-                    </p>
-                </div>
-
-                <div className="h-[310px] overflow-y-auto">
-                    { timelineNav.find(item => item.id === idState)?.screen}
-                </div>
-               
-
-            </div>
-
-
-            {/* away team */}
-            <div className="w-1/2 text-right">
-                <Team squad={props.match?.stats.away.squad} match={props.match} isHome={false} minute={props.minute}/>
-            </div>
-
-        </div>
+                    </div>
+                </section>
+            )}
+        </section>
     );
-}
+};
 
 
 export default Timeline;
