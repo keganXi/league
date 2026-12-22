@@ -34,17 +34,23 @@ const Portrait: React.FC<{ name: string; image?: string; size?: "sm" | "lg" }> =
 
 const ManagerNews: React.FC<{ onBack: () => void; mode: "moves" | "player-awards" | "manager-awards" }> = ({ onBack, mode }) => {
   const [events, setEvents] = useState<ManagerFeedEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);\n  const [leagues, setLeagues] = useState<string[]>([]);\n  const [selectedLeague, setSelectedLeague] = useState("All leagues");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    fetchManagerMoves()
-      .then((data) => { if (active) setEvents(data); })
+    setLoading(true);
+    setError("");
+    fetchManagerMoves(selectedLeague)
+      .then((data) => {
+        if (!active) return;
+        setEvents(data.events);
+        setLeagues(data.leagues);
+      })
       .catch((reason: Error) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [selectedLeague]);
 
   const visibleEvents = events.filter((event) => mode === "moves" ? event.type === "manager_move" : mode === "player-awards" ? event.type === "player_of_month" : event.type === "manager_of_month");
   const pageTitle = mode === "moves" ? "Manager movements" : mode === "player-awards" ? "Player of the Month" : "Manager of the Month";
@@ -67,6 +73,21 @@ const ManagerNews: React.FC<{ onBack: () => void; mode: "moves" | "player-awards
         </header>
 
         <section className="mt-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#101917] p-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35">Competition filter</p>
+              <p className="mt-1 text-xs text-white/55">Choose which league's {mode === "moves" ? "manager movements" : mode === "player-awards" ? "monthly player awards" : "monthly manager awards"} to view.</p>
+            </div>
+            <select
+              value={selectedLeague}
+              onChange={(event) => setSelectedLeague(event.target.value)}
+              className="min-w-[190px] rounded-xl border border-white/[0.12] bg-[#0a1210] px-4 py-3 text-sm font-medium text-white outline-none transition focus:border-emerald-300/50"
+              aria-label="Filter by league"
+            >
+              <option value="All leagues">All leagues</option>
+              {leagues.map((league) => <option key={league} value={league}>{league}</option>)}
+            </select>
+          </div>
           <div className="mb-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">Around the league</p>
             <h2 className="mt-1 text-lg font-semibold">{pageTitle}</h2>
