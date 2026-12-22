@@ -371,27 +371,25 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                             ))}
                         </section>
 
-                        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 2xl:grid-cols-[minmax(0,1fr)_260px]">
-                            <section className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
-                                <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2.5">
-                                    <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">Live tactical view</p><h4 className="mt-0.5 text-xs font-bold text-white">Match action</h4></div>
-                                    <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
-                                </div>
-                                <div className="p-2 sm:p-3"><TacticalReplay match={props.match} minute={props.minute}/></div>
-                            </section>
-                            <section className="min-w-0 rounded-xl border border-white/[0.08] bg-[#101b1d]">
-                                <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2.5"><div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">Match feed</p><h4 className="mt-0.5 text-xs font-bold text-white">Key moments</h4></div><span className="text-[9px] text-white/30">{recentEvents.length} events</span></div>
-                                <div className="max-h-[360px] space-y-0 overflow-y-auto p-2">
-                                    {recentEvents.length ? recentEvents.map((event, index) => (
-                                        <div key={String(event.min) + "-" + index} className="flex gap-2.5 border-b border-white/[0.055] px-2 py-3 last:border-0">
-                                            <span className="w-7 shrink-0 pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/80">{event.min}′</span>
-                                            <div className="min-w-0"><p className="mb-1 text-[8px] font-bold uppercase tracking-[0.14em] text-white/30">{eventLabel(event)}</p><p className="text-[10px] leading-relaxed text-white/70">{event.manager_event?.description || event.commentary}</p></div>
-                                        </div>
-                                    )) : <p className="px-3 py-10 text-center text-[10px] text-white/35">The match feed will update as the game unfolds.</p>}
-                                </div>
-                                <button type="button" onClick={() => setActiveTab("stats")} className="m-2 w-[calc(100%-1rem)] rounded-lg border border-white/10 px-3 py-2 text-[9px] font-semibold text-white/55 transition hover:bg-white/[0.04] hover:text-white">Full match statistics →</button>
-                            </section>
-                        </div>
+
+                        <section className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
+                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2.5">
+                                <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">Live tactical view</p><h4 className="mt-0.5 text-xs font-bold text-white">Match action</h4></div>
+                                <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
+                            </div>
+                            <div className="p-2 sm:p-3"><TacticalReplay match={props.match} minute={props.minute}/></div>
+                        </section>
+                        <section className="shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
+                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2"><div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">Match timeline</p><h4 className="mt-0.5 text-[10px] font-bold text-white">Key moments</h4></div><span className="text-[9px] text-white/30">{recentEvents.length} events</span></div>
+                            <div className="flex gap-2 overflow-x-auto p-2">
+                                {recentEvents.length ? recentEvents.map((event, index) => (
+                                    <div key={String(event.min) + "-" + index} className="flex min-w-[190px] max-w-[260px] shrink-0 gap-2 rounded-lg border border-white/[0.055] bg-black/15 px-3 py-2">
+                                        <span className="pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/80">{event.min}′</span>
+                                        <div className="min-w-0"><p className="mb-1 text-[8px] font-bold uppercase tracking-[0.14em] text-white/30">{eventLabel(event)}</p><p className="line-clamp-2 text-[10px] leading-relaxed text-white/70">{event.manager_event?.description || event.commentary}</p></div>
+                                    </div>
+                                )) : <p className="px-3 py-3 text-[10px] text-white/35">The match timeline will update as the game unfolds.</p>}
+                            </div>
+                        </section>
                     </div>
                 )}
                 {activeTab === "lineups" && (
