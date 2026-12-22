@@ -308,7 +308,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
                 <select value={formation} onChange={(event) => changeFormation(event.target.value)} className="rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/50">{Object.keys(formations).map((item) => <option key={item} value={item}>{item}</option>)}</select>
               </div>
 
-              <div className="relative mx-auto aspect-[0.95] w-full max-w-[420px] overflow-hidden rounded-2xl border border-emerald-200/20 bg-[#123b2d] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+              <div className="relative mx-auto aspect-[0.88] w-full max-w-[480px] overflow-hidden rounded-2xl border border-emerald-200/20 bg-[#123b2d] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
                 <div className="absolute inset-3 rounded-xl border border-white/35" />
                 <div className="absolute inset-x-3 top-1/2 border-t border-white/30" />
                 <div className="absolute left-1/2 top-1/2 h-[18%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30" />
