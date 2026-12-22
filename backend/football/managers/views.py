@@ -1203,6 +1203,10 @@ class CareerLoanMarketAPI(APIView):
                         "start_gameweek": agreement.start_gameweek,
                         "end_gameweek": agreement.end_gameweek,
                         "agreement_status": agreement.status,
+                        "can_recall": (
+                            agreement.recall_terms == "immediate"
+                            or (agreement.recall_terms == "window" and window_state["is_open"])
+                        ),
                     })
 
         return {
@@ -1231,6 +1235,36 @@ class CareerLoanMarketAPI(APIView):
             return Response({
                 "message": f"The transfer window is closed (current gameweek: {window['current_gameweek']}).",
             }, status=status.HTTP_400_BAD_REQUEST)
+
+        if action == "recall":
+            try:
+                listing_id = int(request.data.get("listing_id"))
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid active loan."}, status=status.HTTP_400_BAD_REQUEST)
+
+            from managers.loan_management import recall_career_loan
+
+            agreement = CareerLoanAgreement.objects.select_related(
+                "listing", "player", "parent_club", "borrower_club"
+            ).filter(
+                listing__pk=listing_id,
+                listing__career=career,
+                listing__status="loaned",
+                status="active",
+            ).first()
+            if agreement is None:
+                return Response({"message": "That player is not currently out on loan."}, status=status.HTTP_404_NOT_FOUND)
+            if agreement.recall_terms == "none":
+                return Response({"message": "This loan agreement does not include a recall clause."}, status=status.HTTP_400_BAD_REQUEST)
+            if agreement.recall_terms == "window" and not window["is_open"]:
+                return Response({"message": "This player can only be recalled during a transfer window."}, status=status.HTTP_400_BAD_REQUEST)
+
+            if not recall_career_loan(agreement):
+                return Response({"message": "This loan has already ended or been recalled."}, status=status.HTTP_409_CONFLICT)
+            return Response({
+                "message": f"{agreement.player.full_name} has returned from {agreement.borrower_club.name}.",
+                "data": self._payload(career),
+            }, status=status.HTTP_200_OK)
 
         if action == "offer":
             try:
@@ -1345,6 +1379,9 @@ class CareerLoanMarketAPI(APIView):
                 wage_contribution_percent=listing.wage_contribution_percent,
                 recall_terms=listing.recall_terms,
             )
+            from managers.loan_management import _remove_player_from_parent_tactics
+            _remove_player_from_parent_tactics(career, player.id)
+
             player.club = offer.borrower_club
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
