@@ -245,6 +245,7 @@ class ManagerMovesAPI(APIView):
                 "type": "manager_move",
                 "club": club.name,
                 "club_image": club.image.url if club.image else "",
+                "league": club.league,
                 "appointed_manager": appointed.full_name if appointed else appointed_name,
                 "appointed_manager_image": appointed.image.url if appointed and appointed.image else "",
                 "previous_manager": previous.full_name if previous else previous_name,
@@ -307,8 +308,21 @@ class ManagerMovesAPI(APIView):
                 "points": award.points,
             })
 
+        available_leagues = list(
+            Club.objects.values_list("league", flat=True).distinct().order_by("league")
+        )
+        selected_league = request.query_params.get("league", "All leagues")
+        if selected_league != "All leagues" and selected_league not in available_leagues:
+            return Response({"message": "Choose a valid league."}, status=status.HTTP_400_BAD_REQUEST)
+        if selected_league != "All leagues":
+            results = [item for item in results if item.get("league") == selected_league]
+
         results.sort(key=lambda item: item["created_at"], reverse=True)
-        return Response({"events": results[:100]}, status=status.HTTP_200_OK)
+        return Response({
+            "events": results[:100],
+            "leagues": available_leagues,
+            "selected_league": selected_league,
+        }, status=status.HTTP_200_OK)
 
 
 class CareerSavesAPI(APIView):
