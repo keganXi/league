@@ -232,7 +232,7 @@ const ManagerMatchPreview: React.FC<{
                                         </label>
                                         <label className="block text-xs text-white/55">Mentality
                                             <select value={mentality} onChange={event => setMentality(event.target.value)} disabled={!canManage || isActionLoading} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#17241e] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-300/60">
-                                                <option value="park_the_bus">Very defensive</option><option value="balanced">Balanced</option><option value="possession">Positive / possession</option><option value="gegenpress">Attacking / gegenpress</option><option value="counter_attack">Counter attack</option><option value="direct_play">Direct play</option>
+                                                <option value="balanced">Balanced</option><option value="gegenpress">Gegenpress</option><option value="possession">Possession</option><option value="counter_attack">Counter attack</option><option value="explosive_counter">Explosive counter</option><option value="park_the_bus">Park the bus</option><option value="positional_play">Positional play</option><option value="direct_play">Direct play</option>
                                             </select>
                                         </label>
                                         <label className="block text-xs text-white/55">Build-up
