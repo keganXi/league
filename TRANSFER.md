@@ -407,3 +407,43 @@ The user manually confirmed on 2026-12-22 that loan expiry/return and recall wor
 - Added the `career-transfer-hub` entry mode in `frontend/src/App.tsx` and the `onOpenTransferHub` callback in `ManagerHome.tsx`.
 - `ManagerSquad` accepts optional `initialPanel="transfers"` and scrolls to the transfer-market panel on entry.
 - This is a navigation/accessibility improvement; it does not yet implement Phase 5 AI club market activity.
+
+
+## Transfer Hub — league-wide activity centre (2026-12-22)
+
+The user clarified that **Transfer Hub is not the user's own club's transfer-management screen**. It is a league-wide monitoring destination in the Workspace dashboard, for inspecting what every club is doing in the transfer market.
+
+### Intended views
+
+1. **Overview**
+   - Total completed transfer spend and income for the selected league.
+   - League net spend and completed deal count.
+   - Biggest-spending clubs.
+2. **Club activity**
+   - Per-club incoming and outgoing deal counts.
+   - Transfer spend, transfer income and net spend.
+   - Select a club to inspect its activity.
+3. **All transfers**
+   - Chronological feed of completed transfers in the selected league.
+   - Filter by club and deal type (permanent or loan).
+
+### Data rules
+
+- Use actual completed `players.Transfer` records for the current Career Mode season (`start=season_year()["start"]`).
+- Do not show pending offers as completed transfers.
+- A club's spend is the sum of fees for players joining it; its income is the sum of fees for players leaving it; net spend is spend minus income.
+- Loan registrations are included in the activity feed as loans. Their current transfer records have a zero fee, so show them as loans without inventing a fee.
+- A transfer is included in a selected league's activity if either its destination or origin club belongs to that league. Club-level spend/income is attributed only to clubs in the selected league.
+- The league selector uses leagues present in the current season's fixtures, with the manager's own league retained as a fallback.
+
+### Implementation
+
+- Added backend endpoint `managers/career/transfer-hub/` via `CareerTransferHubAPI`.
+- Added typed frontend client `fetchCareerTransferHub(careerId, league)`.
+- Added dedicated `ManagerTransferHub.tsx` with Overview, Club activity and All transfers tabs.
+- The Workspace sidebar's existing Transfer Hub entry now opens this dedicated screen. It no longer redirects to the user's own Squad Management / outgoing transfer panel.
+- The user's own player sales, loan listings and offer management remain in Squad Management.
+
+Branch: `feature/career-player-loans`.
+
+This feature is implemented but has not yet been verified with a frontend build or backend tests. Check actual season transfer records in a Career Mode save, especially permanent fees, loan entries and cross-league transfers.
