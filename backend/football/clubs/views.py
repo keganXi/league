@@ -595,6 +595,7 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
         "4-4-2": ({"LB", "LCB", "RCB", "RB"}, {"LM", "LCM", "RCM", "RM"}, {"LS", "RS"}),
         "3-5-2": ({"LCB", "CB", "RCB"}, {"LWB", "LCM", "CM", "RCM", "RWB"}, {"LS", "RS"}),
         "3-4-3": ({"LCB", "CB", "RCB"}, {"LM", "LCM", "RCM", "RM"}, {"LW", "ST", "RW"}),
+        "3-2-4-1": ({"LCB", "CB", "RCB"}, {"LCDM", "RCDM"}, {"LW", "LAM", "RAM", "RW", "ST"}),
     }
     defenders, midfielders, attackers = formation_groups[draft.formation]
     attack, midfield, defence = [], [], []
@@ -1666,6 +1667,8 @@ class LiveMatchManagementAPI(APIView):
         "3-5-2": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LS", "RS"]),
         "3-4-3": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
         "343": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
+        "3241": (["LCB", "CB", "RCB"], ["LCDM", "RCDM"], ["LW", "LAM", "RAM", "RW", "ST"]),
+        "3-2-4-1": (["LCB", "CB", "RCB"], ["LCDM", "RCDM"], ["LW", "LAM", "RAM", "RW", "ST"]),
     }
 
     def post(self, request, format=None):
