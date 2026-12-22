@@ -1054,7 +1054,7 @@ class CareerLoanMarketAPI(APIView):
     @staticmethod
     def _interest_for_player(career, player, player_overall, playing_time):
         _, positions = career_loan_position_group(player.position)
-        depth_limits = {"goalkeeper": 1, "defence": 4, "midfield": 5, "attack": 3}
+        depth_limits = {"goalkeeper": 2, "defence": 6, "midfield": 7, "attack": 5}
         group_name, _ = career_loan_position_group(player.position)
         interested = []
         clubs = Club.objects.exclude(pk=career.club_id).filter(
