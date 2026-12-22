@@ -296,15 +296,17 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
 };
 
 const Timeline: React.FC<TimelineTypes> = (props) => {
-    const [activeTab, setActiveTab] = useState<"stats" | "tactics" | "manager" | "highlights">("stats");
+    const [activeTab, setActiveTab] = useState<"overview" | "lineups" | "stats" | "tactics" | "manager" | "highlights">("overview");
     const [toastVisible, setToastVisible] = useState(false);
     const latestCommentary = props.timeline?.[0];
-    const recentEvents = (props.timeline || []).filter((event): event is TimelineType => !!event).slice(0, 4);
-    const timelineNav: Array<{ id: "stats" | "tactics" | "manager" | "highlights"; title: string; screen: JSX.Element }> = [
-        { id: "stats", title: "Match stats", screen: <Stats stats={props.match?.stats}/> },
-        { id: "tactics", title: "Tactical view", screen: <TacticalReplay match={props.match} minute={props.minute}/> },
-        { id: "manager", title: "Manager notes", screen: <TacticalSetup match={props.match}/> },
-        { id: "highlights", title: "Highlights", screen: <GoalHighlights match={props.match} highlights={(props.match?.timeline || []).filter(item => item.goal_highlight).map(item => item.goal_highlight!)}/> },
+    const recentEvents = (props.timeline || []).filter((event): event is TimelineType => !!event).slice(0, 8);
+    const tabs = [
+        { id: "overview" as const, title: "Overview" },
+        { id: "lineups" as const, title: "Lineups" },
+        { id: "stats" as const, title: "Statistics" },
+        { id: "tactics" as const, title: "Tactics" },
+        { id: "manager" as const, title: "Manager" },
+        ...(props.minute === 94 ? [{ id: "highlights" as const, title: "Highlights" }] : []),
     ];
     useEffect(() => {
         if (!latestCommentary) return;
@@ -315,13 +317,15 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
         return () => window.clearTimeout(timeout);
     }, [latestCommentary]);
 
+    const eventLabel = (event: TimelineType) => event.manager_event?.title || (/GOAL!!!/i.test(event.commentary) ? "GOAL" : /yellow card/i.test(event.commentary) ? "BOOKING" : /red card|sent off/i.test(event.commentary) ? "RED CARD" : "MATCH EVENT");
+
     return (
-        <section className="grid min-h-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(220px,0.85fr)_minmax(360px,1.3fr)_minmax(220px,0.85fr)] xl:flex-1 xl:grid-rows-1">
+        <section className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0d1719]/95 shadow-[0_24px_70px_rgba(0,0,0,0.28)] backdrop-blur-xl">
             {toastVisible && latestCommentary && (
                 <div role="status" aria-live="polite" className="fixed right-5 top-5 z-[100] flex w-[min(370px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#101a1d]/95 p-3 text-left text-white shadow-2xl backdrop-blur-xl">
                     {latestCommentary.manager_event?.manager_image ? <img src={serverUrl.concat(latestCommentary.manager_event.manager_image)} alt={latestCommentary.manager_event.manager_name || "Manager"} className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : latestCommentary.player?.image ? <img src={serverUrl.concat(latestCommentary.player.image)} alt="" className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">◉</span>}
                     <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-emerald-200"><span>{latestCommentary.min}′</span><span>{latestCommentary.manager_event?.title || "Match update"}</span></div>
+                        <div className="mb-1 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-emerald-200"><span>{latestCommentary.min}′</span><span>{eventLabel(latestCommentary)}</span></div>
                         {latestCommentary.manager_event && <p className="truncate text-[10px] font-semibold text-white">{latestCommentary.manager_event.manager_name} · {latestCommentary.manager_event.club}</p>}
                         <p className="line-clamp-2 text-[11px] leading-relaxed text-white/75">{latestCommentary.manager_event?.description || latestCommentary.commentary}</p>
                     </div>
@@ -329,40 +333,53 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 </div>
             )}
 
-            <div className="contents">
-                <TeamPanel club={props.match?.stats.home.name || "Home"} squad={props.match?.stats.home.squad} match={props.match} minute={props.minute} side="home"/>
-                <TeamPanel club={props.match?.stats.away.name || "Away"} squad={props.match?.stats.away.squad} match={props.match} minute={props.minute} side="away"/>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
+                <div className="min-w-0">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-200/55">Live match centre</p>
+                    <h3 className="mt-0.5 truncate text-sm font-bold text-white">{activeTab === "overview" ? "Match overview" : tabs.find(tab => tab.id === activeTab)?.title}</h3>
+                </div>
+                <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-white/50">{Math.floor(props.minute || 0)}′</span>
             </div>
+            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-3 py-2" aria-label="Match centre sections">
+                {tabs.map(tab => (
+                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-lg px-3.5 py-2 text-[10px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
+                ))}
+            </nav>
 
-            <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:col-start-2 xl:row-start-1 xl:min-h-0">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
-                    <div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">Match analysis</p><h3 className="mt-1 text-sm font-bold text-white">The numbers behind the match</h3></div>
-                    <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[9px] font-semibold tabular-nums text-white/45">{Math.floor(props.minute || 0)}′</span>
-                </div>
-                <div className="flex gap-1 overflow-x-auto border-b border-white/[0.06] px-3 py-2">
-                    {timelineNav.filter(item => (item.id !== "highlights") || props.minute === 94).map(item => (
-                        <button key={item.id} type="button" onClick={() => setActiveTab(item.id)} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-semibold transition " + (activeTab === item.id ? "bg-emerald-300 text-[#07110d]" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{item.title}</button>
-                    ))}
-                </div>
-                <div className="max-h-[48vh] overflow-y-auto p-3 sm:p-4 xl:max-h-[calc(100%-112px)]">{timelineNav.find(item => item.id === activeTab)?.screen}</div>
-            </section>
-
-            {recentEvents.length > 0 && (
-                <section className="hidden min-w-0 rounded-xl border border-white/10 bg-[#101a1d]/80 p-3 backdrop-blur-xl 2xl:block">
-                    <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Latest commentary</h3><span className="text-[9px] text-white/30">Live feed</span></div>
-                    <div className="space-y-2">
-                        {recentEvents.map((event, index) => (
-                            <div key={String(event.min) + "-" + index} className="flex gap-3 rounded-xl bg-white/[0.025] px-3 py-2.5">
-                                <span className="w-8 shrink-0 pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/70">{event.min}′</span>
-                                <p className="text-[11px] leading-relaxed text-white/65">{event.manager_event?.description || event.commentary}</p>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+                {activeTab === "overview" && (
+                    <div className="grid min-h-full grid-cols-1 gap-3 2xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)]">
+                        <section className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 sm:p-4">
+                            <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Match performance</p><h4 className="mt-1 text-xs font-bold text-white">At a glance</h4></div><button type="button" onClick={() => setActiveTab("stats")} className="text-[10px] font-semibold text-emerald-200/75 hover:text-emerald-100">All statistics ↗</button></div>
+                            <Stats stats={props.match?.stats}/>
+                        </section>
+                        <section className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 sm:p-4">
+                            <div className="mb-3 flex items-center justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Play-by-play</p><h4 className="mt-1 text-xs font-bold text-white">Latest match events</h4></div><span className="text-[9px] text-white/30">{recentEvents.length} updates</span></div>
+                            <div className="space-y-2">
+                                {recentEvents.length ? recentEvents.map((event, index) => (
+                                    <div key={String(event.min) + "-" + index} className="flex gap-3 rounded-lg border border-white/[0.045] bg-black/15 px-3 py-2.5">
+                                        <span className="w-8 shrink-0 pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/75">{event.min}′</span>
+                                        <div className="min-w-0"><p className="mb-0.5 text-[8px] font-bold uppercase tracking-[0.15em] text-white/30">{eventLabel(event)}</p><p className="text-[10px] leading-relaxed text-white/70">{event.manager_event?.description || event.commentary}</p></div>
+                                    </div>
+                                )) : <p className="py-10 text-center text-xs text-white/35">Match events will appear here as play unfolds.</p>}
                             </div>
-                        ))}
+                            <button type="button" onClick={() => setActiveTab("stats")} className="mt-3 w-full rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-white/55 transition hover:bg-white/[0.04] hover:text-white">Explore match data</button>
+                        </section>
                     </div>
-                </section>
-            )}
+                )}
+                {activeTab === "lineups" && (
+                    <div className="grid min-h-full grid-cols-1 gap-3 lg:grid-cols-2">
+                        <TeamPanel club={props.match?.stats.home.name || "Home"} squad={props.match?.stats.home.squad} match={props.match} minute={props.minute} side="home"/>
+                        <TeamPanel club={props.match?.stats.away.name || "Away"} squad={props.match?.stats.away.squad} match={props.match} minute={props.minute} side="away"/>
+                    </div>
+                )}
+                {activeTab === "stats" && <div className="mx-auto w-full max-w-5xl"><Stats stats={props.match?.stats}/></div>}
+                {activeTab === "tactics" && <div className="mx-auto w-full max-w-5xl"><TacticalReplay match={props.match} minute={props.minute}/></div>}
+                {activeTab === "manager" && <div className="mx-auto w-full max-w-5xl"><TacticalSetup match={props.match}/></div>}
+                {activeTab === "highlights" && <div className="mx-auto w-full max-w-5xl"><GoalHighlights match={props.match} highlights={(props.match?.timeline || []).filter(item => item.goal_highlight).map(item => item.goal_highlight!)}/></div>}
+            </div>
         </section>
     );
 };
-
 
 export default Timeline;
