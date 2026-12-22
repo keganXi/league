@@ -11,7 +11,7 @@ interface Props {
   onBack: () => void;
 }
 
-type HubTab = "overview" | "clubs" | "transfers";
+type HubTab = "overview" | "clubs" | "transfers" | "market";
 type TransferFilter = "all" | "Permanent" | "Loan";
 
 const money = (value: number) =>
@@ -74,6 +74,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
     { id: "overview", label: "Overview" },
     { id: "clubs", label: "Club activity" },
     { id: "transfers", label: "All transfers" },
+    { id: "market", label: "Transfer list" },
   ];
 
   return (
@@ -176,6 +177,21 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                     <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.type === "Loan" ? "Loan" : transfer.fee ? money(transfer.fee) : "Free transfer"}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Transfer fee</p></div>
                   </div>)}
                 </div> : <p className="p-8 text-center text-sm text-white/40">No completed transfers match these filters.</p>}
+              </section>
+            </>}
+            {tab === "market" && <>
+              <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">AI club listings</p><h2 className="mt-1 text-lg font-semibold">Players available for transfer</h2><p className="mt-1 text-xs text-white/40">Surplus players listed by other clubs. Listings remain visible between windows; completed moves are reflected in the transfer feed.</p></div>
+                  <span className="text-xs tabular-nums text-white/40">{data.available_players.length} available</span>
+                </div>
+                {data.available_players.length ? <div className="mt-4 divide-y divide-white/[0.06]">
+                  {data.available_players.map((player) => <div key={player.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(player.player_image) ? <img src={imageUrl(player.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{player.player.slice(0, 1)}</span>}</div>
+                    <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{player.player}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · Age {player.age} · {player.club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Listed in GW{player.listed_gameweek}</p></div>
+                    <p className="text-sm font-semibold tabular-nums text-emerald-200">{money(player.asking_price)}</p>
+                  </div>)}
+                </div> : <p className="mt-5 text-sm text-white/40">No AI clubs have listed players in this league yet. Listings are generated as gameweeks are completed during transfer windows.</p>}
               </section>
             </>}
           </>}

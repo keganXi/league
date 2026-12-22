@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -1619,6 +1619,25 @@ class CareerTransferHubAPI(APIView):
             .select_related("player", "club_in", "club_out")
             .order_by("-real_date", "-id")
         )
+        available_players = []
+        active_listings = AIClubTransferListing.objects.filter(
+            status="active", season_start=season_start,
+            seller_club__league=selected_league,
+        ).select_related("player", "seller_club").order_by("asking_price", "seller_club__name")
+        for listing in active_listings:
+            available_players.append({
+                "id": listing.id,
+                "player": listing.player.full_name,
+                "player_image": listing.player.image.url if listing.player.image else "",
+                "position": listing.player.position,
+                "age": listing.player.age,
+                "club": listing.seller_club.name,
+                "club_id": listing.seller_club_id,
+                "club_image": listing.seller_club.image.url if listing.seller_club.image else "",
+                "asking_price": int(listing.asking_price),
+                "listed_gameweek": listing.listed_gameweek,
+            })
+
         transfer_rows = []
         for transfer in transfers:
             if transfer.club_in_id in club_rows:
@@ -1662,4 +1681,5 @@ class CareerTransferHubAPI(APIView):
             },
             "clubs": clubs,
             "transfers": transfer_rows,
+            "available_players": available_players,
         }, status=status.HTTP_200_OK)

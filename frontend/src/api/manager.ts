@@ -653,6 +653,18 @@ export interface CareerTransferHubData {
   };
   clubs: CareerTransferHubClub[];
   transfers: CareerTransferHubTransfer[];
+  available_players: {
+    id: number;
+    player: string;
+    player_image: string;
+    position: string;
+    age: number;
+    club: string;
+    club_id: number;
+    club_image: string;
+    asking_price: number;
+    listed_gameweek: number;
+  }[];
 }
 
 export const fetchCareerTransferHub = async (

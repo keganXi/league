@@ -446,3 +446,54 @@ class CareerLoanAgreement(models.Model):
 
     def __str__(self):
         return f"{self.player.full_name} loaned to {self.borrower_club.name}"
+
+
+class AIClubTransferListing(models.Model):
+    """A non-user club's player listed for a permanent transfer in Career Mode."""
+    STATUS_CHOICES = [
+        ("active", "Available"),
+        ("completed", "Transferred"),
+        ("withdrawn", "Withdrawn"),
+    ]
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="ai_transfer_listings")
+    seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="ai_outgoing_transfer_listings")
+    buyer_club = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="ai_incoming_transfer_listings")
+    asking_price = models.PositiveBigIntegerField()
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField()
+    completed_gameweek = models.PositiveSmallIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("player",),
+                condition=models.Q(status="active"),
+                name="uniq_active_ai_transfer_listing",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.full_name} listed by {self.seller_club.name}"
+
+
+class AIClubMarketRun(models.Model):
+    """Idempotency record for one AI transfer-market simulation per league round."""
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start", "gameweek"),
+                name="uniq_ai_club_market_round",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.league} {self.season_start} GW{self.gameweek} transfer market"

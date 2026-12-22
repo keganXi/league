@@ -1,0 +1,262 @@
+from django.db import IntegrityError, transaction
+
+from clubs.models import Club, SeasonFixture
+from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
+from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
+from players.scouting import _age, _market_valuation
+from utilities.utils import season_year
+
+
+POSITION_GROUPS = {
+    "goalkeeper": {"GK"},
+    "defence": {"CB", "RCB", "LCB", "RB", "LB", "RWB", "LWB"},
+    "midfield": {"CDM", "RCDM", "LCDM", "CM", "RCM", "LCM", "CAM", "LAM", "RAM"},
+    "attack": {"ST", "LS", "RS", "LW", "RW", "LM", "RM"},
+}
+GROUP_LIMITS = {"goalkeeper": 2, "defence": 6, "midfield": 7, "attack": 5}
+
+
+def _window_bounds(gameweek):
+    if 1 <= gameweek <= 4:
+        return 1, 4
+    if 20 <= gameweek <= 22:
+        return 20, 22
+    return None
+
+
+def _group_for(position):
+    return next(
+        (group for group, positions in POSITION_GROUPS.items() if position in positions),
+        "attack",
+    )
+
+
+def _club_players(club):
+    players = list(club.player_club.all().select_related(
+        "gk", "passing", "control", "vision", "positioning", "dribbling",
+        "shooting", "finishing", "heading", "interceptions", "tackling",
+        "speed", "fitness", "stamina", "crossing", "physicality",
+    ))
+    overall = {
+        row["id"]: float(row.get("overall") or 0)
+        for row in club.player_club.all().overall()
+    }
+    return players, overall
+
+
+def _market_price(player, overall, season_start):
+    age = _age(player, season_start)
+    recent_forms = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
+    form_rating = sum(recent_forms) / len(recent_forms) if recent_forms else 6.5
+    valuation = _market_valuation(overall, age, form_rating)
+    return max(1, int(valuation.get("market_value") or player.value or 1))
+
+
+def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
+    listed = 0
+    window_start, window_end = window_bounds
+    for club in clubs:
+        already_listed = AIClubTransferListing.objects.filter(
+            seller_club=club,
+            season_start=season_start,
+            listed_gameweek__range=(window_start, window_end),
+        ).exists()
+        if already_listed:
+            continue
+
+        players, overall = _club_players(club)
+        grouped = {}
+        for player in players:
+            grouped.setdefault(_group_for(player.position), []).append(player)
+
+        candidates = []
+        for group, members in grouped.items():
+            limit = GROUP_LIMITS[group]
+            if len(members) <= limit:
+                continue
+            ranked = sorted(
+                members,
+                key=lambda player: overall.get(player.id, 0),
+                reverse=True,
+            )
+            for player in ranked[limit:]:
+                if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                    continue
+                if _age(player, season_start) < 22:
+                    continue
+                candidates.append(player)
+
+        if not candidates:
+            continue
+        candidate = sorted(
+            candidates,
+            key=lambda player: (
+                overall.get(player.id, 0),
+                -_age(player, season_start),
+            ),
+        )[0]
+        price = _market_price(candidate, overall.get(candidate.id, 0), season_start)
+        with transaction.atomic():
+            locked = Player.objects.select_for_update().get(pk=candidate.pk)
+            if locked.club_id != club.id or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                continue
+            try:
+                AIClubTransferListing.objects.create(
+                    player=locked,
+                    seller_club=club,
+                    asking_price=price,
+                    season_start=season_start,
+                    listed_gameweek=gameweek,
+                )
+            except IntegrityError:
+                continue
+            locked.transfer_status = TransferStatusChoices.TRANSFER_LISTED
+            locked.save(update_fields=("transfer_status",))
+            listed += 1
+    return listed
+
+
+def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
+    completed = 0
+    window_start, window_end = window_bounds
+    active_listings = AIClubTransferListing.objects.filter(
+        status="active",
+        season_start=season_start,
+        seller_club__league=clubs[0].league if clubs else "",
+        listed_gameweek__lt=gameweek,
+    ).select_related("player", "seller_club").order_by("listed_gameweek", "asking_price")
+
+    for buyer in clubs:
+        already_bought = AIClubTransferListing.objects.filter(
+            buyer_club=buyer,
+            season_start=season_start,
+            completed_gameweek__range=(window_start, window_end),
+            status="completed",
+        ).exists()
+        if already_bought:
+            continue
+
+        buyer_players, buyer_overall = _club_players(buyer)
+        grouped = {}
+        for player in buyer_players:
+            grouped.setdefault(_group_for(player.position), []).append(player)
+
+        needs = []
+        for group, limit in GROUP_LIMITS.items():
+            members = grouped.get(group, [])
+            if len(members) < limit:
+                average = (
+                    sum(buyer_overall.get(player.id, 0) for player in members) / len(members)
+                    if members else 0
+                )
+                needs.append((limit - len(members), group, average))
+        if not needs:
+            continue
+        needs.sort(key=lambda item: (-item[0], item[1]))
+        need_gap, needed_group, average_quality = needs[0]
+
+        candidates = []
+        for listing in active_listings:
+            if listing.seller_club_id == buyer.id:
+                continue
+            if _group_for(listing.player.position) != needed_group:
+                continue
+            player_overall = float(
+                listing.player.__dict__.get("_market_overall", 0) or 0
+            )
+            if not player_overall:
+                player_overall = float(
+                    listing.player.gk.overall() if listing.player.position == "GK" and listing.player.gk
+                    else listing.player.positioning.overall() if listing.player.positioning
+                    else 0
+                )
+            if average_quality and player_overall < average_quality - 1.2:
+                continue
+            if buyer.transfer_budget < listing.asking_price:
+                continue
+            candidates.append((player_overall, listing))
+
+        if not candidates:
+            continue
+        candidates.sort(key=lambda item: (-item[0], item[1].asking_price, item[1].listed_gameweek))
+        listing = candidates[0][1]
+
+        with transaction.atomic():
+            locked_listing = AIClubTransferListing.objects.select_for_update().select_related(
+                "player", "seller_club"
+            ).get(pk=listing.pk)
+            if locked_listing.status != "active":
+                continue
+            player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
+            seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
+            locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
+            fee = int(locked_listing.asking_price)
+            if player.club_id != seller.id or locked_buyer.transfer_budget < fee:
+                continue
+
+            locked_buyer.transfer_budget -= fee
+            seller.transfer_budget += fee
+            locked_buyer.save(update_fields=("transfer_budget",))
+            seller.save(update_fields=("transfer_budget",))
+            player.club = locked_buyer
+            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            player.save(update_fields=("club", "transfer_status"))
+            Transfer.objects.create(
+                player=player,
+                club_in=locked_buyer,
+                club_out=seller,
+                cost=fee,
+                status=TransferStatus.PERMANENT,
+                start=season_year()["start"],
+                end=season_year()["end"],
+            )
+            locked_listing.status = "completed"
+            locked_listing.buyer_club = locked_buyer
+            locked_listing.completed_gameweek = gameweek
+            locked_listing.save(update_fields=(
+                "status", "buyer_club", "completed_gameweek", "updated_at"
+            ))
+            completed += 1
+    return completed
+
+
+def process_ai_transfer_market(season_start, league, gameweek):
+    """Run the AI permanent transfer market once after a full in-window league round."""
+    window_bounds = _window_bounds(int(gameweek))
+    if window_bounds is None:
+        return {"listed": 0, "completed": 0}
+
+    fixtures = SeasonFixture.objects.filter(
+        start=season_start, league=league, gw=gameweek
+    )
+    if not fixtures.exists() or fixtures.filter(played=False).exists():
+        return {"listed": 0, "completed": 0}
+
+    try:
+        with transaction.atomic():
+            _, created = AIClubMarketRun.objects.get_or_create(
+                league=league,
+                season_start=season_start,
+                gameweek=gameweek,
+            )
+            if not created:
+                return {"listed": 0, "completed": 0}
+
+            managed_club_ids = ManagerCareer.objects.values_list("club_id", flat=True)
+            clubs = list(
+                Club.objects.filter(league=league)
+                .exclude(pk__in=managed_club_ids)
+                .order_by("name")
+            )
+            if not clubs:
+                return {"listed": 0, "completed": 0}
+
+            listed = _list_surplus_players(
+                clubs, season_start, gameweek, window_bounds
+            )
+            completed = _buy_for_ai_clubs(
+                clubs, season_start, gameweek, window_bounds
+            )
+            return {"listed": listed, "completed": completed}
+    except IntegrityError:
+        return {"listed": 0, "completed": 0}
