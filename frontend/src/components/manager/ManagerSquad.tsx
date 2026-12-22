@@ -159,9 +159,10 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
 
           </section>
           <section className="min-w-0 space-y-4">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+            <div className="px-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p>
               <h2 className="mt-1 text-lg font-semibold">Permanent transfers</h2>
+            </div>
         <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p><h2 className="mt-1 text-lg font-semibold">Permanent sales</h2><p className="mt-1 text-xs text-white/40">List squad players, review bids and decide when to sell.</p></div>
@@ -178,9 +179,6 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           </div> : <p className="mt-4 text-xs text-white/35">No incoming offers. List a player to invite bids from other clubs.</p>}
           {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
         </section>
-
-
-            </div>
         <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
