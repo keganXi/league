@@ -357,3 +357,10 @@ No frontend build or backend tests have been run for Phase 3. The implementation
 8. Phase 3 is implemented on `feature/career-player-loans` but still requires manual testing. Do not start Phase 4 until the user tests it or explicitly asks to proceed.
 9. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
 10. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
+
+
+## Loan offer button validation fix (2026-12-22)
+
+- Fixed the wage-contribution input validation in `ManagerSquad.tsx`: the regular expression was double-escaped, so valid numeric values such as `50` were rejected and the **Offer player for loan** button remained disabled.
+- The button still correctly requires an open transfer window and a wage contribution between 0 and 100.
+- This is a frontend validation fix only; no backend or migration changes.
