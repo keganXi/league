@@ -1878,34 +1878,15 @@ class LiveMatchManagementAPI(APIView):
             slot_rows.append({
                 "key": key,
                 "label": key,
-                "position": player.position,
+                "position": position,
                 "player_id": player.id,
-                "role": role_labels.get(role, "Balanced"),
+                "role": role,
+                "instructions": squad.tactics.player_instructions.get(str(player.id), {}).model_dump()
+                    if hasattr(squad.tactics.player_instructions.get(str(player.id), {}), "model_dump")
+                    else dict(squad.tactics.player_instructions.get(str(player.id), {}) or {}),
             })
 
         tactics = squad.tactics
-        identity = tactics.identity
-        mentality = {
-            "park_the_bus": "Very Defensive",
-            "balanced": "Balanced",
-            "possession": "Positive",
-            "positional_play": "Positive",
-            "counter_attack": "Positive",
-            "explosive_counter": "Attacking",
-            "gegenpress": "Attacking",
-            "direct_play": "Attacking",
-        }.get(identity, "Balanced")
-        build_up = {
-            "play_out": "Short Passing",
-            "mixed": "Mixed",
-            "long_kick": "Direct",
-        }.get(tactics.in_possession.build_up, "Mixed")
-        defensive_line = {
-            "deep": "Deep", "standard": "Standard", "high": "High",
-        }.get(tactics.out_of_possession.defensive_line, "Standard")
-        pressing = {
-            "low": "Low", "standard": "Medium", "high": "High", "maximum": "High",
-        }.get(tactics.out_of_possession.pressing_intensity, "Medium")
         live_formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("-", "")
         draft.formation = {
             "433": "4-3-3", "4231": "4-2-3-1", "442": "4-4-2",
@@ -1913,12 +1894,7 @@ class LiveMatchManagementAPI(APIView):
         }.get(live_formation, draft.formation)
         draft.starting_xi = slot_rows
         draft.substitutes = [player.id for player in squad.subs]
-        draft.tactics = {
-            "mentality": mentality,
-            "build_up": build_up,
-            "defensive_line": defensive_line,
-            "pressing": pressing,
-        }
+        draft.tactics = tactics.model_dump()
         draft.save(update_fields=("formation", "starting_xi", "substitutes", "tactics", "updated_at"))
 
         fixture.live_match_data = match.dict()
