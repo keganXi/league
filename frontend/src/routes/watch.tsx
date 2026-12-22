@@ -612,7 +612,7 @@ const Watch: React.FC = () => {
                 .watch-match-loading { animation: watch-match-loading 1.4s ease-in-out infinite; }
             `}</style>
 
-            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1760px] min-h-0 flex-col gap-1.5 overflow-y-auto px-2 pb-2 pt-2 sm:px-3 xl:overflow-hidden xl:px-4">
+            <main className="relative z-10 mx-auto flex h-full w-full max-w-[1760px] min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2 pt-1.5 sm:px-3 xl:overflow-hidden xl:px-4">
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-1 pb-1.5">
                     <div>
                         <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-300/70">TOUCHLINE · GW {store.fixture.at(0)?.gw ?? "—"}</p>
@@ -663,7 +663,7 @@ const Watch: React.FC = () => {
                             <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-white/35">Match</p>
                             <p className="text-[9px] text-white/45">{isGeneratingMatch ? "Processing…" : playState ? "In play" : "Paused"}</p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             {isGeneratingMatch && <span className="text-[10px] text-emerald-200/70">Processing…</span>}
                             {careerId && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-semibold text-white/55">{playState ? "LIVE" : "PAUSED"} · {Math.floor(minuteState)}′</span>}
                             <button
@@ -683,9 +683,9 @@ const Watch: React.FC = () => {
 
                 <section className="shrink-0 pt-0">
                     {minuteState === 0 && (
-                        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101a1d]/90 p-5 text-center shadow-2xl backdrop-blur-xl sm:p-7">
+                        <div className="mx-auto w-full max-w-3xl rounded-xl border border-white/10 bg-[#101a1d]/90 px-3 py-2.5 text-center shadow-xl backdrop-blur-xl sm:px-4">
                             {isGeneratingMatch ? (
-                                <div className="space-y-3" role="status" aria-live="polite">
+                                <div className="space-y-1.5" role="status" aria-live="polite">
                                     <p className="text-sm font-semibold text-white">Preparing the match engine</p>
                                     <p className="text-xs text-white/45">Setting the scene and generating match events…</p>
                                     <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="watch-match-loading h-full w-1/3 rounded-full bg-emerald-300" /></div>
@@ -693,19 +693,19 @@ const Watch: React.FC = () => {
                             ) : (
                                 <>
                                     <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-200/70">Ready for kick-off?</p>
-                                    <h2 className="mt-2 text-xl font-bold text-white">The stage is set.</h2>
-                                    <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-white/45">Watch the match unfold minute by minute, or simulate straight to the final whistle.</p>
+                                    <h2 className="mt-0.5 text-sm font-bold text-white">The stage is set.</h2>
+                                    <p className="mx-auto mt-1 max-w-md text-[10px] leading-relaxed text-white/45">Watch the match unfold minute by minute, or simulate straight to the final whistle.</p>
                                 </>
                             )}
 
                             {isGeneratingMatch && showAroundGrounds && (
-                                <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 text-left">
+                                <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2.5 text-left">
                                     <div className="mb-3 flex items-center justify-between gap-3">
                                         <div><p className="text-xs font-semibold text-white">Around the grounds</p><p className="mt-1 text-[10px] text-white/40">{store.fixture.at(0)?.league} · GW {store.fixture.at(0)?.gw}</p></div>
                                         <div className="flex items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white/70">{otherMatchResults.length} finals</span><button type="button" aria-label="Close Around the grounds" className="rounded-md px-2 py-1 text-white/50 hover:bg-white/10" onClick={() => setShowAroundGrounds(false)}>×</button></div>
                                     </div>
                                     {otherMatchResults.length > 0 ? (
-                                        <div className="max-h-52 space-y-2 overflow-y-auto pr-1">{otherMatchResults.map(result => <div key={result.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-[10px]"><span className="min-w-0 flex-1 truncate text-right text-white/70">{result.home}</span><span className="shrink-0 rounded-md bg-white/10 px-2 py-1 font-bold tabular-nums text-white">{result.home_score} – {result.away_score}</span><span className="min-w-0 flex-1 truncate text-left text-white/70">{result.away}</span><span className="text-[9px] font-bold text-white/30">FT</span></div>)}</div>
+                                        <div className="max-h-36 space-y-1 overflow-y-auto pr-1">{otherMatchResults.map(result => <div key={result.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2 text-[10px]"><span className="min-w-0 flex-1 truncate text-right text-white/70">{result.home}</span><span className="shrink-0 rounded-md bg-white/10 px-2 py-1 font-bold tabular-nums text-white">{result.home_score} – {result.away_score}</span><span className="min-w-0 flex-1 truncate text-left text-white/70">{result.away}</span><span className="text-[9px] font-bold text-white/30">FT</span></div>)}</div>
                                     ) : <p className="py-3 text-center text-[10px] text-white/45">Waiting for the other matches to finish…</p>}
                                 </div>
                             )}
@@ -714,9 +714,9 @@ const Watch: React.FC = () => {
                             {matchSetupError && <div role="alert" className="mt-4 space-y-2"><p className="text-xs text-rose-300">{matchSetupError}</p>{careerId && <Link to="/" className="inline-flex text-xs text-emerald-200 hover:text-emerald-100">Return to headquarters and edit your tactics →</Link>}</div>}
                             {playError && <p className="mt-4 text-xs text-rose-300">{playError}</p>}
                             {!isGeneratingMatch && (
-                                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                                    <button className="rounded-xl bg-emerald-300 px-6 py-3 text-xs font-bold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-wait disabled:opacity-50" onClick={() => onPlay(false)} disabled={!!matchSetupError || !store.match.at(0)}>▶ <span className="ml-1">Watch live</span></button>
-                                    <button className="rounded-xl border border-white/15 bg-white/[0.04] px-6 py-3 text-xs font-semibold text-white/75 transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-40" onClick={() => onPlay(true)} disabled={!!matchSetupError || !store.match.at(0) || (!!careerId && store.match.at(0)?.simulation_status === "paused")}>Simulate match</button>
+                                <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                                    <button className="rounded-lg bg-emerald-300 px-4 py-2 text-[11px] font-bold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-wait disabled:opacity-50" onClick={() => onPlay(false)} disabled={!!matchSetupError || !store.match.at(0)}>▶ <span className="ml-1">Watch live</span></button>
+                                    <button className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-[11px] font-semibold text-white/75 transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-40" onClick={() => onPlay(true)} disabled={!!matchSetupError || !store.match.at(0) || (!!careerId && store.match.at(0)?.simulation_status === "paused")}>Simulate match</button>
                                 </div>
                             )}
                         </div>
