@@ -78,7 +78,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     : "";
 
   const objectivePosition = leagueData?.league === leagueData?.career_league
-    ? leagueData.table.find((row) => row.club_id === career.club_id)?.position ?? null
+    ? leagueData?.table.find((row) => row.club_id === career.club_id)?.position ?? null
     : null;
   const objectiveStatus = career.objective && objectivePosition !== null
     ? objectivePosition > career.objective ? "below" : objectivePosition === career.objective ? "meeting" : "exceeding"
