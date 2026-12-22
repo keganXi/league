@@ -18,7 +18,7 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const pageSize = 5;
 
   useEffect(() => {
     let active = true;
