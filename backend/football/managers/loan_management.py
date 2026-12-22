@@ -99,6 +99,23 @@ def process_completed_loan_returns(season_start, league, gameweek):
     return returned
 
 
+def process_due_loan_returns_for_career(career):
+    """Catch up any due returns when the manager opens or uses the loan centre."""
+    rounds = CareerLoanAgreement.objects.filter(
+        status="active",
+        listing__career=career,
+    ).values_list(
+        "season_start", "parent_club__league", "end_gameweek"
+    ).distinct()
+
+    returned = 0
+    for season_start, league, end_gameweek in rounds:
+        returned += process_completed_loan_returns(
+            season_start, league, end_gameweek
+        )
+    return returned
+
+
 def recall_career_loan(agreement):
     """Recall an active loan when its agreed recall clause permits it."""
     return return_career_loan(agreement, status_value="recalled")
