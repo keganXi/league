@@ -145,26 +145,27 @@ def _player_key(player):
 def _role_positions(role):
     role = str(getattr(role, "value", role)).upper()
     return {
-        "RCB": {PositionChoices.CB}, "LCB": {PositionChoices.CB},
-        "CB": {PositionChoices.CB}, "LB": {PositionChoices.LB, PositionChoices.LWB},
+        "RCB": {PositionChoices.RCB, PositionChoices.CB}, "LCB": {PositionChoices.LCB, PositionChoices.CB},
+        "CB": {PositionChoices.CB, PositionChoices.LCB, PositionChoices.RCB},
+        "LB": {PositionChoices.LB, PositionChoices.LWB},
         "RB": {PositionChoices.RB, PositionChoices.RWB},
         "LWB": {PositionChoices.LWB, PositionChoices.LB},
         "RWB": {PositionChoices.RWB, PositionChoices.RB},
-        "LCM": {PositionChoices.CM, PositionChoices.CAM},
-        "RCM": {PositionChoices.CM, PositionChoices.CDM},
-        "CM": {PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM},
-        "CAM": {PositionChoices.CAM, PositionChoices.CM},
-        "LCDM": {PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
-        "RCDM": {PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
-        "LAM": {PositionChoices.CAM, PositionChoices.LW, PositionChoices.LM},
-        "RAM": {PositionChoices.CAM, PositionChoices.RW, PositionChoices.RM},
+        "LCM": {PositionChoices.LCM, PositionChoices.CM, PositionChoices.CAM},
+        "RCM": {PositionChoices.RCM, PositionChoices.CM, PositionChoices.CDM},
+        "CM": {PositionChoices.CM, PositionChoices.LCM, PositionChoices.RCM, PositionChoices.CAM, PositionChoices.CDM},
+        "CAM": {PositionChoices.CAM, PositionChoices.LAM, PositionChoices.RAM, PositionChoices.CM},
+        "LCDM": {PositionChoices.LCDM, PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
+        "RCDM": {PositionChoices.RCDM, PositionChoices.CDM, PositionChoices.CM, PositionChoices.CB},
+        "LAM": {PositionChoices.LAM, PositionChoices.CAM, PositionChoices.LW, PositionChoices.LM},
+        "RAM": {PositionChoices.RAM, PositionChoices.CAM, PositionChoices.RW, PositionChoices.RM},
         "LM": {PositionChoices.LM, PositionChoices.LW, PositionChoices.CM},
         "RM": {PositionChoices.RM, PositionChoices.RW, PositionChoices.CM},
         "LW": {PositionChoices.LW, PositionChoices.LM, PositionChoices.CAM},
         "RW": {PositionChoices.RW, PositionChoices.RM, PositionChoices.CAM},
-        "ST": {PositionChoices.ST, PositionChoices.LW, PositionChoices.RW, PositionChoices.CAM},
-        "LS": {PositionChoices.ST, PositionChoices.LW, PositionChoices.CAM},
-        "RS": {PositionChoices.ST, PositionChoices.RW, PositionChoices.CAM},
+        "ST": {PositionChoices.ST, PositionChoices.LS, PositionChoices.RS, PositionChoices.LW, PositionChoices.RW, PositionChoices.CAM},
+        "LS": {PositionChoices.LS, PositionChoices.ST, PositionChoices.LW, PositionChoices.CAM},
+        "RS": {PositionChoices.RS, PositionChoices.ST, PositionChoices.RW, PositionChoices.CAM},
         "GK": {PositionChoices.GK},
     }.get(role, {PositionChoices.CM, PositionChoices.CAM, PositionChoices.CDM})
 
@@ -296,10 +297,14 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
 
 def _formation_fit_score(formation, players, manager, match_importance, opponent_strength, team_strength):
     requirements = {
-        "433": ["CB", "CB", "LB", "RB", "CM", "CAM", "CDM", "RW", "LW", "ST"],
-        "343": ["CB", "RCB", "LCB", "LWB", "RWB", "CDM", "CM", "CAM", "CAM", "ST"],
-        "442": ["CB", "CB", "LB", "RB", "CDM", "CM", "RM", "LM", "ST", "ST"],
-        "3241": ["CB", "LB", "RB", "CDM", "CM", "CAM", "CAM", "RW", "LW", "ST"],
+        "433": ["LCB", "RCB", "LB", "RB", "LCM", "CM", "RCM", "LW", "ST", "RW"],
+        "4231": ["LB", "LCB", "RCB", "RB", "LCDM", "RCDM", "LW", "CAM", "RW", "ST"],
+        "4222": ["LB", "LCB", "RCB", "RB", "LCDM", "RCDM", "LAM", "RAM", "LS", "RS"],
+        "41212": ["LB", "LCB", "RCB", "RB", "CDM", "LCM", "RCM", "CAM", "LS", "RS"],
+        "343": ["LCB", "CB", "RCB", "LWB", "RWB", "LCM", "RCM", "LM", "RM", "ST"],
+        "442": ["LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "LS", "RS"],
+        "352": ["LCB", "CB", "RCB", "LWB", "RWB", "LCM", "CM", "RCM", "LS", "RS"],
+        "3241": ["CB", "LB", "RB", "CDM", "CM", "LAM", "RAM", "RW", "LW", "ST"],
     }
     used = set()
     scores = []
@@ -325,22 +330,23 @@ def _formation_fit_score(formation, players, manager, match_importance, opponent
 
 
 def _choose_formation(preferred, players, manager, match_importance, opponent_strength, team_strength):
+    preferred = str(preferred or "343").replace("-", "")
     if not manager or float((manager or {}).get("tactical_awareness", 5.0)) < 5.0:
         return preferred
 
     gap = float(team_strength) - float(opponent_strength)
     best_formation = preferred
     best_score = float("-inf")
-    for candidate in ("433", "343", "442", "3241"):
+    for candidate in ("433", "4231", "4222", "41212", "343", "442", "352", "3241"):
         score = _formation_fit_score(
             candidate, players, manager, match_importance, opponent_strength, team_strength
         )
         if candidate == preferred:
             score += 0.25
         if gap <= -0.75:
-            score += {"442": 0.35, "343": 0.2, "433": 0.0, "3241": -0.1}[candidate]
+            score += {"442": 0.35, "352": 0.3, "4231": 0.2, "4222": 0.15, "343": 0.2, "433": 0.0, "41212": 0.0, "3241": -0.1}[candidate]
         elif gap >= 0.75:
-            score += {"433": 0.3, "3241": 0.2, "343": 0.05, "442": -0.05}[candidate]
+            score += {"433": 0.3, "4231": 0.25, "41212": 0.2, "3241": 0.2, "343": 0.05, "442": -0.05, "352": -0.05, "4222": 0.1}[candidate]
         if score > best_score:
             best_score = score
             best_formation = candidate
@@ -687,6 +693,41 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
             ]
             random.shuffle(options)
             subs += options[:total]
+
+    elif formation in {"4231", "4222", "41212"}:
+        # These formations are built from the same PositionChoices slots used
+        # by the career editor and live-match formation controls.
+        layouts = {
+            "4231": (
+                ["LB", "LCB", "RCB", "RB"],
+                ["LCDM", "RCDM"],
+                ["LW", "CAM", "RW", "ST"],
+            ),
+            "4222": (
+                ["LB", "LCB", "RCB", "RB"],
+                ["LCDM", "RCDM"],
+                ["LAM", "RAM", "LS", "RS"],
+            ),
+            "41212": (
+                ["LB", "LCB", "RCB", "RB"],
+                ["CDM", "LCM", "RCM"],
+                ["CAM", "LS", "RS"],
+            ),
+        }
+        defender_roles, midfield_roles, attack_roles = layouts[formation]
+        def_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in defender_roles
+        ]
+        mid_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in midfield_roles
+        ]
+        att_xi = [
+            {"match_position": getattr(PositionChoices, role), "players": []}
+            for role in attack_roles
+        ]
+        subs = []
 
     return _finalize_unique_squad(
         att_xi, mid_xi, def_xi,
