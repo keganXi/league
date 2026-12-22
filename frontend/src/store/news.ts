@@ -58,4 +58,5 @@ export interface News {
   content: string;
   news_type: string;
   season: string;
+  created_at?: string;
 }
