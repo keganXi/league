@@ -75,6 +75,19 @@ Recall availability must depend on the loan agreement. Some loans may allow imme
 
 Track loaned players' appearances, minutes, development and performance while away.
 
+### Career Mode transfer-window schedule
+
+The user has specified these fixed transfer-window durations, measured in **gameweeks**:
+
+- **Summer transfer window:** open for 4 gameweeks. Once those 4 gameweeks have elapsed, the summer window closes.
+- **January transfer window:** open for 3 gameweeks. Once those 3 gameweeks have elapsed, the January window closes.
+
+These durations are authoritative Career Mode rules. Transfer-market implementation must respect the active window and its closure:
+- Do not allow transfers that require an open window once the relevant window has closed.
+- Offers/enquiries and negotiations may need separate handling from final registration/completion; preserve that distinction when designing the workflow.
+- Do not assume the windows reopen or extend beyond the specified durations.
+- Use the Career Mode game's gameweek progression as the source of truth for determining whether a window is open; do not use real-world dates or wall-clock time.
+
 ### AI club behaviour
 
 The long-term system must make AI clubs behave like actual managers. Other clubs should be able to:
@@ -92,11 +105,17 @@ Examples of intended behaviour:
 - A club short of strikers might approach the user for a listed backup striker.
 - A club's interest in a listed player should reflect its needs, finances and tactical fit rather than being guaranteed.
 
-### Unresolved product decision: automatic loan suggestions
+### Manager-led loan suggestions — decision confirmed
 
-The original discussion raised, but did not settle, whether the manager should automatically suggest players for loans based on expected playing time, age and squad depth, or only surface suggestions when the user opens the squad screen.
+The user has decided that the **manager should proactively identify and suggest players for loan**. Suggestions must not depend on the user opening the squad screen.
 
-**Do not assume either behaviour.** Ask the user to decide before implementing this part of the manager-assistance workflow.
+The manager should assess factors such as:
+- Expected playing time and likely role in the squad.
+- Age and development needs.
+- Squad depth and competition in the player's positions.
+- Whether the player is a development prospect or surplus to requirements.
+
+Treat this as an agreed product requirement when implementing loan recommendations. The manager recommends; the user retains control over whether to offer the player out, unless the user later specifies otherwise.
 
 ## Agreed implementation roadmap
 
@@ -239,6 +258,7 @@ Latest recorded branch head at the time this section was written: `92f5d9328464c
 3. Keep work on the relevant feature branch. Never silently switch to or modify `prod`.
 4. Preserve the agreed phase boundaries. Phase 2 must be manually tested before Phase 3 begins unless the user explicitly directs otherwise.
 5. Treat immediate offer generation as temporary until the user asks for the realistic time-based AI market.
-6. Ask the user before deciding whether loan suggestions should be automatic or only shown when opening the squad screen.
-7. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
-8. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
+6. Follow the confirmed manager-led loan suggestion behaviour: the manager proactively identifies suitable loan candidates using expected playing time, age, development needs and squad depth.
+7. Enforce the confirmed transfer windows: summer lasts 4 gameweeks and January lasts 3 gameweeks, using Career Mode gameweek progression.
+8. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
+9. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
