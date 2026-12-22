@@ -11,6 +11,7 @@ import { CareerSave, CareerStart, CreatedManager, createManager } from "./api/ma
 import CareerSaves from "./components/onboarding/CareerSaves";
 import ManagerSquad from "./components/manager/ManagerSquad";
 import ManagerTactics from "./components/manager/ManagerTactics";
+import ManagerNews from "./components/manager/ManagerNews";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -25,7 +26,7 @@ import Exhibition from "./components/main-screens/Exhibition";
 import { baseScreenStyle, serverUrl } from "./utils/utils";
 import { useNavigate } from "react-router-dom";
 
-type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics";
+type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics" | "career-news";
 
 const readManagerSession = (): { manager: CreatedManager; career: CareerStart } | null => {
   try {
@@ -98,10 +99,11 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
+        <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenNews={() => setEntryMode("career-news")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
       )}
       {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "career-tactics" && career && <ManagerTactics career={career} onBack={() => setEntryMode("career-ready")} />}
+      {entryMode === "career-news" && career && <ManagerNews onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "simulator" && (
         <div className={baseScreenStyle}>
           <div className="w-g-full">
