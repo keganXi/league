@@ -105,17 +105,18 @@ Examples of intended behaviour:
 - A club short of strikers might approach the user for a listed backup striker.
 - A club's interest in a listed player should reflect its needs, finances and tactical fit rather than being guaranteed.
 
-### Manager-led loan suggestions — decision confirmed
+### Assistant-coach loan recommendations — decision confirmed
 
-The user has decided that the **manager should proactively identify and suggest players for loan**. Suggestions must not depend on the user opening the squad screen.
+The **assistant coach** is responsible for analysing the squad and recommending players who would benefit from a loan. The user is the manager and retains full control: recommendations are advice, never automatic loan listings.
 
-The manager should assess factors such as:
-- Expected playing time and likely role in the squad.
-- Age and development needs.
+The assistant coach should assess:
+- Expected first-team minutes and the player's current squad role.
+- Age and development needs, especially young prospects who need regular football.
 - Squad depth and competition in the player's positions.
-- Whether the player is a development prospect or surplus to requirements.
+- Whether the player is a development prospect or an established player surplus to requirements.
+- Whether a loan is likely to provide a meaningful development or squad-management benefit.
 
-Treat this as an agreed product requirement when implementing loan recommendations. The manager recommends; the user retains control over whether to offer the player out, unless the user later specifies otherwise.
+The current implementation calculates recommendations from age, positional ranking/depth and first-team appearances. It presents those recommendations as the assistant coach's assessment, while the manager must choose whether to open the loan form and offer the player out. There is not yet a separate persistent assistant-coach staff model or an independent staff-attribute system; the assessment is currently a rules-based part of the loan-market API response.
 
 ## Agreed implementation roadmap
 
@@ -304,7 +305,7 @@ New API route: `managers/career/loans/`.
 
 Frontend:
 - Added loan-market API types and actions in `frontend/src/api/manager.ts`.
-- Added manager recommendations, outgoing listings, incoming offers, active-loan summaries and loan-term controls to `frontend/src/components/manager/ManagerSquad.tsx`.
+- Added assistant-coach recommendations, outgoing listings, incoming offers, active-loan summaries and loan-term controls to `frontend/src/components/manager/ManagerSquad.tsx`.
 
 ### Transfer-window enforcement
 
