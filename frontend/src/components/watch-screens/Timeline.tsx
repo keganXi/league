@@ -242,8 +242,8 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
     const staminaColor = (value: number) => value >= 7 ? "bg-emerald-400" : value >= 4 ? "bg-amber-300" : "bg-rose-400";
     const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
     return (
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl">
-            <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
                     <h3 className="mt-1 truncate text-sm font-bold text-white">{club}</h3>
@@ -253,15 +253,15 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
                     <button type="button" onClick={() => setShowBench(true)} className={"rounded-md px-3 py-1.5 text-[10px] font-semibold transition " + (showBench ? "bg-white/10 text-white" : "text-white/40 hover:text-white")}>Bench <span className="ml-1 text-white/35">{squad?.subs?.length || 0}</span></button>
                 </div>
             </div>
-            <div className="space-y-1 p-2.5">
+            <div className="max-h-[42vh] space-y-0.5 overflow-y-auto p-1.5 xl:max-h-[calc(100%-76px)]">
                 {(showBench ? (squad?.subs || []) : players).map((player, index) => {
                     const role = squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none";
                     const stamina = Math.max(0, Math.min(10, Number(player.stamina || 0)));
                     const rating = Number(player.form_stat || 0);
                     return (
-                        <div key={player.id} className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition hover:bg-white/[0.045]">
+                        <div key={player.id} className="group flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-white/[0.045]">
                             <span className="w-5 shrink-0 text-[9px] font-bold tabular-nums text-white/25">{String(index + 1).padStart(2, "0")}</span>
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/[0.05]">
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/[0.05]">
                                 {player.image ? <img src={serverUrl.concat(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-[10px] font-bold text-white/40">{player.full_name.split(" ").map(part => part[0]).slice(0,2).join("")}</span>}
                             </div>
                             <div className="min-w-0 flex-1">
@@ -273,7 +273,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
                                     <span className="shrink-0 text-[9px] text-white/35">{player.match_position || player.position}</span>
                                     {role !== "none" && <span className="truncate text-[9px] text-emerald-200/60">{ROLE_LABELS[role] || role.replace(/_/g, " ")}</span>}
                                 </div>
-                                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                                <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.08]">
                                     <div className={"h-full rounded-full " + staminaColor(stamina)} style={{ width: (stamina * 10) + "%" }} />
                                 </div>
                             </div>
@@ -316,7 +316,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
     }, [latestCommentary]);
 
     return (
-        <section className="space-y-5">
+        <section className="grid min-h-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(220px,0.85fr)_minmax(360px,1.3fr)_minmax(220px,0.85fr)] xl:flex-1 xl:grid-rows-1">
             {toastVisible && latestCommentary && (
                 <div role="status" aria-live="polite" className="fixed right-5 top-5 z-[100] flex w-[min(370px,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-2xl border border-emerald-300/20 bg-[#101a1d]/95 p-3 text-left text-white shadow-2xl backdrop-blur-xl">
                     {latestCommentary.manager_event?.manager_image ? <img src={serverUrl.concat(latestCommentary.manager_event.manager_image)} alt={latestCommentary.manager_event.manager_name || "Manager"} className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : latestCommentary.player?.image ? <img src={serverUrl.concat(latestCommentary.player.image)} alt="" className="h-11 w-10 shrink-0 rounded-lg object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">◉</span>}
@@ -329,12 +329,12 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="contents">
                 <TeamPanel club={props.match?.stats.home.name || "Home"} squad={props.match?.stats.home.squad} match={props.match} minute={props.minute} side="home"/>
                 <TeamPanel club={props.match?.stats.away.name || "Away"} squad={props.match?.stats.away.squad} match={props.match} minute={props.minute} side="away"/>
             </div>
 
-            <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
                     <div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">Match analysis</p><h3 className="mt-1 text-sm font-bold text-white">The numbers behind the match</h3></div>
                     <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[9px] font-semibold tabular-nums text-white/45">{Math.floor(props.minute || 0)}′</span>
@@ -344,11 +344,11 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                         <button key={item.id} type="button" onClick={() => setActiveTab(item.id)} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-semibold transition " + (activeTab === item.id ? "bg-emerald-300 text-[#07110d]" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{item.title}</button>
                     ))}
                 </div>
-                <div className="min-h-[220px] p-3 sm:p-5">{timelineNav.find(item => item.id === activeTab)?.screen}</div>
+                <div className="max-h-[48vh] overflow-y-auto p-3 sm:p-4 xl:max-h-[calc(100%-112px)]">{timelineNav.find(item => item.id === activeTab)?.screen}</div>
             </section>
 
             {recentEvents.length > 0 && (
-                <section className="rounded-2xl border border-white/10 bg-[#101a1d]/80 p-4 backdrop-blur-xl">
+                <section className="hidden min-w-0 rounded-xl border border-white/10 bg-[#101a1d]/80 p-3 backdrop-blur-xl 2xl:block">
                     <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Latest commentary</h3><span className="text-[9px] text-white/30">Live feed</span></div>
                     <div className="space-y-2">
                         {recentEvents.map((event, index) => (
