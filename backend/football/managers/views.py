@@ -10,8 +10,8 @@ from django.db.models import Avg
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft
-from players.models import AttributeRating, Player, PlayerForm, PositionChoices
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward
+from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PremierLeagueAwardChoices, PositionChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
@@ -200,18 +200,19 @@ class StartCareerAPI(APIView):
 
 
 class ManagerMovesAPI(APIView):
-    """Return confirmed manager appointments and the managers they replaced."""
+    """Return manager changes and monthly award winners for the career world."""
 
     def get(self, request):
         clubs = {club.name: club for club in Club.objects.all()}
         managers = {manager.full_name: manager for manager in Manager.objects.all()}
-        events = News.objects.filter(
+        results = []
+
+        move_records = News.objects.filter(
             news_type="SACKING",
             title__icontains=" appoint ",
         ).order_by("-created_at")[:50]
-        results = []
 
-        for event in events:
+        for event in move_records:
             club_name = event.title.split(" appoint ", 1)[0].strip()
             club = clubs.get(club_name)
             if not club:
@@ -220,7 +221,7 @@ class ManagerMovesAPI(APIView):
             appointed_name = ""
             previous_name = ""
             permanent_match = re.search(
-                r"parted company with (.+?) and appointed (.+?)\.",
+                r"parted company with (.+?) and appointed (.+?)\\.",
                 event.content,
                 re.IGNORECASE,
             )
@@ -240,7 +241,8 @@ class ManagerMovesAPI(APIView):
             appointed = managers.get(appointed_name.strip())
             previous = managers.get(previous_name.strip())
             results.append({
-                "id": event.pk,
+                "id": f"move-{event.pk}",
+                "type": "manager_move",
                 "club": club.name,
                 "club_image": club.image.url if club.image else "",
                 "appointed_manager": appointed.full_name if appointed else appointed_name,
@@ -251,7 +253,62 @@ class ManagerMovesAPI(APIView):
                 "created_at": event.created_at,
             })
 
-        return Response({"moves": results}, status=status.HTTP_200_OK)
+        player_awards = PlayerAwards.objects.filter(
+            title=PremierLeagueAwardChoices.PTOM,
+        ).order_by("-real_date")[:36]
+        for award in player_awards:
+            player = Player.objects.filter(awards=award).first()
+            if not player:
+                continue
+            snapshot = next(
+                (item for item in award.contenders if item.get("player_id") == player.id),
+                {},
+            )
+            club_name = snapshot.get("club") or (player.club.name if player.club else "")
+            club = clubs.get(club_name)
+            results.append({
+                "id": f"player-award-{award.pk}",
+                "type": "player_of_month",
+                "title": "Player of the Month",
+                "month": award.month or "",
+                "season": f"{award.start}/{award.end}",
+                "created_at": award.real_date,
+                "player": player.full_name,
+                "player_image": player.image.url if player.image else "",
+                "club": club_name,
+                "club_image": club.image.url if club and club.image else "",
+                "league": club.league if club else LeagueChoices.PREMIER_LEAGUE,
+                "goals": snapshot.get("goals", 0),
+                "assists": snapshot.get("assists", 0),
+                "average_rating": snapshot.get("rating"),
+            })
+
+        manager_awards = ManagerMonthlyAward.objects.select_related(
+            "manager", "club"
+        ).order_by("-created_at")[:36]
+        for award in manager_awards:
+            manager = award.manager
+            club = award.club
+            results.append({
+                "id": f"manager-award-{award.pk}",
+                "type": "manager_of_month",
+                "title": "Manager of the Month",
+                "month": award.month,
+                "season": f"{award.start}/{award.end}",
+                "created_at": award.created_at,
+                "manager": manager.full_name,
+                "manager_image": manager.image.url if manager.image else "",
+                "club": club.name if club else "",
+                "club_image": club.image.url if club and club.image else "",
+                "league": award.league,
+                "wins": award.wins,
+                "draws": award.draws,
+                "losses": award.losses,
+                "points": award.points,
+            })
+
+        results.sort(key=lambda item: item["created_at"], reverse=True)
+        return Response({"events": results[:100]}, status=status.HTTP_200_OK)
 
 
 class CareerSavesAPI(APIView):
