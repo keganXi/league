@@ -283,6 +283,8 @@ class ManagerTacticsDraft(models.Model):
     starting_xi = models.JSONField(default=list, blank=True)
     substitutes = models.JSONField(default=list, blank=True)
     tactics = models.JSONField(default=dict, blank=True)
+    slots = models.JSONField(default=dict, blank=True)
+    active_slot = models.CharField(max_length=1, default="A")
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
