@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CareerPlayer, CareerStart, fetchCareerSquad } from "../../api/manager";
+import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface Props { career: CareerStart; onBack: () => void; }
@@ -20,6 +20,10 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
   const [selected, setSelected] = useState<CareerPlayer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sales, setSales] = useState<CareerPlayerSales | null>(null);
+  const [saleError, setSaleError] = useState("");
+  const [saleBusy, setSaleBusy] = useState(false);
+  const [askingPrice, setAskingPrice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -28,6 +32,48 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [career.career_id]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCareerPlayerSales(career.career_id)
+      .then((data) => { if (active) setSales(data); })
+      .catch((reason: Error) => { if (active) setSaleError(reason.message); });
+    return () => { active = false; };
+  }, [career.career_id]);
+
+  const handleSaleAction = async (
+    action: "list" | "delist" | "accept" | "reject",
+    playerId?: number,
+    offerId?: number,
+  ) => {
+    setSaleBusy(true);
+    setSaleError("");
+    try {
+      const result = await manageCareerPlayerSale(
+        career.career_id, action, playerId,
+        action === "list" ? Number(askingPrice) : undefined,
+        offerId,
+      );
+      setSales(result.data);
+      if (action === "accept") {
+        setPlayers(await fetchCareerSquad(career.career_id));
+        setSelected(null);
+      }
+    } catch (reason) {
+      setSaleError(reason instanceof Error ? reason.message : "Unable to complete this transfer action.");
+    } finally {
+      setSaleBusy(false);
+    }
+  };
+
+  const salePlayer = (playerId: number): CareerSalePlayer | undefined =>
+    sales?.players.find((item) => item.id === playerId);
+  const pendingOffers = sales?.players.flatMap((player) =>
+    player.offers.filter((offer) => offer.status === "pending").map((offer) => ({ ...offer, player }))
+  ) || [];
+  const formatMoney = (value: number) => new Intl.NumberFormat("en-GB", {
+    style: "currency", currency: "GBP", maximumFractionDigits: 0,
+  }).format(value || 0);
 
   const visible = useMemo(() => players.filter((player) => !groups[filter].length || groups[filter].includes(player.position)), [players, filter]);
   const average = players.length ? players.reduce((sum, player) => sum + player.overall, 0) / players.length : 0;
@@ -44,13 +90,30 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
           </div>
         </header>
 
+        <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Transfer market</p><h2 className="mt-1 text-lg font-semibold">Permanent sales</h2><p className="mt-1 text-xs text-white/40">List squad players, review bids and decide when to sell.</p></div>
+            <div className="rounded-lg border border-white/[0.07] bg-black/20 px-3 py-2"><p className="text-[9px] uppercase tracking-wider text-white/35">Club budget</p><p className="mt-1 text-sm font-semibold text-emerald-200">{formatMoney(sales?.transfer_budget || 0)}</p></div>
+          </div>
+          {saleError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] px-3 py-2 text-xs text-rose-200">{saleError}</p>}
+          {pendingOffers.length ? <div className="mt-4 space-y-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming offers · {pendingOffers.length}</p>
+            {pendingOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+              <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold text-white">{offer.player.name}</p><p className="mt-1 text-[10px] text-white/40">{offer.buyer_club} · Asking {formatMoney(offer.asking_price)}</p></div>
+              <p className="text-sm font-semibold tabular-nums text-emerald-200">{formatMoney(offer.offer_amount)}</p>
+              <div className="flex gap-2"><button type="button" disabled={saleBusy} onClick={() => handleSaleAction("accept", undefined, offer.id)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">Accept</button><button type="button" disabled={saleBusy} onClick={() => handleSaleAction("reject", undefined, offer.id)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60 hover:bg-white/[0.05] disabled:opacity-40">Reject</button></div>
+            </div>)}
+          </div> : <p className="mt-4 text-xs text-white/35">No incoming offers. List a player to invite bids from other clubs.</p>}
+          {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
+        </section>
+
         <div className="mt-6 flex flex-wrap gap-2">
           {Object.keys(groups).map((name) => <button key={name} type="button" onClick={() => setFilter(name)} className={`rounded-lg px-4 py-2 text-xs transition ${filter === name ? "bg-emerald-300 text-[#07110d]" : "border border-white/[0.08] bg-white/[0.025] text-white/55 hover:text-white"}`}>{name}</button>)}
         </div>
 
         {loading ? <p className="mt-10 text-sm text-white/40">Loading squad…</p> : error ? <p role="alert" className="mt-8 text-sm text-rose-300">{error}</p> : visible.length === 0 ? <p className="mt-8 text-sm text-white/40">No players in this group.</p> :
           <div className="mt-5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((player) => <button key={player.id} type="button" onClick={() => setSelected(player)} className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-emerald-300/25 hover:bg-white/[0.05]">
+            {visible.map((player) => <button key={player.id} type="button" onClick={() => { setSelected(player); setAskingPrice(String(salePlayer(player.id)?.value || 0)); }} className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-emerald-300/25 hover:bg-white/[0.05]">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-lg text-white/35">{player.name.slice(0,1)}</span>}</div>
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{player.name}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · {player.age} years · {player.squad_status}</p><div className="mt-2 flex flex-wrap gap-1">{player.traits.slice(0,2).map((trait) => <span key={trait} className="rounded bg-emerald-300/[0.08] px-1.5 py-0.5 text-[9px] text-emerald-100/75">{trait}</span>)}</div></div>
               <div className="text-right"><p className="text-xl font-semibold text-emerald-200">{player.overall.toFixed(1)}</p><p className="mt-1 text-[9px] text-white/30">OVERALL</p></div>
@@ -60,6 +123,14 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack }) => {
         {selected && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}>
           <section role="dialog" aria-modal="true" aria-label={`${selected.name} player profile`} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#101917] p-5 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-4"><div className="flex items-center gap-4"><div className="h-20 w-20 overflow-hidden rounded-xl bg-white/10">{imageUrl(selected.image) && <img src={imageUrl(selected.image)} alt="" className="h-full w-full object-cover" />}</div><div><p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/65">{selected.position} · Age {selected.age}</p><h2 className="mt-1 text-2xl font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-white/40">{selected.squad_status} · {selected.morale}</p></div></div><button type="button" onClick={() => setSelected(null)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/55 hover:text-white">Close</button></div>
+            {(() => {
+              const listedPlayer = salePlayer(selected.id);
+              const isListed = listedPlayer?.transfer_status === "Transfer Listed";
+              return <div className="mt-5 rounded-xl border border-white/[0.08] bg-black/15 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold">Permanent transfer</p><p className="mt-1 text-[10px] text-white/40">{isListed ? "This player is on the transfer list." : "Set an asking price to invite offers from other clubs."}</p></div>{isListed ? <button type="button" disabled={saleBusy} onClick={() => handleSaleAction("delist", selected.id)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/65 hover:bg-white/[0.05] disabled:opacity-40">Remove from list</button> : <div className="flex items-center gap-2"><input aria-label="Asking price" type="number" min="1" value={askingPrice} onChange={(event) => setAskingPrice(event.target.value)} className="w-32 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/40" /><button type="button" disabled={saleBusy || !askingPrice || Number(askingPrice) <= 0} onClick={() => handleSaleAction("list", selected.id)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">List player</button></div>}</div>
+                {listedPlayer?.offers.filter((offer) => offer.status !== "pending").length ? <p className="mt-3 text-[10px] text-white/35">Previous bids: {listedPlayer.offers.filter((offer) => offer.status !== "pending").length}</p> : null}
+              </div>;
+            })()}
             <div className="mt-6 grid grid-cols-3 gap-2"><ProfileMetric label="Overall" value={selected.overall.toFixed(1)} /><ProfileMetric label="Fitness" value={selected.fitness.toFixed(1)} /><ProfileMetric label="Height" value={`${selected.height} cm`} /></div>
             <div className="mt-7"><h3 className="text-sm font-semibold">Player attributes</h3><div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">{Object.entries(selected.attributes).map(([key, value]) => <div key={key}><div className="mb-1.5 flex justify-between text-[11px]"><span className="text-white/55">{attrLabel(key)}</span><strong className="text-white/85">{value.toFixed(1)}</strong></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0,Math.min(100,value*10))}%` }} /></div></div>)}</div></div>
             <div className="mt-6 flex flex-wrap gap-2">{selected.traits.map((trait) => <span key={trait} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] text-emerald-100">{trait}</span>)}{selected.alternate_positions.map((position) => <span key={position} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/55">{position}</span>)}</div>
