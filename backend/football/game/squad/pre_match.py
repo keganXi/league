@@ -84,8 +84,25 @@ def apply_career_tactics(squad):
     }.get(settings.get("pressing", "Medium"), "standard")
 
     role_map = {
+        "Standard role": "none",
+        "Ball-playing defender": "ball_playing_defender",
+        "No-nonsense defender": "no_nonsense_centre_back",
+        "Deep-lying playmaker": "deep_lying_playmaker",
+        "Box-to-box midfielder": "box_to_box_midfielder",
+        "Inside forward": "inside_forward",
+        "Target forward": "target_forward",
+        "Sweeper keeper": "sweeper_keeper",
+        "Attacking fullback": "attacking_fullback",
+        "Underlapping fullback": "underlapping_fullback",
+        "Inverted fullback": "inverted_fullback",
+        "Defensive fullback": "defensive_fullback",
+        # Backwards compatibility for drafts created before role options were unified.
+        "Balanced": "none",
+        "Defend": "no_nonsense_centre_back",
+        "Stay Back": "defensive_fullback",
         "Wing Back": "attacking_fullback",
         "Ball Playing": "ball_playing_defender",
+        "Holding": "inverted_fullback",
         "Deep Lying Playmaker": "deep_lying_playmaker",
         "Box to Box": "box_to_box_midfielder",
         "Inside Forward": "inside_forward",
