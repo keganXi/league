@@ -89,7 +89,7 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     <ManagerProfile
                       name={move.previous_manager || "Previous manager"}
                       image={move.previous_manager_image}
-                      label="Departed"
+                      label="Sacked"
                       tone="rose"
                       align="left"
                     />
@@ -101,7 +101,7 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     <ManagerProfile
                       name={move.appointed_manager || "New manager"}
                       image={move.appointed_manager_image}
-                      label="Appointed"
+                      label="Hired"
                       tone="emerald"
                       align="right"
                     />
@@ -140,7 +140,7 @@ const ManagerProfile: React.FC<{
       <div className="min-w-0 flex-1">
         <p className={`text-[9px] font-semibold uppercase tracking-[0.16em] ${isOutgoing ? "text-rose-200/65" : "text-emerald-200/70"}`}>{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-5 text-white/90">{name}</p>
-        <p className="mt-1 text-[9px] text-white/30">{isOutgoing ? "Leaves the dugout" : "Takes charge"}</p>
+        <p className="mt-1 text-[9px] text-white/30">{isOutgoing ? "Dismissed by the club" : "Appointed by the club"}</p>
       </div>
     </div>
   );
