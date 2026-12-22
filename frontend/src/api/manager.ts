@@ -134,6 +134,7 @@ export interface CareerPlayer {
   name: string;
   image: string;
   age: number;
+  market_value: number;
   position: string;
   overall: number;
   squad_status: string;
