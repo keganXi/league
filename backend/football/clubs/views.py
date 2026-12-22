@@ -588,18 +588,18 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
         raise ValueError("Your formation must contain exactly one goalkeeper.")
 
     defenders = {"LB", "LCB", "RCB", "RB", "LWB", "RWB", "CB"}
-    midfielders = {"LCM", "CM", "RCM", "LDM", "RDM", "LAM", "CAM", "RAM", "LM", "RM"}
-    attackers = {"LW", "RW", "ST", "LST", "RST"}
+    midfielders = {"LCM", "CM", "RCM", "LCDM", "RCDM", "LAM", "CAM", "RAM", "LM", "RM"}
+    attackers = {"LW", "RW", "ST", "LS", "RS"}
     attack, midfield, defence = [], [], []
 
     for slot in slots:
         key = slot.get("key")
         player = players_by_id[int(slot["player_id"])]
         match_position = {
-            "LDM": "LCDM",
-            "RDM": "RCDM",
-            "LST": "LS",
-            "RST": "RS",
+            "LCDM": "LCDM",
+            "RCDM": "RCDM",
+            "LS": "LS",
+            "RS": "RS",
         }.get(key, key)
         entry = {"match_position": match_position, "players": [player]}
         if key == "GK":
@@ -1640,16 +1640,16 @@ class LiveMatchManagementAPI(APIView):
     FORMATION_ROLES = {
         "4-3-3": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
         "433": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
-        "4231": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "CAM", "RAM", "ST"]),
-        "442": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LST", "RST"]),
-        "4222": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "RAM", "LST", "RST"]),
-        "4-2-2-2": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "RAM", "LST", "RST"]),
-        "41212": (["LB", "LCB", "RCB", "RB"], ["CDM", "LCM", "RCM"], ["CAM", "LST", "RST"]),
-        "4-1-2-1-2": (["LB", "LCB", "RCB", "RB"], ["CDM", "LCM", "RCM"], ["CAM", "LST", "RST"]),
-        "352": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LST", "RST"]),
-        "4-2-3-1": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "CAM", "RAM", "ST"]),
-        "4-4-2": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LST", "RST"]),
-        "3-5-2": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LST", "RST"]),
+        "4231": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LAM", "CAM", "RAM", "ST"]),
+        "442": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LS", "RS"]),
+        "4222": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LAM", "RAM", "LS", "RS"]),
+        "4-2-2-2": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LAM", "RAM", "LS", "RS"]),
+        "41212": (["LB", "LCB", "RCB", "RB"], ["CDM", "LCM", "RCM"], ["CAM", "LS", "RS"]),
+        "4-1-2-1-2": (["LB", "LCB", "RCB", "RB"], ["CDM", "LCM", "RCM"], ["CAM", "LS", "RS"]),
+        "352": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LS", "RS"]),
+        "4-2-3-1": (["LB", "LCB", "RCB", "RB"], ["LCDM", "RCDM"], ["LAM", "CAM", "RAM", "ST"]),
+        "4-4-2": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LS", "RS"]),
+        "3-5-2": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LS", "RS"]),
         "3-4-3": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
         "343": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
     }
@@ -1857,7 +1857,7 @@ class LiveMatchManagementAPI(APIView):
         for player in active_players:
             position = str(player.match_position or player.position)
             key = {
-                "LCDM": "LDM", "RCDM": "RDM", "LS": "LST", "RS": "RST",
+                "LCDM": "LCDM", "RCDM": "RCDM", "LS": "LS", "RS": "RS",
             }.get(position, position)
             instruction = squad.tactics.player_instructions.get(str(player.id), {})
             role = instruction.get("role", "none") if isinstance(instruction, dict) else "none"
