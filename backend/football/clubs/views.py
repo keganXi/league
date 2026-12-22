@@ -1226,23 +1226,7 @@ class PlayMatchAPI(APIView):
                 "live_match_data", "live_match_status", "live_match_minute", "live_match_career_id"
             ))
             if post_match_stats.simulation_status != "completed":
-                if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY:
-            # Loan expiry is processed only after every fixture in a league's
-            # gameweek has been completed. The match pipeline may have simulated
-            # multiple leagues in one request, so inspect each completed round.
-            from managers.loan_management import process_completed_loan_returns
-
-            completed_rounds = self.model_class.objects.filter(
-                start=fixture_qs.start,
-                gw=fixture_qs.gw,
-                played=True,
-            ).values_list("league", "gw").distinct()
-            for completed_league, completed_gameweek in completed_rounds:
-                process_completed_loan_returns(
-                    fixture_qs.start, completed_league, completed_gameweek
-                )
-
-        return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
+                return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
             # The existing post-match accounting below runs once, after the
             # final live chunk has completed.
@@ -1660,6 +1644,20 @@ class PlayMatchAPI(APIView):
                         "Scouting round failed for %s season %s GW%s",
                         league, fixture_qs.start, gameweek,
                     )
+
+        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY:
+            # Process due loans only after the relevant league gameweek is complete.
+            from managers.loan_management import process_completed_loan_returns
+
+            completed_rounds = self.model_class.objects.filter(
+                start=fixture_qs.start,
+                gw=fixture_qs.gw,
+                played=True,
+            ).values_list("league", "gw").distinct()
+            for completed_league, completed_gameweek in completed_rounds:
+                process_completed_loan_returns(
+                    fixture_qs.start, completed_league, completed_gameweek
+                )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
