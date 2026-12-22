@@ -381,3 +381,22 @@ export const resetFootballWorld = async (): Promise<ResetWorldResult> => {
   }
   return data as ResetWorldResult;
 };
+
+export interface ManagerMove {
+  id: number;
+  club: string;
+  club_image: string;
+  appointed_manager: string;
+  appointed_manager_image: string;
+  previous_manager: string;
+  previous_manager_image: string;
+  season: string;
+  created_at: string;
+}
+
+export const fetchManagerMoves = async (): Promise<ManagerMove[]> => {
+  const res = await fetch(apiUrl.concat("managers/career/manager-moves/"));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load manager movements.");
+  return (data.moves || []) as ManagerMove[];
+};
