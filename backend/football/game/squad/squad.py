@@ -304,7 +304,7 @@ def _formation_fit_score(formation, players, manager, match_importance, opponent
         "343": ["LCB", "CB", "RCB", "LM", "LCM", "RCM", "RM", "LW", "ST", "RW"],
         "442": ["LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "LS", "RS"],
         "352": ["LCB", "CB", "RCB", "LWB", "RWB", "LCM", "CM", "RCM", "LS", "RS"],
-        "3241": ["CB", "LB", "RB", "CDM", "CM", "LAM", "RAM", "RW", "LW", "ST"],
+        "3241": ["LCB", "CB", "RCB", "LCDM", "RCDM", "LW", "LAM", "RAM", "RW", "ST"],
     }
     used = set()
     scores = []
@@ -439,6 +439,7 @@ def squad(players: list[PlayerMatchStats], formation: str = "343", manager=None,
         "442": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LS", "RS"]),
         "352": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LS", "RS"]),
         "343": (["LCB", "CB", "RCB"], ["LM", "LCM", "RCM", "RM"], ["LW", "ST", "RW"]),
+        "3241": (["LCB", "CB", "RCB"], ["LCDM", "RCDM"], ["LW", "LAM", "RAM", "RW", "ST"]),
     }
     if formation in engine_formations:
         defender_roles, midfield_roles, attack_roles = engine_formations[formation]
