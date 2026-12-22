@@ -176,6 +176,8 @@ const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSl
 const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
   const [players, setPlayers] = useState<CareerPlayer[]>([]);
   const [formation, setFormation] = useState("4-3-3");
+  const [slotKey, setSlotKey] = useState<"A" | "B">("A");
+  const [savedSlots, setSavedSlots] = useState<Record<string, any>>({});
   const [slots, setSlots] = useState<PitchSlot[]>(() => buildSlots("4-3-3"));
   const [substitutes, setSubstitutes] = useState<number[]>([]);
   const [tactics, setTactics] = useState(defaults);
@@ -193,11 +195,16 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
       .then(([squad, saved]) => {
         if (!active) return;
         setPlayers(squad);
-        const nextFormation = formations[saved.formation] ? saved.formation : "4-3-3";
+        const nextSlot = saved.slot_key === "B" ? "B" : "A";
+        const initialSlots = saved.slots || {};
+        setSavedSlots(initialSlots);
+        setSlotKey(nextSlot);
+        const activeDraft = initialSlots[nextSlot] || saved;
+        const nextFormation = formations[activeDraft.formation] ? activeDraft.formation : "4-3-3";
         setFormation(nextFormation);
-        setSlots(buildSlots(nextFormation, saved.starting_xi || []));
-        setSubstitutes(saved.substitutes || []);
-        const savedTactics: any = saved.tactics || {};
+        setSlots(buildSlots(nextFormation, activeDraft.starting_xi || []));
+        setSubstitutes(activeDraft.substitutes || []);
+        const savedTactics: any = activeDraft.tactics || {};
         if (savedTactics.in_possession || savedTactics.out_of_possession || savedTactics.transitions) {
           setTactics({
             ...defaults,
@@ -277,14 +284,16 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     setError("");
     setNotice("");
     const payload: CareerTacticsDraft = {
+      slot_key: slotKey,
       formation,
       starting_xi: slots.map(({ x, y, ...slot }) => slot),
       substitutes,
       tactics,
     };
     try {
-      await saveCareerTactics(career.career_id, payload);
-      setNotice("Your tactical draft has been saved.");
+      const response = await saveCareerTactics(career.career_id, payload, slotKey);
+      setSavedSlots(response.slots || { ...savedSlots, [slotKey]: payload });
+      setNotice("Tactical slot " + slotKey + " has been saved.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save your draft.");
     } finally {
@@ -292,6 +301,37 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     }
   };
 
+  const switchSlot = async (nextSlot: "A" | "B") => {
+    if (nextSlot === slotKey || saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const currentDraft: CareerTacticsDraft = {
+      formation,
+      starting_xi: slots.map(({ x, y, ...slot }) => slot),
+      substitutes,
+      tactics,
+    };
+    try {
+      const savedResponse = await saveCareerTactics(career.career_id, currentDraft, slotKey);
+      const nextDraft = savedResponse.slots?.[nextSlot] || savedSlots[nextSlot] || null;
+      setSavedSlots(savedResponse.slots || savedSlots);
+      setSlotKey(nextSlot);
+      const nextFormation = nextDraft && formations[nextDraft.formation] ? nextDraft.formation : "4-3-3";
+      setFormation(nextFormation);
+      setSlots(buildSlots(nextFormation, nextDraft?.starting_xi || []));
+      setSubstitutes(nextDraft?.substitutes || []);
+      const nextTactics: any = nextDraft?.tactics || defaults;
+      setTactics({ ...defaults, ...nextTactics, in_possession: { ...defaults.in_possession, ...(nextTactics.in_possession || {}) }, out_of_possession: { ...defaults.out_of_possession, ...(nextTactics.out_of_possession || {}) }, transitions: { ...defaults.transitions, ...(nextTactics.transitions || {}) } });
+      setSelectedSlot("GK");
+      setPlayerCardId(null);
+      setNotice("Switched to tactical slot " + nextSlot + ".");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to switch tactical slot.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const changeTactic = (section: "in_possession" | "out_of_possession" | "transitions", key: string, value: string | boolean) => setTactics((current: any) => ({ ...current, [section]: { ...current[section], [key]: value } }));
   const changeIdentity = (value: string) => setTactics((current) => ({ ...current, identity: value }));
   const updatePlayerInstruction = (key: string, field: string, value: string) => setSlots((current: any) => current.map((slot: any) => slot.key === key ? { ...slot, instructions: { ...(slot.instructions || {}), [field]: value } } : slot));
@@ -301,8 +341,8 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
       <div className="mx-auto max-w-[1550px]">
         <button type="button" onClick={onBack} className="mb-6 text-xs text-white/45 transition hover:text-white">← Back to club headquarters</button>
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/75">Tactical room · Pre-season</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your first team</h1><p className="mt-2 text-sm text-white/40">{career.club_name} · Set your shape, choose your players and define how you want to play.</p></div>
-          <div className="flex items-center gap-2"><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{startersCount}/11 starters</span><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{substitutes.length}/7 substitutes</span><button type="button" onClick={saveDraft} disabled={saving || loading} className="rounded-lg bg-emerald-300 px-5 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:opacity-50">{saving ? "Saving…" : "Save draft"}</button></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/75">Tactical room · Saved game plans</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your first team</h1><p className="mt-2 text-sm text-white/40">{career.club_name} · Slot {slotKey} is your saved pre-match plan. Live-match changes stay separate.</p></div>
+          <div className="flex flex-wrap items-center gap-2"><div className="flex rounded-lg border border-white/10 bg-white/[0.03] p-1"><button type="button" onClick={() => switchSlot("A")} disabled={saving || loading} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${slotKey === "A" ? "bg-emerald-300 text-[#07110d]" : "text-white/55 hover:text-white"}`}>Slot A</button><button type="button" onClick={() => switchSlot("B")} disabled={saving || loading} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${slotKey === "B" ? "bg-emerald-300 text-[#07110d]" : "text-white/55 hover:text-white"}`}>Slot B</button></div><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{startersCount}/11 starters</span><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{substitutes.length}/7 substitutes</span><button type="button" onClick={saveDraft} disabled={saving || loading} className="rounded-lg bg-emerald-300 px-5 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:opacity-50">{saving ? "Saving…" : "Save draft"}</button></div>
         </header>
 
         {loading ? <p className="py-16 text-sm text-white/45">Loading your squad and tactical draft…</p> : (
