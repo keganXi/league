@@ -242,7 +242,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
     const staminaColor = (value: number) => value >= 7 ? "bg-emerald-400" : value >= 4 ? "bg-amber-300" : "bg-rose-400";
     const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
     return (
-        <section className={"min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0 " + (side === "home" ? "xl:col-start-1 xl:row-start-1" : "xl:col-start-3 xl:row-start-1")}>
+        <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
