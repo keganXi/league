@@ -3,6 +3,7 @@ from django.db import transaction
 from clubs.models import Club, SeasonFixture
 from managers.models import Manager, ManagerJobSecurity
 from news.models import News
+from players.models import AttributeRating
 
 
 def _table(league, season_start):
@@ -119,13 +120,38 @@ def _evaluate(club, fixture, table):
         manager.club = None; manager.save(update_fields=("club",))
         if successor:
             successor.club = club; successor.save(update_fields=("club", "slug"))
-            state.manager = successor; state.status = "replaced"
+            state.manager = successor; state.manager_since_gw = fixture.gw + 1; state.status = "replaced"
             _publish(club, start, f"{club.name} appoint {successor.full_name} as manager",
                      f"{club.name} have parted company with {old_name} and appointed {successor.full_name}. The appointment reflects manager quality, objective suitability, influence and willingness. Simulated announcement.")
         else:
-            state.manager = None; state.status = "vacant"
-            _publish(club, start, f"{club.name} part company with {old_name}",
-                     f"{club.name} have dismissed {old_name}. The club will assess available candidates and may appoint an interim manager. Simulated announcement.")
+            # Do not leave a club without a manager: the match engine expects
+            # every playable club to have an incumbent. Generate a short-term
+            # caretaker profile from the departing manager's attributes.
+            def caretaker_attribute(attribute):
+                source = getattr(manager, attribute, None)
+                if source is None:
+                    return AttributeRating.objects.create(rating=4.5, improved=0.0)
+                return AttributeRating.objects.create(
+                    rating=max(1.0, float(source.rating) - 0.3),
+                    improved=float(source.improved or 0.0),
+                )
+            caretaker = Manager.objects.create(
+                full_name=f"Interim Manager - {club.name}",
+                age=45,
+                club=club,
+                man_management=caretaker_attribute("man_management"),
+                game_management=caretaker_attribute("game_management"),
+                player_development=caretaker_attribute("player_development"),
+                tactical_awareness=caretaker_attribute("tactical_awareness"),
+                recruitment=caretaker_attribute("recruitment"),
+                influence=caretaker_attribute("influence"),
+                formation=manager.formation,
+            )
+            state.manager = caretaker
+            state.manager_since_gw = fixture.gw + 1
+            state.status = "replaced"
+            _publish(club, start, f"{club.name} appoint interim manager",
+                     f"Following the dismissal of {old_name}, {club.name} have appointed an interim manager while the board assesses permanent candidates. Simulated announcement.")
         state.losing_streak = 0
     elif state.status == "critical" and previous != "critical":
         _publish(club, start, f"Board intervention expected at {club.name}",
