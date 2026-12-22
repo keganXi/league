@@ -76,9 +76,9 @@ const ManagerNews: React.FC<{ onBack: () => void; mode: "moves" | "player-awards
             <div className="rounded-2xl border border-white/[0.07] bg-[#101917] px-5 py-14 text-center text-sm text-white/40">Loading career updates…</div>
           ) : error ? (
             <div role="alert" className="rounded-2xl border border-rose-300/15 bg-rose-300/[0.04] px-5 py-8 text-sm text-rose-200/80">{error}</div>
-          ) : events.length ? (
+          ) : visibleEvents.length ? (
             <div className="space-y-3">
-              {events.map((event) => (
+              {visibleEvents.map((event) => (
                 <article key={event.id} className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917] p-4 transition hover:border-white/[0.14] sm:p-5">
                   <div className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${event.type === "manager_move" ? "bg-gradient-to-b from-sky-300/70 to-sky-300/10" : "bg-gradient-to-b from-amber-300/80 to-amber-300/10"}`} />
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
