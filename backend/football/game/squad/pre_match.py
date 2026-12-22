@@ -86,6 +86,24 @@ def apply_career_tactics(squad):
             "Low": "low", "Medium": "standard", "High": "high"
         }.get(settings.get("pressing", "Medium"), "standard")
 
+    squad.__dict__["tactical_instruction"] = {
+        "balanced": "balanced",
+        "gegenpress": "attacking",
+        "possession": "creative",
+        "counter_attack": "wide_play",
+        "explosive_counter": "attacking",
+        "park_the_bus": "protect_lead",
+        "positional_play": "central_play",
+        "direct_play": "wide_play",
+    }.get(tactics.identity, "balanced")
+    defensive_profile = dict(squad.__dict__.get("_manager_defensive_profile", {}) or {})
+    defensive_profile["identity"] = tactics.identity
+    defensive_profile["label"] = (
+        f"{tactics.out_of_possession.block.title()} block · "
+        f"{tactics.out_of_possession.defensive_line.title()} line"
+    )
+    squad.__dict__["_manager_defensive_profile"] = defensive_profile
+
     role_map = {
         "Standard role": "none",
         "Ball-playing defender": "ball_playing_defender",
