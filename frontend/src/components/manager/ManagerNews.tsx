@@ -1,39 +1,53 @@
 import React, { useEffect, useState } from "react";
-import { fetchManagerMoves, ManagerMove } from "../../api/manager";
+import { fetchManagerMoves, ManagerFeedEvent } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
-const imageUrl = (value: string) => value
+const imageUrl = (value?: string) => value
   ? value.startsWith("http") ? value : `${serverUrl}${value}`
   : "";
 
 const formatDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? "Recent appointment"
-    : date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    ? "Recently"
+    : date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
 
 const initials = (name: string) => name
-  .split(/\s+/)
+  .split(/\\s+/)
   .filter(Boolean)
   .slice(0, 2)
   .map((part) => part[0])
   .join("")
   .toUpperCase();
 
+const Portrait: React.FC<{ name: string; image?: string; size?: "sm" | "lg" }> = ({ name, image, size = "lg" }) => {
+  const src = imageUrl(image);
+  return (
+    <div className={`${size === "lg" ? "h-16 w-16 sm:h-[72px] sm:w-[72px]" : "h-12 w-12"} shrink-0 overflow-hidden rounded-2xl border border-white/[0.09] bg-black/25`}>
+      {src
+        ? <img src={src} alt="" className="h-full w-full object-cover object-top" />
+        : <div className="flex h-full items-center justify-center text-sm font-semibold text-white/50">{initials(name)}</div>}
+    </div>
+  );
+};
+
 const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [moves, setMoves] = useState<ManagerMove[]>([]);
+  const [events, setEvents] = useState<ManagerFeedEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     fetchManagerMoves()
-      .then((data) => { if (active) setMoves(data); })
+      .then((data) => { if (active) setEvents(data); })
       .catch((reason: Error) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  const playerAwards = events.filter((event) => event.type === "player_of_month").length;
+  const managerAwards = events.filter((event) => event.type === "manager_of_month").length;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d0c] text-white">
@@ -45,102 +59,134 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <span aria-hidden="true">←</span> Back to headquarters
             </button>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Touchline · Career world</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Manager movements</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/40">Confirmed changes in the dugout. See who has left, who has been appointed and where.</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Career updates</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/40">Managerial changes and the monthly honours across the league.</p>
           </div>
-          <div className="min-w-[116px] rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Appointments</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-200">{moves.length}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <SummaryStat label="Updates" value={events.length} />
+            <SummaryStat label="Player awards" value={playerAwards} />
+            <SummaryStat label="Manager awards" value={managerAwards} />
           </div>
         </header>
 
         <section className="mt-7">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">The managerial carousel</p>
-              <h2 className="mt-1 text-lg font-semibold">Hires &amp; departures</h2>
-            </div>
-            <span className="hidden rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-100/70 sm:inline-flex">Career updates</span>
+          <div className="mb-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">Around the league</p>
+            <h2 className="mt-1 text-lg font-semibold">Movements &amp; monthly honours</h2>
           </div>
 
           {loading ? (
-            <div className="rounded-2xl border border-white/[0.07] bg-[#101917] px-5 py-14 text-center text-sm text-white/40">Loading managerial changes…</div>
+            <div className="rounded-2xl border border-white/[0.07] bg-[#101917] px-5 py-14 text-center text-sm text-white/40">Loading career updates…</div>
           ) : error ? (
             <div role="alert" className="rounded-2xl border border-rose-300/15 bg-rose-300/[0.04] px-5 py-8 text-sm text-rose-200/80">{error}</div>
-          ) : moves.length ? (
+          ) : events.length ? (
             <div className="space-y-3">
-              {moves.map((move) => (
-                <article key={move.id} className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917] p-4 transition hover:border-emerald-300/20 hover:bg-[#111d19] sm:p-5">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-emerald-300/70 via-emerald-300/20 to-transparent opacity-70" />
+              {events.map((event) => (
+                <article key={event.id} className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917] p-4 transition hover:border-white/[0.14] sm:p-5">
+                  <div className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${event.type === "manager_move" ? "bg-gradient-to-b from-sky-300/70 to-sky-300/10" : "bg-gradient-to-b from-amber-300/80 to-amber-300/10"}`} />
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-black/20 p-2">
-                        {imageUrl(move.club_image) ? <img src={imageUrl(move.club_image)} alt="" className="h-full w-full object-contain" /> : <span className="text-sm font-bold text-white/45">{initials(move.club)}</span>}
+                        {imageUrl(event.club_image)
+                          ? <img src={imageUrl(event.club_image)} alt="" className="h-full w-full object-contain" />
+                          : <span className="text-sm font-bold text-white/45">{initials(event.club || "League")}</span>}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">{move.club}</p>
-                        <p className="mt-0.5 text-[10px] text-white/35">{move.season} season · {formatDate(move.created_at)}</p>
+                        <p className="truncate text-sm font-semibold text-white">{event.club || event.league || "Premier League"}</p>
+                        <p className="mt-0.5 text-[10px] text-white/35">{event.season} season · {formatDate(event.created_at)}</p>
                       </div>
                     </div>
-                    <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.08] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-100">New appointment</span>
+                    <EventLabel type={event.type} month={event.month} />
                   </div>
 
-                  <div className="grid items-center gap-3 pt-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                    <ManagerProfile
-                      name={move.previous_manager || "Previous manager"}
-                      image={move.previous_manager_image}
-                      label="Sacked"
-                      tone="rose"
-                      align="left"
-                    />
-                    <div className="flex items-center justify-center gap-2 py-1 sm:flex-col sm:py-0">
-                      <span className="h-px w-7 bg-white/10 sm:h-7 sm:w-px" />
-                      <span className="rounded-full border border-white/[0.08] bg-black/20 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-white/45">Replaced by</span>
-                      <span className="h-px w-7 bg-white/10 sm:h-7 sm:w-px" />
+                  {event.type === "manager_move" ? (
+                    <div className="grid items-center gap-3 pt-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                      {event.previous_manager ? (
+                        <PersonPanel name={event.previous_manager} image={event.previous_manager_image} label="Sacked" tone="rose" />
+                      ) : (
+                        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-5 text-xs text-white/35">Manager vacancy</div>
+                      )}
+                      <div className="flex items-center justify-center gap-2 py-1 sm:flex-col sm:py-0">
+                        <span className="h-px w-7 bg-white/10 sm:h-7 sm:w-px" />
+                        <span className="rounded-full border border-white/[0.08] bg-black/20 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-white/45">Appointment</span>
+                        <span className="h-px w-7 bg-white/10 sm:h-7 sm:w-px" />
+                      </div>
+                      <PersonPanel name={event.appointed_manager || "New manager"} image={event.appointed_manager_image} label="Hired" tone="emerald" />
                     </div>
-                    <ManagerProfile
-                      name={move.appointed_manager || "New manager"}
-                      image={move.appointed_manager_image}
-                      label="Hired"
-                      tone="emerald"
-                      align="right"
-                    />
-                  </div>
+                  ) : event.type === "player_of_month" ? (
+                    <div className="flex flex-wrap items-center gap-4 pt-4">
+                      <Portrait name={event.player || "Player"} image={event.player_image} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-amber-200/70">Player of the Month</p>
+                        <h3 className="mt-1 text-lg font-semibold text-white">{event.player}</h3>
+                        <p className="mt-0.5 text-xs text-white/40">{event.club}</p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <AwardMetric label="Rating" value={event.average_rating ?? "—"} />
+                        <AwardMetric label="Goals" value={event.goals ?? 0} />
+                        <AwardMetric label="Assists" value={event.assists ?? 0} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-4 pt-4">
+                      <Portrait name={event.manager || "Manager"} image={event.manager_image} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-amber-200/70">Manager of the Month</p>
+                        <h3 className="mt-1 text-lg font-semibold text-white">{event.manager}</h3>
+                        <p className="mt-0.5 text-xs text-white/40">{event.club}</p>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 text-center">
+                        <AwardMetric label="Points" value={event.points ?? 0} />
+                        <AwardMetric label="Wins" value={event.wins ?? 0} />
+                        <AwardMetric label="Draws" value={event.draws ?? 0} />
+                        <AwardMetric label="Losses" value={event.losses ?? 0} />
+                      </div>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.015] px-6 py-16 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.035] text-xl text-white/35">↔</div>
-              <h3 className="mt-4 text-sm font-semibold text-white/75">No managerial changes yet</h3>
-              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-white/40">When a club parts ways with its manager and appoints a replacement, the move will appear here.</p>
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.035] text-xl text-white/35">✦</div>
+              <h3 className="mt-4 text-sm font-semibold text-white/75">No career updates yet</h3>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-white/40">Manager appointments and monthly award winners will appear here as the season progresses.</p>
             </div>
           )}
         </section>
-        <p className="mt-10 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">TOUCHLINE · MANAGER MOVEMENTS</p>
+        <p className="mt-10 border-t border-white/[0.06] pt-5 text-[10px] text-white/25">TOUCHLINE · CAREER UPDATES</p>
       </div>
     </main>
   );
 };
 
-const ManagerProfile: React.FC<{
-  name: string;
-  image: string;
-  label: string;
-  tone: "rose" | "emerald";
-  align: "left" | "right";
-}> = ({ name, image, label, tone, align }) => {
-  const src = imageUrl(image);
-  const isOutgoing = tone === "rose";
+const SummaryStat: React.FC<{ label: string; value: number }> = ({ label, value }) => (
+  <div className="min-w-[92px] rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3 py-3">
+    <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-white/35">{label}</p>
+    <p className="mt-1 text-xl font-semibold tabular-nums text-white">{value}</p>
+  </div>
+);
+
+const EventLabel: React.FC<{ type: ManagerFeedEvent["type"]; month?: string }> = ({ type, month }) => {
+  const label = type === "manager_move" ? "Manager movement" : type === "player_of_month" ? "Player of the Month" : "Manager of the Month";
+  return <span className={`rounded-full border px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${type === "manager_move" ? "border-sky-300/20 bg-sky-300/[0.07] text-sky-100" : "border-amber-300/20 bg-amber-300/[0.07] text-amber-100"}`}>{month ? `${label} · ${month}` : label}</span>;
+};
+
+const AwardMetric: React.FC<{ label: string; value: string | number }> = ({ label, value }) => (
+  <div className="min-w-[54px] rounded-xl border border-white/[0.07] bg-black/20 px-3 py-2">
+    <p className="text-sm font-semibold tabular-nums text-white">{value}</p>
+    <p className="mt-1 text-[8px] font-semibold uppercase tracking-wider text-white/35">{label}</p>
+  </div>
+);
+
+const PersonPanel: React.FC<{ name: string; image?: string; label: string; tone: "rose" | "emerald" }> = ({ name, image, label, tone }) => {
+  const outgoing = tone === "rose";
   return (
-    <div className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 ${isOutgoing ? "border-rose-300/10 bg-rose-300/[0.035]" : "border-emerald-300/10 bg-emerald-300/[0.045]"} ${align === "right" ? "sm:flex-row-reverse sm:text-right" : ""}`}>
-      <div className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl border bg-black/25 ${isOutgoing ? "border-rose-300/15" : "border-emerald-300/15"}`}>
-        {src ? <img src={src} alt="" className="h-full w-full object-cover object-top" /> : <div className="flex h-full items-center justify-center text-sm font-semibold text-white/50">{initials(name)}</div>}
-      </div>
+    <div className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 ${outgoing ? "border-rose-300/10 bg-rose-300/[0.035]" : "border-emerald-300/10 bg-emerald-300/[0.045]"}`}>
+      <Portrait name={name} image={image} size="sm" />
       <div className="min-w-0 flex-1">
-        <p className={`text-[9px] font-semibold uppercase tracking-[0.16em] ${isOutgoing ? "text-rose-200/65" : "text-emerald-200/70"}`}>{label}</p>
+        <p className={`text-[9px] font-semibold uppercase tracking-[0.16em] ${outgoing ? "text-rose-200/65" : "text-emerald-200/70"}`}>{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-5 text-white/90">{name}</p>
-        <p className="mt-1 text-[9px] text-white/30">{isOutgoing ? "Dismissed by the club" : "Appointed by the club"}</p>
       </div>
     </div>
   );
