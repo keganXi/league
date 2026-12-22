@@ -1593,6 +1593,8 @@ class CareerTransferHubAPI(APIView):
             .distinct()
             .order_by("league")
         )
+        if career.club.league not in available_leagues:
+            available_leagues.insert(0, career.club.league)
         selected_league = request.query_params.get("league") or career.club.league
         if selected_league not in available_leagues:
             return Response({"message": "That league is not available in this season."}, status=status.HTTP_400_BAD_REQUEST)
