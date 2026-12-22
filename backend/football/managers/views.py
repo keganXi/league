@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
 from django.db import transaction
+from django.utils import timezone
 from django.db.models import Avg
 
 from clubs.models import Club, LeagueChoices, SeasonFixture
@@ -882,8 +883,11 @@ class CareerPlayerSalesAPI(APIView):
             if action == "delist":
                 player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
                 player.save(update_fields=("transfer_status",))
-                CareerTransferOffer.objects.filter(player=player, seller_club=career.club, status="pending").update(status="rejected")
+                CareerTransferOffer.objects.filter(player=player, seller_club=career.club, status="pending").update(status="rejected", resolved_at=timezone.now())
                 return Response({"message": f"{player.full_name} has been removed from the transfer list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+            if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
+                return Response({"message": "Remove the player from the loan list before listing them for a permanent sale."}, status=status.HTTP_400_BAD_REQUEST)
 
             try:
                 asking_price = int(request.data.get("asking_price"))
@@ -926,7 +930,8 @@ class CareerPlayerSalesAPI(APIView):
 
         if action == "reject":
             offer.status = "rejected"
-            offer.save(update_fields=("status",))
+            offer.resolved_at = timezone.now()
+            offer.save(update_fields=("status", "resolved_at"))
             return Response({"message": "Offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         with transaction.atomic():
@@ -946,6 +951,22 @@ class CareerPlayerSalesAPI(APIView):
             player.club = buyer
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
+            # Remove a sold player from saved tactical selections so the next
+            # team sheet cannot retain a player who has left the club.
+            draft = ManagerTacticsDraft.objects.filter(career=career).first()
+            if draft:
+                draft.starting_xi = [slot for slot in draft.starting_xi if slot.get("player_id") != player.id]
+                draft.substitutes = [player_id for player_id in draft.substitutes if player_id != player.id]
+                for slot_data in (draft.slots or {}).values():
+                    slot_data["starting_xi"] = [
+                        slot for slot in slot_data.get("starting_xi", [])
+                        if slot.get("player_id") != player.id
+                    ]
+                    slot_data["substitutes"] = [
+                        player_id for player_id in slot_data.get("substitutes", [])
+                        if player_id != player.id
+                    ]
+                draft.save(update_fields=("starting_xi", "substitutes", "slots", "updated_at"))
             Transfer.objects.create(
                 player=player, club_in=buyer, club_out=seller,
                 cost=offer.offer_amount, status=TransferStatus.PERMANENT,
@@ -953,8 +974,9 @@ class CareerPlayerSalesAPI(APIView):
                 end=season_year()["end"],
             )
             offer.status = "accepted"
-            offer.save(update_fields=("status",))
-            CareerTransferOffer.objects.filter(player=player, seller_club=seller, status="pending").exclude(pk=offer.pk).update(status="rejected")
+            offer.resolved_at = timezone.now()
+            offer.save(update_fields=("status", "resolved_at"))
+            CareerTransferOffer.objects.filter(player=player, seller_club=seller, status="pending").exclude(pk=offer.pk).update(status="rejected", resolved_at=timezone.now())
 
         return Response({"message": f"{player.full_name} has been sold to {buyer.name}.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
