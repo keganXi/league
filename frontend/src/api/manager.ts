@@ -612,3 +612,56 @@ export const fetchManagerMoves = async (league = "All leagues"): Promise<Manager
     leagues: (data.leagues || []) as string[],
   };
 };
+
+
+export interface CareerTransferHubClub {
+  club_id: number;
+  club: string;
+  image: string;
+  incoming_count: number;
+  outgoing_count: number;
+  transfer_spend: number;
+  transfer_income: number;
+  net_spend: number;
+}
+
+export interface CareerTransferHubTransfer {
+  id: number;
+  player: string;
+  player_image: string;
+  position: string;
+  from_club: string;
+  from_club_id: number;
+  from_club_image: string;
+  to_club: string;
+  to_club_id: number;
+  to_club_image: string;
+  fee: number;
+  type: "Permanent" | "Loan";
+  date: string;
+}
+
+export interface CareerTransferHubData {
+  season_start: number;
+  league: string;
+  available_leagues: string[];
+  summary: {
+    total_spend: number;
+    total_income: number;
+    net_spend: number;
+    completed_transfers: number;
+  };
+  clubs: CareerTransferHubClub[];
+  transfers: CareerTransferHubTransfer[];
+}
+
+export const fetchCareerTransferHub = async (
+  careerId: number,
+  league?: string,
+): Promise<CareerTransferHubData> => {
+  const leagueParam = league ? `&league=${encodeURIComponent(league)}` : "";
+  const res = await fetch(apiUrl.concat(`managers/career/transfer-hub/?career_id=${careerId}${leagueParam}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load league transfer activity.");
+  return data as CareerTransferHubData;
+};
