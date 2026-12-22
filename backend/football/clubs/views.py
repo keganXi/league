@@ -1640,6 +1640,9 @@ class LiveMatchManagementAPI(APIView):
     FORMATION_ROLES = {
         "4-3-3": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
         "433": (["LB", "LCB", "RCB", "RB"], ["LCM", "CM", "RCM"], ["LW", "ST", "RW"]),
+        "4231": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "CAM", "RAM", "ST"]),
+        "442": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LST", "RST"]),
+        "352": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LST", "RST"]),
         "4-2-3-1": (["LB", "LCB", "RCB", "RB"], ["LDM", "RDM"], ["LAM", "CAM", "RAM", "ST"]),
         "4-4-2": (["LB", "LCB", "RCB", "RB"], ["LM", "LCM", "RCM", "RM"], ["LST", "RST"]),
         "3-5-2": (["LCB", "CB", "RCB"], ["LWB", "LCM", "CM", "RCM", "RWB"], ["LST", "RST"]),
@@ -1855,18 +1858,18 @@ class LiveMatchManagementAPI(APIView):
             instruction = squad.tactics.player_instructions.get(str(player.id), {})
             role = instruction.get("role", "none") if isinstance(instruction, dict) else "none"
             role_labels = {
-                "none": "Balanced",
-                "ball_playing_defender": "Ball Playing",
-                "no_nonsense_centre_back": "Defend",
-                "deep_lying_playmaker": "Deep Lying Playmaker",
-                "box_to_box_midfielder": "Box to Box",
-                "inside_forward": "Inside Forward",
-                "target_forward": "Target Forward",
-                "sweeper_keeper": "Sweeper Keeper",
-                "attacking_fullback": "Wing Back",
-                "underlapping_fullback": "Wing Back",
-                "inverted_fullback": "Holding",
-                "defensive_fullback": "Stay Back",
+                "none": "Standard role",
+                "ball_playing_defender": "Ball-playing defender",
+                "no_nonsense_centre_back": "No-nonsense defender",
+                "deep_lying_playmaker": "Deep-lying playmaker",
+                "box_to_box_midfielder": "Box-to-box midfielder",
+                "inside_forward": "Inside forward",
+                "target_forward": "Target forward",
+                "sweeper_keeper": "Sweeper keeper",
+                "attacking_fullback": "Attacking fullback",
+                "underlapping_fullback": "Underlapping fullback",
+                "inverted_fullback": "Inverted fullback",
+                "defensive_fullback": "Defensive fullback",
             }
             slot_rows.append({
                 "key": key,
@@ -1899,7 +1902,11 @@ class LiveMatchManagementAPI(APIView):
         pressing = {
             "low": "Low", "standard": "Medium", "high": "High", "maximum": "High",
         }.get(tactics.out_of_possession.pressing_intensity, "Medium")
-        draft.formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("433", "4-3-3")
+        live_formation = str(getattr(squad, "_manager_formation", None) or manager.get("formation", draft.formation)).replace("-", "")
+        draft.formation = {
+            "433": "4-3-3", "4231": "4-2-3-1", "442": "4-4-2",
+            "352": "3-5-2", "343": "3-4-3",
+        }.get(live_formation, draft.formation)
         draft.starting_xi = slot_rows
         draft.substitutes = [player.id for player in squad.subs]
         draft.tactics = {
