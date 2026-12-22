@@ -68,7 +68,7 @@ def _evaluate(club, fixture, table):
         state.manager = manager
         state.losing_streak = 0
         state.last_processed_gw = 0
-        state.manager_since_gw = fixture.gw if state.manager_id is None else fixture.gw + 1
+        state.manager_since_gw = fixture.gw
         state.board_pressure = 0.0
         state.status = "secure"
     if fixture.gw <= state.last_processed_gw:
