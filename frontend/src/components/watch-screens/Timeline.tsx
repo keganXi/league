@@ -242,7 +242,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
     const staminaColor = (value: number) => value >= 7 ? "bg-emerald-400" : value >= 4 ? "bg-amber-300" : "bg-rose-400";
     const ratingColor = (value: number) => value >= 7 ? "text-emerald-300" : value >= 6 ? "text-amber-200" : "text-rose-300";
     return (
-        <section className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl xl:min-h-0">
+        <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#101a1d]/90 shadow-xl backdrop-blur-xl">
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-2.5 py-1.5">
                 <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/35">{side === "home" ? "Home side" : "Away side"}</p>
@@ -253,7 +253,7 @@ const TeamPanel: React.FC<{ club: string; squad?: Squad; match?: Match; minute?:
                     <button type="button" onClick={() => setShowBench(true)} className={"rounded-md px-3 py-1.5 text-[10px] font-semibold transition " + (showBench ? "bg-white/10 text-white" : "text-white/40 hover:text-white")}>Bench <span className="ml-1 text-white/35">{squad?.subs?.length || 0}</span></button>
                 </div>
             </div>
-            <div className="max-h-[38vh] space-y-0.5 overflow-y-auto p-1 xl:max-h-[calc(100%-68px)]">
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1">
                 {(showBench ? (squad?.subs || []) : players).map((player, index) => {
                     const role = squad?.tactics?.player_instructions?.[String(player.id)]?.role || "none";
                     const stamina = Math.max(0, Math.min(10, Number(player.stamina || 0)));
@@ -340,55 +340,40 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 </div>
                 <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-white/50">{Math.floor(props.minute || 0)}′</span>
             </div>
-            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-2 py-1" aria-label="Match centre sections">
+            <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/[0.07] bg-black/10 px-3 py-2" aria-label="Match centre sections">
                 {tabs.map(tab => (
-                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-md px-2.5 py-1 text-[9px] font-bold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
+                    <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined} className={"shrink-0 rounded-md px-3 py-2 text-[11px] font-semibold transition " + (activeTab === tab.id ? "bg-emerald-300 text-[#07110d] shadow-lg shadow-emerald-950/20" : "text-white/45 hover:bg-white/[0.06] hover:text-white")}>{tab.title}</button>
                 ))}
             </nav>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-2">
                 {activeTab === "overview" && (
-                    <div className="flex min-h-full flex-col gap-2">
-                        <section className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4">
+                    <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-4">
+                        <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
                             {[
                                 { label: "Possession", home: Math.round(((props.match?.stats.home.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), away: Math.round(((props.match?.stats.away.passes.total || 0) / Math.max(1, (props.match?.stats.home.passes.total || 0) + (props.match?.stats.away.passes.total || 0))) * 100), suffix: "%" },
                                 { label: "Shots", home: props.match?.stats.home.shots || 0, away: props.match?.stats.away.shots || 0, suffix: "" },
                                 { label: "Expected goals", home: (props.match?.stats.home.xg || 0).toFixed(2), away: (props.match?.stats.away.xg || 0).toFixed(2), suffix: "" },
                                 { label: "Passes", home: props.match?.stats.home.passes.total || 0, away: props.match?.stats.away.passes.total || 0, suffix: "" },
                             ].map(metric => (
-                                <div key={metric.label} className="bg-[#111e20] px-2 py-1.5 sm:px-2.5">
-                                    <p className="mb-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-white/35">{metric.label}</p>
-                                    <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums text-white">
-                                        <span>{metric.home}{metric.suffix}</span>
-                                        <span className="text-[9px] font-medium text-white/25">—</span>
-                                        <span>{metric.away}{metric.suffix}</span>
+                                <div key={metric.label} className="rounded-xl border border-white/[0.08] bg-[#111e20] p-3">
+                                    <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">{metric.label}</p>
+                                    <div className="flex items-center justify-between gap-2 text-sm font-bold tabular-nums text-white">
+                                        <span>{metric.home}{metric.suffix}</span><span className="text-white/25">—</span><span>{metric.away}{metric.suffix}</span>
                                     </div>
-                                    <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-white/10">
+                                    <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/10">
                                         <span className="bg-cyan-400" style={{width: (Number(metric.home) + Number(metric.away)) > 0 ? (Number(metric.home) / (Number(metric.home) + Number(metric.away)) * 100) + "%" : "50%"}} />
                                         <span className="flex-1 bg-violet-400" />
                                     </div>
                                 </div>
                             ))}
                         </section>
-
-
-                        <section className="min-w-0 overflow-hidden rounded-lg border border-white/[0.08] bg-[#101b1d]">
-                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
-                                <div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">LIVE</p><h4 className="mt-0.5 text-[10px] font-semibold text-white">Match action</h4></div>
-                                <span className="rounded-md bg-emerald-300/10 px-2 py-1 text-[9px] font-bold tabular-nums text-emerald-200">{Math.floor(props.minute || 0)}′</span>
-                            </div>
-                            <div className="p-1.5 sm:p-2"><TacticalReplay match={props.match} minute={props.minute}/></div>
-                        </section>
-                        <section className="shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
-                            <div className="flex items-center justify-between border-b border-white/[0.07] px-3 py-2"><div><p className="text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">Match timeline</p><h4 className="mt-0.5 text-[10px] font-bold text-white">Key moments</h4></div><span className="text-[9px] text-white/30">{recentEvents.length} events</span></div>
-                            <div className="flex gap-2 overflow-x-auto p-2">
-                                {recentEvents.length ? recentEvents.map((event, index) => (
-                                    <div key={String(event.min) + "-" + index} className="flex min-w-[155px] max-w-[220px] shrink-0 gap-1.5 rounded-lg border border-white/[0.055] bg-black/15 px-2 py-1.5">
-                                        <span className="pt-0.5 text-[10px] font-bold tabular-nums text-emerald-200/80">{event.min}′</span>
-                                        <div className="min-w-0"><p className="mb-1 text-[8px] font-bold uppercase tracking-[0.14em] text-white/30">{eventLabel(event)}</p><p className="line-clamp-2 text-[10px] leading-relaxed text-white/70">{event.manager_event?.description || event.commentary}</p></div>
-                                    </div>
-                                )) : <p className="px-3 py-3 text-[10px] text-white/35">The match timeline will update as the game unfolds.</p>}
-                            </div>
+                        <section className="flex flex-1 flex-col items-center justify-center rounded-xl border border-white/[0.08] bg-[#101b1d] px-6 py-10 text-center">
+                            <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-emerald-300/20 bg-emerald-300/10 text-lg text-emerald-200">◉</span>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200/60">Match in progress</p>
+                            <h4 className="mt-2 text-lg font-semibold text-white">Your match at a glance</h4>
+                            <p className="mt-2 max-w-md text-xs leading-relaxed text-white/45">The live pitch, player positioning and tactical overlays are in Tactics. Full match numbers are in Statistics, with key moments collected under Highlights.</p>
+                            <button type="button" onClick={() => setActiveTab("tactics")} className="mt-5 rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-300/15">Open live tactics</button>
                         </section>
                     </div>
                 )}
@@ -401,7 +386,25 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
                 {activeTab === "stats" && <div className="mx-auto w-full max-w-5xl"><Stats stats={props.match?.stats}/></div>}
                 {activeTab === "tactics" && <div className="mx-auto w-full max-w-5xl"><TacticalReplay match={props.match} minute={props.minute}/></div>}
                 {activeTab === "manager" && <div className="mx-auto w-full max-w-5xl"><TacticalSetup match={props.match}/></div>}
-                {activeTab === "highlights" && <div className="mx-auto w-full max-w-5xl"><GoalHighlights match={props.match} highlights={(props.match?.timeline || []).filter(item => item.goal_highlight).map(item => item.goal_highlight!)}/></div>}
+                {activeTab === "highlights" && (
+                    <div className="mx-auto w-full max-w-5xl space-y-4">
+                        <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#101b1d]">
+                            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
+                                <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-200/55">Match timeline</p><h4 className="mt-1 text-sm font-semibold text-white">Key moments</h4></div>
+                                <span className="text-[10px] text-white/35">{recentEvents.length} events</span>
+                            </div>
+                            <div className="divide-y divide-white/[0.06]">
+                                {recentEvents.length ? recentEvents.map((event, index) => (
+                                    <div key={String(event.min) + "-" + index} className="flex items-start gap-4 px-4 py-3">
+                                        <span className="min-w-9 rounded-md bg-emerald-300/10 px-2 py-1 text-center text-xs font-bold tabular-nums text-emerald-200">{event.min}′</span>
+                                        <div className="min-w-0 flex-1"><p className="mb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-white/35">{eventLabel(event)}</p><p className="text-xs leading-relaxed text-white/75">{event.manager_event?.description || event.commentary}</p></div>
+                                    </div>
+                                )) : <p className="px-4 py-8 text-center text-xs text-white/35">No match events have been recorded yet.</p>}
+                            </div>
+                        </section>
+                        <GoalHighlights match={props.match} highlights={(props.match?.timeline || []).filter(item => item.goal_highlight).map(item => item.goal_highlight!)}/>
+                    </div>
+                )}
             </div>
         </section>
     );
