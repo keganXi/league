@@ -32,7 +32,7 @@ const Portrait: React.FC<{ name: string; image?: string; size?: "sm" | "lg" }> =
   );
 };
 
-const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+const ManagerNews: React.FC<{ onBack: () => void; mode: "moves" | "player-awards" | "manager-awards" }> = ({ onBack, mode }) => {
   const [events, setEvents] = useState<ManagerFeedEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,8 +46,9 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     return () => { active = false; };
   }, []);
 
-  const playerAwards = events.filter((event) => event.type === "player_of_month").length;
-  const managerAwards = events.filter((event) => event.type === "manager_of_month").length;
+  const visibleEvents = events.filter((event) => mode === "moves" ? event.type === "manager_move" : mode === "player-awards" ? event.type === "player_of_month" : event.type === "manager_of_month");
+  const pageTitle = mode === "moves" ? "Manager movements" : mode === "player-awards" ? "Player of the Month" : "Manager of the Month";
+  const pageDescription = mode === "moves" ? "Appointments and departures from clubs across the league." : mode === "player-awards" ? "Every monthly player award winner, with their club and performance." : "Every monthly manager award winner and their results during the month.";
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d0c] text-white">
@@ -59,20 +60,16 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <span aria-hidden="true">←</span> Back to headquarters
             </button>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Touchline · Career world</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Career updates</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/40">Managerial changes and the monthly honours across the league.</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{pageTitle}</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/40">{pageDescription}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <SummaryStat label="Updates" value={events.length} />
-            <SummaryStat label="Player awards" value={playerAwards} />
-            <SummaryStat label="Manager awards" value={managerAwards} />
-          </div>
+          
         </header>
 
         <section className="mt-7">
           <div className="mb-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">Around the league</p>
-            <h2 className="mt-1 text-lg font-semibold">Movements &amp; monthly honours</h2>
+            <h2 className="mt-1 text-lg font-semibold">{pageTitle}</h2>
           </div>
 
           {loading ? (
@@ -149,8 +146,8 @@ const ManagerNews: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           ) : (
             <div className="rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.015] px-6 py-16 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.035] text-xl text-white/35">✦</div>
-              <h3 className="mt-4 text-sm font-semibold text-white/75">No career updates yet</h3>
-              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-white/40">Manager appointments and monthly award winners will appear here as the season progresses.</p>
+              <h3 className="mt-4 text-sm font-semibold text-white/75">{mode === "moves" ? "No manager movements yet" : mode === "player-awards" ? "No Player of the Month awards yet" : "No Manager of the Month awards yet"}</h3>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-white/40">{mode === "moves" ? "Club appointments and departures will appear here as the season progresses." : "Monthly award winners will appear here as each month is completed."}</p>
             </div>
           )}
         </section>
