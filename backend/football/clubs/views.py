@@ -1745,6 +1745,49 @@ class LiveMatchManagementAPI(APIView):
             ))
             event_type = "SUBSTITUTION"
             description = f"{player_on.full_name} replaces {player_off.full_name}."
+        elif action == "player_position":
+            player_id = str(request.data.get("player_id", ""))
+            target_position = str(request.data.get("position", "")).upper()
+            valid_positions = {choice.value for choice in PositionChoices}
+            if target_position not in valid_positions or target_position == PositionChoices.GK:
+                return Response({"message": "Choose a valid outfield position."}, status=status.HTTP_400_BAD_REQUEST)
+
+            active_groups = ("defence", "midfield", "attack")
+            active_players = [player for group in active_groups for player in getattr(squad, group)]
+            player = next((item for item in active_players if str(item.id) == player_id), None)
+            if player is None:
+                return Response({"message": "Choose a player currently on the pitch."}, status=status.HTTP_400_BAD_REQUEST)
+            old_position = str(player.match_position or player.position)
+            if old_position == target_position:
+                return Response({"message": "That player is already in that position."}, status=status.HTTP_400_BAD_REQUEST)
+
+            defensive_positions = {"LB", "RB", "LCB", "RCB", "CB", "LWB", "RWB"}
+            attacking_positions = {"ST", "LS", "RS", "LW", "RW"}
+            def group_for(position):
+                if position in defensive_positions:
+                    return "defence"
+                if position in attacking_positions:
+                    return "attack"
+                return "midfield"
+
+            occupant = next((item for item in active_players if item.id != player.id and str(item.match_position or item.position) == target_position), None)
+            player.match_position = target_position
+            if occupant is not None:
+                occupant.match_position = old_position
+
+            def move_to_position_group(item):
+                target_group = group_for(str(item.match_position or item.position))
+                for group in active_groups:
+                    current_group = getattr(squad, group)
+                    if item in current_group:
+                        current_group.remove(item)
+                getattr(squad, target_group).append(item)
+
+            move_to_position_group(player)
+            if occupant is not None:
+                move_to_position_group(occupant)
+            event_type = "POSITION_CHANGE"
+            description = f"{player.full_name} moves from {old_position} to {target_position}" + (f", swapping positions with {occupant.full_name}." if occupant else ".")
         elif action == "formation":
             formation = str(request.data.get("formation", ""))
             formation_key = formation.replace("-", "")
@@ -1859,7 +1902,7 @@ class LiveMatchManagementAPI(APIView):
         )
         if action == "substitution":
             manager_timeline_event.player = player_on
-        elif action == "player_role":
+        elif action in ("player_role", "player_position"):
             manager_timeline_event.player = player
         match.timeline.append(manager_timeline_event)
 
