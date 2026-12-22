@@ -301,7 +301,7 @@ def _formation_fit_score(formation, players, manager, match_importance, opponent
         "4231": ["LB", "LCB", "RCB", "RB", "LCDM", "RCDM", "LW", "CAM", "RW", "ST"],
         "4222": ["LB", "LCB", "RCB", "RB", "LCDM", "RCDM", "LAM", "RAM", "LS", "RS"],
         "41212": ["LB", "LCB", "RCB", "RB", "CDM", "LCM", "RCM", "CAM", "LS", "RS"],
-        "343": ["LCB", "CB", "RCB", "LWB", "RWB", "LCM", "RCM", "LM", "RM", "ST"],
+        "343": ["LCB", "CB", "RCB", "LM", "LCM", "RCM", "RM", "LW", "ST", "RW"],
         "442": ["LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "LS", "RS"],
         "352": ["LCB", "CB", "RCB", "LWB", "RWB", "LCM", "CM", "RCM", "LS", "RS"],
         "3241": ["CB", "LB", "RB", "CDM", "CM", "LAM", "RAM", "RW", "LW", "ST"],
