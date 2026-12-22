@@ -1810,6 +1810,7 @@ class LiveMatchManagementAPI(APIView):
             }.get(squad.tactics.identity, "balanced")
             squad.runtime_context["tactical_instruction"] = squad.__dict__["tactical_instruction"]
             defensive_profile = dict(squad.__dict__.get("_manager_defensive_profile", {}) or {})
+            defensive_profile["identity"] = squad.tactics.identity
             defensive_profile["label"] = (
                 f"{squad.tactics.out_of_possession.block.title()} block · "
                 f"{squad.tactics.out_of_possession.defensive_line.title()} line"
