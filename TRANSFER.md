@@ -354,7 +354,7 @@ No frontend build or backend tests have been run for Phase 3. The implementation
 5. Treat immediate permanent-sale offer generation as temporary until the user asks for the realistic time-based AI market.
 6. Follow the confirmed manager-led loan suggestion behaviour: the manager proactively identifies suitable loan candidates using expected playing time, age, development needs and squad depth.
 7. Enforce the confirmed transfer windows: summer lasts 4 gameweeks (GW1–4) and January lasts 3 gameweeks (currently GW20–22), using Career Mode gameweek progression.
-8. Phase 3 is implemented on `feature/career-player-loans` but still requires manual testing. Do not start Phase 4 until the user tests it or explicitly asks to proceed.
+8. Phase 3 is implemented on `feature/career-player-loans`; its manual testing remains outstanding. Phase 4 was started at the user's explicit request and is implemented but also requires manual testing.
 9. After code changes, report exactly what changed, the branch, commit SHA, and pull command. Clearly disclose any tests/builds that were not run.
 10. Update this document when transfer-market architecture, phase status, branch names, key commits, or agreed behaviour changes. Keep it as the durable handoff source for future context windows.
 
