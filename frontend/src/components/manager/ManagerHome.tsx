@@ -237,10 +237,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <div key={fixture.id} className="flex items-center gap-3 border-b border-white/[0.05] py-3 last:border-0">
                           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-bold ${resultStyle}`} title={result === "W" ? "Win" : result === "D" ? "Draw" : "Loss"}>{result}</span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-medium text-white/80">{isHome ? "vs" : "at"} {opponent}</p>
-                            <p className="mt-1 text-[10px] text-white/35">GW {fixture.gw}</p>
+                            <p className="text-xs font-medium text-white/80">GW {fixture.gw}</p>
                           </div>
-                          <strong className="shrink-0 text-sm tabular-nums text-white">{clubScore}–{opponentScore}</strong>
                         </div>
                       );
                     })}
