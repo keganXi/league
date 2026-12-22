@@ -382,14 +382,18 @@ const Clubs: React.FC = () => {
             <div className="text-center w-full space-y-1">
               <p>Last 5</p>
 
-              <div className="flex justify-center space-x-2">
-                {clubFormState?.form.slice(-6, -1).map((item) => (
-                  <div
-                    className={`w-[20px] h-[20px] ${formColor(item.form)} font-semibold`}
+              <div className="flex items-center justify-center gap-1.5" aria-label="Last five results">
+                {(clubFormState?.form || []).slice(-5).map((item, index) => (
+                  <span
+                    key={item.gw ?? index}
+                    title={`Gameweek ${item.gw}: ${item.form === "W" ? "Win" : item.form === "D" ? "Draw" : "Loss"}`}
+                    aria-label={`Gameweek ${item.gw}: ${item.form === "W" ? "Win" : item.form === "D" ? "Draw" : "Loss"}`}
+                    className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold text-white shadow-sm ${formColor(item.form)}`}
                   >
-                    <span className="text-[10px]">{item.form}</span>
-                  </div>
+                    {item.form}
+                  </span>
                 ))}
+                {!clubFormState?.form?.length && <span className="text-xs text-white/50">—</span>}
               </div>
             </div>
 
