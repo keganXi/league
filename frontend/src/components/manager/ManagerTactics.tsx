@@ -17,8 +17,8 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   "4-3-3": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LB", label: "LB", position: "LB", x: 15, y: 73 },
-    { key: "LCB", label: "LCB", position: "CB", x: 39, y: 77 },
-    { key: "RCB", label: "RCB", position: "CB", x: 61, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 39, y: 77 },
+    { key: "RCB", label: "RCB", position: "RCB", x: 61, y: 77 },
     { key: "RB", label: "RB", position: "RB", x: 85, y: 73 },
     { key: "LCM", label: "LCM", position: "CM", x: 30, y: 52 },
     { key: "CM", label: "CM", position: "CM", x: 50, y: 57 },
@@ -30,8 +30,8 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   "4-2-3-1": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LB", label: "LB", position: "LB", x: 15, y: 73 },
-    { key: "LCB", label: "LCB", position: "CB", x: 39, y: 77 },
-    { key: "RCB", label: "RCB", position: "CB", x: 61, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 39, y: 77 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 61, y: 77 },
     { key: "RB", label: "RB", position: "RB", x: 85, y: 73 },
     { key: "LCDM", label: "LCDM", position: "LCDM", x: 35, y: 59 },
     { key: "RCDM", label: "RCDM", position: "RCDM", x: 65, y: 59 },
@@ -43,21 +43,21 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   "4-2-2-2": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LB", label: "LB", position: "LB", x: 15, y: 73 },
-    { key: "LCB", label: "LCB", position: "CB", x: 39, y: 77 },
-    { key: "RCB", label: "RCB", position: "CB", x: 61, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 39, y: 77 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 61, y: 77 },
     { key: "RB", label: "RB", position: "RB", x: 85, y: 73 },
     { key: "LCDM", label: "LCDM", position: "LCDM", x: 35, y: 59 },
     { key: "RCDM", label: "RCDM", position: "RCDM", x: 65, y: 59 },
-    { key: "LAM", label: "LAM", position: "CAM", x: 32, y: 38 },
-    { key: "RAM", label: "RAM", position: "CAM", x: 68, y: 38 },
-    { key: "LS", label: "LS", position: "ST", x: 39, y: 19 },
-    { key: "RS", label: "RS", position: "ST", x: 61, y: 19 },
+    { key: "LAM", label: "LAM", position: "LAM", x: 32, y: 38 },
+    { key: "RAM", label: "RAM", position: "RAM", x: 68, y: 38 },
+    { key: "LS", label: "LS", position: "LS", x: 39, y: 19 },
+    { key: "RS", label: "RS", position: "RS", x: 61, y: 19 },
   ],
   "4-1-2-1-2": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LB", label: "LB", position: "LB", x: 15, y: 73 },
-    { key: "LCB", label: "LCB", position: "CB", x: 39, y: 77 },
-    { key: "RCB", label: "RCB", position: "CB", x: 61, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 39, y: 77 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 61, y: 77 },
     { key: "RB", label: "RB", position: "RB", x: 85, y: 73 },
     { key: "CDM", label: "CDM", position: "CDM", x: 50, y: 62 },
     { key: "LCM", label: "LCM", position: "CM", x: 34, y: 49 },
@@ -69,8 +69,8 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   "4-4-2": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
     { key: "LB", label: "LB", position: "LB", x: 15, y: 73 },
-    { key: "LCB", label: "LCB", position: "CB", x: 39, y: 77 },
-    { key: "RCB", label: "RCB", position: "CB", x: 61, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 39, y: 77 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 61, y: 77 },
     { key: "RB", label: "RB", position: "RB", x: 85, y: 73 },
     { key: "LM", label: "LM", position: "LM", x: 15, y: 51 },
     { key: "LCM", label: "LCM", position: "CM", x: 39, y: 55 },
@@ -81,9 +81,9 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   ],
   "3-5-2": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
-    { key: "LCB", label: "LCB", position: "CB", x: 24, y: 77 },
-    { key: "CB", label: "CB", position: "CB", x: 50, y: 80 },
-    { key: "RCB", label: "RCB", position: "CB", x: 76, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 24, y: 77 },
+    { key: "CB", label: "CB", position: "LCB", x: 50, y: 80 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 76, y: 77 },
     { key: "LWB", label: "LWB", position: "LWB", x: 10, y: 53 },
     { key: "LCM", label: "LCM", position: "CM", x: 34, y: 56 },
     { key: "CM", label: "CM", position: "CM", x: 50, y: 49 },
@@ -94,9 +94,9 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   ],
   "3-4-3": [
     { key: "GK", label: "GK", position: "GK", x: 50, y: 90 },
-    { key: "LCB", label: "LCB", position: "CB", x: 24, y: 77 },
-    { key: "CB", label: "CB", position: "CB", x: 50, y: 80 },
-    { key: "RCB", label: "RCB", position: "CB", x: 76, y: 77 },
+    { key: "LCB", label: "LCB", position: "LCB", x: 24, y: 77 },
+    { key: "CB", label: "CB", position: "LCB", x: 50, y: 80 },
+    { key: "RCB", label: "RCB", position: "LCB", x: 76, y: 77 },
     { key: "LM", label: "LM", position: "LM", x: 13, y: 53 },
     { key: "LCM", label: "LCM", position: "CM", x: 38, y: 57 },
     { key: "RCM", label: "RCM", position: "CM", x: 62, y: 57 },
@@ -107,14 +107,32 @@ const formations: Record<string, Array<Omit<PitchSlot, "player_id" | "role">>> =
   ],
 };
 
-const roles = ["Standard role", "Ball-playing defender", "No-nonsense defender", "Deep-lying playmaker", "Box-to-box midfielder", "Inside forward", "Target forward", "Sweeper keeper", "Attacking fullback", "Underlapping fullback", "Inverted fullback", "Defensive fullback"];
-const defaults = { mentality: "Balanced", build_up: "Mixed", defensive_line: "Standard", pressing: "Medium" };
+const roles = [
+  { value: "none", label: "Standard role" },
+  { value: "ball_playing_defender", label: "Ball-playing defender" },
+  { value: "no_nonsense_centre_back", label: "No-nonsense defender" },
+  { value: "deep_lying_playmaker", label: "Deep-lying playmaker" },
+  { value: "box_to_box_midfielder", label: "Box-to-box midfielder" },
+  { value: "inside_forward", label: "Inside forward" },
+  { value: "target_forward", label: "Target forward" },
+  { value: "sweeper_keeper", label: "Sweeper keeper" },
+  { value: "attacking_fullback", label: "Attacking fullback" },
+  { value: "underlapping_fullback", label: "Underlapping fullback" },
+  { value: "inverted_fullback", label: "Inverted fullback" },
+  { value: "defensive_fullback", label: "Defensive fullback" },
+];
+const defaults = {
+  identity: "balanced",
+  in_possession: { passing_directness: "mixed", tempo: "standard", attacking_width: "balanced", build_up: "mixed", chance_creation: "mixed", wide_support: "balanced" },
+  out_of_possession: { pressing_intensity: "standard", defensive_line: "standard", defensive_width: "balanced", pressing_trigger: "standard", marking: "zonal", defensive_compactness: "standard", offside_trap: false, block: "mid" },
+  transitions: { after_possession_lost: "regroup", after_possession_won: "hold_shape", goalkeeper_distribution: "mixed" },
+};
 const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
 
 const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSlot[] =>
   formations[formation].map((slot) => {
     const existing = saved.find((item) => item.key === slot.key);
-    return { ...slot, player_id: existing?.player_id ?? null, role: existing?.role || "Standard role" };
+    return { ...slot, player_id: existing?.player_id ?? null, role: existing?.role || "none", instructions: existing?.instructions || { pressing: "standard", attacking_movement: "balanced", defensive_duty: "balanced" } };
   });
 
 const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
@@ -139,7 +157,23 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
         setFormation(nextFormation);
         setSlots(buildSlots(nextFormation, saved.starting_xi || []));
         setSubstitutes(saved.substitutes || []);
-        setTactics({ ...defaults, ...(saved.tactics || {}) });
+        const savedTactics: any = saved.tactics || {};
+        if (savedTactics.in_possession || savedTactics.out_of_possession || savedTactics.transitions) {
+          setTactics({
+            ...defaults,
+            ...savedTactics,
+            in_possession: { ...defaults.in_possession, ...(savedTactics.in_possession || {}) },
+            out_of_possession: { ...defaults.out_of_possession, ...(savedTactics.out_of_possession || {}) },
+            transitions: { ...defaults.transitions, ...(savedTactics.transitions || {}) },
+          });
+        } else {
+          setTactics({
+            ...defaults,
+            identity: ({ "Very Defensive": "park_the_bus", Defensive: "park_the_bus", Balanced: "balanced", Positive: "possession", Attacking: "gegenpress" } as Record<string, string>)[savedTactics.mentality || "Balanced"] || "balanced",
+            in_possession: { ...defaults.in_possession, build_up: ({ Direct: "long_kick", Mixed: "mixed", "Short Passing": "play_out" } as Record<string, string>)[savedTactics.build_up || "Mixed"] || "mixed", passing_directness: ({ Direct: "direct", Mixed: "mixed", "Short Passing": "short" } as Record<string, string>)[savedTactics.build_up || "Mixed"] || "mixed" },
+            out_of_possession: { ...defaults.out_of_possession, defensive_line: ({ Deep: "deep", Standard: "standard", High: "high" } as Record<string, string>)[savedTactics.defensive_line || "Standard"] || "standard", pressing_intensity: ({ Low: "low", Medium: "standard", High: "high" } as Record<string, string>)[savedTactics.pressing || "Medium"] || "standard" },
+          });
+        }
       })
       .catch((reason: Error) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
@@ -214,7 +248,9 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
     }
   };
 
-  const changeTactic = (key: keyof typeof defaults, value: string) => setTactics((current) => ({ ...current, [key]: value }));
+  const changeTactic = (section: "in_possession" | "out_of_possession" | "transitions", key: string, value: string | boolean) => setTactics((current) => ({ ...current, [section]: { ...current[section], [key]: value } }));
+  const changeIdentity = (value: string) => setTactics((current) => ({ ...current, identity: value }));
+  const updatePlayerInstruction = (key: string, field: string, value: string) => setSlots((current) => current.map((slot) => slot.key === key ? { ...slot, instructions: { ...(slot.instructions || {}), [field]: value } } : slot));
 
   return (
     <main className="min-h-screen bg-[#080d0c] px-4 py-6 text-white sm:px-7 lg:px-10">
@@ -256,7 +292,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
 
               {selected && <div className="mt-4 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.045] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[9px] uppercase tracking-[0.18em] text-emerald-200/65">Selected position</p><h3 className="mt-1 text-sm font-semibold">{selected.label} <span className="ml-1 text-xs font-normal text-white/40">· Preferred {selected.position}</span></h3></div>{selectedPlayer && <button type="button" onClick={clearSelectedSlot} className="text-[10px] text-rose-200/70 hover:text-rose-100">Remove player</button>}</div>
-                <div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-[10px] text-white/45" htmlFor="player-role">Player role</label><select id="player-role" value={selected.role} onChange={(event) => updateRole(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none">{roles.map((role) => <option key={role}>{role}</option>)}</select></div>
+                <div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-[10px] text-white/45" htmlFor="player-role">Player role</label><select id="player-role" value={selected.role} onChange={(event) => updateRole(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none">{roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></div>
                 {selectedPlayer && <p className="mt-2 text-[10px] text-white/40">Selected: {selectedPlayer.name} · {selectedPlayer.position} · {selectedPlayer.overall.toFixed(1)} overall</p>}
               </div>}
             </section>
@@ -280,12 +316,32 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
               </div>
 
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
-                <h2 className="text-sm font-semibold">Team instructions</h2><p className="mt-1 text-[11px] text-white/35">Set the identity you want the team to play with.</p>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <TacticSelect label="Mentality" value={tactics.mentality} options={["Very Defensive","Defensive","Balanced","Positive","Attacking"]} onChange={(value) => changeTactic("mentality", value)} />
-                  <TacticSelect label="Build-up" value={tactics.build_up} options={["Direct","Mixed","Short Passing"]} onChange={(value) => changeTactic("build_up", value)} />
-                  <TacticSelect label="Defensive line" value={tactics.defensive_line} options={["Deep","Standard","High"]} onChange={(value) => changeTactic("defensive_line", value)} />
-                  <TacticSelect label="Pressing" value={tactics.pressing} options={["Low","Medium","High"]} onChange={(value) => changeTactic("pressing", value)} />
+                <h2 className="text-sm font-semibold">Match-engine team instructions</h2><p className="mt-1 text-[11px] text-white/35">Every option below maps directly to the match engine's TacticalSettings schema.</p>
+                <div className="mt-4 space-y-4">
+                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Tactical identity</h3><TacticSelect label="Identity" value={tactics.identity} options={["balanced","gegenpress","possession","counter_attack","explosive_counter","park_the_bus","positional_play","direct_play"]} onChange={changeIdentity} /></div>
+                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">In possession</h3><div className="grid gap-3 sm:grid-cols-2">
+                    <TacticSelect label="Passing directness" value={tactics.in_possession.passing_directness} options={["short","mixed","direct"]} onChange={(v) => changeTactic("in_possession","passing_directness",v)} />
+                    <TacticSelect label="Tempo" value={tactics.in_possession.tempo} options={["slow","standard","fast"]} onChange={(v) => changeTactic("in_possession","tempo",v)} />
+                    <TacticSelect label="Attacking width" value={tactics.in_possession.attacking_width} options={["narrow","balanced","wide"]} onChange={(v) => changeTactic("in_possession","attacking_width",v)} />
+                    <TacticSelect label="Build-up" value={tactics.in_possession.build_up} options={["play_out","mixed","long_kick"]} onChange={(v) => changeTactic("in_possession","build_up",v)} />
+                    <TacticSelect label="Chance creation" value={tactics.in_possession.chance_creation} options={["work_ball_into_box","mixed","early_crosses","shoot_on_sight"]} onChange={(v) => changeTactic("in_possession","chance_creation",v)} />
+                    <TacticSelect label="Wide support" value={tactics.in_possession.wide_support} options={["overlap","underlap","balanced","none"]} onChange={(v) => changeTactic("in_possession","wide_support",v)} />
+                  </div></div>
+                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Out of possession</h3><div className="grid gap-3 sm:grid-cols-2">
+                    <TacticSelect label="Pressing intensity" value={tactics.out_of_possession.pressing_intensity} options={["low","standard","high","maximum"]} onChange={(v) => changeTactic("out_of_possession","pressing_intensity",v)} />
+                    <TacticSelect label="Defensive line" value={tactics.out_of_possession.defensive_line} options={["deep","standard","high"]} onChange={(v) => changeTactic("out_of_possession","defensive_line",v)} />
+                    <TacticSelect label="Defensive width" value={tactics.out_of_possession.defensive_width} options={["narrow","balanced","wide"]} onChange={(v) => changeTactic("out_of_possession","defensive_width",v)} />
+                    <TacticSelect label="Pressing trigger" value={tactics.out_of_possession.pressing_trigger} options={["standard","back_pass","poor_touch","wide_area","goalkeeper"]} onChange={(v) => changeTactic("out_of_possession","pressing_trigger",v)} />
+                    <TacticSelect label="Marking" value={tactics.out_of_possession.marking} options={["zonal","man_to_man"]} onChange={(v) => changeTactic("out_of_possession","marking",v)} />
+                    <TacticSelect label="Defensive compactness" value={tactics.out_of_possession.defensive_compactness} options={["narrow","standard","wide"]} onChange={(v) => changeTactic("out_of_possession","defensive_compactness",v)} />
+                    <TacticSelect label="Block" value={tactics.out_of_possession.block} options={["low","mid","high"]} onChange={(v) => changeTactic("out_of_possession","block",v)} />
+                    <label className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-white/70"><input type="checkbox" checked={tactics.out_of_possession.offside_trap} onChange={(e) => changeTactic("out_of_possession","offside_trap",e.target.checked)} /> Offside trap</label>
+                  </div></div>
+                  <div><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Transitions</h3><div className="grid gap-3 sm:grid-cols-2">
+                    <TacticSelect label="After possession lost" value={tactics.transitions.after_possession_lost} options={["counter_press","regroup"]} onChange={(v) => changeTactic("transitions","after_possession_lost",v)} />
+                    <TacticSelect label="After possession won" value={tactics.transitions.after_possession_won} options={["counter","explosive_counter","hold_shape"]} onChange={(v) => changeTactic("transitions","after_possession_won",v)} />
+                    <TacticSelect label="Goalkeeper distribution" value={tactics.transitions.goalkeeper_distribution} options={["short","mixed","long"]} onChange={(v) => changeTactic("transitions","goalkeeper_distribution",v)} />
+                  </div></div>
                 </div>
               </div>
 
