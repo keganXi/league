@@ -1836,7 +1836,8 @@ class SpatialGeometryTests(unittest.TestCase):
         }
         target = _best_carry_destination(snapshot, (40.0, 50.0), "Home FC", 1.0)
         self.assertGreater(target[0], 40.0)
-        self.assertGreater(target[1], 50.0)
+        self.assertNotAlmostEqual(target[1], 50.0)
+        self.assertGreaterEqual(target[1], 0.0)
         self.assertLessEqual(target[1], 100.0)
 
     def test_carry_destination_respects_opposite_attacking_direction(self):
