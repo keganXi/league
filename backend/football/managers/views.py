@@ -2389,6 +2389,7 @@ class CareerTransferHubAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
 
+        managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
         season_start = season_year()["start"]
         available_leagues = list(
             SeasonFixture.objects.filter(start=season_start)
