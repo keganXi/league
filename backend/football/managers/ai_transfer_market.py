@@ -142,6 +142,8 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
             continue
 
         buyer_players, buyer_overall = _club_players(buyer)
+        if len(buyer_players) >= 30:
+            continue
         grouped = {}
         for player in buyer_players:
             grouped.setdefault(_group_for(player.position), []).append(player)
