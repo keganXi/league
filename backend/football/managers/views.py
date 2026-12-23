@@ -1748,7 +1748,6 @@ class CareerLoanMarketAPI(APIView):
                 player_id = int(request.data.get("player_id"))
                 duration = int(request.data.get("duration_gameweeks"))
                 wage_percent = int(request.data.get("wage_contribution_percent"))
-                loan_fee = int(request.data.get("loan_fee", offer.loan_fee))
             except (TypeError, ValueError):
                 return Response({"message": "Choose a valid player, loan duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
             playing_time = request.data.get("playing_time")
