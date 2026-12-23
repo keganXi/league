@@ -181,7 +181,10 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
                     if average_quality and player_overall < average_quality - 1.2:
                         continue
-                    if buyer.transfer_budget < candidate_listing.asking_price:
+                    # Allow a buyer to negotiate below asking price; it only
+                    # needs enough budget to reach the seller's 94% acceptance floor.
+                    minimum_negotiated_fee = int(candidate_listing.asking_price * 0.94)
+                    if buyer.transfer_budget < minimum_negotiated_fee:
                         continue
                     candidates.append((player_overall, candidate_listing))
                 if candidates:
