@@ -10,6 +10,7 @@ from managers.models import (
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age, _market_valuation
 from utilities.utils import season_year
+from managers.market_performance import load_market_snapshot, recent_form_averages
 
 
 POSITION_GROUPS = {
@@ -28,37 +29,12 @@ def _position_group(position):
     )
 
 
-def _market_value(player, overall, season_start):
-    age = _age(player, season_start)
-    forms = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
-    form = sum(forms) / len(forms) if forms else 6.5
-    valuation = _market_valuation(overall, age, form)
+def _market_value(player, overall, season_start, form=None):
+    if form is None:
+        forms = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
+        form = sum(forms) / len(forms) if forms else 6.5
+    valuation = _market_valuation(overall, _age(player, season_start), form)
     return max(1, int(valuation.get("market_value") or player.value or 1))
-
-
-def _buyer_fit(buyer, player, player_overall):
-    group = _position_group(player.position)
-    positions = POSITION_GROUPS[group]
-    squad = list(buyer.player_club.filter(position__in=positions))
-    depth = len(squad)
-    limit = GROUP_LIMITS[group]
-    if buyer.player_club.count() >= 40:
-        return None
-    ratings = {
-        row["id"]: float(row.get("overall") or 0)
-        for row in buyer.player_club.all().overall()
-    }
-    qualities = [ratings.get(item.id, 0.0) for item in squad]
-    average = sum(qualities) / len(qualities) if qualities else 0.0
-    weakest = min(qualities) if qualities else 0.0
-    # Clubs with a full positional group only pursue a clear upgrade.
-    if depth >= limit and player_overall < weakest + 0.8:
-        return None
-    if average and player_overall < average - 1.5:
-        return None
-    positional_need = max(0, limit - depth) * 2.0
-    upgrade_fit = max(0.0, min(4.0, player_overall - average + 1.5))
-    return positional_need + upgrade_fit
 
 
 def _expire_previous_season_listings(season_start, league):
@@ -83,11 +59,7 @@ def _expire_previous_season_listings(season_start, league):
 
 
 def process_career_transfer_market_interest(season_start, league, gameweek):
-    """Generate considered AI bids for listed and unlisted career-managed players.
-
-    Runs once after a complete league round and only in the established transfer
-    windows. Each player can attract up to three distinct AI clubs over time.
-    """
+    """Generate AI bids using one shared squad/ratings snapshot per market round."""
     gameweek = int(gameweek)
     _expire_previous_season_listings(season_start, league)
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
@@ -108,69 +80,96 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                 ManagerCareer.objects.filter(club__league=league).select_related("club")
             )
             managed_ids = {career.club_id for career in managed_careers}
-            buyers = list(
-                Club.objects.filter(league=league)
-                .exclude(pk__in=managed_ids)
-                .order_by("name")
-            )
-            created_offers = 0
+            clubs = list(Club.objects.filter(league=league).order_by("name"))
+            buyers = [club for club in clubs if club.pk not in managed_ids]
+            players_by_club, ratings = load_market_snapshot(clubs)
+            all_players = [player for squad in players_by_club.values() for player in squad]
+            forms = recent_form_averages(all_players)
 
+            # Precompute each buyer's positional depth and quality once. Candidate
+            # evaluation below is then pure in-memory work rather than ORM traffic.
+            buyer_profiles = {}
+            for buyer in buyers:
+                squad = players_by_club.get(buyer.pk, [])
+                groups = {}
+                for member in squad:
+                    groups.setdefault(_position_group(member.position), []).append(
+                        ratings.get(member.pk, 0.0)
+                    )
+                buyer_profiles[buyer.pk] = {
+                    "count": len(squad),
+                    "groups": {
+                        group: {
+                            "depth": len(values),
+                            "average": sum(values) / len(values) if values else 0.0,
+                            "weakest": min(values) if values else 0.0,
+                        }
+                        for group, values in groups.items()
+                    },
+                }
+
+            active_listings = {
+                (listing.career_id, listing.player_id): listing
+                for listing in CareerTransferListing.objects.filter(
+                    career__in=managed_careers, status="active",
+                    season_start=season_start, listed_gameweek__lt=gameweek,
+                    last_interest_gameweek__lt=gameweek,
+                )
+            }
+            previous_by_player = {}
+            for player_id, buyer_id in CareerTransferOffer.objects.filter(
+                seller_club_id__in=managed_ids,
+            ).values_list("player_id", "buyer_club_id"):
+                previous_by_player.setdefault(player_id, set()).add(buyer_id)
+
+            created_offers = 0
+            listings_to_update = []
             for career in managed_careers:
                 seller = career.club
-                players = list(
-                    seller.player_club.all().select_related(
-                        "gk", "passing", "control", "vision", "positioning", "dribbling",
-                        "shooting", "finishing", "heading", "interceptions", "tackling",
-                        "speed", "fitness", "stamina", "crossing", "physicality",
-                    )
-                )
-                overall_by_id = {
-                    row["id"]: float(row.get("overall") or 0)
-                    for row in seller.player_club.all().overall()
-                }
-                active_listings = {
-                    item.player_id: item
-                    for item in CareerTransferListing.objects.filter(
-                        career=career, status="active", season_start=season_start,
-                        listed_gameweek__lt=gameweek,
-                        last_interest_gameweek__lt=gameweek,
-                    )
-                }
-                for player in players:
+                for player in players_by_club.get(seller.pk, []):
                     if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
                         continue
-                    listing = active_listings.get(player.id)
-                    is_listed = listing is not None
-                    if is_listed:
+                    listing = active_listings.get((career.pk, player.pk))
+                    if listing:
                         listing.last_interest_gameweek = gameweek
-                        listing.save(update_fields=("last_interest_gameweek", "updated_at"))
+                        listings_to_update.append(listing)
                         asking_price = int(listing.asking_price)
                         approach_type = "listed"
                     elif player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
                         asking_price = _market_value(
-                            player, overall_by_id.get(player.id, 0.0), season_start
+                            player, ratings.get(player.pk, 0.0), season_start,
+                            forms.get(player.pk, 6.5),
                         )
                         approach_type = "unsolicited"
                     else:
                         continue
 
-                    previous_buyer_ids = set(
-                        CareerTransferOffer.objects.filter(
-                            player=player, seller_club=seller,
-                        ).values_list("buyer_club_id", flat=True)
-                    )
+                    previous_buyer_ids = previous_by_player.get(player.pk, set())
                     if len(previous_buyer_ids) >= 3:
                         continue
 
+                    group = _position_group(player.position)
+                    limit = GROUP_LIMITS[group]
+                    player_overall = ratings.get(player.pk, 0.0)
                     candidates = []
                     for buyer in buyers:
-                        if buyer.id in previous_buyer_ids:
+                        if buyer.pk in previous_buyer_ids:
                             continue
-                        fit = _buyer_fit(
-                            buyer, player, overall_by_id.get(player.id, 0.0)
+                        profile = buyer_profiles[buyer.pk]
+                        if profile["count"] >= 40:
+                            continue
+                        group_profile = profile["groups"].get(
+                            group, {"depth": 0, "average": 0.0, "weakest": 0.0}
                         )
-                        if fit is None:
+                        depth = group_profile["depth"]
+                        average = group_profile["average"]
+                        weakest = group_profile["weakest"]
+                        if depth >= limit and player_overall < weakest + 0.8:
                             continue
+                        if average and player_overall < average - 1.5:
+                            continue
+                        fit = max(0, limit - depth) * 2.0
+                        fit += max(0.0, min(4.0, player_overall - average + 1.5))
                         bid = max(1, int(asking_price * 0.84))
                         if buyer.transfer_budget < bid:
                             continue
@@ -180,23 +179,24 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                         continue
                     candidates.sort(key=lambda item: (-item[0], -item[1], item[2].name))
                     _, _, buyer, bid = candidates[0]
+                    market_value = _market_value(
+                        player, player_overall, season_start, forms.get(player.pk, 6.5)
+                    )
                     try:
-                        with transaction.atomic():
-                            CareerTransferOffer.objects.create(
-                                player=player,
-                                seller_club=seller,
-                                buyer_club=buyer,
-                                asking_price=asking_price,
-                                market_value=_market_value(
-                                    player, overall_by_id.get(player.id, 0.0), season_start
-                                ),
-                                approach_type=approach_type,
-                                offer_amount=bid,
-                            )
+                        CareerTransferOffer.objects.create(
+                            player=player, seller_club=seller, buyer_club=buyer,
+                            asking_price=asking_price, market_value=market_value,
+                            approach_type=approach_type, offer_amount=bid,
+                        )
                     except IntegrityError:
                         continue
+                    previous_by_player.setdefault(player.pk, set()).add(buyer.pk)
                     created_offers += 1
 
+            if listings_to_update:
+                CareerTransferListing.objects.bulk_update(
+                    listings_to_update, ("last_interest_gameweek", "updated_at")
+                )
             return {"offers": created_offers}
     except IntegrityError:
         return {"offers": 0}
