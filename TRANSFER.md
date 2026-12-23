@@ -685,8 +685,9 @@ No backend tests, local migrations or frontend build have been run from this env
 - AI loan eligibility is protected by the club's **formation-specific positional-role depth**, not by ranking players in broad groups or exact database positions.
 - The loan market uses the club's saved formation and the shared role mapping (for example, centre-back, full-back, defensive midfield, central midfield, attacking midfield, wide and striker roles).
 - Before listing any player, the market simulates removing that player and verifies that every role in the club's formation still has its required two-deep cover. Versatile players are assigned to at most one role, so they cannot be double-counted to fake squad depth.
-- This depth check applies to players of every age. U21 players can be listed as development prospects and older players as squad players, but neither can be listed if doing so breaks formation-role cover.
-- Candidate selection prefers younger prospects and lower-rated players, but quality ranking never overrides the formation-depth safeguard.
+- AI loan listings protect the two highest-rated players in each role, including players who qualify through an alternative position. A young player who is first- or second-best in a role is not treated as loan surplus.
+- Youth alone is never a reason to loan a player. After the top two are protected, lower-rated candidates are considered first, regardless of age, and the formation-specific two-deep check still has to pass.
+- AI clubs do not automatically place young prospects (age 21 or under) on the permanent transfer list. Permanent-transfer listings are restricted to older surplus players and still require the formation-specific two-deep check.
 - Multiple players can be loan-listed by the same AI club in one window; role depth is recalculated after each listing.
 - Transfer Hub diagnostics and the explicit **Backfill AI loan listings** action remain available. Backfill uses the same formation-role depth safeguard and does not register loans or bypass transfer-window rules.
 
