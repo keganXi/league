@@ -89,6 +89,12 @@ class SpatialPassActionIntegrationTests(unittest.TestCase):
             "tackling": 10.0, "positioning": 10.0,
             "aggression": 10.0,
         })
+        match.stats.home.squad.midfield[0].control = 1.0
+        match.stats.home.squad.midfield[0].dribbling = 1.0
+        match.stats.home.squad.midfield[0].strength = 1.0
+        match.stats.away.squad.defence[0].tackling = 10.0
+        match.stats.away.squad.defence[0].positioning = 10.0
+        match.stats.away.squad.defence[0].aggression = 10.0
         events = resolve_spatial_carrier_duel(match)
         tackle = next(
             (event for event in events if event["type"] == "tackle_won"),
