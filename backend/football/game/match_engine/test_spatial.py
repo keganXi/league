@@ -1786,9 +1786,9 @@ class SpatialGeometryTests(unittest.TestCase):
         }])
 
         selected_role = spatial_receiver_role(squad, passer, "RW", timeline)
-        self.assertEqual(consume_spatial_receiver_id(timeline), "3" if selected_role == "RW" else "2")
-        self.assertEqual(timeline.__dict__["_spatial_selected_pass_target"]["receiver_id"],
-                         "3" if selected_role == "RW" else "2")
+        self.assertEqual(selected_role, "RW")
+        self.assertEqual(consume_spatial_receiver_id(timeline), "3")
+        self.assertEqual(timeline.__dict__["_spatial_selected_pass_target"]["receiver_id"], "3")
 
     def test_receiver_scan_can_recycle_backwards_when_forward_lane_is_blocked(self):
         passer = SimpleNamespace(id=11, full_name="Passer", match_position="CM", club="Home FC", vision=7.0)
