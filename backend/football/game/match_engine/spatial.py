@@ -1274,7 +1274,10 @@ def _point_to_segment_distance(point, start, end):
     if length_squared <= 0.0001:
         return distance(point, start)
     projection = (((point[0] - start[0]) * dx) + ((point[1] - start[1]) * dy)) / length_squared
-    projection = max(0.0, min(1.0, projection))
+    # Receiver and passer pressure is scored separately; only score the
+    # corridor between the two endpoints for interception risk.
+    if projection <= 0.12 or projection >= 0.88:
+        return 20.0
     closest = (start[0] + (projection * dx), start[1] + (projection * dy))
     return distance(point, closest)
 
