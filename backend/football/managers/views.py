@@ -1017,7 +1017,7 @@ class CareerPlayerSalesAPI(APIView):
                 else:
                     # AI flexibility rises through the negotiation rounds, with
                     # the player's market value as the reference point.
-                    target = int(offer.market_value * (0.95 + 0.10 * round_number))
+                    target = min(int(offer.market_value * (0.95 + 0.10 * round_number)), seller_ceiling)
                     ai_counter = min(counter_amount - 1, target)
                     if ai_counter > current_amount and ai_counter <= buyer.transfer_budget:
                         offer.buyer_counter_amount = ai_counter
