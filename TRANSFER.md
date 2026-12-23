@@ -770,5 +770,6 @@ The one-off loan-fee system is now implemented on `feature/career-player-loans`.
 - On confirmation, the existing loan registration flow is reused: the borrowing club pays the one-off fee, the parent club receives it, the player moves, and the existing expiry/recall rules apply. The AI loan-market listing is marked active and later completed when the player returns.
 - The offer is visible in the career inbox and in Squad Management. The Transfer Hub continues to show available listings and registered/completed activity, not pending negotiations.
 - Wage contribution remains a stored term only and has no financial effect until a wage ledger exists.
+- Migration: `0019_manager_loan_approaches`.
 
 Manual testing still required: send an offer from a listed AI player, confirm the calculated fee and inbox message, confirm the offer in Squad Management, verify both club budgets and player registration, then test rejection and loan return.
