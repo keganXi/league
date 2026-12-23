@@ -946,15 +946,19 @@ class CareerRecruitmentAPI(APIView):
                     return Response({"message": "You have reached the maximum of three negotiation rounds."}, status=status.HTTP_409_CONFLICT)
                 offer.negotiation_rounds += 1
                 offer.offer_amount = amount
-                if amount >= offer.asking_price:
+                # AI clubs become slightly more flexible as talks progress.
+                seller_minimum = int(offer.asking_price * (1 - 0.04 * offer.negotiation_rounds))
+                if amount >= seller_minimum:
+                    offer.asking_price = seller_minimum
                     offer.status = "agreed"
                     offer.counter_amount = None
                     message = "The club has accepted your revised fee. Confirm the transfer to complete the signing."
                 else:
+                    offer.asking_price = seller_minimum
                     offer.status = "buyer_countered"
-                    offer.counter_amount = offer.asking_price
-                    message = f"The club is holding firm at £{offer.asking_price:,}. You can revise your bid or walk away."
-                offer.save(update_fields=("negotiation_rounds", "offer_amount", "counter_amount", "status"))
+                    offer.counter_amount = seller_minimum
+                    message = f"The club has lowered its asking price to £{seller_minimum:,}. You can revise your bid or walk away."
+                offer.save(update_fields=("negotiation_rounds", "offer_amount", "asking_price", "counter_amount", "status"))
                 return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
             if action != "accept":
                 return Response({"message": "Choose accept, counter or reject."}, status=status.HTTP_400_BAD_REQUEST)
