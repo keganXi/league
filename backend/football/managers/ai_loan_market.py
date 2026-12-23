@@ -62,26 +62,31 @@ def _list_surplus_players(clubs, season_start, gameweek):
     for club in clubs:
         players = players_by_club.get(club.pk, [])
         available_by_group = {}
-        players_by_group = {}
+        players_by_position = {}
         for player in players:
-            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                continue
-            group = _group(player.position)
-            available_by_group[group] = available_by_group.get(group, 0) + 1
-            players_by_group.setdefault(group, []).append(player)
+            if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
+                group = _group(player.position)
+                available_by_group[group] = available_by_group.get(group, 0) + 1
+            players_by_position.setdefault(player.position, []).append(player)
 
         candidates = []
-        for group, members in players_by_group.items():
+        for members in players_by_position.values():
             if len(members) < 3:
                 continue
-            ranked = sorted(members, key=lambda p: ratings.get(p.pk, 0), reverse=True)
-            group_ranks = {player.pk: rank for rank, player in enumerate(ranked, start=1)}
-            for player in members:
-                age = _age(player, season_start)
-                if age <= 21:
-                    candidates.append((0, ratings.get(player.pk, 0), player, "prospect"))
-                elif len(members) >= 4 and group_ranks[player.pk] > 2:
-                    candidates.append((1, ratings.get(player.pk, 0), player, "squad"))
+            ranked = sorted(
+                members, key=lambda p: ratings.get(p.pk, 0), reverse=True
+            )
+            # The top two in each exact position are protected at every age.
+            for player in ranked[2:]:
+                if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                    continue
+                playing_time = (
+                    "prospect" if _age(player, season_start) <= 21 else "squad"
+                )
+                candidates.append((
+                    0 if playing_time == "prospect" else 1,
+                    ratings.get(player.pk, 0), player, playing_time,
+                ))
 
         candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
         for _, _, candidate, playing_time in candidates:
