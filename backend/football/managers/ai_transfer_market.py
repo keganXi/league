@@ -97,11 +97,11 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         for candidate in candidates:
             if len(selected) >= remaining_slots:
                 break
-            if can_release_player(players, candidate, requirements):
+            if can_release_player(remaining_players, candidate, requirements):
                 selected.append(candidate)
                 # A player already selected for sale must not be counted as cover
                 # when deciding whether another player can leave.
-                players.remove(candidate)
+                remaining_players.remove(candidate)
         for candidate in selected:
             price = _market_price(
                 candidate, overall.get(candidate.pk, 0), season_start,
