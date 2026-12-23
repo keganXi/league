@@ -151,7 +151,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         season_start=season_start,
         parent_club__league=league,
         status="listed",
-        listed_gameweek__lt=gameweek,
+        listed_gameweek__lte=gameweek,
         last_interest_gameweek__lt=gameweek,
     ).select_related("player", "parent_club", "career")
 
