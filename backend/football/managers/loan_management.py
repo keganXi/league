@@ -5,6 +5,7 @@ from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
 from managers.models import CareerLoanAgreement, ManagerTacticsDraft
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
+from managers.market_performance import load_market_snapshot
 
 
 def _remove_player_from_parent_tactics(career, player_id):
@@ -135,69 +136,87 @@ def _loan_position_group(position):
 
 
 def process_career_loan_market_interest(season_start, league, gameweek):
-    """Let AI clubs assess manager-listed loanees after subsequent completed rounds.
-
-    Each listing is evaluated once per completed gameweek. A listing can attract
-    up to three distinct clubs over time, but only clubs with a real positional
-    need and a suitable quality fit can make an offer.
-    """
+    """Evaluate career loan targets from cached club squad and rating snapshots."""
     fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
     if not fixtures.exists() or fixtures.filter(played=False).exists():
         return 0
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return 0
 
-    human_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
-    listings = CareerLoanListing.objects.filter(
-        season_start=season_start,
-        parent_club__league=league,
-        status="listed",
-        listed_gameweek__lte=gameweek,
-        last_interest_gameweek__lt=gameweek,
-    ).select_related("player", "parent_club", "career")
+    human_careers = list(
+        ManagerCareer.objects.select_related("club").filter(club__league=league)
+    )
+    human_club_ids = {career.club_id for career in human_careers}
+    listings = list(
+        CareerLoanListing.objects.filter(
+            season_start=season_start, parent_club__league=league,
+            status="listed", listed_gameweek__lte=gameweek,
+            last_interest_gameweek__lt=gameweek,
+        ).select_related("player", "parent_club", "career")
+    )
+    # Include every club in the relevant countries, matching the original
+    # cross-league loan search while avoiding per-listing/per-club ORM queries.
+    countries = {listing.parent_club.country for listing in listings}
+    countries.update(career.club.country for career in human_careers)
+    clubs = list(Club.objects.filter(country__in=countries).order_by("name"))
+    players_by_club, ratings = load_market_snapshot(clubs)
+    club_by_id = {club.pk: club for club in clubs}
+    profile_by_club = {}
+    for club in clubs:
+        squad = players_by_club.get(club.pk, [])
+        groups = {}
+        for member in squad:
+            group = _loan_position_group(member.position)[0]
+            groups.setdefault(group, []).append(ratings.get(member.pk, 0.0))
+        profile_by_club[club.pk] = {
+            "count": len(squad),
+            "groups": {
+                group: {
+                    "depth": len(values),
+                    "average": sum(values) / len(values) if values else 0.0,
+                }
+                for group, values in groups.items()
+            },
+        }
+
+    offers_by_listing = {}
+    for listing_id, borrower_id in CareerLoanOffer.objects.filter(
+        listing__in=listings
+    ).values_list("listing_id", "borrower_club_id"):
+        offers_by_listing.setdefault(listing_id, set()).add(borrower_id)
 
     created = 0
+    listings_to_update = []
     for listing in listings:
         listing.last_interest_gameweek = gameweek
-        listing.save(update_fields=("last_interest_gameweek", "updated_at"))
-
-        previous_buyer_ids = set(
-            listing.offers.values_list("borrower_club_id", flat=True)
-        )
-        if len(previous_buyer_ids) >= 3:
+        listings_to_update.append(listing)
+        previous_ids = offers_by_listing.get(listing.pk, set())
+        if len(previous_ids) >= 3:
             continue
 
         position_group, depth_limit = _loan_position_group(listing.player.position)
-        player_overall = next(
-            (
-                float(row.get("overall") or 0)
-                for row in listing.parent_club.player_club.all().overall()
-                if row["id"] == listing.player_id
-            ),
-            0.0,
-        )
-        clubs = Club.objects.filter(
-            country=listing.parent_club.country,
-        ).exclude(pk=listing.parent_club_id).exclude(
-            pk__in=human_club_ids | previous_buyer_ids
-        )
+        player_overall = ratings.get(listing.player_id, 0.0)
         candidates = []
         for club in clubs:
-            positional_players = club.player_club.filter(position__in=position_group)
-            depth = positional_players.count()
+            if (
+                club.country != listing.parent_club.country
+                or club.pk == listing.parent_club_id
+                or club.pk in human_club_ids
+                or club.pk in previous_ids
+            ):
+                continue
+            profile = profile_by_club[club.pk]
+            positional = profile["groups"].get(
+                position_group, {"depth": 0, "average": 0.0}
+            )
+            depth, average_quality = positional["depth"], positional["average"]
             if depth > depth_limit:
                 continue
-            ratings = [
-                float(row.get("overall") or 0)
-                for row in positional_players.overall()
-            ]
-            average_quality = sum(ratings) / len(ratings) if ratings else 0.0
             if player_overall < max(4.5, average_quality - 2.0):
                 continue
-
             need_score = (depth_limit - depth + 1) * 2
             quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
-            age = listing.player.age or 0
+            age = _age(listing.player, season_start)
             development_fit = (
                 1.5 if listing.playing_time == "prospect" and age <= 23
                 else 0.5 if listing.playing_time in {"regular", "important"} and age > 23
@@ -205,40 +224,40 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             )
             candidates.append((need_score + quality_fit + development_fit, club))
 
-        candidates.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
+        candidates.sort(
+            key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name)
+        )
         if not candidates:
             continue
-
         borrower = candidates[0][1]
-        CareerLoanOffer.objects.create(
-            listing=listing,
-            borrower_club=borrower,
-            duration_gameweeks=listing.duration_gameweeks,
-            playing_time=listing.playing_time,
-            wage_contribution_percent=listing.wage_contribution_percent,
-            recall_terms=listing.recall_terms,
-            status="pending",
-        )
+        try:
+            CareerLoanOffer.objects.create(
+                listing=listing, borrower_club=borrower,
+                duration_gameweeks=listing.duration_gameweeks,
+                playing_time=listing.playing_time,
+                wage_contribution_percent=listing.wage_contribution_percent,
+                recall_terms=listing.recall_terms, status="pending",
+            )
+        except Exception as exc:
+            # Preserve market progress if another worker creates the same offer.
+            from django.db import IntegrityError
+            if not isinstance(exc, IntegrityError):
+                raise
+            continue
+        offers_by_listing.setdefault(listing.pk, set()).add(borrower.pk)
         created += 1
 
-
-    # Unsolicited approaches for unlisted players at Career Mode clubs.
-    # These are enquiries only: the player stays registered at the parent club
-    # and is not marked as loan-listed unless the manager accepts a deal.
-    managed_careers = list(
-        ManagerCareer.objects.select_related("club").filter(club__league=league)
-    )
-    for career in managed_careers:
-        squad = list(career.club.player_club.all().order_by("position", "full_name"))
-        overall_rows = {
-            row["id"]: float(row.get("overall") or 0)
-            for row in career.club.player_club.all().overall()
-        }
-        for player in squad:
+    # Unsolicited approaches use the same cached squad depth and ratings.
+    for career in human_careers:
+        parent_squad = players_by_club.get(career.club_id, [])
+        parent_profile = profile_by_club.get(career.club_id, {"groups": {}})
+        for player in parent_squad:
             if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
             position_group, depth_limit = _loan_position_group(player.position)
-            parent_depth = career.club.player_club.filter(position__in=position_group).count()
+            parent_depth = parent_profile["groups"].get(
+                position_group, {"depth": 0}
+            )["depth"]
             if parent_depth < 3:
                 continue
             listing = CareerLoanListing.objects.filter(
@@ -257,39 +276,62 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             if listing.last_interest_gameweek >= gameweek:
                 continue
             listing.last_interest_gameweek = gameweek
-            listing.save(update_fields=("last_interest_gameweek", "updated_at"))
-            previous_ids = set(listing.offers.values_list("borrower_club_id", flat=True))
+            listings_to_update.append(listing)
+            previous_ids = offers_by_listing.get(listing.pk)
+            if previous_ids is None:
+                previous_ids = set(listing.offers.values_list("borrower_club_id", flat=True))
+                offers_by_listing[listing.pk] = previous_ids
             if len(previous_ids) >= 3:
                 continue
-            player_overall = overall_rows.get(player.id, 0.0)
+
+            player_overall = ratings.get(player.pk, 0.0)
             candidates = []
-            for club in Club.objects.filter(country=career.club.country).exclude(
-                pk=career.club_id
-            ).exclude(pk__in=human_club_ids | previous_ids):
-                if club.player_club.count() >= 40:
+            for club in clubs:
+                if (
+                    club.country != career.club.country
+                    or club.pk == career.club_id
+                    or club.pk in human_club_ids
+                    or club.pk in previous_ids
+                    or profile_by_club[club.pk]["count"] >= 40
+                ):
                     continue
-                positional = club.player_club.filter(position__in=position_group)
-                club_depth = positional.count()
-                if club_depth > depth_limit:
+                positional = profile_by_club[club.pk]["groups"].get(
+                    position_group, {"depth": 0, "average": 0.0}
+                )
+                depth, average_quality = positional["depth"], positional["average"]
+                if depth > depth_limit:
                     continue
-                ratings = [float(row.get("overall") or 0) for row in positional.overall()]
-                average_quality = sum(ratings) / len(ratings) if ratings else 0.0
                 if player_overall < max(4.5, average_quality - 2.0):
                     continue
-                need_score = (depth_limit - club_depth + 1) * 2
+                need_score = (depth_limit - depth + 1) * 2
                 quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
                 development_fit = 1.5 if _age(player, season_start) <= 23 else 0.0
                 candidates.append((need_score + quality_fit + development_fit, club))
-            candidates.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
+            candidates.sort(
+                key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name)
+            )
             if candidates:
-                CareerLoanOffer.objects.create(
-                    listing=listing,
-                    borrower_club=candidates[0][1],
-                    duration_gameweeks=listing.duration_gameweeks,
-                    playing_time=listing.playing_time,
-                    wage_contribution_percent=listing.wage_contribution_percent,
-                    recall_terms=listing.recall_terms,
-                    status="pending",
-                )
+                borrower = candidates[0][1]
+                try:
+                    CareerLoanOffer.objects.create(
+                        listing=listing, borrower_club=borrower,
+                        duration_gameweeks=listing.duration_gameweeks,
+                        playing_time=listing.playing_time,
+                        wage_contribution_percent=listing.wage_contribution_percent,
+                        recall_terms=listing.recall_terms, status="pending",
+                    )
+                except Exception as exc:
+                    from django.db import IntegrityError
+                    if not isinstance(exc, IntegrityError):
+                        raise
+                    continue
+                previous_ids.add(borrower.pk)
                 created += 1
+
+    if listings_to_update:
+        # Deduplicate instances in case a listing was touched in both passes.
+        unique = {item.pk: item for item in listings_to_update}
+        CareerLoanListing.objects.bulk_update(
+            list(unique.values()), ("last_interest_gameweek", "updated_at")
+        )
     return created
