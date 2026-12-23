@@ -165,3 +165,105 @@ def advance_ball_flight(state, tick_seconds):
             "action": ball_state.get("action"),
         })
     return events
+
+
+def resolve_spatial_pass_flight(match, passer_id, receiver_id, pass_type="pass"):
+    """Resolve a compatibility-engine pass through the fixed-tick ball model.
+
+    Player coordinates come from the authoritative spatial state. The helper
+    returns the intercepted player in the legacy engine's expected shape, or
+    None when the intended teammate receives the ball / no spatial state exists.
+    """
+    from copy import deepcopy
+    from game.match_engine.spatial_simulation import SpatialSimulation
+
+    state = (
+        getattr(match, "spatial_state", None)
+        or (getattr(match, "spatial_snapshots", []) or [None])[-1]
+    )
+    if not isinstance(state, dict) or not state.get("teams"):
+        return None
+    state = deepcopy(state)
+    passer = receiver = None
+    player_objects = {}
+    for stats in (match.stats.home, match.stats.away):
+        squad = stats.squad
+        for group in ("goalkeeper", "defence", "midfield", "attack"):
+            for player in getattr(squad, group, []) or []:
+                player_objects[str(getattr(player, "id", ""))] = player
+    for team in state.get("teams", []):
+        for player in team.get("players", []):
+            identity = str(player.get("id"))
+            source = player_objects.get(identity)
+            if source is not None:
+                for attribute in (
+                    "passing", "vision", "speed", "control", "first_touch",
+                    "interceptions", "jumping", "heading", "positioning",
+                    "tackling", "aggression", "dribbling", "strength",
+                ):
+                    value = getattr(source, attribute, None)
+                    if value is not None:
+                        player[attribute] = float(value)
+            if identity == str(passer_id):
+                passer = (team, player)
+            if identity == str(receiver_id):
+                receiver = (team, player)
+    if not passer or not receiver or passer[0].get("club") != receiver[0].get("club"):
+        return None
+
+    origin = (float(passer[1].get("x", 50.0)), float(passer[1].get("y", 50.0)))
+    target = (float(receiver[1].get("x", 50.0)), float(receiver[1].get("y", 50.0)))
+    if distance(origin, target) < 1.0:
+        return None
+    state["ball"] = {"x": origin[0], "y": origin[1], "z": 0.0}
+    state["ball_state"] = {
+        "mode": "controlled", "carrier_id": str(passer_id), "vx": 0.0, "vy": 0.0,
+    }
+    state["possession_club"] = passer[0].get("club")
+    aerial = pass_type == "cross"
+    speed = 25.0 if aerial else (30.0 if pass_type == "through" else 27.0)
+    start_ball_flight(
+        state, target, speed=speed,
+        flight_type="aerial" if aerial else "ground",
+        action=pass_type, passer_id=passer_id,
+        intended_receiver_id=receiver_id,
+        peak_height=5.5 if aerial else 0.0,
+    )
+    simulation = SpatialSimulation(tick_seconds=0.1)
+    events = []
+    max_ticks = min(160, max(1, int(state["ball_state"]["flight_duration"] / 0.1) + 4))
+    for _ in range(max_ticks):
+        state, tick_events = simulation.tick(state, decide=lambda snapshot: {})
+        events.extend(tick_events)
+        if state.get("ball_state", {}).get("mode") != "in_flight":
+            break
+
+    try:
+        match.spatial_state = state
+    except (AttributeError, TypeError):
+        match.__dict__["spatial_state"] = state
+    interception = next(
+        (event for event in events if event.get("type") == "ball_interception"),
+        None,
+    )
+    if not interception:
+        return None
+    intercepted_player = next(
+        (
+            player for team in state.get("teams", [])
+            if team.get("club") == interception.get("club")
+            for player in team.get("players", [])
+            if str(player.get("id")) == str(interception.get("player_id"))
+        ),
+        None,
+    )
+    if not intercepted_player:
+        return None
+    return {
+        "id": str(intercepted_player.get("id")),
+        "position": intercepted_player.get("position", "CB"),
+        "club": interception.get("club"),
+        "x": interception.get("x"),
+        "y": interception.get("y"),
+        "events": events,
+    }
