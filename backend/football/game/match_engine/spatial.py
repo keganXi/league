@@ -1737,3 +1737,86 @@ def resolve_spatial_interception(timeline, passer_id, receiver_id):
         "y": player["y"],
         "lane_distance": lane_distance,
     }
+
+
+
+def select_spatial_defender(squad, attacker, timeline, fallback_options=None,
+                            preferred_position=None, include_goalkeeper=False):
+    """Choose the best-placed opponent from the live pitch, not a role bucket.
+
+    Distance and goal-side positioning dominate. Defensive skill, movement,
+    and the old preferred role are small tie-breakers. If the attacker or
+    candidates have no spatial coordinates, return None for compatibility
+    fallback in the caller.
+    """
+    snapshots = getattr(timeline, "spatial_snapshots", []) or []
+    if not snapshots:
+        state = getattr(timeline, "spatial_state", None) or {}
+        snapshots = [state] if state.get("teams") else []
+    if not snapshots:
+        return None
+
+    snapshot = snapshots[-1]
+    attacker_match = _snapshot_player(snapshot, attacker)
+    if not attacker_match:
+        return None
+    attacker_entry, attacking_team = attacker_match
+    attacker_point = (float(attacker_entry["x"]), float(attacker_entry["y"]))
+    attacks_right = bool(attacking_team.get("attacks_right", True))
+    direction = 1.0 if attacks_right else -1.0
+    defending_club = None
+    for team in snapshot.get("teams", []):
+        if team.get("club") != attacking_team.get("club"):
+            defending_club = team.get("club")
+            break
+    if defending_club is None:
+        return None
+
+    fallback_ids = {
+        str(getattr(player, "id", ""))
+        for player in (fallback_options or [])
+    }
+    candidates = []
+    groups = ("defence", "midfield", "attack")
+    if include_goalkeeper:
+        groups = ("goalkeeper",) + groups
+    for group in groups:
+        for player in getattr(squad, group, []) or []:
+            identity = str(getattr(player, "id", ""))
+            if not identity:
+                continue
+            match = _snapshot_player(snapshot, player)
+            if not match:
+                continue
+            entry, team = match
+            if team.get("club") != defending_club:
+                continue
+            point = (float(entry["x"]), float(entry["y"]))
+            separation = distance(attacker_point, point)
+            # A defender goal-side of the ball carrier is better placed to
+            # challenge; a player behind the carrier receives no such bonus.
+            goal_side_depth = (point[0] - attacker_point[0]) * direction
+            goal_side_bonus = max(-2.0, min(2.5, goal_side_depth * 0.12))
+            velocity = entry.get("velocity") or (entry.get("vx", 0.0), entry.get("vy", 0.0))
+            try:
+                vx, vy = float(velocity[0]), float(velocity[1])
+            except (TypeError, ValueError, IndexError):
+                vx, vy = 0.0, 0.0
+            toward_x, toward_y = attacker_point[0] - point[0], attacker_point[1] - point[1]
+            toward_length = max(0.001, distance(point, attacker_point))
+            approach = max(-1.0, min(1.0, (vx * toward_x + vy * toward_y) / toward_length / 8.0))
+            tackling = float(getattr(player, "tackling", 5.0) or 5.0)
+            positioning = float(getattr(player, "positioning", 5.0) or 5.0)
+            skill_bonus = ((tackling + positioning) / 2.0 - 5.0) * 0.10
+            role = str(getattr(player, "match_position", "")).upper()
+            role_bonus = 0.18 if preferred_position and (
+                role == str(preferred_position).upper()
+                or ROLE_BUCKETS.get(role) == str(preferred_position).upper()
+            ) else 0.0
+            score = separation - goal_side_bonus - (approach * 0.45) - skill_bonus - role_bonus
+            candidates.append((score, separation, player))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return candidates[0][2]
