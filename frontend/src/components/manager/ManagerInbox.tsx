@@ -19,7 +19,7 @@ const ManagerInbox: React.FC<{ careerId: number; onUnreadChange?: (count: number
     try { const data = await fetchCareerInbox(careerId); setInbox(data); onUnreadChange?.(data.unread_count); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load your inbox."); }
     finally { setLoading(false); }
-  }, [careerId]);
+  }, [careerId, onUnreadChange]);
 
   useEffect(() => { void load(); }, [load]);
 
