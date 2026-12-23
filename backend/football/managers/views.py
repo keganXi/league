@@ -1742,6 +1742,76 @@ class CareerLoanMarketAPI(APIView):
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
+        if action == "approach":
+            try:
+                ai_listing_id = int(request.data.get("ai_listing_id"))
+                duration = int(request.data.get("duration_gameweeks"))
+                wage_percent = int(request.data.get("wage_contribution_percent"))
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid loan listing, duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
+            playing_time = request.data.get("playing_time")
+            recall_terms = request.data.get("recall_terms")
+            if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100:
+                return Response({"message": "Choose a supported duration and wage contribution between 0% and 100%."}, status=status.HTTP_400_BAD_REQUEST)
+            if playing_time not in dict(CareerLoanListing.PLAYING_TIME_CHOICES):
+                return Response({"message": "Choose a valid playing-time expectation."}, status=status.HTTP_400_BAD_REQUEST)
+            if recall_terms not in dict(CareerLoanListing.RECALL_CHOICES):
+                return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
+
+            from managers.loan_finance import calculate_loan_fee
+
+            with transaction.atomic():
+                ai_listing = AIClubLoanListing.objects.select_for_update().select_related("player", "parent_club").filter(
+                    pk=ai_listing_id, season_start=season_year()["start"], status="listed",
+                    parent_club__league=career.club.league,
+                ).first()
+                if ai_listing is None:
+                    return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_404_NOT_FOUND)
+                if ManagerCareer.objects.filter(club_id=ai_listing.parent_club_id).exists():
+                    return Response({"message": "That listing belongs to a manager-controlled club and cannot be approached through the AI loan market."}, status=status.HTTP_400_BAD_REQUEST)
+                player = Player.objects.select_for_update().get(pk=ai_listing.player_id)
+                if player.club_id != ai_listing.parent_club_id or player.transfer_status != TransferStatusChoices.LOAN_LISTED:
+                    return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_409_CONFLICT)
+                if CareerLoanListing.objects.filter(career=career, player=player, status__in=("approached", "listed", "loaned")).exists():
+                    return Response({"message": "You already have an active loan negotiation or agreement for this player."}, status=status.HTTP_409_CONFLICT)
+                if CareerLoanOffer.objects.filter(listing__player=player, borrower_club=career.club, status__in=("pending", "buyer_countered", "agreed")).exists():
+                    return Response({"message": "You already have an active loan offer for this player."}, status=status.HTTP_409_CONFLICT)
+
+                overall = CareerScoutingAPI.player_overall(player)
+                loan_fee = calculate_loan_fee(player, duration, playing_time, overall=overall)
+                available_budget = int(career.available_transfer_budget or 0)
+                if loan_fee > available_budget:
+                    return Response({"message": "The proposed loan fee exceeds the transfer budget made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
+
+                listing = CareerLoanListing.objects.create(
+                    career=career, player=player, parent_club=ai_listing.parent_club,
+                    season_start=season_year()["start"], listed_gameweek=window["current_gameweek"],
+                    duration_gameweeks=duration, playing_time=playing_time,
+                    wage_contribution_percent=wage_percent, recall_terms=recall_terms,
+                    approach_type="manager", status="approached",
+                )
+                offer = CareerLoanOffer.objects.create(
+                    listing=listing, borrower_club=career.club, duration_gameweeks=duration,
+                    playing_time=playing_time, wage_contribution_percent=wage_percent,
+                    recall_terms=recall_terms, loan_fee=loan_fee, status="agreed",
+                )
+
+            CareerInboxMessage.objects.get_or_create(
+                career=career, event_key=f"manager-loan-offer-{offer.id}-response",
+                defaults={
+                    "category": "transfer", "sender": "Transfer Desk",
+                    "subject": f"{player.full_name}: loan offer accepted in principle",
+                    "body": (
+                        f"{ai_listing.parent_club.name} has accepted your proposed loan terms for {player.full_name}. "
+                        f"The one-off fee is £{loan_fee:,}. Confirm the agreement in Squad Management to register the loan."
+                    ),
+                },
+            )
+            return Response({
+                "message": f"{ai_listing.parent_club.name} has accepted your loan proposal for {player.full_name} in principle. Confirm it in Squad Management to register the loan.",
+                "data": self._payload(career),
+            }, status=status.HTTP_200_OK)
+
         if action == "offer":
             try:
                 player_id = int(request.data.get("player_id"))
@@ -1982,6 +2052,16 @@ class CareerLoanMarketAPI(APIView):
             )
             listing.status = "loaned"
             listing.save(update_fields=("status", "updated_at"))
+            if listing.approach_type == "manager":
+                AIClubLoanListing.objects.filter(
+                    player=player, parent_club=listing.parent_club,
+                    season_start=season_year()["start"], status="listed",
+                ).update(
+                    borrower_club=borrower, start_gameweek=current_gw, end_gameweek=end_gw,
+                    duration_gameweeks=offer.duration_gameweeks, playing_time=offer.playing_time,
+                    wage_contribution_percent=offer.wage_contribution_percent,
+                    recall_terms=offer.recall_terms, loan_fee=agreed_fee, status="active",
+                )
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
