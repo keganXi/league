@@ -25,6 +25,10 @@ from game.match_engine.spatial import (
     spatial_carry_opportunity,
     select_spatial_defender,
 )
+from game.match_engine.spatial_loop import SpatialMatchLoop
+
+
+_SPATIAL_MATCH_LOOP = SpatialMatchLoop(tick_seconds=0.1)
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
@@ -598,6 +602,26 @@ def _match_engine_step(
             interception=PASS_INTERCEPTION,
         )
     )
+
+    # Bridge the action engine into the shared fixed-tick movement phase.
+    # All 22 players now move from one common pre-tick snapshot before the
+    # next legacy action is selected. Action selection is migrated separately.
+    spatial_tick, spatial_events = _SPATIAL_MATCH_LOOP.tick_match(
+        TIMELINE,
+        team_a,
+        team_b,
+        BALL_TO,
+        MINUTE,
+        through_ball=THROUGH_BALL,
+        ball_carrier_id=TIMELINE.__dict__.get("_spatial_ball_carrier_id"),
+        pass_from_player_id=PASS_PATH_FROM_PLAYER_ID,
+        target_player_id=TARGET_PLAYER_ID,
+        pass_type=PASS_TYPE,
+        interception=PASS_INTERCEPTION,
+    )
+    if spatial_tick:
+        TIMELINE.spatial_snapshots.append(spatial_tick)
+        TIMELINE.__dict__["_spatial_last_tick_events"] = spatial_events
 
     MINUTE += 0.1
 
