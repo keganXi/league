@@ -514,3 +514,11 @@ Branch: `feature/career-player-loans`.
 - Apply migration `managers.0011_career_loan_interest_timing` before testing.
 - Manual testing: list a player before completing a transfer-window gameweek; complete the league round and check that a suitable AI club can submit an offer. Replay the same completed round and confirm no duplicate offer appears. Check that an unsuitable player can remain listed without an offer, and that no new offers are generated outside the transfer windows.
 - No backend tests or frontend build have been run.
+
+
+
+## Squad registration limits (added)
+
+- A manager cannot list a player for permanent sale or loan if removing that player would leave fewer than two players in the player's positional group (goalkeeper, defence, midfield or attack).
+- Clubs are capped at 30 registered players. AI permanent-transfer purchases and AI loan registrations skip clubs already at the cap; accepting an incoming loan offer is also blocked when the borrowing club has 30 players.
+- The 30-player cap must also be applied to any future user-initiated permanent purchase flow. The current Career Mode API in this branch does not yet expose a user purchase/signing action, so that purchase-side check will be added when that workflow is implemented.
