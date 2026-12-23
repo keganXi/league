@@ -30,6 +30,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [loanError, setLoanError] = useState("");
   const [loanBusy, setLoanBusy] = useState(false);
   const [loanOfferPage, setLoanOfferPage] = useState(1);
+  const [outgoingLoanPage, setOutgoingLoanPage] = useState(1);
   const [loanDuration, setLoanDuration] = useState("12");
   const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
   const [loanWageContribution, setLoanWageContribution] = useState("50");
@@ -134,6 +135,16 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
     offer.status === "buyer_countered" && offer.buyer_counter_amount !== null
       ? offer.buyer_counter_amount
       : offer.offer_amount;
+  const outgoingLoanListings = (loans?.listings || []).filter((item) => item.status === "listed");
+  const outgoingLoanPageSize = 3;
+  const outgoingLoanPageCount = Math.max(1, Math.ceil(outgoingLoanListings.length / outgoingLoanPageSize));
+  const paginatedOutgoingLoans = outgoingLoanListings.slice(
+    (outgoingLoanPage - 1) * outgoingLoanPageSize,
+    outgoingLoanPage * outgoingLoanPageSize,
+  );
+  useEffect(() => {
+    setOutgoingLoanPage((page) => Math.min(page, outgoingLoanPageCount));
+  }, [outgoingLoanPageCount]);
   const loanOfferPageSize = 3;
   const loanOfferPageCount = Math.max(1, Math.ceil((loans?.incoming_offers.length || 0) / loanOfferPageSize));
   const paginatedLoanOffers = (loans?.incoming_offers || []).slice(
@@ -259,11 +270,19 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
               </div>
             </div>}
           </div> : null}
-          {loans?.listings.some((item) => item.status === "listed") && <div className="mt-5 border-t border-white/[0.06] pt-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Players offered out</p>
+          {outgoingLoanListings.length > 0 && <div className="mt-5 border-t border-white/[0.06] pt-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Players offered out · {outgoingLoanListings.length}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {loans.listings.filter((item) => item.status === "listed").map((item) => <div key={item.id} className="flex items-center gap-2 rounded-lg border border-sky-200/15 bg-sky-200/[0.04] px-3 py-2"><span className="text-[10px] text-sky-100/80">{item.player_name} · {item.offers.filter((offer) => offer.status === "pending").length} offers</span><button type="button" disabled={loanBusy} onClick={() => handleLoanAction("withdraw", { listing_id: item.id })} className="text-[10px] text-white/45 hover:text-white">Withdraw</button></div>)}
+              {paginatedOutgoingLoans.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-lg border border-sky-200/15 bg-sky-200/[0.04] px-3 py-2"><span className="text-[10px] text-sky-100/80">{item.player_name} · {item.offers.filter((offer) => offer.status === "pending").length} offers</span><button type="button" disabled={loanBusy} onClick={() => handleLoanAction("withdraw", { listing_id: item.id })} className="text-[10px] text-white/45 hover:text-white">Withdraw</button></div>)}
             </div>
+            {outgoingLoanPageCount > 1 && <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
+              <p className="text-[10px] text-white/35">Showing {(outgoingLoanPage - 1) * outgoingLoanPageSize + 1}–{Math.min(outgoingLoanPage * outgoingLoanPageSize, outgoingLoanListings.length)} of {outgoingLoanListings.length} players</p>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={outgoingLoanPage === 1} onClick={() => setOutgoingLoanPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 disabled:opacity-30">Previous</button>
+                <span className="text-[10px] tabular-nums text-white/45">{outgoingLoanPage} / {outgoingLoanPageCount}</span>
+                <button type="button" disabled={outgoingLoanPage === outgoingLoanPageCount} onClick={() => setOutgoingLoanPage((page) => Math.min(outgoingLoanPageCount, page + 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 disabled:opacity-30">Next</button>
+              </div>
+            </div>}
           </div>}
           {loans?.active_loans.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Currently out on loan</p>
