@@ -10,7 +10,6 @@ from managers.models import (
 )
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age, _market_valuation
-from utilities.utils import season_year
 from managers.market_performance import load_market_snapshot, recent_form_averages
 
 
