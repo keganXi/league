@@ -670,6 +670,6 @@ No backend tests, local migrations or frontend build have been run from this env
 
 - Increased AI-to-AI permanent-transfer listings from one to a maximum of three surplus players per club per window, giving buyers a wider pool of realistic targets.
 - Buyers now evaluate positional needs from largest to smallest and continue to the next need when no suitable listed player matches the first. This fixes the previous failure mode where one unmatched biggest need caused the club to skip all available targets.
-- The existing one-completed-purchase-per-AI-club-per-window limit remains unchanged.
+- Removed the artificial one-purchase-per-AI-club-per-window restriction. During each processed transfer-window gameweek, an AI club can complete multiple signings while it has genuine positional needs, enough transfer budget and fewer than 30 registered players. The market rechecks its squad, needs, available listings and remaining budget after every signing; the 30-player cap remains a hard registration limit.
 - Gameweek idempotency records mean this tuning affects newly processed transfer-window rounds; already-processed rounds in an existing save are not automatically replayed.
 - Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, no club makes more than one permanent purchase in the window, budgets and registrations update, and the Transfer Hub shows only completed deals.
