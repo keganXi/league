@@ -632,3 +632,35 @@ This first slice implements unsolicited enquiries and manager accept/reject. Neg
 8. Confirm clubs at the 30-player limit are not approached as borrowers.
 
 No backend tests, local migrations or frontend build have been run from this environment.
+
+
+## Phase 5F — Loan term negotiations (second slice implemented)
+
+The unsolicited-approach and listed-loan offer flows now support offer-specific loan terms and negotiations.
+
+- Each incoming offer stores its own proposed duration, expected playing time, borrower wage contribution and recall clause. Negotiating one club's offer does not mutate the shared outgoing listing or another club's offer.
+- The manager can accept the initial proposal, reject it, or counter all four terms.
+- AI clubs assess counteroffers against the player's quality relative to their positional group and the requested playing-time role, duration, wage contribution and recall restrictions. They can agree, return a revised set of terms, or withdraw.
+- The manager may counter up to three times per offer. An AI-agreed set of terms must be explicitly confirmed by the manager before the loan is registered. An AI counter can also be accepted directly.
+- Final loan registration uses the offer's current negotiated terms, not the original listing defaults.
+- Existing transfer-window, two-player positional-depth, 30-player borrower cap, recall/return and idempotent market rules remain in force.
+- Loan negotiations can continue while the window is closed; final acceptance/registration still requires an open window.
+- Wage contribution remains a recorded agreement term only; no wage ledger exists yet.
+- The Transfer Hub remains a completed-business / market-listings view. Pending offers and negotiations remain in Squad Management, not the Transfer Hub.
+
+Migration: `managers.0015_career_loan_term_negotiations`.
+
+### Manual testing checklist
+
+1. Apply migration `0015_career_loan_term_negotiations`.
+2. Create a listed-loan offer and an unsolicited approach; verify each incoming offer shows its own proposed terms.
+3. Accept an initial proposal and verify the registered agreement uses exactly those terms.
+4. Counter one or more terms and verify the AI either agrees, returns a counteroffer or withdraws.
+5. Counter an AI counter and confirm the round count stops at three.
+6. Confirm an AI-agreed proposal requires explicit manager confirmation before registration.
+7. Accept an AI counter directly and verify the agreement uses the countered terms.
+8. Confirm the listing's terms and any other clubs' offers are unchanged by negotiations.
+9. Recheck window restrictions, minimum parent positional depth, borrower 30-player cap, recall and automatic return.
+10. Confirm the Transfer Hub continues to show only completed transfers/registered loan activity and available AI listings, never pending offers.
+
+No backend tests, local migrations or frontend build have been run from this environment.
