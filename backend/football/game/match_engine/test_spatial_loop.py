@@ -268,7 +268,7 @@ class SpatialMatchLoopTests(unittest.TestCase):
                     "control": 5.0, "first_touch": 5.0,
                 }]},
                 {"club": "Away", "players": [{
-                    "id": "interceptor", "x": 50.0, "y": 30.0,
+                    "id": "interceptor", "x": 49.0, "y": 30.0,
                     "control": 9.0, "first_touch": 9.0,
                 }]}
             ],
