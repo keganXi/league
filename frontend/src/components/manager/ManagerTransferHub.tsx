@@ -128,6 +128,14 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
               <div><p className="text-[10px] uppercase tracking-wider text-white/35">Request status</p><p className="mt-1 text-white/80">{loading ? "Loading" : debugError ? "Failed" : data ? "Loaded" : "No response"}</p></div>
               <div><p className="text-[10px] uppercase tracking-wider text-white/35">Returned records</p><p className="mt-1 text-white/80">{data ? `${clubs.length} clubs · ${transfers.length} transfers · ${data.available_players.length} transfer listings · ${data.loans.length} loan records` : "—"}</p></div>
             </div>
+            {data && <div className="mt-4 grid gap-2 rounded-lg border border-white/[0.07] bg-black/20 p-3 text-[10px] sm:grid-cols-2 xl:grid-cols-3">
+              <p className="text-white/65">AI-controlled clubs in league: <strong className="text-white">{data.loan_diagnostics.ai_clubs}</strong></p>
+              <p className="text-white/65">Loan listings: <strong className="text-white">{data.loan_diagnostics.listed}</strong></p>
+              <p className="text-white/65">Active AI loans: <strong className="text-white">{data.loan_diagnostics.active}</strong></p>
+              <p className="text-white/65">Completed AI loans: <strong className="text-white">{data.loan_diagnostics.completed}</strong></p>
+              <p className="text-white/65">Market runs recorded: <strong className="text-white">{data.loan_diagnostics.processed_gameweeks.length}</strong></p>
+              <p className="text-white/65">Processed GWs: <strong className="text-white">{data.loan_diagnostics.processed_gameweeks.length ? data.loan_diagnostics.processed_gameweeks.map((gw) => `GW${gw}`).join(", ") : "None"}</strong></p>
+            </div>}
             {debugError && <p className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] p-3 text-xs text-rose-200">API error: {debugError}</p>}
             {data && <div className="mt-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
