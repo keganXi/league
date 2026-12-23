@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ScoutingPlayer, ScoutingSearchResult, searchScoutingPlayers } from "../../api/manager";
+import { ScoutingPlayer, ScoutingSearchResult, searchScoutingPlayers, careerRecruitmentAction } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import PlayerStyleBadges from "../PlayerStyleBadges";
 
@@ -143,7 +143,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
                 </tr>
               </thead>
               <tbody>
-                {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} />)}
+                {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} careerId={careerId} />)}
               </tbody>
             </table>
             {(results?.players.length || 0) === 0 && <div className="space-y-2 px-5 py-8 text-center">
@@ -159,7 +159,20 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   );
 };
 
-const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => (
+const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer; careerId: number }> = ({ player, careerId }) => {
+  const [bidOpen, setBidOpen] = useState(false);
+  const [bid, setBid] = useState(String(player.market_value));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const run = async (action: "shortlist" | "offer") => {
+    setBusy(true); setMessage("");
+    try {
+      const result = await careerRecruitmentAction(careerId, action, action === "offer" ? { player_id: player.player_id, offer_amount: Number(bid) } : { player_id: player.player_id });
+      setMessage(result.message); if (action === "offer") setBidOpen(false);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Action failed."); }
+    finally { setBusy(false); }
+  };
+  return (
   <tr className="border-t border-white/[0.05] transition hover:bg-white/[0.025]">
     <td className="px-5 py-3">
       <div className="flex items-center gap-3">
@@ -177,8 +190,19 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => 
     <td className="px-3 py-3 text-center text-xs font-medium text-white/65">{player.position}</td>
     <td className="px-3 py-3 text-center"><span className="rounded-md bg-emerald-300/10 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-200">{player.overall.toFixed(1)}</span></td>
     <td className="px-3 py-3 text-right text-xs tabular-nums text-white/65">{money(player.market_value)}</td>
-    <td className="px-5 py-3 text-right text-[10px] text-white/45">{player.transfer_status}</td>
+    <td className="px-5 py-3 text-right">
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" disabled={busy} onClick={() => run("shortlist")} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[10px] font-medium text-white/65 hover:border-emerald-200/30 hover:text-emerald-100 disabled:opacity-40">Shortlist</button>
+        <button type="button" disabled={busy || !player.club_id} onClick={() => setBidOpen((open) => !open)} className="rounded-md bg-emerald-300 px-2.5 py-1.5 text-[10px] font-semibold text-[#07110d] hover:bg-emerald-200 disabled:opacity-40">Make offer</button>
+      </div>
+      {bidOpen && <div className="mt-2 flex justify-end gap-1">
+        <input aria-label="Transfer offer" type="number" min="1" value={bid} onChange={(event) => setBid(event.target.value)} className="w-28 rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-right text-[10px] text-white" />
+        <button type="button" disabled={busy || Number(bid) <= 0} onClick={() => run("offer")} className="rounded-md border border-emerald-200/20 px-2 py-1.5 text-[10px] text-emerald-100 disabled:opacity-40">Send</button>
+      </div>}
+      {message && <p className="mt-1 max-w-[240px] text-right text-[9px] leading-4 text-emerald-200/70">{message}</p>}
+    </td>
   </tr>
-);
+  );
+};
 
 export default ManagerScouting;
