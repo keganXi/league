@@ -46,6 +46,9 @@ def resolve_spatial_interactions(state, intents=None):
     tick_seconds = float(state.get("tick_seconds", 0.1) or 0.1)
     events = []
 
+    if mode in ("dead", "out_of_play"):
+        return events
+
     if mode != "controlled" or carrier_id is None:
         eligible = []
         for team, player in players:
