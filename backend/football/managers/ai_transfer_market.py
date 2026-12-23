@@ -130,6 +130,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     if not clubs:
         return completed
     active_league = clubs[0].league
+    club_by_id = {club.pk: club for club in clubs}
     players_by_club, overall = load_market_snapshot(clubs)
     listings = list(
         AIClubTransferListing.objects.filter(
@@ -245,7 +246,8 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
 
             if not purchase_completed:
                 break
-            # Keep the in-memory snapshot coherent for the remainder of this round.
+            # Keep the in-memory snapshot and budget cache coherent for this round.
+            club_by_id[seller.pk].transfer_budget = seller.transfer_budget
             if player in players_by_club.get(seller.pk, []):
                 players_by_club[seller.pk].remove(player)
             buyer_players.append(player)
