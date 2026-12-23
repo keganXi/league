@@ -1709,6 +1709,8 @@ class SpatialGeometryTests(unittest.TestCase):
             3.0,
         )
         self.assertEqual(incoming_state["id"], "403")
+        self.assertEqual(next_state["active_player_count"], 2)
+        self.assertEqual(next_state["ball_state"]["carrier_id"], "403")
         self.assertNotIn(
             "401",
             [player["id"] for player in next_state["teams"][0]["players"]],
