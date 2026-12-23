@@ -1655,5 +1655,108 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertIs(match.spatial_state, next_state)
 
 
+    def test_substitute_enters_from_outgoing_players_last_pitch_position(self):
+        outgoing = SimpleNamespace(
+            id=401, full_name="Outgoing Striker", match_position="ST",
+            club="Home FC", stamina=4.0,
+        )
+        opponent = SimpleNamespace(
+            id=402, full_name="Away Striker", match_position="ST",
+            club="Away FC", stamina=8.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[outgoing],
+            sub_changes=[],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            ),
+            spatial_state={},
+        )
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        advanced = build_spatial_snapshot(
+            match, home, away, "ST", 10.2, ball_carrier_id="401"
+        )
+        outgoing_state = advanced["teams"][0]["players"][0]
+
+        incoming = SimpleNamespace(
+            id=403, full_name="Incoming Striker", match_position="ST",
+            club="Home FC", stamina=9.0,
+        )
+        home.attack[:] = [incoming]
+        home.sub_changes = [
+            SimpleNamespace(on="Incoming Striker", off="Outgoing Striker")
+        ]
+        next_state = build_spatial_snapshot(
+            match, home, away, "ST", 10.4, ball_carrier_id="403"
+        )
+        incoming_state = next_state["teams"][0]["players"][0]
+
+        self.assertEqual(incoming_state["movement"], "substitution_entry")
+        self.assertLessEqual(
+            distance(
+                (outgoing_state["x"], outgoing_state["y"]),
+                (incoming_state["x"], incoming_state["y"]),
+            ),
+            3.0,
+        )
+        self.assertEqual(incoming_state["id"], "403")
+        self.assertNotIn(
+            "401",
+            [player["id"] for player in next_state["teams"][0]["players"]],
+        )
+
+    def test_formation_role_change_moves_player_towards_new_role_anchor(self):
+        midfielder = SimpleNamespace(
+            id=411, full_name="Central Midfielder", match_position="CM",
+            club="Home FC", stamina=8.0,
+        )
+        opponent = SimpleNamespace(
+            id=412, full_name="Away Striker", match_position="ST",
+            club="Away FC", stamina=8.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[midfielder], attack=[],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            ),
+            spatial_state={},
+        )
+
+        first = build_spatial_snapshot(match, home, away, "ST", 20.0)
+        old_player = first["teams"][0]["players"][0]
+        midfielder.match_position = "CAM"
+        shifted = build_spatial_snapshot(match, home, away, "ST", 20.2)
+        new_player = shifted["teams"][0]["players"][0]
+
+        self.assertEqual(new_player["movement"], "formation_shift")
+        self.assertLess(
+            distance(
+                (old_player["x"], old_player["y"]),
+                (new_player["x"], new_player["y"]),
+            ),
+            distance(
+                (old_player["x"], old_player["y"]),
+                role_coordinates("CAM", "midfield"),
+            ),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
