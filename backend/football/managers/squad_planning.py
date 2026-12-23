@@ -92,3 +92,10 @@ def manager_formations(clubs):
         ).values_list("club_id", "formation")
     }
     return {club.pk: formations.get(club.pk, 433) for club in clubs}
+
+
+def career_formation(career):
+    """Use the human manager's currently saved tactical formation."""
+    from managers.models import ManagerTacticsDraft
+    draft = ManagerTacticsDraft.objects.filter(career=career).only("formation").first()
+    return draft.formation if draft and draft.formation else 433
