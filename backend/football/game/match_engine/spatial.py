@@ -9,7 +9,7 @@ It does not decide which football action succeeds; that remains the
 responsibility of the match engine.
 """
 
-from math import hypot
+from math import cos, hypot, pi, sin
 
 
 PITCH_MIN = 0.0
