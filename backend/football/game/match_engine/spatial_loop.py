@@ -7,7 +7,7 @@ action resolution remains a separate compatibility path during migration.
 
 from copy import deepcopy
 
-from game.match_engine.spatial import build_spatial_snapshot
+from game.match_engine.spatial import build_spatial_snapshot, distance
 from game.match_engine.spatial_simulation import SpatialSimulation
 
 
@@ -148,7 +148,109 @@ class SpatialMatchLoop:
             metadata["ball"] = deepcopy(
                 previous_state.get("ball", proposed.get("ball", {}))
             )
-            return {"players": player_intents, "state_updates": metadata}
+
+            # Make on-ball decisions from one shared pre-movement snapshot.
+            ball_intent = {}
+            ball_state = previous_state.get("ball_state", {}) or {}
+            carrier_id = ball_state.get("carrier_id")
+            if ball_state.get("mode") == "controlled" and carrier_id is not None:
+                carrier_team = next(
+                    (team for team in previous_state.get("teams", [])
+                     if any(str(p.get("id")) == str(carrier_id)
+                            for p in team.get("players", []))),
+                    None,
+                )
+                carrier = next(
+                    (p for p in (carrier_team or {}).get("players", [])
+                     if str(p.get("id")) == str(carrier_id)),
+                    None,
+                )
+                if carrier is not None and carrier_team is not None:
+                    point = (float(carrier.get("x", 50.0)), float(carrier.get("y", 50.0)))
+                    direction = 1.0 if carrier_team.get("attacks_right", True) else -1.0
+                    opponents = [
+                        p for team in previous_state.get("teams", [])
+                        if team.get("club") != carrier_team.get("club")
+                        for p in team.get("players", [])
+                    ]
+                    teammates = [
+                        p for team in previous_state.get("teams", [])
+                        if team.get("club") == carrier_team.get("club")
+                        for p in team.get("players", [])
+                        if str(p.get("id")) != str(carrier_id)
+                    ]
+                    pressure = min(
+                        (distance(point, (float(p.get("x", 50.0)), float(p.get("y", 50.0))))
+                         for p in opponents), default=30.0
+                    )
+                    goal_x = 100.0 if direction > 0 else 0.0
+                    goal_distance = distance(point, (goal_x, 50.0))
+                    shooting = float(carrier.get("shooting", 5.0) or 0.0)
+                    if shooting > 10.0:
+                        shooting /= 10.0
+                    keeper = next(
+                        (p for team in previous_state.get("teams", [])
+                         if team.get("club") != carrier_team.get("club")
+                         for p in team.get("players", [])
+                         if str(p.get("position", "")).upper() == "GK"
+                         or str(p.get("group", "")).lower() == "goalkeeper"),
+                        None,
+                    )
+                    if goal_distance <= 22.0 and shooting >= 5.0:
+                        keeper_y = float((keeper or {}).get("y", 50.0))
+                        target_y = 43.0 if keeper_y >= 50.0 else 57.0
+                        ball_intent = {
+                            "target": (goal_x, target_y),
+                            "speed": 34.0 + shooting * 0.35,
+                            "flight_type": "ground", "action": "shot",
+                        }
+                    else:
+                        passing = float(carrier.get("passing", 5.0) or 0.0)
+                        vision = float(carrier.get("vision", 5.0) or 0.0)
+                        if passing > 10.0:
+                            passing /= 10.0
+                        if vision > 10.0:
+                            vision /= 10.0
+                        options = []
+                        for teammate in teammates:
+                            target = (float(teammate.get("x", 50.0)), float(teammate.get("y", 50.0)))
+                            separation = distance(point, target)
+                            if separation < 4.0 or separation > 34.0:
+                                continue
+                            forward = (target[0] - point[0]) * direction
+                            receiver_pressure = min(
+                                (distance(target, (float(op.get("x", 50.0)), float(op.get("y", 50.0))))
+                                 for op in opponents), default=25.0
+                            )
+                            midpoint = ((point[0] + target[0]) / 2.0, (point[1] + target[1]) / 2.0)
+                            lane_clearance = min(
+                                (distance(midpoint, (float(op.get("x", 50.0)), float(op.get("y", 50.0))))
+                                 for op in opponents), default=20.0
+                            )
+                            score = (
+                                forward * 0.48 + min(receiver_pressure, 15.0) * 0.42
+                                + min(lane_clearance, 12.0) * 0.30
+                                + passing * 0.10 + vision * 0.08 - separation * 0.12
+                            )
+                            options.append((score, teammate, target))
+                        options.sort(key=lambda item: item[0], reverse=True)
+                        if options:
+                            score, receiver, target = options[0]
+                            if (pressure <= 3.2 and score >= 2.0) or (
+                                score >= 8.0 and (target[0] - point[0]) * direction >= 3.0
+                            ):
+                                ball_intent = {
+                                    "target": target,
+                                    "receiver_id": str(receiver.get("id")),
+                                    "speed": 27.0,
+                                    "flight_type": "ground", "action": "pass",
+                                }
+
+            return {
+                "players": player_intents,
+                "ball": ball_intent,
+                "state_updates": metadata,
+            }
 
         updated, events = self.simulation.tick(
             current, decide, resolve=resolve, record=record
