@@ -117,10 +117,10 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                 )
             }
             previous_by_player = {}
-            for player_id, buyer_id in CareerTransferOffer.objects.filter(
+            for player_id, seller_id, buyer_id in CareerTransferOffer.objects.filter(
                 seller_club_id__in=managed_ids,
-            ).values_list("player_id", "buyer_club_id"):
-                previous_by_player.setdefault(player_id, set()).add(buyer_id)
+            ).values_list("player_id", "seller_club_id", "buyer_club_id"):
+                previous_by_player.setdefault((player_id, seller_id), set()).add(buyer_id)
 
             created_offers = 0
             listings_to_update = []
@@ -145,7 +145,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                     else:
                         continue
 
-                    previous_buyer_ids = previous_by_player.get(player.pk, set())
+                    previous_buyer_ids = previous_by_player.get((player.pk, seller.pk), set())
                     if len(previous_buyer_ids) >= 3:
                         continue
 
@@ -192,7 +192,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                             )
                     except IntegrityError:
                         continue
-                    previous_by_player.setdefault(player.pk, set()).add(buyer.pk)
+                    previous_by_player.setdefault((player.pk, seller.pk), set()).add(buyer.pk)
                     created_offers += 1
 
             if listings_to_update:
