@@ -1876,6 +1876,25 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertGreaterEqual(target[0], 47.0)
         self.assertLessEqual(target[0], 63.0)
 
+
+    def test_off_ball_support_avoids_already_reserved_teammate_lane(self):
+        entry = {
+            "id": "1",
+            "anchor": (55.0, 50.0),
+            "previous": (55.0, 50.0),
+        }
+        teammates = [
+            {"id": "1", "previous": (55.0, 50.0)},
+            {"id": "2", "previous": (60.0, 40.0)},
+        ]
+        opponents = [{"x": 70.0, "y": 50.0}]
+        reserved = [(55.0, 37.0)]
+        target = _off_ball_support_target(
+            entry, (55.0, 50.0), 1.0, teammates, opponents,
+            {"attacking_width": "balanced"}, reserved_targets=reserved,
+        )
+        self.assertGreater(distance(target, reserved[0]), 5.0)
+
     def test_defensive_compactness_pulls_lines_towards_ball_and_centralises_width(self):
         anchor = (30.0, 20.0)
         target = _compact_defensive_anchor(
