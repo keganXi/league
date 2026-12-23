@@ -463,6 +463,14 @@ def _match_engine_step(
                             passing_stats.chance_creation.__dict__["completion"] = max(
                                 0, int(passing_stats.chance_creation.completion or 0) - 1
                             )
+                TIMELINE.__dict__["_spatial_last_action"] = {
+                    "type": "pass_intercepted",
+                    "player_id": str(interceptor.id),
+                    "player_name": interceptor.full_name,
+                    "target_player_id": str(interceptor.id),
+                    "target_player_name": interceptor.full_name,
+                    "minute": round(float(MINUTE), 1),
+                }
                 TIMELINE.timeline.append(
                     Timeline(
                         min=MINUTE,
