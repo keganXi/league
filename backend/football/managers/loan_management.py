@@ -4,6 +4,7 @@ from clubs.models import Club, SeasonFixture
 from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
 from managers.models import CareerLoanAgreement, ManagerTacticsDraft
 from players.models import Player, TransferStatusChoices
+from players.scouting import _age
 
 
 def _remove_player_from_parent_tactics(career, player_id):
@@ -216,4 +217,70 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         )
         created += 1
 
+
+    # Unsolicited approaches for unlisted players at Career Mode clubs.
+    # These are enquiries only: the player stays registered at the parent club
+    # and is not marked as loan-listed unless the manager accepts a deal.
+    managed_careers = list(
+        ManagerCareer.objects.select_related("club").filter(club__league=league)
+    )
+    for career in managed_careers:
+        squad = list(career.club.player_club.all().order_by("position", "full_name"))
+        overall_rows = {
+            row["id"]: float(row.get("overall") or 0)
+            for row in career.club.player_club.all().overall()
+        }
+        for player in squad:
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                continue
+            group_name, position_group = _loan_position_group(player.position)
+            _, depth_limit = _loan_position_group(player.position)
+            parent_depth = career.club.player_club.filter(position__in=position_group).count()
+            if parent_depth < 3:
+                continue
+            listing = CareerLoanListing.objects.filter(
+                career=career, player=player, approach_type="unsolicited",
+                season_start=season_start, status="approached",
+            ).first()
+            if listing is None:
+                listing = CareerLoanListing.objects.create(
+                    career=career, player=player, parent_club=career.club,
+                    season_start=season_start, listed_gameweek=gameweek,
+                    last_interest_gameweek=0, duration_gameweeks=12,
+                    playing_time="prospect" if _age(player, season_start) <= 23 else "regular",
+                    wage_contribution_percent=50, recall_terms="window",
+                    approach_type="unsolicited", status="approached",
+                )
+            if listing.last_interest_gameweek >= gameweek:
+                continue
+            listing.last_interest_gameweek = gameweek
+            listing.save(update_fields=("last_interest_gameweek", "updated_at"))
+            previous_ids = set(listing.offers.values_list("borrower_club_id", flat=True))
+            if len(previous_ids) >= 3:
+                continue
+            player_overall = overall_rows.get(player.id, 0.0)
+            candidates = []
+            for club in Club.objects.filter(country=career.club.country).exclude(
+                pk=career.club_id
+            ).exclude(pk__in=human_club_ids | previous_ids):
+                if club.player_club.count() >= 30:
+                    continue
+                positional = club.player_club.filter(position__in=position_group)
+                club_depth = positional.count()
+                if club_depth > depth_limit:
+                    continue
+                ratings = [float(row.get("overall") or 0) for row in positional.overall()]
+                average_quality = sum(ratings) / len(ratings) if ratings else 0.0
+                if player_overall < max(4.5, average_quality - 2.0):
+                    continue
+                need_score = (depth_limit - club_depth + 1) * 2
+                quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
+                development_fit = 1.5 if _age(player, season_start) <= 23 else 0.0
+                candidates.append((need_score + quality_fit + development_fit, club))
+            candidates.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
+            if candidates:
+                CareerLoanOffer.objects.create(
+                    listing=listing, borrower_club=candidates[0][1], status="pending",
+                )
+                created += 1
     return created
