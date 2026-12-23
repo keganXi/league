@@ -1576,5 +1576,80 @@ class SpatialGeometryTests(unittest.TestCase):
 
 
 
+    def test_spatial_snapshot_persists_authoritative_state_and_player_context(self):
+        player = SimpleNamespace(
+            id=301, full_name="Home Striker", match_position="ST",
+            club="Home FC", stamina=7.5, speed=8.0,
+        )
+        opponent = SimpleNamespace(
+            id=302, full_name="Away Striker", match_position="ST",
+            club="Away FC", stamina=6.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[player],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            ),
+            spatial_state={},
+        )
+
+        snapshot = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        home_entry = snapshot["teams"][0]["players"][0]
+
+        self.assertIs(match.spatial_state, snapshot)
+        self.assertEqual(snapshot["state_version"], 1)
+        self.assertEqual(snapshot["active_player_count"], 2)
+        self.assertEqual(snapshot["pitch"]["goal_center_y"], 50.0)
+        self.assertEqual(snapshot["ball_state"]["mode"], "loose")
+        self.assertEqual(home_entry["stamina"], 7.5)
+        self.assertEqual(home_entry["fatigue"], 2.5)
+        self.assertEqual(home_entry["movement_intent"], "starting_position")
+        self.assertEqual(home_entry["vx"], 0.0)
+        self.assertEqual(home_entry["vy"], 0.0)
+
+    def test_spatial_state_is_used_when_no_explicit_previous_snapshot_is_passed(self):
+        carrier = SimpleNamespace(
+            id=311, full_name="Home Striker", match_position="ST",
+            club="Home FC", stamina=8.0,
+        )
+        opponent = SimpleNamespace(
+            id=312, full_name="Away Striker", match_position="ST",
+            club="Away FC", stamina=8.0,
+        )
+        home = SimpleNamespace(
+            manager={"club": "Home FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[carrier],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"},
+            goalkeeper=[], defence=[], midfield=[], attack=[opponent],
+        )
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home FC"),
+                away=SimpleNamespace(name="Away FC"),
+            ),
+            spatial_state={},
+        )
+
+        kickoff = build_spatial_snapshot(match, home, away, "ST", 10.0)
+        next_state = build_spatial_snapshot(match, home, away, "ST", 10.2)
+        kickoff_player = kickoff["teams"][0]["players"][0]
+        next_player = next_state["teams"][0]["players"][0]
+
+        self.assertGreater(next_player["x"], kickoff_player["x"])
+        self.assertGreater(next_player["vx"], 0.0)
+        self.assertEqual(next_player["movement"], "carry")
+        self.assertIs(match.spatial_state, next_state)
+
+
 if __name__ == "__main__":
     unittest.main()
