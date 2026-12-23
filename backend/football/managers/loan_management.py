@@ -266,7 +266,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             for club in Club.objects.filter(country=career.club.country).exclude(
                 pk=career.club_id
             ).exclude(pk__in=human_club_ids | previous_ids):
-                if club.player_club.count() >= 30:
+                if club.player_club.count() >= 40:
                     continue
                 positional = club.player_club.filter(position__in=position_group)
                 club_depth = positional.count()
