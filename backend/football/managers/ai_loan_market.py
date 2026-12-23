@@ -124,7 +124,7 @@ def _register_loans(clubs, season_start, gameweek):
     listings = list(AIClubLoanListing.objects.filter(
         status="listed",
         season_start=season_start,
-        listed_gameweek__lt=gameweek,
+        listed_gameweek__lte=gameweek,
     ).select_related("player", "parent_club").order_by("listed_gameweek", "created_at"))
     player_ratings = {
         row["id"]: float(row.get("overall") or 0)
