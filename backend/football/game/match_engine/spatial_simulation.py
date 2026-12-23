@@ -213,6 +213,9 @@ class SpatialSimulation:
                 None,
             )
             if carrier is not None:
+                # Release from the carrier's post-movement coordinates for
+                # this tick, not from the previous tick's ball position.
+                ball["x"], ball["y"] = carrier["x"], carrier["y"]
                 from game.match_engine.spatial_ball import start_ball_flight
                 start_ball_flight(
                     live_state,
