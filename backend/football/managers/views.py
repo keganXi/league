@@ -1268,6 +1268,7 @@ class CareerLoanMarketAPI(APIView):
                     "id": offer.id,
                     "borrower_club": offer.borrower_club.name,
                     "status": offer.status,
+                    "approach_type": listing.approach_type,
                     "created_at": offer.created_at,
                 }
                 offers.append(offer_row)
@@ -1281,6 +1282,7 @@ class CareerLoanMarketAPI(APIView):
                         "playing_time": listing.playing_time,
                         "wage_contribution_percent": listing.wage_contribution_percent,
                         "recall_terms": listing.recall_terms,
+                        "approach_type": listing.approach_type,
                     })
             row = {
                 "id": listing.id,
@@ -1295,7 +1297,8 @@ class CareerLoanMarketAPI(APIView):
                 "status": listing.status,
                 "offers": offers,
             }
-            listing_rows.append(row)
+            if listing.status != "approached":
+                listing_rows.append(row)
             if listing.status == "loaned":
                 agreement = getattr(listing, "agreement", None)
                 if agreement:
@@ -1461,7 +1464,7 @@ class CareerLoanMarketAPI(APIView):
             ).get(pk=offer.pk)
             listing = CareerLoanListing.objects.select_for_update().select_related("player", "parent_club").get(pk=offer.listing_id)
             player = Player.objects.select_for_update().get(pk=listing.player_id)
-            if offer.status != "pending" or listing.status != "listed" or player.club_id != listing.parent_club_id:
+            if offer.status != "pending" or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
             if borrower.player_club.count() >= 30:
