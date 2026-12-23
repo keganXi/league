@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
 import { GoalHighlight, Match as MatchType, Timeline as TimelineType } from "../store/match";
+import LiveSpatialPitch from "../components/watch-screens/LiveSpatialPitch";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -647,6 +648,8 @@ const Watch: React.FC = () => {
 
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
+
+                    <LiveSpatialPitch match={store.match.at(0)} minute={minuteState} />
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
