@@ -157,3 +157,53 @@ class SpatialMatchLoopTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_spatial_defender_selection_uses_live_distance_not_role_bucket(self):
+        from game.match_engine.spatial import select_spatial_defender
+
+        near = FakePlayer("near", "Away", "RW")
+        far = FakePlayer("far", "Away", "CDM")
+        squad = SimpleNamespace(
+            goalkeeper=[], defence=[far], midfield=[near], attack=[]
+        )
+        attacker = FakePlayer("carrier", "Home", "ST")
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home", "attacks_right": True, "players": [
+                    {"id": "carrier", "x": 50.0, "y": 50.0}
+                ]},
+                {"club": "Away", "players": [
+                    {"id": "near", "x": 52.0, "y": 50.0},
+                    {"id": "far", "x": 68.0, "y": 50.0}
+                ]}
+            ]
+        }])
+        selected = select_spatial_defender(
+            squad, attacker, timeline, fallback_options=[far],
+            preferred_position="CDM"
+        )
+        self.assertEqual(selected.id, "near")
+
+    def test_spatial_defender_prefers_goal_side_position_when_distances_are_close(self):
+        from game.match_engine.spatial import select_spatial_defender
+
+        goal_side = FakePlayer("goal-side", "Away", "CB")
+        behind = FakePlayer("behind", "Away", "CM")
+        squad = SimpleNamespace(
+            goalkeeper=[], defence=[goal_side], midfield=[behind], attack=[]
+        )
+        attacker = FakePlayer("carrier", "Home", "ST")
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home", "attacks_right": True, "players": [
+                    {"id": "carrier", "x": 50.0, "y": 50.0}
+                ]},
+                {"club": "Away", "players": [
+                    {"id": "goal-side", "x": 54.0, "y": 50.0},
+                    {"id": "behind", "x": 48.0, "y": 50.0}
+                ]}
+            ]
+        }])
+        selected = select_spatial_defender(squad, attacker, timeline)
+        self.assertEqual(selected.id, "goal-side")
