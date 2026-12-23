@@ -585,7 +585,7 @@ Apply `managers.0013_career_transfer_market_interest` after the previous `0012_c
 
 1. Apply migrations through `0013_career_transfer_market_interest`.
 2. List a player during Summer GW1–4 or January GW20–22. Confirm no offer appears immediately.
-3. Complete the same gameweek and confirm the newly listed player does not receive an offer until a subsequent completed gameweek.
+3. Complete the listing gameweek and confirm the newly listed player does not receive an offer during that same gameweek; a suitable approach may arrive after a subsequent completed gameweek.
 4. Complete a later window gameweek and confirm a suitable AI club may approach; confirm unsuitable players can remain listed without offers.
 5. Keep a good player unlisted and complete a transfer-window gameweek. Confirm an AI club with a positional need can make an unsolicited approach without the player being transfer-listed.
 6. Confirm a player can attract up to three distinct clubs over successive gameweeks, with no duplicate offer from the same club.
