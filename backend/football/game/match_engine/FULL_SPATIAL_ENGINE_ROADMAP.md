@@ -134,3 +134,14 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 - Spatial shot trajectories can resolve a goal-line crossing, a wide attempt, a goalkeeper save based on position/reach/reflexes/handling, or a goal event.
 - This is a reusable fixed-tick foundation and is not yet wired into the legacy production pass/shot action pipeline. A caller must issue a ball intent with a target, speed, action, and optional receiver. Shot events are not yet mapped into the existing match score/statistics/commentary pipeline.
 - Focused tests cover gradual travel, aerial height/landing, receiving at the destination, goalkeeper saves, and goals. Tests have been added but have not yet been executed in this environment.
+
+
+### Spatial pass and duel integration with the match action flow
+
+- Successful compatibility-engine passes, through balls, and crosses now enter the fixed-tick ball-flight resolver before the next action is selected.
+- The selected receiver is resolved from the live spatial state. Receivers run toward through-ball space at a speed-scaled distance; defenders near the projected corridor close toward it during flight.
+- The ball advances through multiple fixed ticks. Interceptions are decided against the moving path, and the receiver claims the ball at arrival when able to reach it. Crosses use an aerial trajectory.
+- A spatial interception transfers the live carrier and possession to the actual defender, changes the next action's target to that defender, adds interception commentary/statistics, and reverses the successful-completion counters that the compatibility pass decision had provisionally awarded.
+- Between pass flights, the match action flow now runs a spatial carrier-duel phase. A successful tackle changes the authoritative carrier and possession, increments the tackler's tackle statistic, clears stale assist context, and adds match commentary.
+- This is an incremental integration: the existing pass/through/cross skill checks still decide whether an attempted delivery is made; the spatial layer now decides what happens to the ball in flight. The full fixed-tick movement loop is still not running continuously for the whole match, and spatial shooting has not yet replaced the legacy shot resolver.
+- Added focused integration tests for completed passes, interceptions along the path, receiver runs onto through balls, and spatial tackles. Tests have been added but not executed in this environment.
