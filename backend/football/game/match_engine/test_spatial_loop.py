@@ -206,5 +206,56 @@ class SpatialMatchLoopTests(unittest.TestCase):
         selected = select_spatial_defender(squad, attacker, timeline)
         self.assertEqual(selected.id, "goal-side")
 
+
+    def test_fixed_tick_resolves_close_spatial_tackle(self):
+        from game.match_engine.spatial_simulation import SpatialSimulation
+
+        state = {
+            "teams": [
+                {"club": "Home", "players": [{
+                    "id": "carrier", "x": 50.0, "y": 30.0,
+                    "control": 2.0, "dribbling": 2.0, "strength": 2.0,
+                }]},
+                {"club": "Away", "players": [{
+                    "id": "tackler", "x": 50.8, "y": 30.0,
+                    "tackling": 10.0, "positioning": 10.0,
+                    "aggression": 10.0, "vx": -8.0, "vy": 0.0,
+                }]}
+            ],
+            "ball": {"x": 50.0, "y": 30.0},
+            "ball_state": {"mode": "controlled", "carrier_id": "carrier"},
+            "possession_club": "Home",
+        }
+        updated, events = SpatialSimulation(tick_seconds=0.1).tick(
+            state, decide=lambda snapshot: {}
+        )
+        self.assertEqual(updated["ball_state"]["carrier_id"], "tackler")
+        self.assertEqual(updated["possession_club"], "Away")
+        self.assertEqual(events[0]["type"], "tackle_won")
+        self.assertEqual(events[0]["dispossessed_player_id"], "carrier")
+
+    def test_fixed_tick_recovers_loose_ball_by_spatial_control(self):
+        from game.match_engine.spatial_simulation import SpatialSimulation
+
+        state = {
+            "teams": [
+                {"club": "Home", "players": [{
+                    "id": "home-player", "x": 50.6, "y": 30.0,
+                    "control": 9.0, "first_touch": 9.0,
+                }]},
+                {"club": "Away", "players": [{
+                    "id": "away-player", "x": 51.0, "y": 30.0,
+                    "control": 3.0, "first_touch": 3.0,
+                }]}
+            ],
+            "ball": {"x": 50.0, "y": 30.0},
+            "ball_state": {"mode": "loose", "carrier_id": None},
+        }
+        updated, events = SpatialSimulation(tick_seconds=0.1).tick(
+            state, decide=lambda snapshot: {}
+        )
+        self.assertEqual(updated["ball_state"]["carrier_id"], "home-player")
+        self.assertEqual(events[0]["type"], "ball_recovery")
+
 if __name__ == "__main__":
     unittest.main()
