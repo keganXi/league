@@ -7,7 +7,109 @@ existing public match_engine interface.
 
 from copy import deepcopy
 
-from game.match_engine.spatial import clamp_point, move_towards
+from game.match_engine.spatial import clamp_point, distance, move_towards
+
+
+def _attribute(player, name, default=5.0):
+    value = float(player.get(name, default) or 0.0)
+    if value > 10.0:
+        value /= 10.0
+    return max(0.0, min(10.0, value))
+
+
+def resolve_spatial_interactions(state, intents=None):
+    \"\"\"Resolve loose-ball claims and close-range tackles from live geometry.
+
+    This runs after simultaneous player movement and ball travel. Outcomes are
+    deterministic for a given state so fixed-tick simulations are reproducible.
+    \"\"\"
+    teams = state.get(\"teams\", [])
+    if len(teams) < 2:
+        return []
+    players = [
+        (team, player) for team in teams
+        for player in team.get(\"players\", [])
+    ]
+    ball = state.setdefault(\"ball\", {})
+    ball_state = state.setdefault(\"ball_state\", {})
+    mode = ball_state.get(\"mode\", ball.get(\"mode\", \"controlled\"))
+    carrier_id = ball_state.get(\"carrier_id\", ball.get(\"carrier_id\"))
+    ball_point = (float(ball.get(\"x\", 50.0)), float(ball.get(\"y\", 50.0)))
+    tick_seconds = float(state.get(\"tick_seconds\", 0.1) or 0.1)
+    events = []
+
+    if mode != \"controlled\" or carrier_id is None:
+        eligible = []
+        for team, player in players:
+            separation = distance(
+                (float(player.get(\"x\", 50.0)), float(player.get(\"y\", 50.0))),
+                ball_point,
+            )
+            if separation <= 1.25:
+                control = _attribute(player, \"control\")
+                technique = _attribute(player, \"first_touch\", control)
+                score = (control * 0.55) + (technique * 0.25) - separation
+                eligible.append((score, -separation, team, player))
+        if eligible:
+            eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            _, _, team, player = eligible[0]
+            carrier_id = str(player.get(\"id\"))
+            ball_state.update({\"mode\": \"controlled\", \"carrier_id\": carrier_id, \"vx\": 0.0, \"vy\": 0.0})
+            ball.update({\"mode\": \"controlled\", \"carrier_id\": carrier_id, \"x\": player[\"x\"], \"y\": player[\"y\"]})
+            state[\"possession_club\"] = team.get(\"club\")
+            events.append({\"type\": \"ball_recovery\", \"player_id\": carrier_id, \"club\": team.get(\"club\"), \"x\": player[\"x\"], \"y\": player[\"y\"]})
+        return events
+
+    carrier_pair = next(((team, player) for team, player in players if str(player.get(\"id\")) == str(carrier_id)), None)
+    if carrier_pair is None:
+        ball_state.update({\"mode\": \"loose\", \"carrier_id\": None})
+        ball.update({\"mode\": \"loose\", \"carrier_id\": None})
+        return events
+    attacking_team, carrier = carrier_pair
+    carrier_point = (float(carrier.get(\"x\", 50.0)), float(carrier.get(\"y\", 50.0)))
+    ball.update({\"x\": carrier_point[0], \"y\": carrier_point[1]})
+    ball_state.update({\"mode\": \"controlled\", \"carrier_id\": str(carrier_id)})
+
+    defenders = []
+    for team, defender in players:
+        if team is attacking_team:
+            continue
+        point = (float(defender.get(\"x\", 50.0)), float(defender.get(\"y\", 50.0)))
+        separation = distance(point, carrier_point)
+        if separation > 1.65:
+            defender[\"tackle_cooldown\"] = max(0.0, float(defender.get(\"tackle_cooldown\", 0.0)) - tick_seconds)
+            continue
+        cooldown = max(0.0, float(defender.get(\"tackle_cooldown\", 0.0)))
+        if cooldown > 0.0:
+            defender[\"tackle_cooldown\"] = max(0.0, cooldown - tick_seconds)
+            continue
+        vx, vy = float(defender.get(\"vx\", 0.0)), float(defender.get(\"vy\", 0.0))
+        dx, dy = carrier_point[0] - point[0], carrier_point[1] - point[1]
+        approach = max(-1.0, min(1.0, (vx * dx + vy * dy) / max(0.001, separation * 8.0)))
+        tackling = _attribute(defender, \"tackling\")
+        positioning = _attribute(defender, \"positioning\")
+        aggression = _attribute(defender, \"aggression\")
+        defending_score = tackling * 0.48 + positioning * 0.22 + aggression * 0.12 + approach * 1.8 - separation * 1.1
+        carrier_score = _attribute(carrier, \"control\") * 0.36 + _attribute(carrier, \"dribbling\") * 0.34 + _attribute(carrier, \"strength\") * 0.12
+        margin = defending_score - carrier_score
+        # A challenge is only attempted at close range. A defender needs a
+        # meaningful technical/positional edge; merely standing nearby is not
+        # enough to create constant turnovers.
+        if margin >= 0.8:
+            defenders.append((margin, -separation, team, defender))
+
+    if defenders:
+        defenders.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        margin, _, winning_team, tackler = defenders[0]
+        old_carrier_id = str(carrier_id)
+        new_carrier_id = str(tackler.get(\"id\"))
+        tackler[\"tackle_cooldown\"] = 0.8
+        ball_state.update({\"mode\": \"controlled\", \"carrier_id\": new_carrier_id, \"vx\": 0.0, \"vy\": 0.0})
+        ball.update({\"mode\": \"controlled\", \"carrier_id\": new_carrier_id, \"x\": tackler[\"x\"], \"y\": tackler[\"y\"]})
+        state[\"possession_club\"] = winning_team.get(\"club\")
+        events.append({\"type\": \"tackle_won\", \"player_id\": new_carrier_id, \"club\": winning_team.get(\"club\"), \"dispossessed_player_id\": old_carrier_id, \"x\": tackler[\"x\"], \"y\": tackler[\"y\"], \"margin\": round(margin, 3)})
+    return events
+
 
 
 class SpatialSimulation:
@@ -77,7 +179,8 @@ class SpatialSimulation:
                 "mode": "loose", "vx": vx, "vy": vy, "carrier_id": None,
             })
 
-        events = (resolve(live_state, intents) or []) if resolve else []
+        live_state[\"tick_seconds\"] = self.tick_seconds
+        events = (resolve(live_state, intents) or []) if resolve else resolve_spatial_interactions(live_state, intents)
         live_state["simulation_time"] = round(
             float(live_state.get("simulation_time", 0.0)) + self.tick_seconds, 6
         )
