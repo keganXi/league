@@ -39,7 +39,7 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 
 - Generate eligible actions from the current state: pass, through ball, carry/dribble, cross, shoot, clear, shield, tackle, press, intercept, and goalkeeper distribution.
 - Score each candidate using visible space, pressure, support options, risk, tactical instructions, player attributes, and match context.
-- Select the actor and target from actual player coordinates, not only a positional bucket.
+- Select the actor and target from actual player coordinates, not only from a positional bucket.
 - Make off-ball movement create and close passing lanes, overloads, cover, and defensive gaps.
 
 ### Phase 3 — Ball and duel simulation
@@ -65,55 +65,45 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 - Run regression tests across formations, tactics, player roles, substitutions, and match scenarios.
 - Roll out behind a controlled compatibility switch until parity and performance are established.
 
-### Phase 2 — coordinate-based passing and carrying
+## Existing spatial foundations
 
-- Carriers now compare several forward and diagonal destination coordinates, scoring forward progress, nearby opponents, the path through the lane, teammate congestion, and touchline risk.
-- The carrier advances toward the best available coordinate rather than moving in a straight line toward the opposition goal. The carry opportunity score is derived from the selected destination's progress and space.
-- Added focused geometry tests for diagonal space selection and reversed attacking direction. Tests have been added but not executed.
+### Phase 1 — persistent state, substitutions, and formation continuity
 
-### Phase 2 — first spatial passing scan\n\n- Replaced role-bucket receiver eligibility with a scan of every active teammate, including defenders and the goalkeeper.\n- Receiver ranking now uses actual coordinates, forward progress, receiver pressure, pass-corridor clearance, distance, movement intent, vision, manager awareness, passing directness, and tempo.\n- Forward options are preferred, but safe sideways/backward outlets remain available when progressive lanes are blocked. Position labels are retained only as a compatibility value for the existing recursive match-engine interface; they no longer decide who may receive the pass.\n- Added focused tests for coordinate-based forward selection and recycling under blocked forward lanes. Tests have been added but not executed.\n\n## First implementation target
+- Match.spatial_state is the authoritative current pitch state; spatial_snapshots remains the historical trail.
+- Player snapshots include normalized coordinates, velocity, movement intent, stamina, fatigue, and tactical role.
+- The ball has persisted coordinates, velocity, controlled/loose mode, and carrier ID.
+- Substitutes inherit the outgoing player's last location and move toward their inherited role; formation changes move players gradually rather than teleporting them.
+- Pitch boundary and goal-centre metadata are explicit.
+- Ball flight is not yet physically advanced over time.
 
-Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver in one change. First establish the state contract and prove that player and ball positions persist correctly across consecutive match events. Then migrate action selection and resolution one family at a time.
+### Phase 2 — spatial positioning, passing, carrying, and support
 
-## Implementation progress
+- Receiver selection scans every active teammate and ranks actual coordinates using forward progress, pressure, corridor clearance, distance, movement intent, vision, manager awareness, directness, and tempo.
+- Forward options are preferred, with safe sideways/backward outlets available when forward lanes are blocked.
+- Carriers compare forward and diagonal destination coordinates using space, pressure, lane clearance, congestion, and touchline risk.
+- Off-ball players move into distinct support pockets; defensive shape compresses toward the ball according to compactness.
+- Specialized runs in behind and drop-deeper support remain distinct from ordinary support lanes.
+- These spatial decisions are still called by the compatibility match-action flow.
 
-### Phase 1 foundation — initial state contract
+## Architecture migration
 
-- Added a declared Match.spatial_state field for the current authoritative pitch state; spatial_snapshots remains the historical trail.
-- Match simulation now resumes spatial movement from that current state, with fallback to the latest historical snapshot for older saved matches.
-- Player snapshots now include normalized velocity, movement intent, stamina, and derived fatigue alongside their coordinates and tactical role.
-- The ball now has an explicit persisted state record (coordinates, velocity, controlled/loose mode, and carrier ID) while retaining the legacy ball fields for existing consumers.
-- Added explicit normalized pitch boundary and goal-centre metadata plus an active-player count.
-- Ball flight is not yet physically advanced over time; trajectory travel and interception timing remain Phase 3 work.
-- Automated tests have been added for persistence and state metadata, but have not yet been run.
-
-### Phase 1 — substitution and formation continuity
-
-- Active spatial rosters are rebuilt from the current on-pitch squad every update, so substituted-off players leave the live state and substitutes enter it.
-- A substitute inherits the outgoing player's last recorded pitch coordinates and moves from there toward the inherited match role.
-- A player whose role or squad group changes during an in-match formation adjustment moves toward the new tactical anchor over multiple updates instead of being snapped instantly into place.
-- Added tests for substitution entry, outgoing-player removal, carrier handover, and formation-role movement.
-- Automated tests have not yet been run.
-
-
-### Phase 2 — compactness and active off-ball support
-
-- Defensive shape now compresses the team's horizontal spread and pulls the defensive, midfield, and forward lines modestly towards the live ball coordinate. The configured narrow/standard/wide compactness still controls how tightly the team contracts.
-- In possession, off-ball players evaluate nearby coordinates around the ball, favouring reachable passing angles with space from opponents and enough separation from teammates. They move towards those support positions instead of only advancing towards a fixed role anchor.
-- Support movement is more decisive, while existing specialised runs, drop-deeper support, and player instructions remain part of the movement decision.
-- Added focused tests for open-coordinate support movement and defensive compactness. Tests have been added but not executed.
-
-
-### Phase 2 — coordinated support lanes
-
-- Off-ball support destinations are now reserved as the team is positioned. Later teammates score their candidate coordinates against already selected support pockets, discouraging multiple players from converging on the same passing lane.
-- Dedicated runs in behind and drop-deeper support retain priority and are not treated as ordinary reserved support pockets.
-- Added a focused test to check that a player avoids a teammate's already selected receiving lane. Tests have not been executed.
-
-### Architecture migration — iterative action driver (in progress)
+### Iterative action driver
 
 - Replaced recursive calls between match actions with explicit engine-state transitions handled by a while loop.
-- The public match_engine interface and its existing arguments remain unchanged, including the resumable-match checkpoint path.
-- This removes match-length-dependent Python call-stack growth while retaining the existing action resolution and event/statistics behavior.
-- This is the first migration step, not yet the completed fixed-tick simulation. The next step is to separate each simulation tick into shared-state movement, player decision, interaction resolution, and event-recording phases.
-- Added a focused test that executes 5,000 transitions without recursion, plus argument and terminal-result tests. Tests have not been run in this environment.
+- The public match_engine interface and resumable-match checkpoint path remain unchanged.
+- Existing action resolution and event/statistics behaviour are retained.
+
+### Fixed-tick simulation foundation
+
+- Added a fixed-step SpatialSimulation and a central SpatialMatchLoop.
+- Each tick has shared-state decision, simultaneous movement, ball update, interaction resolution, and event-recording phases.
+- Loose-ball velocity advances independently; a controlled ball follows its carrier.
+- The generic loop remains opt-in; the legacy match progression path remains the production compatibility route.
+
+### Tactical movement connected to the tick loop
+
+- Added tick_match as a football-specific adapter around the existing build_spatial_snapshot positioning engine.
+- Formation anchors, tactical width/compactness, pressing, marking, support runs, and transition movement now produce per-player movement targets for a shared tick.
+- Player speed limits movement per tick, and all 22 active player positions are updated in one movement phase.
+- The adapter persists the resulting state back to Match.spatial_state and supports interaction/event callbacks.
+- This is an integration seam, not yet the production match driver: legacy match actions still decide possession and action outcomes. Ball-flight trajectories and real spatial interaction resolution remain future phases.
