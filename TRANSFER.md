@@ -683,9 +683,11 @@ No backend tests, local migrations or frontend build have been run from this env
 
 - AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
 - Permanent-transfer candidates are still assessed as surplus players outside the two strongest in a broad positional group and must be at least 22.
-- AI loan listings now prioritise blocked young prospects aged 21 or younger: a prospect qualifies when an older player with at least the same overall rating competes in the exact same position. This avoids broad defence/midfield/attack rankings hiding young players who have senior competition directly ahead of them.
+- AI loan listings now consider **every available player aged 21 or younger** as a development-loan prospect; they no longer need an older same-position blocker to qualify. Candidates are prioritised by age category and overall rating.
 - Multiple players can be loan-listed by the same AI club in one window. The listing pass processes eligible players in priority order and rechecks available depth after each listing, never reducing a positional group below two available players.
 - Older AI loan candidates retain the surplus rule: they must be outside the two strongest players in a broad positional group containing at least four available players.
-- AI loan listings use the "prospect" playing-time expectation for qualifying young players and "squad" for older surplus players. Existing limits remain: up to three permanent listings per AI club per window, loans/transfers only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
-- These changes affect future unprocessed transfer-window gameweeks. Existing idempotency records do not automatically rerun previously processed rounds.
+- AI loan listings use the "prospect" playing-time expectation for U21 players and "squad" for older surplus players. Existing limits remain: loans/transfers only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
+- Transfer Hub diagnostics now expose AI club count, listing/active/completed loan counts and processed market gameweeks.
+- Added an explicit **Backfill AI loan listings** action in the Transfer Hub debug section. It rechecks the latest fully completed transfer-window round for the selected league and creates any missing eligible AI listings, while preserving the two-player positional-depth safeguard. This repairs saves where the relevant gameweeks were already marked processed before the prospect rules were widened.
+- Backfill does not register loans or bypass transfer-window rules; it only creates available AI loan listings.
 
