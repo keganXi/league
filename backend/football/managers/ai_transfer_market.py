@@ -94,6 +94,7 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
             player for player in players
             if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
             and player.pk not in already_listed_ids
+            and _age(player, season_start) > 21
         ]
         candidates.sort(
             key=lambda p: (overall.get(p.pk, 0), -_age(p, season_start))
