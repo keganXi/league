@@ -181,17 +181,18 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                     candidates.sort(key=lambda item: (-item[0], -item[1], item[2].name))
                     _, _, buyer, bid = candidates[0]
                     try:
-                        CareerTransferOffer.objects.create(
-                            player=player,
-                            seller_club=seller,
-                            buyer_club=buyer,
-                            asking_price=asking_price,
-                            market_value=_market_value(
-                                player, overall_by_id.get(player.id, 0.0), season_start
-                            ),
-                            approach_type=approach_type,
-                            offer_amount=bid,
-                        )
+                        with transaction.atomic():
+                            CareerTransferOffer.objects.create(
+                                player=player,
+                                seller_club=seller,
+                                buyer_club=buyer,
+                                asking_price=asking_price,
+                                market_value=_market_value(
+                                    player, overall_by_id.get(player.id, 0.0), season_start
+                                ),
+                                approach_type=approach_type,
+                                offer_amount=bid,
+                            )
                     except IntegrityError:
                         continue
                     created_offers += 1
