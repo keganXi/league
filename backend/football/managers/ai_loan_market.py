@@ -9,6 +9,7 @@ from players.scouting import _age
 from managers.market_performance import load_market_snapshot
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
+    player_roles, role_depths,
 )
 
 
@@ -134,20 +135,33 @@ def _register_loans(clubs, season_start, gameweek):
             },
         }
 
+    formations = manager_formations(clubs)
     for borrower in clubs:
         profile = profiles[borrower.pk]
         if profile["count"] >= 40:
             continue
+        borrower_squad = players_by_club.get(borrower.pk, [])
+        requirements = formation_requirements(formations[borrower.pk])
+        depths = role_depths(borrower_squad, requirements)
         candidates = []
         for listing in listings:
             if listing.status != "listed" or listing.parent_club_id == borrower.pk:
                 continue
-            group = _group(listing.player.position)
-            positional = profile["groups"].get(group, {"depth": 0, "average": 0.0})
-            if positional["depth"] >= GROUP_LIMITS[group]:
+            useful_roles = [
+                role for role, required in requirements.items()
+                if role in player_roles(listing.player) and depths.get(role, 0) < required
+            ]
+            if not useful_roles:
                 continue
             player_overall = ratings.get(listing.player_id, 0.0)
-            if player_overall < max(4.5, positional["average"] - 1.5):
+            role_averages = []
+            for role in useful_roles:
+                members = [member for member in borrower_squad if role in player_roles(member)]
+                role_averages.append(
+                    sum(ratings.get(member.pk, 0.0) for member in members) / len(members)
+                    if members else 0.0
+                )
+            if player_overall < max(4.5, min(role_averages) - 1.5):
                 continue
             candidates.append(listing)
         if not candidates:
