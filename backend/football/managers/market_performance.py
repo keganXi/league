@@ -24,7 +24,7 @@ def load_market_snapshot(clubs):
     players = list(
         Player.objects.filter(club_id__in=club_ids)
         .select_related(*ATTRIBUTE_RELATIONS)
-        .prefetch_related(Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
+        .prefetch_related(\n            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),\n            "alt_position",\n        )
         .order_by("club_id", "position", "full_name")
     )
     for player in players:
