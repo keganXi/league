@@ -682,11 +682,11 @@ No backend tests, local migrations or frontend build have been run from this env
 ### AI surplus-listing criteria adjustment (latest)
 
 - AI permanent-transfer listings continue to use their own surplus-player criteria.
-- AI loan eligibility is protected by the club's **formation-specific positional-role depth**, not by ranking players in broad groups or exact database positions.
+- AI loan eligibility uses two independent safeguards: exact primary-position ranking and the club's **formation-specific positional-role depth**.
 - The loan market uses the club's saved formation and the shared role mapping (for example, centre-back, full-back, defensive midfield, central midfield, attacking midfield, wide and striker roles).
 - Before listing any player, the market simulates removing that player and verifies that every role in the club's formation still has its required two-deep cover. Versatile players are assigned to at most one role, so they cannot be double-counted to fake squad depth.
-- AI loan listings protect the two highest-rated players in each role, including players who qualify through an alternative position. A young player who is first- or second-best in a role is not treated as loan surplus.
-- Youth alone is never a reason to loan a player. After the top two are protected, lower-rated candidates are considered first, regardless of age, and the formation-specific two-deep check still has to pass.
+- AI loan listings protect the two highest-rated players separately in each exact primary position (for example, ST is ranked against ST, LS against LS, and RS against RS). Alternative positions do not count towards this ranking.
+- Youth alone is never a reason to loan a player. After the top two in the player's exact primary position are protected, lower-rated candidates are considered first, regardless of age. The separate formation-specific two-deep check still has to pass, and alternative positions continue to count for that depth calculation.
 - AI clubs do not automatically place young prospects (age 21 or under) on the permanent transfer list. Permanent-transfer listings are restricted to older surplus players and still require the formation-specific two-deep check.
 - Multiple players can be loan-listed by the same AI club in one window; role depth is recalculated after each listing.
 - Transfer Hub diagnostics and the explicit **Backfill AI loan listings** action remain available. Backfill uses the same formation-role depth safeguard and does not register loans or bypass transfer-window rules.
