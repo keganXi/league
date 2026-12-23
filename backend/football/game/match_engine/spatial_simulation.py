@@ -295,6 +295,24 @@ def resolve_spatial_carrier_duel(match):
     state = deepcopy(state)
     if state.get("ball_state", {}).get("mode") != "controlled":
         return []
+    player_objects = {}
+    for stats in (match.stats.home, match.stats.away):
+        for group in ("goalkeeper", "defence", "midfield", "attack"):
+            for player in getattr(stats.squad, group, []) or []:
+                player_objects[str(getattr(player, "id", ""))] = player
+    for team in state.get("teams", []):
+        for player_state in team.get("players", []):
+            source = player_objects.get(str(player_state.get("id")))
+            if source is None:
+                continue
+            for attribute in (
+                "speed", "tackling", "positioning", "aggression",
+                "control", "dribbling", "strength", "first_touch",
+                "jumping", "heading", "reflexes", "handling",
+            ):
+                value = getattr(source, attribute, None)
+                if value is not None:
+                    player_state[attribute] = float(value)
     updated, events = SpatialSimulation(tick_seconds=0.1).tick(
         state, decide=lambda snapshot: {}
     )
