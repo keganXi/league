@@ -34,6 +34,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [transferListPage, setTransferListPage] = useState(1);
   const [loanListPage, setLoanListPage] = useState(1);
   const [unlistedSearch, setUnlistedSearch] = useState("");
+  const [loanApproachMessage, setLoanApproachMessage] = useState("");
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -79,6 +80,16 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
       });
     return () => { active = false; };
   }, [career.career_id, league]);
+
+  const refreshAfterLoanApproach = async (message: string) => {
+    setLoanApproachMessage(message);
+    try {
+      const refreshed = await fetchCareerTransferHub(career.career_id, league || data?.league);
+      setData(refreshed);
+    } catch (reason) {
+      setDebugError(reason instanceof Error ? reason.message : "Unable to refresh loan targets.");
+    }
+  };
 
   const runLoanBackfill = async () => {
     if (!data) return;
@@ -385,6 +396,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                   </div>
                   <span className="text-xs tabular-nums text-white/40">{filteredUnlistedLoanTargets.length} players</span>
                 </div>
+                {loanApproachMessage && <p role="status" className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.04] px-3 py-2 text-xs text-emerald-100/80">{loanApproachMessage}</p>}
                 <input
                   type="search"
                   value={unlistedSearch}
@@ -404,7 +416,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                           <p className="text-sm font-semibold">{player.player}</p>
                           <p className="mt-1 text-[10px] text-white/40">{player.position} · Age {player.age} · {player.club}</p>
                         </div>
-                        <AIUnlistedPlayerLoanOffer careerId={career.career_id} player={player} />
+                        <AIUnlistedPlayerLoanOffer careerId={career.career_id} player={player} onApproached={refreshAfterLoanApproach} />
                       </div>
                     ))}
                   </div>
@@ -423,7 +435,8 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
 const AIUnlistedPlayerLoanOffer: React.FC<{
   careerId: number;
   player: CareerTransferHubData["unlisted_loan_targets"][number];
-}> = ({ careerId, player }) => {
+  onApproached: (message: string) => void;
+}> = ({ careerId, player, onApproached }) => {
   const [open, setOpen] = useState(false);
   const [duration, setDuration] = useState("12");
   const [playingTime, setPlayingTime] = useState("squad");
@@ -445,6 +458,7 @@ const AIUnlistedPlayerLoanOffer: React.FC<{
       });
       setMessage(result.message);
       setOpen(false);
+      onApproached(result.message);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to approach this player.");
     } finally {
