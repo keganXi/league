@@ -698,6 +698,28 @@ export interface CareerTransferHubData {
   }[];
 }
 
+export interface CareerLoanListingBackfillResult {
+  listed: number;
+  league: string;
+  season_start: number;
+  source_gameweek: number;
+  message: string;
+}
+
+export const backfillCareerLoanListings = async (
+  careerId: number,
+  league: string,
+): Promise<CareerLoanListingBackfillResult> => {
+  const res = await fetch(apiUrl.concat("managers/career/transfer-hub/backfill-loans/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, league }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to backfill AI loan listings.");
+  return data as CareerLoanListingBackfillResult;
+};
+
 export const fetchCareerTransferHub = async (
   careerId: number,
   league?: string,
