@@ -195,7 +195,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     "player", "seller_club"
                 ).get(pk=listing.pk)
                 if locked_listing.status != "active":
-                    listing.status = "completed"
+                    listing.status = locked_listing.status
                     continue
                 player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
                 seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
@@ -242,7 +242,6 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     ))
                     purchase_completed = True
                     buyer.transfer_budget = locked_buyer.transfer_budget
-                    seller.transfer_budget += agreed_fee
 
             if not purchase_completed:
                 break
