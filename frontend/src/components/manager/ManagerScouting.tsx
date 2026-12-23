@@ -214,7 +214,7 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer; careerId: number }> 
     <td className="px-5 py-3 text-right">
       <div className="flex items-center justify-end gap-2">
         <button type="button" disabled={busy} onClick={() => run("shortlist")} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[10px] font-medium text-white/65 hover:border-emerald-200/30 hover:text-emerald-100 disabled:opacity-40">Shortlist</button>
-        {player.transfer_status === "NOT_FOR_SALE" && <button type="button" disabled={busy || !player.club_id} onClick={() => { setLoanOpen((open) => !open); setBidOpen(false); }} className="rounded-md border border-sky-200/25 bg-sky-200/10 px-2.5 py-1.5 text-[10px] font-semibold text-sky-100 hover:bg-sky-200/15 disabled:opacity-40">Approach loan</button>}
+        {player.can_approach_loan && <button type="button" disabled={busy || !player.club_id} onClick={() => { setLoanOpen((open) => !open); setBidOpen(false); }} className="rounded-md border border-sky-200/25 bg-sky-200/10 px-2.5 py-1.5 text-[10px] font-semibold text-sky-100 hover:bg-sky-200/15 disabled:opacity-40">Approach loan</button>}
         <button type="button" disabled={busy || !player.club_id} onClick={() => { setBidOpen((open) => !open); setLoanOpen(false); }} className="rounded-md bg-emerald-300 px-2.5 py-1.5 text-[10px] font-semibold text-[#07110d] hover:bg-emerald-200 disabled:opacity-40">Make offer</button>
       </div>
       {loanOpen && <div className="mt-2 grid min-w-[260px] grid-cols-2 gap-2">
