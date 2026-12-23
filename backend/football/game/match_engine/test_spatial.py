@@ -13,6 +13,8 @@ from game.match_engine.spatial import (
     role_coordinates,
     spatial_receiver_role,
     consume_spatial_receiver_id,
+    _off_ball_support_target,
+    _compact_defensive_anchor,
 )
 
 
@@ -1850,6 +1852,38 @@ class SpatialGeometryTests(unittest.TestCase):
         }
         target = _best_carry_destination(snapshot, (60.0, 40.0), "Home FC", -1.0)
         self.assertLess(target[0], 60.0)
+
+
+    def test_off_ball_player_moves_towards_open_receiving_coordinate(self):
+        entry = {
+            "id": "1",
+            "anchor": (50.0, 50.0),
+            "previous": (50.0, 50.0),
+        }
+        teammates = [
+            {"id": "1", "previous": (50.0, 50.0)},
+            {"id": "2", "previous": (58.0, 50.0)},
+        ]
+        opponents = [
+            {"x": 57.0, "y": 50.0},
+            {"x": 59.0, "y": 53.0},
+        ]
+        target = _off_ball_support_target(
+            entry, (54.0, 50.0), 1.0, teammates, opponents,
+            {"attacking_width": "balanced"},
+        )
+        self.assertNotEqual(target, entry["anchor"])
+        self.assertGreaterEqual(target[0], 47.0)
+        self.assertLessEqual(target[0], 63.0)
+
+    def test_defensive_compactness_pulls_lines_towards_ball_and_centralises_width(self):
+        anchor = (30.0, 20.0)
+        target = _compact_defensive_anchor(
+            anchor, (70.0, 80.0), "midfield", "narrow"
+        )
+        self.assertGreater(target[0], anchor[0])
+        self.assertGreater(target[1], anchor[1])
+        self.assertLess(abs(target[1] - 50.0), abs(anchor[1] - 50.0))
 
 
 if __name__ == "__main__":
