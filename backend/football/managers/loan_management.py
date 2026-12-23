@@ -282,15 +282,13 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                     approach_type="unsolicited", status="approached",
                 )
                 unsolicited_by_player[player.pk] = listing
+                offers_by_listing[listing.pk] = set()
             if listing.last_interest_gameweek >= gameweek:
                 continue
             listing.last_interest_gameweek = gameweek
             listing.updated_at = timezone.now()
             listings_to_update.append(listing)
-            previous_ids = offers_by_listing.get(listing.pk)
-            if previous_ids is None:
-                previous_ids = set(listing.offers.values_list("borrower_club_id", flat=True))
-                offers_by_listing[listing.pk] = previous_ids
+            previous_ids = offers_by_listing.setdefault(listing.pk, set())
             if len(previous_ids) >= 3:
                 continue
 
