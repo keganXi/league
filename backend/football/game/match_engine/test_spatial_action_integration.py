@@ -2,6 +2,7 @@ from types import SimpleNamespace
 import unittest
 
 from game.match_engine.spatial_ball import resolve_spatial_pass_flight
+from game.match_engine.spatial_simulation import resolve_spatial_carrier_duel
 
 
 def _player(identity, speed=6.0, position="CM"):
@@ -72,6 +73,32 @@ class SpatialPassActionIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["id"], "defender")
         self.assertEqual(match.spatial_state["ball_state"]["carrier_id"], "defender")
+
+
+    def test_production_carrier_duel_emits_spatial_tackle(self):
+        match = _match(defender_point=(21.0, 50.0))
+        state = match.spatial_state
+        state["ball"] = {"x": 20.0, "y": 50.0}
+        state["ball_state"] = {
+            "mode": "controlled", "carrier_id": "passer",
+        }
+        state["teams"][0]["players"][0].update({
+            "control": 1.0, "dribbling": 1.0, "strength": 1.0,
+        })
+        state["teams"][1]["players"][0].update({
+            "tackling": 10.0, "positioning": 10.0,
+            "aggression": 10.0,
+        })
+        events = resolve_spatial_carrier_duel(match)
+        tackle = next(
+            (event for event in events if event["type"] == "tackle_won"),
+            None,
+        )
+        self.assertIsNotNone(tackle)
+        self.assertEqual(tackle["player_id"], "defender")
+        self.assertEqual(
+            match.spatial_state["ball_state"]["carrier_id"], "defender"
+        )
 
     def test_through_ball_moves_receiver_into_space(self):
         match = _match()
