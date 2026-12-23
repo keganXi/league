@@ -37,6 +37,10 @@ def find_position(position: PositionChoices):
     elif position == PositionChoices.GK:
         return [PositionChoices.GK]
 
+    # Unknown or missing positions can occur in transitional match states.
+    # Return an empty list so receiver selection can use its safe fallback.
+    return []
+
 
 def search_player(name: str, players: list[PlayerMatchStats]):
     result: PlayerMatchStats
