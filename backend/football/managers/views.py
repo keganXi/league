@@ -1283,7 +1283,7 @@ class CareerLoanMarketAPI(APIView):
                     "created_at": offer.created_at,
                 }
                 offers.append(offer_row)
-                if offer.status == "pending":
+                if offer.status in {"pending", "buyer_countered", "agreed"}:
                     incoming_offers.append({
                         **offer_row,
                         "listing_id": listing.id,
@@ -1448,7 +1448,7 @@ class CareerLoanMarketAPI(APIView):
             listing.save(update_fields=("status", "updated_at"))
             listing.player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             listing.player.save(update_fields=("transfer_status",))
-            listing.offers.filter(status="pending").update(status="rejected", resolved_at=timezone.now())
+            listing.offers.filter(status__in=("pending", "buyer_countered", "agreed")).update(status="rejected", resolved_at=timezone.now())
             return Response({"message": "Player removed from the loan list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         try:
@@ -1607,7 +1607,7 @@ class CareerLoanMarketAPI(APIView):
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
-            listing.offers.filter(status="pending").exclude(pk=offer.pk).update(
+            listing.offers.filter(status__in=("pending", "buyer_countered", "agreed")).exclude(pk=offer.pk).update(
                 status="rejected", resolved_at=timezone.now()
             )
         return Response({
