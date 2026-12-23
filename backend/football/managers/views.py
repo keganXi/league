@@ -1056,10 +1056,10 @@ class CareerInboxAPI(APIView):
                     continue
                 seen_players.add(transfer.player_id)
                 if transfer.club_in_id == career.club_id:
-                    subject = f"Shortlist update: {transfer.player.full_name joined your club"
+                    subject = f"Shortlist update: {transfer.player.full_name} joined your club"
                     body = f"{transfer.player.full_name}, who was on your shortlist, has joined {career.club.name} from {transfer.club_out.name}."
                 else:
-                    subject = f"Shortlist alert: {transfer.player.full_name has moved"
+                    subject = f"Shortlist alert: {transfer.player.full_name} has moved"
                     body = (
                         f"{transfer.player.full_name}, who was on your shortlist, has completed a move "
                         f"from {transfer.club_out.name} to {transfer.club_in.name} for £{int(transfer.cost or 0):,}. "
