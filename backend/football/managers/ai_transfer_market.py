@@ -11,6 +11,7 @@ from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCaree
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
 from players.scouting import _age, _market_valuation
 from utilities.utils import season_year
+from managers.loan_rules import active_loan_player_ids, player_is_on_loan
 
 
 POSITION_GROUPS = {
@@ -89,10 +90,12 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         if not remaining_slots:
             continue
         players = players_by_club.get(club.pk, [])
+        loaned_ids = active_loan_player_ids(player.pk for player in players)
         requirements = formation_requirements(formations[club.pk])
         candidates = [
             player for player in players
             if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
+            and player.pk not in loaned_ids
             and player.pk not in already_listed_ids
             and _age(player, season_start) > 21
         ]
@@ -140,11 +143,12 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         return completed
     # Buyers are processed for the current league, but their market is global:
     # AI clubs can purchase any active AI listing from another league.
+    loaned_ids = active_loan_player_ids()
     listings = list(
         AIClubTransferListing.objects.filter(
             status="active", season_start=season_start,
             listed_gameweek__lte=gameweek,
-        ).select_related("player", "seller_club").prefetch_related("player__alt_position").order_by(
+        ).exclude(player_id__in=loaned_ids).select_related("player", "seller_club").prefetch_related("player__alt_position").order_by(
             "listed_gameweek", "asking_price"
         )
     )
@@ -255,6 +259,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
 
                 if (
                     agreed_fee is not None and player.club_id == seller.pk
+                    and not player_is_on_loan(player.pk)
                     and locked_buyer.player_club.count() < 40
                     and locked_buyer.transfer_budget >= agreed_fee
                 ):
