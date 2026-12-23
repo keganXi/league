@@ -1,3 +1,49 @@
-from django.test import TestCase
+from django.test import SimpleTestCase
 
-# Create your tests here.
+from managers.squad_planning import (
+    can_release_player, formation_requirements, role_depths,
+)
+
+
+class _AlternatePositions:
+    def __init__(self, titles=()):
+        self.positions = [type("PositionValue", (), {"title": title})() for title in titles]
+
+    def all(self):
+        return self.positions
+
+
+class _Player:
+    def __init__(self, pk, position, alternatives=()):
+        self.pk = pk
+        self.position = position
+        self.alt_position = _AlternatePositions(alternatives)
+
+
+class FormationSquadPlanningTests(SimpleTestCase):
+    def test_433_requires_four_centre_backs_for_two_deep_cover(self):
+        requirements = formation_requirements(433)
+        self.assertEqual(requirements["centre_back"], 4)
+        self.assertEqual(requirements["full_back"], 4)
+        self.assertEqual(requirements["central_midfield"], 6)
+
+    def test_4231_and_352_have_formation_specific_depth(self):
+        self.assertEqual(formation_requirements("4-2-3-1")["defensive_midfield"], 4)
+        self.assertEqual(formation_requirements(352)["centre_back"], 6)
+        self.assertEqual(formation_requirements(352)["striker"], 4)
+
+    def test_fourth_centre_back_is_protected_but_fifth_is_surplus(self):
+        requirements = {"centre_back": 4}
+        four = [_Player(i, "CB") for i in range(4)]
+        five = [_Player(i, "CB") for i in range(5)]
+        self.assertFalse(can_release_player(four, four[-1], requirements))
+        self.assertTrue(can_release_player(five, five[-1], requirements))
+
+    def test_alternate_position_counts_without_double_counting_a_player(self):
+        requirements = {"centre_back": 1, "striker": 1}
+        versatile = _Player(1, "CB", ("ST",))
+        striker = _Player(2, "ST")
+        self.assertEqual(
+            role_depths([versatile, striker], requirements),
+            {"centre_back": 1, "striker": 1},
+        )
