@@ -2292,6 +2292,7 @@ class CareerTransferHubAPI(APIView):
                 "borrower_club": listing.borrower_club.name if listing.borrower_club else "",
                 "status": listing.status,
                 "playing_time": listing.playing_time,
+                "loan_fee": listing.loan_fee,
                 "listed_gameweek": listing.listed_gameweek,
                 "start_gameweek": listing.start_gameweek,
                 "end_gameweek": listing.end_gameweek,
