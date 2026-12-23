@@ -3,6 +3,7 @@ import {
   CareerStart,
   CareerTransferHubData,
   fetchCareerTransferHub,
+  backfillCareerLoanListings,
 } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
@@ -33,6 +34,8 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [debugError, setDebugError] = useState("");
+  const [backfillLoading, setBackfillLoading] = useState(false);
+  const [backfillMessage, setBackfillMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -72,6 +75,27 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
       });
     return () => { active = false; };
   }, [career.career_id, league]);
+
+  const runLoanBackfill = async () => {
+    if (!data) return;
+    setBackfillLoading(true);
+    setBackfillMessage("");
+    setDebugError("");
+    try {
+      const result = await backfillCareerLoanListings(career.career_id, league || data.league);
+      setBackfillMessage(result.message);
+      console.info("[Transfer Hub] AI loan listing backfill", result);
+      const refreshed = await fetchCareerTransferHub(career.career_id, league || data.league);
+      setData(refreshed);
+      console.info("[Transfer Hub] Refreshed API response after loan backfill", refreshed);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Unable to backfill AI loan listings.";
+      setDebugError(message);
+      console.error("[Transfer Hub] AI loan listing backfill failed", reason);
+    } finally {
+      setBackfillLoading(false);
+    }
+  };
 
   const clubs = data?.clubs ?? [];
   const transfers = data?.transfers ?? [];
@@ -136,7 +160,14 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
               <p className="text-white/65">Market runs recorded: <strong className="text-white">{data.loan_diagnostics.processed_gameweeks.length}</strong></p>
               <p className="text-white/65">Processed GWs: <strong className="text-white">{data.loan_diagnostics.processed_gameweeks.length ? data.loan_diagnostics.processed_gameweeks.map((gw) => `GW${gw}`).join(", ") : "None"}</strong></p>
             </div>}
-            {debugError && <p className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] p-3 text-xs text-rose-200">API error: {debugError}</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={runLoanBackfill} disabled={!data || backfillLoading} className="rounded-lg border border-amber-200/20 bg-amber-200/[0.08] px-3 py-2 text-[10px] font-semibold text-amber-100 hover:bg-amber-200/[0.13] disabled:cursor-not-allowed disabled:opacity-40">
+                {backfillLoading ? "Checking eligible players…" : "Backfill AI loan listings"}
+              </button>
+              <span className="text-[10px] text-white/35">Rechecks the latest fully completed transfer-window round. Keeps at least two available players per positional group.</span>
+            </div>
+            {backfillMessage && <p className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-xs text-emerald-100">{backfillMessage}</p>}
+                        {debugError && <p className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] p-3 text-xs text-rose-200">API error: {debugError}</p>}
             {data && <div className="mt-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Raw API response</p>
