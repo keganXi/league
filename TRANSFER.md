@@ -576,6 +576,10 @@ Branch: `feature/career-player-loans`.
 
 Apply `managers.0013_career_transfer_market_interest` after the previous `0012_career_transfer_negotiations` migration.
 
+### Existing-save note
+
+- Existing pending offers are preserved for continuity. Players who were already transfer-listed before this migration do not have the new timed listing record; delist and relist those players once during an open window so they enter the new gameweek-based interest process.
+
 ### Manual testing checklist
 
 1. Apply migrations through `0013_career_transfer_market_interest`.
