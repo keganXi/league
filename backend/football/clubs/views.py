@@ -860,7 +860,6 @@ class PlayMatchAPI(APIView):
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
                     record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
-                    process_completed_fixture(fixture_qs)
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
                         LeagueChoices.LA_LIGA: 38,
@@ -1196,6 +1195,11 @@ class PlayMatchAPI(APIView):
                         ).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_goalkeeper
                     ]
+
+                    # Process manager/job-security consequences only after every participant's
+                    # post-match statistics have been attributed to their matchday club.
+                    process_completed_fixture(fixture_qs)
+
 
         live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         if live_session:
