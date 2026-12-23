@@ -691,3 +691,44 @@ No backend tests, local migrations or frontend build have been run from this env
 - Added an explicit **Backfill AI loan listings** action in the Transfer Hub debug section. It rechecks the latest fully completed transfer-window round for the selected league and creates any missing eligible AI listings, while preserving the two-player positional-depth safeguard. This repairs saves where the relevant gameweeks were already marked processed before the prospect rules were widened.
 - Backfill does not register loans or bypass transfer-window rules; it only creates available AI loan listings.
 
+## Loan finances — design captured 23 December 2026 (not yet implemented)
+
+The manager has asked for loans to have a real financial consequence, including a **loan fee** paid by the borrowing club. The current loan implementation does not yet apply loan fees or wage contributions to club finances: wage contribution percentages are stored on offers/agreements only, and there is no complete player-wage ledger. Do not describe these financial terms as active until the accounting work is implemented.
+
+### Recommended loan-fee behaviour
+
+- A loan fee is a **one-off payment** from the borrowing club to the parent club, separate from wages and separate from any permanent-transfer fee.
+- The fee is agreed as part of each individual loan offer and its negotiation. It must be stored on the offer so that different clubs can propose different fees without changing the shared loan listing or another club's offer.
+- The final agreed fee is paid when the loan is accepted and the player is registered, not when the player is merely listed, approached or negotiating.
+- The borrowing club's available transfer budget is debited; the parent club's transfer budget is credited. For a manager-controlled club this must update the same budget figures used by permanent transfers. AI clubs must also be prevented from accepting/ registering a loan they cannot afford.
+- A zero-fee loan must remain valid, especially for youth development loans where the parent club's priority is first-team minutes. Fees should be realistic and responsive to player market value/quality, age and potential, loan duration, expected playing-time role, wage contribution, club needs and the borrowing club's finances. Do not use one flat fee for every player or invent fixed currency amounts.
+- Validate affordability again at final registration, inside the same atomic transaction as the budget updates, agreement creation and player registration. Prevent negative budgets, duplicate charging and duplicate credit if a request is retried. Record the fee on the loan agreement and in the Transfer Hub/history so the transaction is auditable.
+- Rejecting an offer, withdrawing a listing, an enquiry, or a negotiation/counteroffer must not move money. Negotiations may continue outside a transfer window, but final registration and payment remain subject to the existing Summer GW1–4 / January GW20–22 rules.
+
+### Keep loan fees and wage contributions separate
+
+- **Loan fee:** one-off transfer-budget transaction at registration, paid by borrower and received by parent club.
+- **Wage contribution:** recurring share of the player's wages during the loan. The agreed percentage is already captured in loan terms, but it currently has no financial effect because there is no wage ledger.
+- Once payroll exists, apply the contribution per gameweek (or the game's defined payroll period): the borrowing club pays its agreed share and the parent club remains responsible for the remainder. A 0% contribution means the parent club covers all wages; 100% means the borrower covers all wages. Do not also deduct the same wage amount from the transfer budget.
+- The financial model should eventually show the one-off loan fee and the ongoing wage responsibility separately in the club finance view.
+
+### Existing loan terms and workflow to preserve
+
+- Loan duration choices: 4, 8, 12 gameweeks, or rest of season.
+- Expected playing time: development prospect, squad player, regular starter, important first-team player.
+- Wage contribution: 0–100%.
+- Recall: anytime, transfer windows only, or no recall clause.
+- Incoming offers have offer-specific terms; manager can accept, reject or counter duration, playing time, wage contribution and recall terms. Up to three manager counter rounds; an AI-agreed proposal requires explicit manager confirmation. Final registration uses the latest agreed offer terms.
+- Both listed-player loan offers and unsolicited AI approaches use the same agreement/registration, expiry and recall workflow. Pending approaches do not move the player or money.
+- Loan registration must continue to respect transfer windows, the parent club's minimum two-player positional-group safeguard, and the borrower's 40-player registration cap.
+- The manager remains in control of whether a player is offered out. Assistant-coach loan recommendations are advice only, not automatic listings.
+- Loan use cases remain development loans for young players who need minutes and surplus loans for players unlikely to feature. AI interest should reflect positional need, squad depth, player quality, age/development fit and finances; a listing does not guarantee an offer.
+
+### Other recent transfer-centre decisions to preserve
+
+- Scouting remains separate from the manager's shortlist and transfer administration.
+- The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented; a manager-initiated loan bid from the shortlist is not yet implemented.
+- The career inbox is a persistent email-style workspace. It should include recruitment outcomes such as opening-bid responses, revised-bid responses, rejected/declined counteroffers, completed signings, and alerts when a shortlisted player moves clubs or joins the manager's club. Notifications must be deduplicated per career/event.
+- Permanent transfer and loan negotiations are separate workflows. Do not imply that shortlist transfer bids already support loans.
+- Current loan financial limitation: loan fees are not yet charged/credited, and wage contribution is stored only. Implement the fee transaction first as part of loan financial integration; recurring wage contributions depend on a real payroll/wage ledger.
+
