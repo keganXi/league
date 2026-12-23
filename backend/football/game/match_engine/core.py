@@ -719,7 +719,15 @@ def _match_engine_step(
             shooter.__dict__["shots_stat"] = int(
                 getattr(shooter, "shots_stat", 0) or 0
             ) + 1
-            _record_shot_xg(TIMELINE, shooter)
+            snapshots = getattr(TIMELINE, "spatial_snapshots", []) or []
+            latest_ball = snapshots[-1].get("ball") if snapshots else None
+            if latest_ball is not None and event.get("shot_origin"):
+                previous_point = (latest_ball.get("x"), latest_ball.get("y"))
+                latest_ball["x"], latest_ball["y"] = event["shot_origin"]
+                _record_shot_xg(TIMELINE, shooter)
+                latest_ball["x"], latest_ball["y"] = previous_point
+            else:
+                _record_shot_xg(TIMELINE, shooter)
         if event_type in ("goal", "shot_saved") and shooter is not None:
             shooter.__dict__["shots_on_target_stat"] = int(
                 getattr(shooter, "shots_on_target_stat", 0) or 0
