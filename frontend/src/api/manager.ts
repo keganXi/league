@@ -742,3 +742,23 @@ export const careerRecruitmentAction = async (careerId: number, action: "shortli
   const res = await fetch(apiUrl.concat("managers/career/recruitment/"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ career_id: careerId, action, ...details }) });
   const data = await res.json(); if (!res.ok) throw new Error(data.message || "Unable to complete recruitment action."); return data as { message: string; data: CareerRecruitmentData };
 };
+
+export interface CareerInboxMessage {
+  id: number; category: string; sender: string; subject: string;
+  body: string; is_read: boolean; created_at: string;
+}
+export interface CareerInboxData { messages: CareerInboxMessage[]; unread_count: number; }
+export const fetchCareerInbox = async (careerId: number): Promise<CareerInboxData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/inbox/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load your inbox.");
+  return data as CareerInboxData;
+};
+export const updateCareerInbox = async (careerId: number, action: "mark_read" | "mark_all_read", messageId?: number): Promise<void> => {
+  const res = await fetch(apiUrl.concat("managers/career/inbox/"), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, action, message_id: messageId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to update your inbox.");
+};
