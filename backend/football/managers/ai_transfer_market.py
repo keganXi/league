@@ -1,6 +1,10 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from managers.market_performance import load_market_snapshot, recent_form_averages\nfrom managers.squad_planning import (\n    can_release_player, formation_requirements, manager_formations,\n    player_roles, role_depths,\n)
+from managers.market_performance import load_market_snapshot, recent_form_averages
+from managers.squad_planning import (
+    can_release_player, formation_requirements, manager_formations,
+    player_roles, role_depths,
+)
 
 from clubs.models import Club, SeasonFixture
 from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
@@ -78,13 +82,14 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         ).values("seller_club_id").annotate(count=Count("id"))
     }
 
+    formations = manager_formations(clubs)
     for club in clubs:
         already_listed_ids = existing_by_club.get(club.pk, set())
         remaining_slots = max(0, 3 - counts.get(club.pk, 0))
         if not remaining_slots:
             continue
         players = players_by_club.get(club.pk, [])
-        requirements = formation_requirements(manager_formations([club])[club.pk])
+        requirements = formation_requirements(formations[club.pk])
         candidates = [
             player for player in players
             if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
@@ -93,6 +98,7 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         candidates.sort(
             key=lambda p: (overall.get(p.pk, 0), -_age(p, season_start))
         )
+        remaining_players = list(players)
         selected = []
         for candidate in candidates:
             if len(selected) >= remaining_slots:
