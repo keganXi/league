@@ -520,8 +520,8 @@ Branch: `feature/career-player-loans`.
 ## Squad registration limits (added)
 
 - A manager cannot list a player for permanent sale or loan if removing that player would leave fewer than two players in the player's positional group (goalkeeper, defence, midfield or attack).
-- Clubs are capped at 30 registered players. AI permanent-transfer purchases and AI loan registrations skip clubs already at the cap; accepting an incoming loan offer is also blocked when the borrowing club has 30 players.
-- The 30-player cap must also be applied to any future user-initiated permanent purchase flow. The current Career Mode API in this branch does not yet expose a user purchase/signing action, so that purchase-side check will be added when that workflow is implemented.
+- Clubs are capped at 30 registered players. AI permanent-transfer purchases and AI loan registrations skip clubs already at the cap; accepting an incoming loan offer is also blocked when the borrowing club has 40 players.
+- The 40-player cap must also be applied to any future user-initiated permanent purchase flow. The current Career Mode API in this branch does not yet expose a user purchase/signing action, so that purchase-side check will be added when that workflow is implemented.
 
 ## Phase 5D — Permanent transfer negotiations (implemented; awaiting manual testing)
 
@@ -535,7 +535,7 @@ Branch: `feature/career-player-loans`.
 - The final completed transfer uses the currently agreed offer amount, including an AI counteroffer where applicable.
 - Competing open offers are closed when a player is sold or delisted.
 - Negotiations may continue while the transfer window is closed, but final acceptance/registration is blocked until the Summer GW1–4 or January GW20–22 window is open.
-- Existing squad registration rules remain in force: buyer must have fewer than 30 players and enough transfer budget at completion.
+- Existing squad registration rules remain in force: buyer must have fewer than 40 players and enough transfer budget at completion.
 - The immediate test-offer generation was removed in Phase 5E and replaced with delayed, gameweek-based AI interest in listed and unlisted manager-owned players.
 - Loan offer negotiation is not included; outgoing-loan terms remain the current listing terms and AI offers.
 
@@ -550,7 +550,7 @@ Migration: `managers.0012_career_transfer_negotiations`.
 5. Accept an initial bid, an AI counter, and an agreed manager counter in separate tests; confirm the correct fee reaches the seller budget, leaves the buyer budget and appears in the Transfer Hub.
 6. Reject an offer and delist a player; confirm open negotiations are closed.
 7. Attempt to complete a deal outside the transfer windows and confirm it is blocked, while countering remains possible.
-8. Confirm a buyer with 30 players or insufficient budget cannot complete the transfer.
+8. Confirm a buyer with 40 players or insufficient budget cannot complete the transfer.
 
 No backend tests or frontend build have been run from this environment.
 
@@ -564,12 +564,12 @@ Branch: `feature/career-player-loans`.
 - Removed the immediate test bids created when a manager lists a player. Listing a player now records the asking price, Career Mode season and gameweek; it does not guarantee an offer.
 - After a complete league gameweek during the Summer (GW1–4) or January (GW20–22) window, AI clubs assess eligible players belonging to Career Mode-managed clubs.
 - AI clubs can approach both transfer-listed players and players who have **not** been listed. An unlisted player can receive an unsolicited permanent-transfer offer while remaining in the seller's squad.
-- Interest is based on positional depth, squad size, player quality and whether the target is a credible upgrade. Clubs controlled by another Career Mode save are excluded, and clubs at the 30-player limit are not considered.
+- Interest is based on positional depth, squad size, player quality and whether the target is a credible upgrade. Clubs controlled by another Career Mode save are excluded, and clubs at the 40-player limit are not considered.
 - Each player can attract up to three distinct AI clubs over time. Offers are generated one at a time as completed gameweeks progress; no suitable interest means no offer.
 - A unique league/season/gameweek run record prevents duplicate market activity if a completed match response is replayed.
 - Incoming offers identify whether they are for a listed player or an unsolicited approach and show the player's market value.
 - Existing accept/reject/counter/confirm negotiation flow is retained. The AI's willingness to meet a manager's counter is now measured against market value: players rated 7.0+ can command up to a 15% premium, and players rated 8.0+ can command up to a 25% premium, subject to the buyer's budget. AI counteroffers become more flexible over up to three manager counter rounds.
-- Completing a sale still requires an open transfer window, enough buyer budget and fewer than 30 registered players. The sale updates both budgets, the player's registration and the Transfer Hub record; competing offers close.
+- Completing a sale still requires an open transfer window, enough buyer budget and fewer than 40 registered players. The sale updates both budgets, the player's registration and the Transfer Hub record; competing offers close.
 - Listed-player timing is stored separately from the player's transfer status so the market can wait until a subsequent completed gameweek before generating interest.
 
 ### Migration
@@ -590,7 +590,7 @@ Apply `managers.0013_career_transfer_market_interest` after the previous `0012_c
 6. Confirm a player can attract up to three distinct clubs over successive gameweeks, with no duplicate offer from the same club.
 7. Replay a completed gameweek and confirm no duplicate market run or offers.
 8. Counter an offer at market value, 15% above market value and (for a top-rated player) 25% above market value. Confirm the AI response respects the premium ceiling and buyer budget.
-9. Confirm acceptance is blocked outside the transfer windows and when the buyer has 30 players or insufficient funds.
+9. Confirm acceptance is blocked outside the transfer windows and when the buyer has 40 players or insufficient funds.
 10. Complete a deal and confirm the fee, budgets, player registration, tactical-draft cleanup and Transfer Hub entry.
 
 No backend tests, local migrations or frontend build have been run from this environment. Manual testing is required.
@@ -612,7 +612,7 @@ Branch: `feature/career-player-loans`.
 - Assistant coach loan recommendations now count only players who are currently available (not already transfer-listed or loan-listed). A player is recommended only when at least three available players remain in that positional group before the proposed loan, ensuring at least two would remain afterward. Goalkeeper, defence, midfield and attack depth use the same positional groupings as the loan safeguards.
 - The manager can accept or reject the approach. Accepting registers the loan through the existing agreement/return/recall workflow and retains the agreed duration, playing-time, wage-contribution and recall terms.
 - A player can attract up to three distinct AI clubs over successive completed gameweeks. The market remains limited to Summer GW1–4 and January GW20–22, runs only after completed league rounds, and excludes clubs controlled by another Career Mode save.
-- The existing 30-player borrower cap and positional-depth safeguards are retained. Wage contribution remains a recorded term only because the game has no wage ledger.
+- The existing 40-player borrower cap and positional-depth safeguards are retained. Wage contribution remains a recorded term only because the game has no wage ledger.
 
 Migration: `managers.0014_career_loan_unsolicited_approaches`.
 
@@ -629,7 +629,7 @@ This first slice implemented unsolicited enquiries and manager accept/reject. Th
 5. Reject an approach and confirm the player remains at the parent club.
 6. Accept an approach and confirm the player moves to the borrowing club, an active loan agreement and Transfer record are created, and the player returns according to the existing expiry/recall rules.
 7. Confirm unsuitable players can receive no approach, a player can attract no more than three distinct clubs, no duplicate offer is created by replaying a completed round, and no new approaches are generated outside the transfer windows.
-8. Confirm clubs at the 30-player limit are not approached as borrowers.
+8. Confirm clubs at the 40-player limit are not approached as borrowers.
 
 No backend tests, local migrations or frontend build have been run from this environment.
 
@@ -643,7 +643,7 @@ The unsolicited-approach and listed-loan offer flows now support offer-specific 
 - AI clubs assess counteroffers against the player's quality relative to their positional group and the requested playing-time role, duration, wage contribution and recall restrictions. They can agree, return a revised set of terms, or withdraw.
 - The manager may counter up to three times per offer. An AI-agreed set of terms must be explicitly confirmed by the manager before the loan is registered. An AI counter can also be accepted directly.
 - Final loan registration uses the offer's current negotiated terms, not the original listing defaults.
-- Existing transfer-window, two-player positional-depth, 30-player borrower cap, recall/return and idempotent market rules remain in force.
+- Existing transfer-window, two-player positional-depth, 40-player borrower cap, recall/return and idempotent market rules remain in force.
 - Loan negotiations can continue while the window is closed; final acceptance/registration still requires an open window.
 - Wage contribution remains a recorded agreement term only; no wage ledger exists yet.
 - The Transfer Hub remains a completed-business / market-listings view. Pending offers and negotiations remain in Squad Management, not the Transfer Hub.
@@ -660,7 +660,7 @@ Migration: `managers.0015_career_loan_term_negotiations`.
 6. Confirm an AI-agreed proposal requires explicit manager confirmation before registration.
 7. Accept an AI counter directly and verify the agreement uses the countered terms.
 8. Confirm the listing's terms and any other clubs' offers are unchanged by negotiations.
-9. Recheck window restrictions, minimum parent positional depth, borrower 30-player cap, recall and automatic return.
+9. Recheck window restrictions, minimum parent positional depth, borrower 40-player cap, recall and automatic return.
 10. Confirm the Transfer Hub continues to show only completed transfers/registered loan activity and available AI listings, never pending offers.
 
 No backend tests, local migrations or frontend build have been run from this environment.
@@ -670,7 +670,7 @@ No backend tests, local migrations or frontend build have been run from this env
 
 - Increased AI-to-AI permanent-transfer listings from one to a maximum of three surplus players per club per window, giving buyers a wider pool of realistic targets.
 - Buyers now evaluate positional needs from largest to smallest and continue to the next need when no suitable listed player matches the first. This fixes the previous failure mode where one unmatched biggest need caused the club to skip all available targets.
-- Removed the artificial one-purchase-per-AI-club-per-window restriction. During each processed transfer-window gameweek, an AI club can complete multiple signings while it has genuine positional needs, enough transfer budget and fewer than 30 registered players. The market rechecks its squad, needs, available listings and remaining budget after every signing; the 30-player cap remains a hard registration limit.
+- Removed the artificial one-purchase-per-AI-club-per-window restriction. During each processed transfer-window gameweek, an AI club can complete multiple signings while it has genuine positional needs, enough transfer budget and fewer than 40 registered players. The market rechecks its squad, needs, available listings and remaining budget after every signing; the 40-player cap remains a hard registration limit.
 - Gameweek idempotency records mean this tuning affects newly processed transfer-window rounds; already-processed rounds in an existing save are not automatically replayed.
 - Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, no club makes more than one permanent purchase in the window, budgets and registrations update, and the Transfer Hub shows only completed deals.
 
@@ -679,6 +679,6 @@ No backend tests, local migrations or frontend build have been run from this env
 - AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
 - Clubs now assess players outside the two strongest players in a positional group, provided at least three players are registered in that group. Permanent-transfer candidates must be at least 22; AI loan listings favour those aged 23 or younger, while older surplus players can be listed when the group has at least four players.
 - The intention is to create visible transfer/loan market activity without allowing clubs to hollow out a position: the two strongest players in each group are retained by this listing assessment.
-- Existing limits remain: up to three permanent listings per AI club per window, one AI loan listing per club per window, transfers/loans only in Summer GW1–4 or January GW20–22, and the 30-player registration cap.
+- Existing limits remain: up to three permanent listings per AI club per window, one AI loan listing per club per window, transfers/loans only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
 - These changes affect future unprocessed transfer-window gameweeks. Existing idempotency records do not automatically rerun previously processed rounds.
 
