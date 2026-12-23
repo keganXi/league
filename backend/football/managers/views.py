@@ -1467,6 +1467,11 @@ class CareerLoanMarketAPI(APIView):
             if offer.status != "pending" or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
+            _, parent_positions = career_loan_position_group(player.position)
+            if listing.parent_club.player_club.filter(position__in=parent_positions).count() <= 2:
+                return Response({
+                    "message": "Your squad must retain at least two players in this positional group before approving the loan."
+                }, status=status.HTTP_409_CONFLICT)
             if borrower.player_club.count() >= 30:
                 return Response({
                     "message": f"{borrower.name} already has 30 players and cannot take another loanee."
