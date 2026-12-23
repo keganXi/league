@@ -258,12 +258,15 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         )
         if not candidates:
             continue
-        borrower = candidates[0][1]
         loan_fee = calculate_loan_fee(
             listing.player, listing.duration_gameweeks, listing.playing_time,
             overall=player_overall,
         )
-        if loan_fee > max(0, int(borrower.transfer_budget or 0)):
+        borrower = next(
+            (club for _, club in candidates if loan_fee <= max(0, int(club.transfer_budget or 0))),
+            None,
+        )
+        if borrower is None:
             continue
         try:
             CareerLoanOffer.objects.create(
@@ -344,12 +347,15 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name)
             )
             if candidates:
-                borrower = candidates[0][1]
                 loan_fee = calculate_loan_fee(
                     player, listing.duration_gameweeks, listing.playing_time,
                     overall=player_overall,
                 )
-                if loan_fee > max(0, int(borrower.transfer_budget or 0)):
+                borrower = next(
+                    (club for _, club in candidates if loan_fee <= max(0, int(club.transfer_budget or 0))),
+                    None,
+                )
+                if borrower is None:
                     continue
                 try:
                     CareerLoanOffer.objects.create(
