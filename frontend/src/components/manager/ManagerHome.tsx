@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, resetFootballWorld } from "../../api/manager";
+import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, fetchCareerInbox, resetFootballWorld } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
+import ManagerInbox from "./ManagerInbox";
 
 interface ManagerHomeProps {
   manager: CreatedManager;
   career: CareerStart;
   onExit: () => void;
   onOpenSquad: () => void;
+  onOpenTransferHub: () => void;
   onOpenTactics: () => void;
   onOpenMoves: () => void;
   onOpenPlayerAwards: () => void;
@@ -23,7 +25,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
@@ -31,7 +33,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox">("overview");
+  const [inboxUnread, setInboxUnread] = useState(0);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetPhrase, setResetPhrase] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
@@ -76,6 +79,12 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     return () => { active = false; };
   }, [career.career_id, selectedLeague]);
 
+  useEffect(() => {
+    let active = true;
+    fetchCareerInbox(career.career_id).then((data) => { if (active) setInboxUnread(data.unread_count); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [career.career_id, activeTab]);
+
   const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
@@ -113,16 +122,17 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               <span className="text-emerald-200">⌂</span> Home
             </div>
             <button type="button" onClick={onOpenSquad} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Squad</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
+            <button type="button" onClick={onOpenTransferHub} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⇄</span> Transfer Hub</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenTactics} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⚑</span> Tactics</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <div className="mt-1 space-y-1"><button type="button" onClick={onOpenMoves} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>↔</span> Manager moves</button><button type="button" onClick={onOpenPlayerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>★</span> Player of the Month</button><button type="button" onClick={onOpenManagerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>◆</span> Manager of the Month</button></div>
             <button type="button" disabled={!nextFixture} onClick={() => nextFixture && onOpenFixture(nextFixture.watch_token)} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:text-white/30">
               <span className="flex items-center gap-3"><span>▤</span> Fixtures</span>
               <span className="text-[9px] uppercase tracking-wider text-emerald-200">{nextFixture ? "Next match" : "No fixture"}</span>
             </button>
-            <div className="mt-1 flex items-center justify-between rounded-xl px-3 py-3 text-sm text-white/35">
+            <button type="button" onClick={() => setActiveTab("inbox")} className={`mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition ${activeTab === "inbox" ? "bg-emerald-300/[0.08] text-emerald-100" : "text-white/65 hover:bg-white/[0.04] hover:text-white"}`}>
               <span className="flex items-center gap-3"><span>✉</span> Inbox</span>
-              <span className="text-[9px] uppercase tracking-wider">Later</span>
-            </div>
+              {inboxUnread > 0 && <span className="rounded-full bg-emerald-300 px-2 py-0.5 text-[9px] font-bold text-[#07110d]">{inboxUnread}</span>}
+            </button>
           </div>
 
           <div className="mt-auto rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
@@ -169,6 +179,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <button type="button" onClick={() => setActiveTab("league")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "league" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>League &amp; fixtures</button>
             <button type="button" onClick={() => setActiveTab("scouting")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "scouting" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Scouting</button>
             <button type="button" onClick={() => setActiveTab("shortlist")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "shortlist" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Shortlist</button>
+            <button type="button" onClick={() => setActiveTab("inbox")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "inbox" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Inbox{inboxUnread > 0 ? ` (${inboxUnread})` : ""}</button>
           </div>
 
           {activeTab === "overview" ? (
@@ -199,8 +210,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Board confidence" value={`${career.board_trust}%`} note="Starting trust" />
-                <Metric label="Transfer budget" value={money(career.available_transfer_budget)} note={`${career.budget_access_percentage}% released by board`} accent />
-                <Metric label="Club budget" value={money(career.club_transfer_budget)} note="Total club allocation" />
+                <Metric label="Transfer budget" value={money(leagueData?.available_transfer_budget ?? career.available_transfer_budget)} note={`${leagueData?.budget_access_percentage ?? career.budget_access_percentage}% released by board`} accent />
+                <Metric label="Club budget" value={money(leagueData?.club_transfer_budget ?? career.club_transfer_budget)} note="Total club allocation" />
                 <div className={`rounded-xl border p-4 ${objectiveTone}`}>
                   <p className="text-[10px] opacity-70">Season objective</p>
                   <p className="mt-2 truncate text-xl font-semibold tracking-tight">{career.objective ? `Top ${career.objective}` : "Not set"}</p>
@@ -479,7 +490,9 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               </div>
             </div>
           ) : activeTab === "shortlist" ? (
-            <ManagerShortlist clubId={career.club_id} />
+            <ManagerShortlist careerId={career.career_id} clubId={career.club_id} />
+          ) : activeTab === "inbox" ? (
+            <ManagerInbox careerId={career.career_id} onUnreadChange={setInboxUnread} />
           ) : (
             <ManagerScouting careerId={career.career_id} />
           )}

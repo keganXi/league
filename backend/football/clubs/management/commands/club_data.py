@@ -201,8 +201,14 @@ class Command(BaseCommand):
         Club.objects.all().delete()
         clubs = ALL_CLUB_DATA + CHAMPIONSHIP_DATA + LA_LIGA_DATA + BUNDESLIGA_DATA
         for item in clubs:
-            with item["image"].open(mode="rb") as file:
-                image = ImageFile(file, name=item["image"].name)
-                item["image"] = image
-                Club(**item).save()
+            # Dataset dictionaries are module-level constants reused by every
+            # invocation of this command. Never replace their Path image value
+            # with an ImageFile wrapping a temporary, soon-to-be-closed handle.
+            image_path = item["image"]
+            with image_path.open(mode="rb") as file:
+                club_fields = {
+                    **item,
+                    "image": ImageFile(file, name=image_path.name),
+                }
+                Club(**club_fields).save()
         self.stdout.write(self.style.SUCCESS("Successfully created clubs!"))
