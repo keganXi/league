@@ -25,6 +25,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [saleBusy, setSaleBusy] = useState(false);
   const [askingPrice, setAskingPrice] = useState("");
   const [counterAmounts, setCounterAmounts] = useState<Record<number, string>>({});
+  const [salePage, setSalePage] = useState(1);
   const [loans, setLoans] = useState<CareerLoanMarket | null>(null);
   const [loanError, setLoanError] = useState("");
   const [loanBusy, setLoanBusy] = useState(false);
@@ -132,6 +133,12 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
     offer.status === "buyer_countered" && offer.buyer_counter_amount !== null
       ? offer.buyer_counter_amount
       : offer.offer_amount;
+  const salePageSize = 3;
+  const salePageCount = Math.max(1, Math.ceil(pendingOffers.length / salePageSize));
+  const paginatedOffers = pendingOffers.slice((salePage - 1) * salePageSize, salePage * salePageSize);
+  useEffect(() => {
+    setSalePage((page) => Math.min(page, salePageCount));
+  }, [salePageCount]);
   const formatMoney = (value: number) => new Intl.NumberFormat("en-GB", {
     style: "currency", currency: "GBP", maximumFractionDigits: 0,
   }).format(value || 0);
@@ -182,7 +189,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
           {saleError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] px-3 py-2 text-xs text-rose-200">{saleError}</p>}
           {pendingOffers.length ? <div className="mt-4 space-y-2">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming offers · {pendingOffers.length}</p>
-            {pendingOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+            {paginatedOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
               <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold text-white">{offer.player.name}</p><p className="mt-1 text-[10px] text-white/40">{offer.buyer_club} · {offer.approach_type === "unsolicited" ? "Unsolicited approach" : `Listed · Asking ${formatMoney(offer.asking_price)}`} · Market value {formatMoney(offer.market_value)}</p><p className="mt-1 text-[9px] text-white/35">{offer.status === "agreed" ? "Club accepted your counter · awaiting your confirmation" : offer.status === "buyer_countered" ? "Club has made a counteroffer" : "Initial offer"} · Round {offer.negotiation_rounds}/3</p></div>
               <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{formatMoney(currentOfferAmount(offer))}</p>{offer.status === "buyer_countered" && <p className="text-[9px] text-white/35">Club counter</p>}</div>
               <div className="flex flex-wrap items-center gap-2">
@@ -191,6 +198,13 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
                 {offer.negotiation_rounds < 3 && <div className="flex items-center gap-1"><input aria-label={`Counteroffer for ${offer.player.name}`} type="number" min={currentOfferAmount(offer)+1} value={counterAmounts[offer.id] ?? String(Math.max(currentOfferAmount(offer)+1, offer.asking_price))} onChange={(event) => setCounterAmounts((current) => ({...current, [offer.id]: event.target.value}))} className="w-28 rounded-lg border border-white/10 bg-black/30 px-2 py-2 text-[10px] text-white" /><button type="button" disabled={saleBusy || !/^\d+$/.test(counterAmounts[offer.id] ?? String(Math.max(currentOfferAmount(offer)+1, offer.asking_price))) || Number(counterAmounts[offer.id] ?? Math.max(currentOfferAmount(offer)+1, offer.asking_price)) <= currentOfferAmount(offer)} onClick={() => handleSaleAction("counter", undefined, offer.id, Number(counterAmounts[offer.id] ?? Math.max(currentOfferAmount(offer)+1, offer.asking_price)))} className="rounded-lg border border-amber-200/20 px-3 py-2 text-[10px] text-amber-100/80 disabled:opacity-40">Counter</button></div>}
               </div>
             </div>)}
+            {salePageCount > 1 && <div className="flex items-center justify-between border-t border-white/[0.06] pt-3">
+              <p className="text-[10px] text-white/35">Page {salePage} of {salePageCount} · Showing {(salePage - 1) * salePageSize + 1}–{Math.min(salePage * salePageSize, pendingOffers.length)} of {pendingOffers.length} offers</p>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={salePage === 1} onClick={() => setSalePage((page) => Math.max(1, page - 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Previous</button>
+                <button type="button" disabled={salePage === salePageCount} onClick={() => setSalePage((page) => Math.min(salePageCount, page + 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Next</button>
+              </div>
+            </div>}
           </div> : <p className="mt-4 text-xs text-white/35">No incoming offers yet. Other clubs can approach listed players or make unsolicited bids for players you have not listed.</p>}
           {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
         </section>
