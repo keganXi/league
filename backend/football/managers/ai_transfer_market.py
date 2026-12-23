@@ -167,18 +167,29 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
             for role, required_depth in requirements.items():
                 members = role_members[role]
                 depth = depths.get(role, 0)
+                average = (
+                    sum(overall.get(p.pk, 0) for p in members) / len(members)
+                    if members else 0.0
+                )
                 if depth < required_depth:
-                    average = (
-                        sum(overall.get(p.pk, 0) for p in members) / len(members)
-                        if members else 0.0
-                    )
-                    needs.append((required_depth - depth, role, average))
+                    # Fill genuine two-deep squad gaps first.
+                    needs.append((required_depth - depth, role, max(0.0, average - 1.2)))
+                    continue
+
+                # Once depth is healthy, still pursue a clear first-team upgrade.
+                starter_count = max(1, required_depth // 2)
+                strongest = sorted(
+                    (overall.get(p.pk, 0.0) for p in members), reverse=True
+                )[:starter_count]
+                if len(strongest) == starter_count:
+                    upgrade_floor = min(strongest) + 1.5
+                    needs.append((0, role, upgrade_floor))
             if not needs:
                 break
             needs.sort(key=lambda item: (-item[0], item[1]))
 
             listing = None
-            for _, needed_role, average_quality in needs:
+            for _, needed_role, minimum_quality in needs:
                 candidates = []
                 for candidate_listing in listings:
                     if candidate_listing.status != "active" or candidate_listing.seller_club_id == buyer.pk:
@@ -187,7 +198,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                         continue
                     player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
                     # A signing should strengthen the unit, not just inflate squad size.
-                    if average_quality and player_overall < average_quality - 1.2:
+                    if player_overall < minimum_quality:
                         continue
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
                     if buyer.transfer_budget < minimum_fee:
