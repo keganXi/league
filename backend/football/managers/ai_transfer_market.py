@@ -190,7 +190,11 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
             seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
             locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
             fee = int(locked_listing.asking_price)
-            if player.club_id != seller.id or locked_buyer.transfer_budget < fee:
+            if (
+                player.club_id != seller.id
+                or locked_buyer.player_club.count() >= 30
+                or locked_buyer.transfer_budget < fee
+            ):
                 continue
 
             locked_buyer.transfer_budget -= fee
