@@ -1790,6 +1790,8 @@ class CareerLoanMarketAPI(APIView):
                     wage_contribution_percent=wage_percent, recall_terms=recall_terms,
                     approach_type="manager", status="approached",
                 )
+                ai_listing.status = "negotiating"
+                ai_listing.save(update_fields=("status", "updated_at"))
                 offer = CareerLoanOffer.objects.create(
                     listing=listing, borrower_club=career.club, duration_gameweeks=duration,
                     playing_time=playing_time, wage_contribution_percent=wage_percent,
@@ -1902,6 +1904,12 @@ class CareerLoanMarketAPI(APIView):
             if offer.listing.approach_type == "manager":
                 offer.listing.status = "withdrawn"
                 offer.listing.save(update_fields=("status", "updated_at"))
+                AIClubLoanListing.objects.filter(
+                    player_id=offer.listing.player_id,
+                    parent_club_id=offer.listing.parent_club_id,
+                    season_start=season_year()["start"],
+                    status="negotiating",
+                ).update(status="listed", updated_at=timezone.now())
             return Response({"message": "Loan offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         if action == "counter":
