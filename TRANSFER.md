@@ -498,3 +498,17 @@ The GitHub file changes have been committed, but no local Django migrations, bac
 6. Confirm the AI market does not process the same league/gameweek twice.
 
 The AI loan market is intentionally AI-to-AI at this stage. AI clubs do not yet make loan offers for, or automatically take, players listed by the user's club; that is a later negotiation/market-interaction step.
+
+
+
+## Phase 5C — AI interest in manager-listed loans (in progress)
+
+Branch: `feature/career-player-loans`.
+
+- Removed immediate loan offers when the manager lists a player. A listing now records the Career Mode season and gameweek in which it was created.
+- After subsequent completed league gameweeks inside the Summer (GW1–4) or January (GW20–22) window, AI clubs assess the listing.
+- Assessment considers positional depth, squad quality, player quality, age and the expected playing-time role.
+- A listing can attract up to three distinct clubs over time, but no offer is guaranteed. Clubs already managing a Career Mode save are excluded from AI bidding.
+- The market evaluation is attached to the completed-gameweek pipeline and records the last evaluated gameweek to prevent duplicate offers if a match response is replayed.
+- This slice covers loan interest/offers. Permanent-transfer listings still use the older immediate test-offer behaviour; replacing that and adding negotiation/counteroffers is a subsequent slice of Phase 5C.
+- Manual testing and migration application are required; no tests or frontend build have been run.
