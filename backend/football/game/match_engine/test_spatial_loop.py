@@ -274,6 +274,7 @@ class SpatialMatchLoopTests(unittest.TestCase):
             ],
             "ball": {"x": 48.0, "y": 30.0},
             "ball_state": {"mode": "loose", "carrier_id": None, "vx": 20.0, "vy": 0.0},
+            "possession_club": "Home",
         }
         updated, events = SpatialSimulation(tick_seconds=0.1).tick(
             state, decide=lambda snapshot: {}
