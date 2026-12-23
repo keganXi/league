@@ -1,6 +1,33 @@
 import unittest
+from types import SimpleNamespace
 
 from game.match_engine.spatial_loop import SpatialMatchLoop
+
+
+class FakePlayer:
+    def __init__(self, identity, club, position, speed=5.0):
+        self.id = identity
+        self.club = club
+        self.full_name = identity
+        self.match_position = position
+        self.speed = speed
+
+
+class FakeSquad:
+    def __init__(self, club, prefix):
+        self.manager = {"club": club}
+        self.tactical_instruction = "balanced"
+        self.sub_changes = []
+        self.goalkeeper = [FakePlayer(prefix + "0", club, "GK")]
+        self.defence = [
+            FakePlayer(prefix + str(i), club, "CB") for i in range(1, 5)
+        ]
+        self.midfield = [
+            FakePlayer(prefix + str(i), club, "CM") for i in range(5, 8)
+        ]
+        self.attack = [
+            FakePlayer(prefix + str(i), club, "ST") for i in range(8, 11)
+        ]
 
 
 class SpatialMatchLoopTests(unittest.TestCase):
@@ -47,6 +74,86 @@ class SpatialMatchLoopTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             loop.run({"teams": [], "ball": {}}, decide=lambda snapshot: {})
 
+    def test_match_tick_uses_tactical_snapshot_for_all_22_players(self):
+        home = FakeSquad("Home", "H")
+        away = FakeSquad("Away", "A")
+        match = SimpleNamespace(
+            stats=SimpleNamespace(
+                home=SimpleNamespace(name="Home"),
+                away=SimpleNamespace(name="Away"),
+            ),
+            spatial_state={},
+            spatial_snapshots=[],
+        )
+        carrier_id = "H0"
+
+        def fake_snapshot_builder(
+            match, team_a, team_b, ball_to, minute,
+            previous_snapshot=None, ball_carrier_id=None, **kwargs
+        ):
+            previous_snapshot = previous_snapshot or {}
+            old_by_id = {
+                str(player["id"]): player
+                for team in previous_snapshot.get("teams", [])
+                for player in team.get("players", [])
+            }
+            teams = []
+            for squad, base_x in ((team_a, 10.0), (team_b, 70.0)):
+                players = []
+                squad_players = (
+                    squad.goalkeeper + squad.defence
+                    + squad.midfield + squad.attack
+                )
+                for index, source in enumerate(squad_players):
+                    old = old_by_id.get(str(source.id))
+                    x = old["x"] + 5.0 if old else base_x + index
+                    y = old["y"] if old else 20.0 + index * 5.0
+                    players.append({
+                        "id": str(source.id), "name": source.full_name,
+                        "position": source.match_position, "group": "midfield",
+                        "x": x, "y": y, "movement": "support_run",
+                        "movement_intent": "support_run", "stamina": 8.0,
+                    })
+                teams.append({"club": squad.manager["club"], "players": players})
+            carrier = next(
+                p for team in teams for p in team["players"]
+                if p["id"] == str(ball_carrier_id)
+            )
+            return {
+                "state_version": 1, "minute": minute,
+                "possession_club": team_a.manager["club"],
+                "teams": teams,
+                "ball": {"x": carrier["x"], "y": carrier["y"]},
+                "ball_state": {
+                    "mode": "controlled", "carrier_id": str(ball_carrier_id),
+                    "vx": 0.0, "vy": 0.0,
+                },
+            }
+
+        resolved = []
+        loop = SpatialMatchLoop(tick_seconds=0.1)
+        updated, events = loop.tick_match(
+            match, home, away, "ST", 12.0,
+            ball_carrier_id=carrier_id,
+            snapshot_builder=fake_snapshot_builder,
+            resolve=lambda state, intents: resolved.append(
+                state["active_player_count"] if "active_player_count" in state else
+                sum(len(team["players"]) for team in state["teams"])
+            ) or [],
+        )
+
+        self.assertEqual(sum(len(team["players"]) for team in updated["teams"]), 22)
+        self.assertEqual(resolved, [22])
+        self.assertEqual(updated["tick"], 1)
+        self.assertEqual(updated["simulation_time"], 0.1)
+        carrier = next(
+            p for team in updated["teams"] for p in team["players"]
+            if p["id"] == carrier_id
+        )
+        self.assertAlmostEqual(updated["ball"]["x"], carrier["x"])
+        self.assertAlmostEqual(carrier["x"], 10.7)
+        self.assertEqual(match.spatial_state, updated)
+        self.assertEqual(events, [])
 
 if __name__ == "__main__":
     unittest.main()
