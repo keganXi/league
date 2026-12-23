@@ -1762,9 +1762,12 @@ class CareerLoanMarketAPI(APIView):
             from managers.loan_finance import calculate_loan_fee
 
             with transaction.atomic():
+                # The Transfer Hub allows the manager to browse other leagues.
+                # Validate the selected listing by its own season and availability,
+                # rather than incorrectly restricting approaches to the manager's
+                # domestic league.
                 ai_listing = AIClubLoanListing.objects.select_for_update().select_related("player", "parent_club").filter(
                     pk=ai_listing_id, season_start=season_year()["start"], status="listed",
-                    parent_club__league=career.club.league,
                 ).first()
                 if ai_listing is None:
                     return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_404_NOT_FOUND)
