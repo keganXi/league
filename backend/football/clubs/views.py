@@ -1693,6 +1693,33 @@ class PlayMatchAPI(APIView):
                         "AI transfer market failed for %s season %s GW%s",
                         completed_league, fixture_qs.start, completed_gameweek,
                     )
+                try:
+                    process_ai_loan_market(
+                        fixture_qs.start, completed_league, completed_gameweek
+                    )
+                except Exception:
+                    logger.exception(
+                        "AI loan market failed for %s season %s GW%s",
+                        completed_league, fixture_qs.start, completed_gameweek,
+                    )
+                try:
+                    process_career_loan_market_interest(
+                        fixture_qs.start, completed_league, completed_gameweek
+                    )
+                except Exception:
+                    logger.exception(
+                        "Career loan-market interest failed for %s season %s GW%s",
+                        completed_league, fixture_qs.start, completed_gameweek,
+                    )
+                try:
+                    process_career_transfer_market_interest(
+                        fixture_qs.start, completed_league, completed_gameweek
+                    )
+                except Exception:
+                    logger.exception(
+                        "Career transfer-market interest failed for %s season %s GW%s",
+                        completed_league, fixture_qs.start, completed_gameweek,
+                    )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
