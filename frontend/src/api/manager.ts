@@ -323,6 +323,7 @@ export interface CareerLoanOffer {
   playing_time: string;
   wage_contribution_percent: number;
   recall_terms: string;
+  approach_type: "listed" | "unsolicited";
   created_at: string;
 }
 
