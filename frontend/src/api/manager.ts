@@ -483,6 +483,8 @@ export interface CareerSaleOffer {
   buyer_club: string;
   buyer_club_id: number;
   asking_price: number;
+  market_value: number;
+  approach_type: "listed" | "unsolicited";
   offer_amount: number;
   status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
   counter_amount: number | null;
