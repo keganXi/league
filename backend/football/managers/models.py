@@ -369,6 +369,9 @@ class CareerLoanListing(models.Model):
     ]
 
     career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="loan_listings")
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField(default=1)
+    last_interest_gameweek = models.PositiveSmallIntegerField(default=0)
     player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_loan_listings")
     parent_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_outgoing_loan_listings")
     duration_gameweeks = models.PositiveSmallIntegerField(default=12)
