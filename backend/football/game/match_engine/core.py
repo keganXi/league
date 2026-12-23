@@ -19,6 +19,7 @@ from game.match_engine.core_utils import (
 )
 from game.match_engine.player_utils import PlayerAttributes, action_intensity, effective_attribute
 from game.match_engine.manager_decisions import ManagerDecisionEngine
+from game.match_engine.simulation import _EngineTransition, _run_engine_steps
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
     resolve_spatial_interception, spatial_carry_opportunity,
@@ -285,7 +286,7 @@ def _passing_scan_delay(squad, player):
     elif tempo == "fast": delay -= 0.025
     return round(max(0.025, min(0.13, delay)), 2)
 
-def match_engine(
+def _match_engine_step(
     team_a: Squad,
     team_b: Squad,
     ball_to: PositionChoices = {},
@@ -481,7 +482,7 @@ def match_engine(
     MINUTE += 0.1
 
     if MINUTE == 45:  # half time.
-        return match_engine(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
+        return _EngineTransition(team_b, team_a, minute=MINUTE, timeline=TIMELINE)
 
     ManagerDecisionEngine.review(team_a, team_b, TIMELINE, MINUTE)
     ManagerDecisionEngine.review(team_b, team_a, TIMELINE, MINUTE)
@@ -500,11 +501,11 @@ def match_engine(
                     target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b, team_a, minute=MINUTE, timeline=TIMELINE
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -531,14 +532,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -549,7 +550,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -561,7 +562,7 @@ def match_engine(
                 player_b = search_by_position(def_b, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -574,7 +575,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -585,7 +586,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -593,7 +594,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -604,7 +605,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -617,7 +618,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -632,11 +633,11 @@ def match_engine(
                     target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b, team_a, minute=MINUTE, timeline=TIMELINE
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -667,14 +668,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -685,7 +686,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -697,7 +698,7 @@ def match_engine(
                 player_b = search_by_position(def_b, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -710,7 +711,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -721,7 +722,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -729,7 +730,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -740,7 +741,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -753,7 +754,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -773,11 +774,11 @@ def match_engine(
                     target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b, team_a, minute=MINUTE, timeline=TIMELINE
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -803,14 +804,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -821,7 +822,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -833,7 +834,7 @@ def match_engine(
                 player_b = search_by_position(def_b, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -846,7 +847,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -857,7 +858,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -865,7 +866,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -876,7 +877,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -889,7 +890,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -904,11 +905,11 @@ def match_engine(
                     target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b, team_a, minute=MINUTE, timeline=TIMELINE
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -932,14 +933,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -950,7 +951,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -961,7 +962,7 @@ def match_engine(
             elif decision == "THROUGH":
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -974,7 +975,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -985,7 +986,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -993,7 +994,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1004,7 +1005,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1017,7 +1018,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1044,14 +1045,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1062,7 +1063,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1074,7 +1075,7 @@ def match_engine(
                 player_b = search_by_position(def_b, BALL_TO)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1087,7 +1088,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1098,7 +1099,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1106,7 +1107,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1117,7 +1118,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1130,7 +1131,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1165,11 +1166,11 @@ def match_engine(
                     target_player_id=TARGET_PLAYER_ID,
                 )
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b, team_a, minute=MINUTE, timeline=TIMELINE
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1184,14 +1185,14 @@ def match_engine(
 
             if decision == "SHOOT":
                 shoot(player_a, gk_b, TIMELINE, MINUTE, blocker=player_b)
-                return match_engine(
+                return _EngineTransition(
                     team_b, team_a, minute=MINUTE, timeline=TIMELINE
                 )
             elif decision == "PASS":
                 MINUTE += _passing_scan_delay(team_a, player_a)
                 outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
                 if outcome:
-                    match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1202,7 +1203,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1214,7 +1215,7 @@ def match_engine(
                 player_b = search_by_position(def_b, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1227,7 +1228,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1238,7 +1239,7 @@ def match_engine(
             elif decision == "DRIBBLE":
                 outcome = dribble_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1246,7 +1247,7 @@ def match_engine(
                         timeline=TIMELINE,
                     )
                 else:
-                    match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1257,7 +1258,7 @@ def match_engine(
             elif decision == "CROSSING":
                 outcome = crossing_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
-                    return match_engine(
+                    return _EngineTransition(
                         team_a,
                         team_b,
                         minute=MINUTE,
@@ -1270,7 +1271,7 @@ def match_engine(
                         through_ball_by=player_a,
                     )
                 else:
-                    return match_engine(
+                    return _EngineTransition(
                         team_b,
                         team_a,
                         minute=MINUTE,
@@ -1298,7 +1299,7 @@ def match_engine(
             MINUTE += _passing_scan_delay(team_a, player_a)
             outcome = pass_decision(player_a, player_b, TIMELINE, MINUTE, team_a)
             if outcome:
-                return match_engine(
+                return _EngineTransition(
                     team_a,
                     team_b,
                     minute=MINUTE,
@@ -1309,7 +1310,7 @@ def match_engine(
                     timeline=TIMELINE,
                 )
             else:
-                return match_engine(
+                return _EngineTransition(
                     team_b,
                     team_a,
                     minute=MINUTE,
@@ -1319,12 +1320,39 @@ def match_engine(
 
         else:  # BALL_TO empty.
             BALL_TO = random.choices(POSITIONS, weights=POSITION_WEIGHTS)[0]
-            return match_engine(
+            return _EngineTransition(
                 team_a, team_b, minute=MINUTE, ball_to=BALL_TO, timeline=TIMELINE
             )
 
     return TIMELINE
 
+
+def match_engine(
+    team_a: Squad,
+    team_b: Squad,
+    ball_to: PositionChoices = {},
+    minute: float = 0.0,
+    timeline: Match = {},
+    through_ball: bool = False,
+    through_ball_by: PlayerMatchStats = {},
+    target_player_id: str = None,
+    pass_from_player_id: str = None,
+    pass_type: str = None,
+):
+    """Run match actions iteratively, without growing the Python call stack."""
+    return _run_engine_steps(
+        _match_engine_step,
+        team_a,
+        team_b,
+        ball_to=ball_to,
+        minute=minute,
+        timeline=timeline,
+        through_ball=through_ball,
+        through_ball_by=through_ball_by,
+        target_player_id=target_player_id,
+        pass_from_player_id=pass_from_player_id,
+        pass_type=pass_type,
+    )
 
 def _find_match_player(match, player_id):
     if not player_id:
