@@ -1789,9 +1789,6 @@ class CareerLoanMarketAPI(APIView):
                     player_stub = Player.objects.select_related("club").filter(
                         pk=target_player_id,
                         club__isnull=False,
-                        club__league__in=SeasonFixture.objects.filter(
-                            start=season_year()["start"]
-                        ).exclude(league="Friendly").values_list("league", flat=True).distinct(),
                     ).first()
                     if player_stub is None:
                         return Response({"message": "That player is no longer available to approach."}, status=status.HTTP_404_NOT_FOUND)
@@ -1819,7 +1816,7 @@ class CareerLoanMarketAPI(APIView):
                         parent_club.player_club.all().prefetch_related("alt_position")
                     )
                     available_parent_squad = available_squad_players(parent_squad)
-                    parent_players, parent_ratings = load_market_snapshot([parent_club])
+                    _, parent_ratings = load_market_snapshot([parent_club])
                     ratings = parent_ratings
                     protected_ids = top_two_by_position_ids(available_parent_squad, ratings)
                     if player.pk in protected_ids:
