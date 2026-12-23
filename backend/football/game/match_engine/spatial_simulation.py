@@ -11,15 +11,7 @@ from game.match_engine.spatial import clamp_point, move_towards
 
 
 class SpatialSimulation:
-    """Advance a serializable shared pitch state in fixed simulation ticks.
-
-    The decision callback receives a copy of the pre-tick state and returns
-    player targets and optional ball velocity. All player movement is applied
-    together. A controlled ball follows its carrier; a loose ball advances
-    independently. Interactions run after movement and return event records.
-    Coordinates use the normalized 0..100 pitch scale; velocities are pitch
-    units per second.
-    """
+    """Advance a serializable shared pitch state in fixed simulation ticks."""
 
     def __init__(self, tick_seconds=0.1, default_player_speed=6.0):
         if float(tick_seconds) <= 0:
@@ -37,10 +29,11 @@ class SpatialSimulation:
         """Run decision, movement, ball, interaction, and event phases once."""
         live_state = deepcopy(state)
         intents = decide(deepcopy(live_state)) or {}
+        live_state.update(deepcopy(intents.get("state_updates", {}) or {}))
         player_intents = intents.get("players", {}) or {}
 
-        # Every decision uses the pre-movement state, so iteration order cannot
-        # make a later player react to a teammate's already-updated position.
+        # Decisions are collected from one pre-movement snapshot; all targets
+        # are then applied in the same movement phase.
         for player in self._players(live_state):
             intent = player_intents.get(str(player.get("id")), {})
             target = intent.get("target")
@@ -53,7 +46,9 @@ class SpatialSimulation:
             player["x"], player["y"] = move_towards(
                 start, target, speed * self.tick_seconds
             )
-            player["movement_intent"] = intent.get("movement", "tick_movement")
+            player["movement_intent"] = intent.get(
+                "movement", player.get("movement_intent", "tick_movement")
+            )
 
         ball = live_state.setdefault("ball", {})
         ball_state = live_state.setdefault("ball_state", {})
