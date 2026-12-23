@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -1638,6 +1638,30 @@ class CareerTransferHubAPI(APIView):
                 "listed_gameweek": listing.listed_gameweek,
             })
 
+        loan_rows = []
+        loan_listings = AIClubLoanListing.objects.filter(
+            season_start=season_start,
+            parent_club__league=selected_league,
+        ).filter(
+            Q(status="listed") | Q(status="active")
+        ).select_related("player", "parent_club", "borrower_club").order_by("-listed_gameweek", "parent_club__name")
+        for listing in loan_listings:
+            loan_rows.append({
+                "id": listing.id,
+                "player": listing.player.full_name,
+                "player_image": listing.player.image.url if listing.player.image else "",
+                "position": listing.player.position,
+                "age": listing.player.age,
+                "parent_club": listing.parent_club.name,
+                "parent_club_id": listing.parent_club_id,
+                "borrower_club": listing.borrower_club.name if listing.borrower_club else "",
+                "status": listing.status,
+                "playing_time": listing.playing_time,
+                "listed_gameweek": listing.listed_gameweek,
+                "start_gameweek": listing.start_gameweek,
+                "end_gameweek": listing.end_gameweek,
+            })
+
         transfer_rows = []
         for transfer in transfers:
             if transfer.club_in_id in club_rows:
@@ -1682,4 +1706,5 @@ class CareerTransferHubAPI(APIView):
             "clubs": clubs,
             "transfers": transfer_rows,
             "available_players": available_players,
+            "loans": loan_rows,
         }, status=status.HTTP_200_OK)
