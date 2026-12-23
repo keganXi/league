@@ -7,6 +7,7 @@ from managers.models import CareerLoanAgreement, ManagerTacticsDraft
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
+from managers.squad_planning import can_release_player, career_formation, formation_requirements
 
 
 def _remove_player_from_parent_tactics(career, player_id):
@@ -273,19 +274,20 @@ def process_career_loan_market_interest(season_start, league, gameweek):
     # Unsolicited approaches use the same cached squad depth and ratings.
     for career in human_careers:
         parent_squad = players_by_club.get(career.club_id, [])
-        parent_profile = profile_by_club.get(career.club_id, {"groups": {}})
-        for player in parent_squad:
-            if (
-                player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
-                or parent_profile.get("position_ranks", {}).get(player.pk, 0) <= 2
-            ):
+        requirements = formation_requirements(career_formation(career))
+        available_parent_squad = sorted(
+            [
+                player for player in parent_squad
+                if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
+            ],
+            key=lambda player: (ratings.get(player.pk, 0.0), player.full_name),
+        )
+        for player in list(available_parent_squad):
+            if not can_release_player(available_parent_squad, player, requirements):
                 continue
-            position_group, depth_limit = _loan_position_group(player.position)
-            parent_depth = parent_profile["groups"].get(
-                frozenset(position_group), {"depth": 0}
-            )["depth"]
-            if parent_depth < 3:
-                continue
+            # Reserve the released depth immediately so a second approach cannot
+            # also rely on the same fifth centre-back or spare full-back.
+            available_parent_squad.remove(player)
             listing = unsolicited_by_player.get(player.pk)
             if listing is None:
                 listing = CareerLoanListing.objects.create(
