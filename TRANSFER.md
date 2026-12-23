@@ -470,3 +470,31 @@ The user approved Phase 5 on `feature/career-player-loans`. The first slice adds
 - AI offers to the user's own listed players still use the existing career-sale flow. The immediate test offers on user listings have not yet been replaced by the later time-based negotiation system.
 - The market simulation is league-local for this first pass; cross-league recruitment and negotiation/counter-offer logic are not included.
 - No backend tests or frontend build have been run for this change. Manual Career Mode testing is required.
+
+## Phase 5B — AI club loan activity (implemented; awaiting manual testing)
+
+Branch: `feature/career-player-loans`
+
+Implemented on top of Phase 5A:
+
+- Added dedicated `AIClubLoanListing` records so AI-to-AI loans do not depend on a human `ManagerCareer` or reuse the manager's outgoing-loan listings.
+- Added `AIClubLoanMarketRun` for once-per-completed-gameweek idempotency.
+- AI clubs identify surplus players by positional depth and squad ranking, prioritising young prospects and allowing established surplus players when a position is particularly crowded.
+- AI clubs assess listed players against positional depth and average squad quality, then register a suitable loan when there is a genuine gap.
+- Registration moves the player to the borrowing club and records the parent club, borrower, playing-time expectation, wage contribution, recall terms and gameweek duration.
+- Due AI loans return players to their parent club after the relevant league round is complete.
+- AI loan-market processing is triggered alongside the permanent AI market after a completed league gameweek. It processes due returns even when the transfer window is closed; new listings and registrations are limited to the Summer (GW1–4) and January (GW20–22) windows.
+- The Transfer Hub market view now includes AI loan listings and active AI loans.
+
+### Manual testing still required
+
+The GitHub file changes have been committed, but no local Django migrations, backend tests or frontend build have been run from this environment. Before treating Phase 5B as complete, verify:
+
+1. Apply migrations, including `managers.0010_ai_club_loan_market`.
+2. Complete gameweeks during the Summer or January window and check that surplus AI clubs list eligible players.
+3. Confirm AI clubs with positional gaps register suitable players, while clubs with adequate depth do not.
+4. Confirm a registered loanee appears at the borrowing club and later returns to the parent club after the agreed duration.
+5. Confirm the Transfer Hub displays both available AI loan listings and active AI loans.
+6. Confirm the AI market does not process the same league/gameweek twice.
+
+The AI loan market is intentionally AI-to-AI at this stage. AI clubs do not yet make loan offers for, or automatically take, players listed by the user's club; that is a later negotiation/market-interaction step.
