@@ -76,7 +76,12 @@ def resolve_spatial_interactions(state, intents=None):
                 eligible.append((score, -separation, team, player, is_path_interception))
         if eligible:
             eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
-            _, _, team, player, intercepted = eligible[0]
+            _, _, team, player, path_contact = eligible[0]
+            intercepted = (
+                path_contact
+                and state.get("possession_club") is not None
+                and team.get("club") != state.get("possession_club")
+            )
             carrier_id = str(player.get("id"))
             ball_state.update({"mode": "controlled", "carrier_id": carrier_id, "vx": 0.0, "vy": 0.0})
             ball.update({"mode": "controlled", "carrier_id": carrier_id, "x": player["x"], "y": player["y"]})
@@ -212,7 +217,9 @@ class SpatialSimulation:
             })
 
         live_state["tick_seconds"] = self.tick_seconds
-        events = (resolve(live_state, intents) or []) if resolve else resolve_spatial_interactions(live_state, intents)
+        events = resolve_spatial_interactions(live_state, intents)
+        if resolve is not None:
+            events.extend(resolve(live_state, intents) or [])
         live_state["simulation_time"] = round(
             float(live_state.get("simulation_time", 0.0)) + self.tick_seconds, 6
         )
