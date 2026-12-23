@@ -101,11 +101,17 @@ def _list_surplus_players(clubs, season_start, gameweek, window):
             for player in members:
                 age = _age(player, season_start)
                 if age <= 21:
-                    # A prospect is loan-listed when at least one established
-                    # same-position player is ahead of him. Broad group rankings
+                    # A prospect is loan-listed when an older, at-least-as-good
+                    # player occupies the same position. Broad group rankings
                     # must not hide blocked young forwards or midfielders.
-                    blocked = position_ranks.get(player.id, 1) > 1
-                    if blocked:
+                    player_rating = ratings.get(player.id, 0)
+                    blocked_by_senior = any(
+                        other.id != player.id
+                        and _age(other, season_start) > 21
+                        and ratings.get(other.id, 0) >= player_rating
+                        for other in players_by_position.get(player.position, [])
+                    )
+                    if blocked_by_senior:
                         candidates.append(
                             (0, ratings.get(player.id, 0), player, "prospect")
                         )
