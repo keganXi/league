@@ -71,17 +71,18 @@ def _list_surplus_players(clubs, season_start, gameweek):
         remaining_players = list(players)
         candidates = []
 
-        # Protect the two strongest players in every broad positional group.
+        # Protect the two strongest players in each exact position (for example,
+        # the top two CBs are protected independently of the top two RBs).
         # Young players can still be loaned for development, but being U21 alone
-        # must not make a club's best or second-best option automatically available.
-        players_by_group = {}
+        # must not make a club's best or second-best option at that position available.
+        players_by_position = {}
         for player in players:
-            players_by_group.setdefault(_group(player.position), []).append(player)
+            players_by_position.setdefault(player.position, []).append(player)
 
         protected_player_ids = set()
-        for group_players in players_by_group.values():
+        for position_players in players_by_position.values():
             ranked = sorted(
-                group_players,
+                position_players,
                 key=lambda player: (
                     -ratings.get(player.pk, 0),
                     player.full_name,
