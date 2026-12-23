@@ -608,6 +608,8 @@ Branch: `feature/career-player-loans`.
 - AI clubs now assess players at Career Mode-managed clubs who have not been listed for loan, using positional need, squad depth, player quality and age/development fit.
 - An unsolicited approach is stored separately from an outgoing loan listing. The player remains registered at the parent club and their transfer status is not changed while the enquiry is pending.
 - The manager sees the approach in the existing Incoming loan offers panel, clearly labelled **Unsolicited approach**.
+- The Squad Management loan panel paginates incoming loan offers and outgoing loan listings at three items per page.
+- Assistant coach loan recommendations now count only players who are currently available (not already transfer-listed or loan-listed). A player is recommended only when at least three available players remain in that positional group before the proposed loan, ensuring at least two would remain afterward. Goalkeeper, defence, midfield and attack depth use the same positional groupings as the loan safeguards.
 - The manager can accept or reject the approach. Accepting registers the loan through the existing agreement/return/recall workflow and retains the agreed duration, playing-time, wage-contribution and recall terms.
 - A player can attract up to three distinct AI clubs over successive completed gameweeks. The market remains limited to Summer GW1–4 and January GW20–22, runs only after completed league rounds, and excludes clubs controlled by another Career Mode save.
 - The existing 30-player borrower cap and positional-depth safeguards are retained. Wage contribution remains a recorded term only because the game has no wage ledger.
