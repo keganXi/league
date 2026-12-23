@@ -1627,6 +1627,7 @@ class CareerLoanMarketAPI(APIView):
                 offer_row = {
                     "id": offer.id,
                     "borrower_club": offer.borrower_club.name,
+                    "parent_club": listing.parent_club.name,
                     "status": offer.status,
                     "duration_gameweeks": offer.duration_gameweeks,
                     "playing_time": offer.playing_time,
