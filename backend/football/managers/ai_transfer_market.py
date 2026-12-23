@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from managers.market_performance import load_market_snapshot, recent_form_averages
 
 from clubs.models import Club, SeasonFixture
@@ -45,10 +46,11 @@ def _club_players(club):
     return players, overall
 
 
-def _market_price(player, overall, season_start):
+def _market_price(player, overall, season_start, form_rating=None):
     age = _age(player, season_start)
-    recent_forms = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
-    form_rating = sum(recent_forms) / len(recent_forms) if recent_forms else 6.5
+    if form_rating is None:
+        recent_forms = list(player.form.order_by("-gw").values_list("form", flat=True)[:5])
+        form_rating = sum(recent_forms) / len(recent_forms) if recent_forms else 6.5
     valuation = _market_valuation(overall, age, form_rating)
     return max(1, int(valuation.get("market_value") or player.value or 1))
 
@@ -68,12 +70,13 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
     ).values_list("seller_club_id", "player_id"):
         existing_by_club.setdefault(club_id, set()).add(player_id)
     counts = {
-        club_id: count for club_id, count in AIClubTransferListing.objects.filter(
+        club_id: count for row in AIClubTransferListing.objects.filter(
             seller_club__in=clubs, season_start=season_start,
             listed_gameweek__range=(window_start, window_end),
             status__in=("active", "completed"),
-        ).values_list("seller_club_id").annotate(count=__import__("django").db.models.Count("id"))
+        ).values("seller_club_id").annotate(count=Count("id"))
     }
+    counts = {row["seller_club_id"]: row["count"] for row in counts.values()}
 
     for club in clubs:
         already_listed_ids = existing_by_club.get(club.pk, set())
