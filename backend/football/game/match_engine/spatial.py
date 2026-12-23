@@ -1165,7 +1165,7 @@ def build_spatial_snapshot(
                 **{
                     attribute: float(getattr(entry["player"], attribute, 5.0) or 0.0)
                     for attribute in (
-                        "speed", "tackling", "positioning", "aggression",
+                        "speed", "passing", "vision", "shooting", "tackling", "positioning", "aggression",
                         "control", "dribbling", "strength", "first_touch",
                         "jumping", "heading", "reflexes", "handling",
                     )
