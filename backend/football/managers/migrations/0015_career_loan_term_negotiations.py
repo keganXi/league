@@ -50,6 +50,18 @@ class Migration(migrations.Migration):
             name="negotiation_rounds",
             field=models.PositiveSmallIntegerField(default=0),
         ),
+        migrations.RunPython(
+            code=lambda apps, schema_editor: [
+                apps.get_model("managers", "CareerLoanOffer").objects.filter(pk=offer.pk).update(
+                    duration_gameweeks=offer.listing.duration_gameweeks,
+                    playing_time=offer.listing.playing_time,
+                    wage_contribution_percent=offer.listing.wage_contribution_percent,
+                    recall_terms=offer.listing.recall_terms,
+                )
+                for offer in apps.get_model("managers", "CareerLoanOffer").objects.select_related("listing").all()
+            ],
+            reverse_code=migrations.RunPython.noop,
+        ),
         migrations.AlterField(
             model_name="careerloanoffer",
             name="status",
