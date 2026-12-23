@@ -52,6 +52,24 @@ from utilities.utils import season_year, start_season_year, watch_token
 
 logger = logging.getLogger(__name__)
 
+def _process_completed_market_round(season_start, league, gameweek):
+    """Run every gameweek-driven transfer and loan market after a league round."""
+    processors = (
+        ("AI transfer market", process_ai_transfer_market),
+        ("AI loan market", process_ai_loan_market),
+        ("Career loan-market interest", process_career_loan_market_interest),
+        ("Career transfer-market interest", process_career_transfer_market_interest),
+    )
+    for label, processor in processors:
+        try:
+            processor(season_start, league, gameweek)
+        except Exception:
+            logger.exception(
+                "%s failed for %s season %s GW%s",
+                label, league, season_start, gameweek,
+            )
+
+
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
     if manager is None:
@@ -1285,16 +1303,7 @@ class PlayMatchAPI(APIView):
                     "league", "start", "gw"
                 ).distinct()
                 for completed_league, season_start, completed_gameweek in completed_rounds:
-                    process_ai_transfer_market(
-                        season_start, completed_league, completed_gameweek
-                    )
-                    process_ai_loan_market(
-                        season_start, completed_league, completed_gameweek
-                    )
-                    process_career_loan_market_interest(
-                        season_start, completed_league, completed_gameweek
-                    )
-                    process_career_transfer_market_interest(
+                    _process_completed_market_round(
                         season_start, completed_league, completed_gameweek
                     )
             if fixture_qs.gw == {
@@ -1684,42 +1693,9 @@ class PlayMatchAPI(APIView):
                 process_completed_loan_returns(
                     fixture_qs.start, completed_league, completed_gameweek
                 )
-                try:
-                    process_ai_transfer_market(
-                        fixture_qs.start, completed_league, completed_gameweek
-                    )
-                except Exception:
-                    logger.exception(
-                        "AI transfer market failed for %s season %s GW%s",
-                        completed_league, fixture_qs.start, completed_gameweek,
-                    )
-                try:
-                    process_ai_loan_market(
-                        fixture_qs.start, completed_league, completed_gameweek
-                    )
-                except Exception:
-                    logger.exception(
-                        "AI loan market failed for %s season %s GW%s",
-                        completed_league, fixture_qs.start, completed_gameweek,
-                    )
-                try:
-                    process_career_loan_market_interest(
-                        fixture_qs.start, completed_league, completed_gameweek
-                    )
-                except Exception:
-                    logger.exception(
-                        "Career loan-market interest failed for %s season %s GW%s",
-                        completed_league, fixture_qs.start, completed_gameweek,
-                    )
-                try:
-                    process_career_transfer_market_interest(
-                        fixture_qs.start, completed_league, completed_gameweek
-                    )
-                except Exception:
-                    logger.exception(
-                        "Career transfer-market interest failed for %s season %s GW%s",
-                        completed_league, fixture_qs.start, completed_gameweek,
-                    )
+                _process_completed_market_round(
+                    fixture_qs.start, completed_league, completed_gameweek
+                )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
