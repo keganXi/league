@@ -410,6 +410,7 @@ class CareerLoanListing(models.Model):
     ]
     STATUS_CHOICES = [
         ("listed", "Listed for loan"),
+        ("approached", "Unsolicited loan approach"),
         ("loaned", "Currently out on loan"),
         ("completed", "Loan completed"),
         ("withdrawn", "Withdrawn"),
@@ -425,6 +426,7 @@ class CareerLoanListing(models.Model):
     playing_time = models.CharField(max_length=12, choices=PLAYING_TIME_CHOICES, default="regular")
     wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
     recall_terms = models.CharField(max_length=12, choices=RECALL_CHOICES, default="immediate")
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited")], default="listed")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="listed")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
