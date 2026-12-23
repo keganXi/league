@@ -126,7 +126,7 @@ The user approved this phased plan:
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
 4. **Recall mechanics and loan returns** — implemented and manually confirmed working by the user.
-5. **AI club transfer and loan activity** — in progress; Phase 5A permanent AI-to-AI market simulation implemented.
+5. **AI club transfer and loan activity** — Phase 5A permanent AI-to-AI market and Phase 5B AI-to-AI loan activity implemented; awaiting manual testing.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
 
