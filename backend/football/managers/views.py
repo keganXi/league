@@ -1531,7 +1531,7 @@ class CareerLoanMarketAPI(APIView):
                     counter_recall = "window" if recall_terms == "immediate" else recall_terms
                     counter_terms = (counter_duration, counter_role, counter_wage, counter_recall)
                     requested_terms = (duration, playing_time, wage_percent, recall_terms)
-                    if counter_terms == requested_terms:
+                    if counter_terms == requested_terms or offer.negotiation_rounds >= 3:
                         offer.status = "rejected"
                         offer.resolved_at = timezone.now()
                         message = f"{borrower.name} has withdrawn from the loan negotiations."
