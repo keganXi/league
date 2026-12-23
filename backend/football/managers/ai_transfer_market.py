@@ -70,13 +70,13 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
     ).values_list("seller_club_id", "player_id"):
         existing_by_club.setdefault(club_id, set()).add(player_id)
     counts = {
-        club_id: count for row in AIClubTransferListing.objects.filter(
+        row["seller_club_id"]: row["count"]
+        for row in AIClubTransferListing.objects.filter(
             seller_club__in=clubs, season_start=season_start,
             listed_gameweek__range=(window_start, window_end),
             status__in=("active", "completed"),
         ).values("seller_club_id").annotate(count=Count("id"))
     }
-    counts = {row["seller_club_id"]: row["count"] for row in counts.values()}
 
     for club in clubs:
         already_listed_ids = existing_by_club.get(club.pk, set())
