@@ -456,9 +456,9 @@ The user approved Phase 5 on `feature/career-player-loans`. The first slice adds
 ### Implemented in Phase 5A
 - AI market processing runs only after the relevant league's full gameweek has been completed, using the existing match-progression hook.
 - A unique `AIClubMarketRun` record makes each league/season/gameweek run idempotent; replaying a completed match response cannot duplicate the same market round.
-- AI clubs (excluding clubs controlled by a Career Mode save) can list one surplus player per club in each transfer window.
+- AI clubs (excluding clubs controlled by a Career Mode save) can list up to three surplus players per club in each transfer window, selected from positional groups where the squad exceeds its target depth.
 - Surplus assessment uses position-group depth, player quality/ranking and age. Asking prices are based on the existing player market-valuation helper.
-- Other AI clubs assess available listings against positional depth, average squad quality and transfer budget. A club can complete at most one AI purchase per window.
+- Other AI clubs assess available listings against positional depth, average squad quality and transfer budget. Buyers check positional needs in priority order and continue to their next need when no suitable listing matches their largest gap. A club can complete at most one AI purchase per window.
 - Completed AI deals update both club budgets, player registration and the existing `Transfer` table. The existing Transfer Hub spend/income totals and completed-deal feed therefore reflect those moves automatically.
 - The Transfer Hub now has a **Transfer list** tab showing active AI listings in the selected league.
 - Summer and January registration periods follow the established Career Mode gameweek rules: summer GW1–4 and January GW20–22.
@@ -664,3 +664,12 @@ Migration: `managers.0015_career_loan_term_negotiations`.
 10. Confirm the Transfer Hub continues to show only completed transfers/registered loan activity and available AI listings, never pending offers.
 
 No backend tests, local migrations or frontend build have been run from this environment.
+
+
+### AI transfer activity tuning (latest)
+
+- Increased AI-to-AI permanent-transfer listings from one to a maximum of three surplus players per club per window, giving buyers a wider pool of realistic targets.
+- Buyers now evaluate positional needs from largest to smallest and continue to the next need when no suitable listed player matches the first. This fixes the previous failure mode where one unmatched biggest need caused the club to skip all available targets.
+- The existing one-completed-purchase-per-AI-club-per-window limit remains unchanged.
+- Gameweek idempotency records mean this tuning affects newly processed transfer-window rounds; already-processed rounds in an existing save are not automatically replayed.
+- Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, no club makes more than one permanent purchase in the window, budgets and registrations update, and the Transfer Hub shows only completed deals.
