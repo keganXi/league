@@ -185,7 +185,7 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer; careerId: number }> 
       setMessage(error instanceof Error ? error.message : "Unable to approach this player for a loan.");
     } finally { setBusy(false); }
   };
-n  const run = async (action: "shortlist" | "offer") => {
+  const run = async (action: "shortlist" | "offer") => {
     setBusy(true); setMessage("");
     try {
       const result = await careerRecruitmentAction(careerId, action, action === "offer" ? { player_id: player.player_id, offer_amount: Number(bid) } : { player_id: player.player_id });
