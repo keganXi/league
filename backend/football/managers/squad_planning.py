@@ -76,22 +76,20 @@ def role_depths(players, requirements):
     return depths
 
 
-def top_two_by_role_ids(players, ratings):
-    """Return the two highest-rated players eligible for each role.
+def top_two_by_position_ids(players, ratings):
+    """Return the two highest-rated players in each exact primary position.
 
-    Primary and alternative positions both count. A versatile player can be
-    protected in more than one role, but still only occupies one role when
-    formation depth is calculated.
+    Alternative positions do not affect this ranking. They remain relevant
+    only to the separate formation-depth calculation.
     """
-    role_players = {}
+    position_players = {}
     for player in players:
-        for role in player_roles(player):
-            role_players.setdefault(role, []).append(player)
+        position_players.setdefault(player.position, []).append(player)
 
     protected = set()
-    for role_squad in role_players.values():
+    for position_squad in position_players.values():
         ranked = sorted(
-            role_squad,
+            position_squad,
             key=lambda player: (-float(ratings.get(player.pk, 0)), player.pk),
         )
         protected.update(player.pk for player in ranked[:2])
