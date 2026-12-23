@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -1866,6 +1866,24 @@ class CareerTransferHubAPI(APIView):
                 "end_gameweek": listing.end_gameweek,
             })
 
+        loan_status_counts = {
+            row["status"]: row["total"]
+            for row in AIClubLoanListing.objects.filter(
+                season_start=season_start,
+                parent_club__league=selected_league,
+            ).values("status").annotate(total=Count("id"))
+        }
+        loan_market_gameweeks = list(
+            AIClubLoanMarketRun.objects.filter(
+                season_start=season_start,
+                league=selected_league,
+            ).order_by("gameweek").values_list("gameweek", flat=True)
+        )
+        managed_club_ids = ManagerCareer.objects.values_list("club_id", flat=True)
+        ai_club_count = Club.objects.filter(league=selected_league).exclude(
+            pk__in=managed_club_ids
+        ).count()
+
         transfer_rows = []
         for transfer in transfers:
             if transfer.club_in_id in club_rows:
@@ -1911,4 +1929,12 @@ class CareerTransferHubAPI(APIView):
             "transfers": transfer_rows,
             "available_players": available_players,
             "loans": loan_rows,
+            "loan_diagnostics": {
+                "ai_clubs": ai_club_count,
+                "listed": loan_status_counts.get("listed", 0),
+                "active": loan_status_counts.get("active", 0),
+                "completed": loan_status_counts.get("completed", 0),
+                "withdrawn": loan_status_counts.get("withdrawn", 0),
+                "processed_gameweeks": loan_market_gameweeks,
+            },
         }, status=status.HTTP_200_OK)
