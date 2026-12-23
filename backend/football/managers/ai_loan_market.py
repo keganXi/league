@@ -7,6 +7,9 @@ from managers.models import AIClubLoanListing, AIClubLoanMarketRun, ManagerCaree
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
+from managers.squad_planning import (
+    can_release_player, formation_requirements, manager_formations,
+)
 
 
 POSITION_GROUPS = {
@@ -59,39 +62,24 @@ def _list_surplus_players(clubs, season_start, gameweek):
     """List surplus players from one preloaded squad/rating snapshot."""
     listed = 0
     players_by_club, ratings = load_market_snapshot(clubs)
+    formations = manager_formations(clubs)
     for club in clubs:
         players = players_by_club.get(club.pk, [])
-        available_by_group = {}
-        players_by_position = {}
-        for player in players:
-            if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE:
-                group = _group(player.position)
-                available_by_group[group] = available_by_group.get(group, 0) + 1
-            players_by_position.setdefault(player.position, []).append(player)
-
+        requirements = formation_requirements(formations[club.pk])
+        remaining_players = list(players)
         candidates = []
-        for members in players_by_position.values():
-            if len(members) < 3:
+        for player in players:
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
-            ranked = sorted(
-                members, key=lambda p: ratings.get(p.pk, 0), reverse=True
-            )
-            # The top two in each exact position are protected at every age.
-            for player in ranked[2:]:
-                if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                    continue
-                playing_time = (
-                    "prospect" if _age(player, season_start) <= 21 else "squad"
-                )
-                candidates.append((
-                    0 if playing_time == "prospect" else 1,
-                    ratings.get(player.pk, 0), player, playing_time,
-                ))
+            playing_time = "prospect" if _age(player, season_start) <= 21 else "squad"
+            candidates.append((
+                0 if playing_time == "prospect" else 1,
+                ratings.get(player.pk, 0), player, playing_time,
+            ))
 
         candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
         for _, _, candidate, playing_time in candidates:
-            group = _group(candidate.position)
-            if available_by_group.get(group, 0) <= 2:
+            if not can_release_player(remaining_players, candidate, requirements):
                 continue
             try:
                 with transaction.atomic():
@@ -99,7 +87,7 @@ def _list_surplus_players(clubs, season_start, gameweek):
                     if (
                         locked.club_id != club.pk
                         or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE
-                        or available_by_group.get(group, 0) <= 2
+                        or not can_release_player(remaining_players, candidate, requirements)
                     ):
                         continue
                     AIClubLoanListing.objects.create(
@@ -111,7 +99,7 @@ def _list_surplus_players(clubs, season_start, gameweek):
                     locked.transfer_status = TransferStatusChoices.LOAN_LISTED
                     locked.save(update_fields=("transfer_status",))
                     candidate.transfer_status = TransferStatusChoices.LOAN_LISTED
-                    available_by_group[group] -= 1
+                    remaining_players.remove(candidate)
                     listed += 1
             except IntegrityError:
                 continue
