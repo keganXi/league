@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from clubs.models import Club, SeasonFixture
 from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
-from managers.models import CareerLoanAgreement, ManagerTacticsDraft
+from managers.models import CareerLoanAgreement, ManagerTacticsDraft, AIClubLoanListing
 from managers.loan_finance import calculate_loan_fee
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
@@ -77,6 +77,9 @@ def return_career_loan(agreement, status_value="completed"):
 
         locked.status = status_value
         locked.save(update_fields=("status",))
+        AIClubLoanListing.objects.filter(
+            player_id=locked.player_id, parent_club_id=locked.parent_club_id, status="active",
+        ).update(status="completed", updated_at=timezone.now())
         listing = locked.listing
         listing.status = "completed"
         listing.save(update_fields=("status", "updated_at"))
