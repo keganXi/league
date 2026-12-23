@@ -626,6 +626,32 @@ def _match_engine_step(
         # A tick can change possession before the next action decision. Keep
         # the compatibility adapter's team orientation and carrier in sync.
         for event in spatial_events:
+            if event.get("type") == "ball_recovery" and event.get("action") == "pass":
+                passer = _find_match_player(TIMELINE, event.get("passer_id"))
+                receiver = _find_match_player(TIMELINE, event.get("intended_receiver_id"))
+                if (
+                    passer is not None and receiver is not None
+                    and str(receiver.id) == str(event.get("player_id"))
+                    and passer.club == receiver.club
+                ):
+                    passing_stats = (
+                        TIMELINE.stats.home
+                        if passer.club == TIMELINE.stats.home.name
+                        else TIMELINE.stats.away
+                    )
+                    passing_stats.passes.__dict__["total"] = int(
+                        passing_stats.passes.total or 0
+                    ) + 1
+                    passing_stats.passes.__dict__["completion"] = int(
+                        passing_stats.passes.completion or 0
+                    ) + 1
+                    passer.__dict__["passes_stat"] = int(
+                        getattr(passer, "passes_stat", 0) or 0
+                    ) + 1
+                    passer.__dict__["pass_completion"] = int(
+                        getattr(passer, "pass_completion", 0) or 0
+                    ) + 1
+                    TIMELINE.__dict__["_pending_assist_player_id"] = str(passer.id)
             if event.get("type") not in (
                 "tackle_won", "ball_recovery", "ball_interception"
             ):
