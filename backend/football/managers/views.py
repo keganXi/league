@@ -19,10 +19,11 @@ from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_ove
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
-from managers.loan_rules import player_is_on_loan
+from managers.loan_rules import player_is_on_loan, active_loan_player_ids
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
-    manager_formations, player_roles, role_depths,
+    manager_formations, player_roles, role_depths, available_squad_players,
+    top_two_by_position_ids,
 )
 
 from django.db.models import F, Sum, Q, Prefetch
@@ -1750,11 +1751,14 @@ class CareerLoanMarketAPI(APIView):
 
         if action == "approach":
             try:
-                ai_listing_id = int(request.data.get("ai_listing_id"))
+                ai_listing_id = int(request.data.get("ai_listing_id")) if request.data.get("ai_listing_id") not in (None, "") else None
+                target_player_id = int(request.data.get("player_id")) if request.data.get("player_id") not in (None, "") else None
                 duration = int(request.data.get("duration_gameweeks"))
                 wage_percent = int(request.data.get("wage_contribution_percent"))
             except (TypeError, ValueError):
-                return Response({"message": "Choose a valid loan listing, duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({"message": "Choose a valid player or loan listing, duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
+            if bool(ai_listing_id) == bool(target_player_id):
+                return Response({"message": "Choose either a listed player or an unlisted player to approach."}, status=status.HTTP_400_BAD_REQUEST)
             playing_time = request.data.get("playing_time")
             recall_terms = request.data.get("recall_terms")
             if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100:
@@ -1767,20 +1771,68 @@ class CareerLoanMarketAPI(APIView):
             from managers.loan_finance import calculate_loan_fee
 
             with transaction.atomic():
-                # The Transfer Hub allows the manager to browse other leagues.
-                # Validate the selected listing by its own season and availability,
-                # rather than incorrectly restricting approaches to the manager's
-                # domestic league.
-                ai_listing = AIClubLoanListing.objects.select_for_update().select_related("player", "parent_club").filter(
-                    pk=ai_listing_id, season_start=season_year()["start"], status="listed",
-                ).first()
+                ai_listing = None
+                if ai_listing_id:
+                    # Listed players retain the existing direct-approach flow.
+                    ai_listing = AIClubLoanListing.objects.select_for_update().select_related(
+                        "player", "parent_club"
+                    ).filter(
+                        pk=ai_listing_id, season_start=season_year()["start"], status="listed",
+                    ).first()
+                    if ai_listing is None:
+                        return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_404_NOT_FOUND)
+                    parent_club = ai_listing.parent_club
+                    player_id = ai_listing.player_id
+                else:
+                    # Unlisted targets are evaluated against their club's real
+                    # formation depth and exact-position top-two protection.
+                    player_stub = Player.objects.select_related("club").filter(
+                        pk=target_player_id,
+                        club__isnull=False,
+                        club__league__in=SeasonFixture.objects.filter(
+                            start=season_year()["start"]
+                        ).exclude(league="Friendly").values_list("league", flat=True).distinct(),
+                    ).first()
+                    if player_stub is None:
+                        return Response({"message": "That player is no longer available to approach."}, status=status.HTTP_404_NOT_FOUND)
+                    parent_club = player_stub.club
+                    player_id = player_stub.pk
+
+                if ManagerCareer.objects.filter(club_id=parent_club.pk).exists():
+                    return Response({"message": "You can only approach players at AI-controlled clubs."}, status=status.HTTP_400_BAD_REQUEST)
+
+                parent_club = Club.objects.select_for_update().get(pk=parent_club.pk)
+                player = Player.objects.select_for_update().get(pk=player_id)
+                if player.club_id != parent_club.pk:
+                    return Response({"message": "That player is no longer at this club."}, status=status.HTTP_409_CONFLICT)
+                if player_is_on_loan(player.pk):
+                    return Response({"message": "A player currently out on loan cannot be approached."}, status=status.HTTP_409_CONFLICT)
+                expected_status = (
+                    TransferStatusChoices.LOAN_LISTED if ai_listing
+                    else TransferStatusChoices.NOT_FOR_SALE
+                )
+                if player.transfer_status != expected_status:
+                    return Response({"message": "That player is no longer available for this loan approach."}, status=status.HTTP_409_CONFLICT)
+
                 if ai_listing is None:
-                    return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_404_NOT_FOUND)
-                if ManagerCareer.objects.filter(club_id=ai_listing.parent_club_id).exists():
-                    return Response({"message": "That listing belongs to a manager-controlled club and cannot be approached through the AI loan market."}, status=status.HTTP_400_BAD_REQUEST)
-                player = Player.objects.select_for_update().get(pk=ai_listing.player_id)
-                if player.club_id != ai_listing.parent_club_id or player.transfer_status != TransferStatusChoices.LOAN_LISTED:
-                    return Response({"message": "That player is no longer available for loan."}, status=status.HTTP_409_CONFLICT)
+                    parent_squad = list(
+                        parent_club.player_club.all().prefetch_related("alt_position")
+                    )
+                    available_parent_squad = available_squad_players(parent_squad)
+                    parent_players, parent_ratings = load_market_snapshot([parent_club])
+                    ratings = parent_ratings
+                    protected_ids = top_two_by_position_ids(available_parent_squad, ratings)
+                    if player.pk in protected_ids:
+                        return Response({
+                            "message": "The club considers this player one of its top two options in his exact position and will not loan him out."
+                        }, status=status.HTTP_409_CONFLICT)
+                    requirements = formation_requirements(
+                        manager_formations([parent_club])[parent_club.pk]
+                    )
+                    if not can_release_player(available_parent_squad, player, requirements):
+                        return Response({
+                            "message": "The club cannot release this player without falling below its required formation depth."
+                        }, status=status.HTTP_409_CONFLICT)
                 if CareerLoanListing.objects.filter(career=career, player=player, status__in=("approached", "listed", "loaned")).exists():
                     return Response({"message": "You already have an active loan negotiation or agreement for this player."}, status=status.HTTP_409_CONFLICT)
                 if CareerLoanOffer.objects.filter(listing__player=player, borrower_club=career.club, status__in=("pending", "buyer_countered", "agreed")).exists():
@@ -1793,14 +1845,15 @@ class CareerLoanMarketAPI(APIView):
                     return Response({"message": "The proposed loan fee exceeds the transfer budget made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
 
                 listing = CareerLoanListing.objects.create(
-                    career=career, player=player, parent_club=ai_listing.parent_club,
+                    career=career, player=player, parent_club=parent_club,
                     season_start=season_year()["start"], listed_gameweek=window["current_gameweek"],
                     duration_gameweeks=duration, playing_time=playing_time,
                     wage_contribution_percent=wage_percent, recall_terms=recall_terms,
                     approach_type="manager", status="approached",
                 )
-                ai_listing.status = "negotiating"
-                ai_listing.save(update_fields=("status", "updated_at"))
+                if ai_listing is not None:
+                    ai_listing.status = "negotiating"
+                    ai_listing.save(update_fields=("status", "updated_at"))
                 offer = CareerLoanOffer.objects.create(
                     listing=listing, borrower_club=career.club, duration_gameweeks=duration,
                     playing_time=playing_time, wage_contribution_percent=wage_percent,
@@ -1813,13 +1866,13 @@ class CareerLoanMarketAPI(APIView):
                     "category": "transfer", "sender": "Transfer Desk",
                     "subject": f"{player.full_name}: loan offer accepted in principle",
                     "body": (
-                        f"{ai_listing.parent_club.name} has accepted your proposed loan terms for {player.full_name}. "
+                        f"{parent_club.name} has accepted your proposed loan terms for {player.full_name}. "
                         f"The one-off fee is £{loan_fee:,}. Confirm the agreement in Squad Management to register the loan."
                     ),
                 },
             )
             return Response({
-                "message": f"{ai_listing.parent_club.name} has accepted your loan proposal for {player.full_name} in principle. Confirm it in Squad Management to register the loan.",
+                "message": f"{parent_club.name} has accepted your loan proposal for {player.full_name} in principle. Confirm it in Squad Management to register the loan.",
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
