@@ -110,6 +110,8 @@ class SpatialMatchLoop:
                     previous = old_players.get(identity)
                     if previous:
                         player["x"], player["y"] = previous["x"], previous["y"]
+                        if "tackle_cooldown" in previous:
+                            player["tackle_cooldown"] = previous["tackle_cooldown"]
                     source = player_objects.get(identity)
                     player_speed = (
                         float(getattr(source, "speed", 5.0) or 0.0)
