@@ -73,7 +73,10 @@ def _list_surplus_players(clubs, season_start, gameweek):
         requirements = formation_requirements(formations[club.pk])
         # Players already listed for permanent transfer are unavailable as
         # squad cover, even if their transfer has not completed yet.
-        remaining_players = available_squad_players(players)
+        remaining_players = [
+            player for player in available_squad_players(players)
+            if player.pk not in loaned_ids
+        ]
         candidates = []
 
         # Protect the two highest-rated players in each exact primary position.
