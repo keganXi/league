@@ -149,9 +149,9 @@ class CareerClubOptionsAPI(APIView):
                 "squad_size": squad.count(),
                 "objective": objective.expectancy if objective else None,
                 "transfer_budget": club.transfer_budget,
-                "available_transfer_budget": int(club.transfer_budget * 0.25),
+                "available_transfer_budget": int(club.transfer_budget * 0.50),
                 "board_trust": 25.0,
-                "budget_access_percentage": 25.0,
+                "budget_access_percentage": 50.0,
             })
         return Response({
             "manager": {"id": manager.id, "name": manager.full_name, "overall": manager.manager_overall(), "influence": manager.influence.overall()},
