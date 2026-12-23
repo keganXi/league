@@ -233,8 +233,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         for player in squad:
             if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
-            group_name, position_group = _loan_position_group(player.position)
-            _, depth_limit = _loan_position_group(player.position)
+            position_group, depth_limit = _loan_position_group(player.position)
             parent_depth = career.club.player_club.filter(position__in=position_group).count()
             if parent_depth < 3:
                 continue
