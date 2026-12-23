@@ -213,6 +213,10 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         CareerLoanOffer.objects.create(
             listing=listing,
             borrower_club=borrower,
+            duration_gameweeks=listing.duration_gameweeks,
+            playing_time=listing.playing_time,
+            wage_contribution_percent=listing.wage_contribution_percent,
+            recall_terms=listing.recall_terms,
             status="pending",
         )
         created += 1
@@ -279,7 +283,13 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             candidates.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
             if candidates:
                 CareerLoanOffer.objects.create(
-                    listing=listing, borrower_club=candidates[0][1], status="pending",
+                    listing=listing,
+                    borrower_club=candidates[0][1],
+                    duration_gameweeks=listing.duration_gameweeks,
+                    playing_time=listing.playing_time,
+                    wage_contribution_percent=listing.wage_contribution_percent,
+                    recall_terms=listing.recall_terms,
+                    status="pending",
                 )
                 created += 1
     return created
