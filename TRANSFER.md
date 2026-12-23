@@ -599,3 +599,34 @@ No backend tests, local migrations or frontend build have been run from this env
 
 - Phase 5F should extend the same unsolicited-approach principle to loans: AI clubs may approach players who are not loan-listed, with the parent club able to negotiate playing-time, duration, wage contribution and recall terms. Loan negotiations and the wage-ledger limitation must remain separate from permanent transfer fees.
 - The 15%/25% premium examples are now part of the permanent-transfer negotiation rules. The premium tiers are currently derived from player overall; richer squad-importance, age and potential weighting can be refined after manual testing.
+
+
+## Phase 5F — Unsolicited loan approaches (first slice implemented)
+
+Branch: `feature/career-player-loans`.
+
+- AI clubs now assess players at Career Mode-managed clubs who have not been listed for loan, using positional need, squad depth, player quality and age/development fit.
+- An unsolicited approach is stored separately from an outgoing loan listing. The player remains registered at the parent club and their transfer status is not changed while the enquiry is pending.
+- The manager sees the approach in the existing Incoming loan offers panel, clearly labelled **Unsolicited approach**.
+- The manager can accept or reject the approach. Accepting registers the loan through the existing agreement/return/recall workflow and retains the agreed duration, playing-time, wage-contribution and recall terms.
+- A player can attract up to three distinct AI clubs over successive completed gameweeks. The market remains limited to Summer GW1–4 and January GW20–22, runs only after completed league rounds, and excludes clubs controlled by another Career Mode save.
+- The existing 30-player borrower cap and positional-depth safeguards are retained. Wage contribution remains a recorded term only because the game has no wage ledger.
+
+Migration: `managers.0014_career_loan_unsolicited_approaches`.
+
+### Current boundary
+
+This first slice implements unsolicited enquiries and manager accept/reject. Negotiating revised duration, playing-time, wage contribution and recall terms is still outstanding; do not describe loan term negotiation as implemented yet.
+
+### Manual testing checklist
+
+1. Apply migrations through `0014_career_loan_unsolicited_approaches`.
+2. During Summer GW1–4 or January GW20–22, leave a suitable squad player unlisted and complete a league gameweek. Confirm a suitable AI club can approach.
+3. Confirm the player remains in the manager's squad and is not marked loan-listed while the approach is pending.
+4. Confirm the incoming offer is labelled **Unsolicited approach** and displays the proposed terms.
+5. Reject an approach and confirm the player remains at the parent club.
+6. Accept an approach and confirm the player moves to the borrowing club, an active loan agreement and Transfer record are created, and the player returns according to the existing expiry/recall rules.
+7. Confirm unsuitable players can receive no approach, a player can attract no more than three distinct clubs, no duplicate offer is created by replaying a completed round, and no new approaches are generated outside the transfer windows.
+8. Confirm clubs at the 30-player limit are not approached as borrowers.
+
+No backend tests, local migrations or frontend build have been run from this environment.
