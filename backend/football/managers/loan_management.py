@@ -165,11 +165,23 @@ def process_career_loan_market_interest(season_start, league, gameweek):
     for club in clubs:
         squad = players_by_club.get(club.pk, [])
         groups = {}
+        players_by_position = {}
         for member in squad:
             group = frozenset(_loan_position_group(member.position)[0])
             groups.setdefault(group, []).append(ratings.get(member.pk, 0.0))
+            players_by_position.setdefault(member.position, []).append(member)
+        position_ranks = {}
+        for members in players_by_position.values():
+            ranked = sorted(
+                members, key=lambda player: ratings.get(player.pk, 0.0),
+                reverse=True,
+            )
+            position_ranks.update({
+                player.pk: rank for rank, player in enumerate(ranked, start=1)
+            })
         profile_by_club[club.pk] = {
             "count": len(squad),
+            "position_ranks": position_ranks,
             "groups": {
                 group: {
                     "depth": len(values),
@@ -263,7 +275,10 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         parent_squad = players_by_club.get(career.club_id, [])
         parent_profile = profile_by_club.get(career.club_id, {"groups": {}})
         for player in parent_squad:
-            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+            if (
+                player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
+                or parent_profile.get("position_ranks", {}).get(player.pk, 0) <= 2
+            ):
                 continue
             position_group, depth_limit = _loan_position_group(player.position)
             parent_depth = parent_profile["groups"].get(
