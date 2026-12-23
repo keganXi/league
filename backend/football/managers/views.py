@@ -19,7 +19,6 @@ from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_ove
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
-from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths,
