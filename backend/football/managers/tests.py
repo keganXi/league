@@ -5,6 +5,7 @@ from managers.loan_finance import calculate_loan_fee
 
 from managers.squad_planning import (
     can_release_player, formation_requirements, role_depths,
+    top_two_by_role_ids,
 )
 
 
@@ -48,6 +49,24 @@ class FormationSquadPlanningTests(SimpleTestCase):
         seven = [_Player(i, "CM") for i in range(7)]
         self.assertFalse(can_release_player(six, six[-1], requirements))
         self.assertTrue(can_release_player(seven, seven[-1], requirements))
+
+    def test_top_two_highest_rated_players_are_protected_in_each_role(self):
+        players = [_Player(i, "CM") for i in range(1, 5)]
+        protected = top_two_by_role_ids(
+            players,
+            {1: 6.1, 2: 7.8, 3: 7.2, 4: 6.5},
+        )
+        self.assertEqual(protected, {2, 3})
+
+    def test_alternative_position_counts_for_top_two_role_protection(self):
+        players = [
+            _Player(1, "CB", ("CM",)),
+            _Player(2, "CM"),
+            _Player(3, "CM"),
+        ]
+        protected = top_two_by_role_ids(players, {1: 8.0, 2: 7.5, 3: 6.0})
+        self.assertIn(1, protected)
+        self.assertIn(2, protected)
 
     def test_alternate_position_counts_without_double_counting_a_player(self):
         requirements = {"centre_back": 1, "striker": 1}
