@@ -17,6 +17,7 @@ from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstruct
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
+from managers.ai_loan_market import _list_surplus_players
 
 from django.db.models import F, Sum, Q, Prefetch
 from django.db.models.functions import Round
@@ -1777,6 +1778,58 @@ class CareerTacticsDraftAPI(APIView):
         draft.save()
         return Response(self._draft_payload(draft), status=status.HTTP_200_OK)
 
+
+
+class CareerLoanListingBackfillAPI(APIView):
+    """Explicitly backfill AI loan listings from the latest completed window round."""
+
+    def post(self, request):
+        career_id = request.data.get("career_id")
+        selected_league = request.data.get("league")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        selected_league = selected_league or career.club.league
+        season_start = season_year()["start"]
+        if not Club.objects.filter(league=selected_league).exists():
+            return Response({"message": "League not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        completed_gameweek = None
+        for gameweek in (22, 21, 20, 4, 3, 2, 1):
+            fixtures = SeasonFixture.objects.filter(
+                start=season_start,
+                league=selected_league,
+                gw=gameweek,
+            )
+            if fixtures.exists() and not fixtures.filter(played=False).exists():
+                completed_gameweek = gameweek
+                break
+
+        if completed_gameweek is None:
+            return Response({
+                "message": "No completed transfer-window gameweek was found for this league and season."
+            }, status=status.HTTP_409_CONFLICT)
+
+        managed_ids = ManagerCareer.objects.values_list("club_id", flat=True)
+        clubs = list(
+            Club.objects.filter(league=selected_league)
+            .exclude(pk__in=managed_ids)
+            .order_by("name")
+        )
+        listed = _list_surplus_players(clubs, season_start, completed_gameweek)
+        return Response({
+            "listed": listed,
+            "league": selected_league,
+            "season_start": season_start,
+            "source_gameweek": completed_gameweek,
+            "message": (
+                f"Created {listed} AI loan listing(s) using completed GW{completed_gameweek}."
+                if listed else
+                f"No additional AI loan prospects met the squad-depth rules in GW{completed_gameweek}."
+            ),
+        }, status=status.HTTP_200_OK)
 
 
 class CareerTransferHubAPI(APIView):
