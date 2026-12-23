@@ -221,7 +221,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 if locked_listing.status != "active":
                     listing.status = locked_listing.status
                     continue
-                player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
+                player = Player.objects.select_for_update().prefetch_related("alt_position").get(pk=locked_listing.player_id)
                 seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
                 locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
                 asking_price = int(locked_listing.asking_price)
