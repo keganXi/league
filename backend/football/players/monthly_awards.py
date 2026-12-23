@@ -1,4 +1,4 @@
-"""Four-gameweek Premier League player and manager awards."""
+"""Four-gameweek player and manager awards for supported career leagues."""
 from collections import Counter
 
 from django.db import transaction
@@ -11,6 +11,14 @@ from players.models import Player, PlayerAwards, PlayerMatchPerformance, Premier
 
 POTM_MONTHS = {4: "August", 8: "September", 12: "October", 16: "November", 20: "December", 24: "January", 28: "February", 32: "March", 36: "April"}
 
+# Manager awards run independently for each domestic career league. The
+# Championship has 46 gameweeks; the other supported leagues have 38.
+MANAGER_AWARD_MONTHS = {
+    LeagueChoices.PREMIER_LEAGUE: {**POTM_MONTHS, 38: "May"},
+    LeagueChoices.LA_LIGA: {**POTM_MONTHS, 38: "May"},
+    LeagueChoices.CHAMPIONSHIP: {**POTM_MONTHS, 40: "May", 44: "June", 46: "June"},
+}
+
 
 def _rows(team):
     squad = team.squad
@@ -19,33 +27,14 @@ def _rows(team):
 
 
 def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None):
-    """Persist per-match player stats and the manager in charge for both clubs."""
-    if fixture.league != LeagueChoices.PREMIER_LEAGUE:
+    """Persist manager results for supported leagues and PL player snapshots."""
+    if fixture.league not in MANAGER_AWARD_MONTHS:
         return
-    season = {"start": fixture.start, "end": fixture.end}
+
     for side, club, manager in (
         (match.stats.home, fixture.home, home_manager),
         (match.stats.away, fixture.away, away_manager),
     ):
-        players = _rows(side)
-        scorer_counts = Counter(side.scorers)
-        assist_counts = Counter(side.assists)
-        by_name = {p.full_name: p for p in club.player_club.all()}
-        for performance in players:
-            player = by_name.get(performance.full_name)
-            if player is None:
-                continue
-            PlayerMatchPerformance.objects.update_or_create(
-                fixture=fixture, player=player,
-                defaults={
-                    "club": club, "gw": fixture.gw,
-                    "start": season["start"], "end": season["end"],
-                    "match_rating": float(getattr(performance, "form_stat", 0) or 0),
-                    "goals": scorer_counts.get(player.full_name, 0),
-                    "assists": assist_counts.get(player.full_name, 0),
-                    "appeared": True,
-                },
-            )
         ManagerMatchResult.objects.update_or_create(
             fixture=fixture, club=club,
             defaults={
@@ -55,15 +44,40 @@ def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None)
                 "goals_against": fixture.away_score if club == fixture.home else fixture.home_score,
             },
         )
+
+        # Player of the Month remains Premier League-only.
+        if fixture.league == LeagueChoices.PREMIER_LEAGUE:
+            players = _rows(side)
+            scorer_counts = Counter(side.scorers)
+            assist_counts = Counter(side.assists)
+            by_name = {p.full_name: p for p in club.player_club.all()}
+            for performance in players:
+                player = by_name.get(performance.full_name)
+                if player is None:
+                    continue
+                PlayerMatchPerformance.objects.update_or_create(
+                    fixture=fixture, player=player,
+                    defaults={
+                        "club": club, "gw": fixture.gw,
+                        "start": fixture.start, "end": fixture.end,
+                        "match_rating": float(getattr(performance, "form_stat", 0) or 0),
+                        "goals": scorer_counts.get(player.full_name, 0),
+                        "assists": assist_counts.get(player.full_name, 0),
+                        "appeared": True,
+                    },
+                )
+
     maybe_award_monthly_honours(fixture.league, fixture.start, fixture.end, fixture.gw)
 
 
 @transaction.atomic
 def maybe_award_monthly_honours(league, start, end, completed_gw):
-    """Recheck every reached four-GW boundary after any fixture is finalised."""
-    if league != LeagueChoices.PREMIER_LEAGUE:
+    """Award completed four-gameweek periods independently within each league."""
+    periods = MANAGER_AWARD_MONTHS.get(league)
+    if not periods:
         return
-    for period_end, month in POTM_MONTHS.items():
+
+    for period_end, month in periods.items():
         if period_end > completed_gw:
             continue
         gameweeks = list(range(period_end - 3, period_end + 1))
@@ -72,8 +86,8 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
         )
         if period_fixtures.filter(played=False).exists():
             continue
-        # Do not issue misleading awards for fixtures played before match-level
-        # snapshots were introduced (or for a partially persisted simulation).
+
+        # Require a complete manager snapshot for every side of every fixture.
         fixture_count = period_fixtures.count()
         if not fixture_count:
             continue
@@ -81,17 +95,21 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
             fixture__in=period_fixtures
         ).count() != fixture_count * 2:
             continue
-        if period_fixtures.filter(player_performances__isnull=True).exists():
-            continue
-        if not PlayerAwards.objects.filter(
-            title=PremierLeagueAwardChoices.PTOM, start=start, end=end, gameweek=period_end
-        ).exists():
-            _award_player_of_month(league, start, end, period_end, gameweeks, month)
+
         if not ManagerMonthlyAward.objects.filter(
             league=league, start=start, end=end, gameweek=period_end
         ).exists():
             _award_manager_of_month(league, start, end, period_end, gameweeks, month)
 
+        # Player awards are still Premier League-only and require player data.
+        if league == LeagueChoices.PREMIER_LEAGUE:
+            if period_fixtures.filter(player_performances__isnull=True).exists():
+                continue
+            if not PlayerAwards.objects.filter(
+                title=PremierLeagueAwardChoices.PTOM,
+                start=start, end=end, gameweek=period_end,
+            ).exists():
+                _award_player_of_month(league, start, end, period_end, gameweeks, month)
 
 def _award_player_of_month(league, start, end, gw, gameweeks, month):
     rows = list(PlayerMatchPerformance.objects.filter(
@@ -166,7 +184,7 @@ def _award_manager_of_month(league, start, end, gw, gameweeks, month):
     )
     runners_up = ", ".join(f"{r['manager'].full_name} ({r['club'].name}, {r['points']} pts)" for r in candidates[1:5])
     News.objects.create(
-        title=f"Premier League Manager of the Month: {month} {start}/{end}",
+        title=f"{league} Manager of the Month: {month} {start}/{end}",
         content=f"{winner['manager'].full_name} of {winner['club'].name} wins Manager of the Month with {winner['points']} points ({winner['wins']} wins, {winner['draws']} draws and {winner['losses']} losses) across GW{gameweeks[0]}–{gw}. Leading contenders: {runners_up or 'none'}.",
         news_type="AWARDS", season=f"{start}/{end}",
     )
