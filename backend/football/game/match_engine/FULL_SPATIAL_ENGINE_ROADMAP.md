@@ -68,3 +68,15 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 ## First implementation target
 
 Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver in one change. First establish the state contract and prove that player and ball positions persist correctly across consecutive match events. Then migrate action selection and resolution one family at a time.
+
+## Implementation progress
+
+### Phase 1 foundation — initial state contract
+
+- Added a declared Match.spatial_state field for the current authoritative pitch state; spatial_snapshots remains the historical trail.
+- Match simulation now resumes spatial movement from that current state, with fallback to the latest historical snapshot for older saved matches.
+- Player snapshots now include normalized velocity, movement intent, stamina, and derived fatigue alongside their coordinates and tactical role.
+- The ball now has an explicit persisted state record (coordinates, velocity, controlled/loose mode, and carrier ID) while retaining the legacy ball fields for existing consumers.
+- Added explicit normalized pitch boundary and goal-centre metadata plus an active-player count.
+- Ball flight is not yet physically advanced over time; trajectory travel and interception timing remain Phase 3 work.
+- Automated tests have been added for persistence and state metadata, but have not yet been run.
