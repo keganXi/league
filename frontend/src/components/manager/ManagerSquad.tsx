@@ -35,7 +35,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
   const [loanWageContribution, setLoanWageContribution] = useState("50");
   const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");
-  const [loanTermEdits, setLoanTermEdits] = useState<Record<number, {duration_gameweeks:number;playing_time:string;wage_contribution_percent:number;recall_terms:string}>>({});
+  const [loanTermEdits, setLoanTermEdits] = useState<Record<number, {duration_gameweeks:number;playing_time:string;wage_contribution_percent:number;recall_terms:string;loan_fee:number}>>({});
 
   useEffect(() => {
     if (initialPanel === "transfers") {
@@ -104,6 +104,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
       playing_time?: string;
       wage_contribution_percent?: number;
       recall_terms?: string;
+      loan_fee?: number;
     } = {},
   ) => {
     setLoanBusy(true);
@@ -258,12 +259,12 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming loan offers · {loans.incoming_offers.length}</p>
             <div className="mt-2 space-y-2">
               {paginatedLoanOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
-                <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold">{offer.player_name}</p><p className="mt-1 text-[10px] text-white/40">{offer.borrower_club} · {offer.duration_gameweeks} GWs · Pays {offer.wage_contribution_percent}% wages</p><p className="mt-1 text-[9px] uppercase tracking-wider text-sky-100/60">{offer.approach_type === "unsolicited" ? "Unsolicited approach" : "Response to your loan listing"}</p></div>
+                <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold">{offer.player_name}</p><p className="mt-1 text-[10px] text-white/40">{offer.borrower_club} · {offer.duration_gameweeks} GWs · One-off fee {formatMoney(offer.loan_fee)}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-sky-100/60">{offer.approach_type === "unsolicited" ? "Unsolicited approach" : "Response to your loan listing"}</p></div>
                 <p className="text-[10px] text-sky-100/70">{offer.playing_time.replace(/_/g, " ")} · {offer.recall_terms.replace(/_/g, " ")}</p>
                 <p className="w-full text-[9px] text-white/35">{offer.status === "buyer_countered" ? "The club has countered your terms." : offer.status === "agreed" ? "The club has agreed. Confirm to register the loan." : "Review the proposal or negotiate the terms."} · Round {offer.negotiation_rounds}/3</p>
                 <div className="grid w-full gap-2 sm:grid-cols-4">
                   <label className="text-[9px] text-white/45">Duration
-                    <select disabled={offer.status === "agreed"} value={loanTermEdits[offer.id]?.duration_gameweeks ?? offer.duration_gameweeks} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms}), duration_gameweeks:Number(event.target.value)}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="4">4 GWs</option><option value="8">8 GWs</option><option value="12">12 GWs</option><option value="38">Rest of season</option></select>
+                    <select disabled={offer.status === "agreed"} value={loanTermEdits[offer.id]?.duration_gameweeks ?? offer.duration_gameweeks} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms,loan_fee:offer.loan_fee}), duration_gameweeks:Number(event.target.value)}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="4">4 GWs</option><option value="8">8 GWs</option><option value="12">12 GWs</option><option value="38">Rest of season</option></select>
                   </label>
                   <label className="text-[9px] text-white/45">Playing time
                     <select disabled={offer.status === "agreed"} value={loanTermEdits[offer.id]?.playing_time ?? offer.playing_time} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms}), playing_time:event.target.value}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="prospect">Prospect</option><option value="squad">Squad player</option><option value="regular">Regular starter</option><option value="important">Important</option></select>
@@ -271,12 +272,15 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
                   <label className="text-[9px] text-white/45">Wages paid by borrower (%)
                     <input disabled={offer.status === "agreed"} type="number" min="0" max="100" value={loanTermEdits[offer.id]?.wage_contribution_percent ?? offer.wage_contribution_percent} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms}), wage_contribution_percent:Number(event.target.value)}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white" />
                   </label>
+                  <label className="text-[9px] text-white/45">One-off loan fee (£)
+                    <input disabled={offer.status === "agreed"} type="number" min="0" step="1000" value={loanTermEdits[offer.id]?.loan_fee ?? offer.loan_fee} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms,loan_fee:offer.loan_fee}), loan_fee:Math.max(0,Number(event.target.value))}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white" />
+                  </label>
                   <label className="text-[9px] text-white/45">Recall
                     <select disabled={offer.status === "agreed"} value={loanTermEdits[offer.id]?.recall_terms ?? offer.recall_terms} onChange={(event) => setLoanTermEdits((current) => ({...current, [offer.id]: {...(current[offer.id] ?? {duration_gameweeks:offer.duration_gameweeks,playing_time:offer.playing_time,wage_contribution_percent:offer.wage_contribution_percent,recall_terms:offer.recall_terms}), recall_terms:event.target.value}}))} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="immediate">Any time</option><option value="window">Transfer windows</option><option value="none">No recall</option></select>
                   </label>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" disabled={loanBusy || offer.status === "agreed" || offer.negotiation_rounds >= 3} onClick={() => { const terms = loanTermEdits[offer.id] ?? offer; handleLoanAction("counter", { offer_id: offer.id, duration_gameweeks: terms.duration_gameweeks, playing_time: terms.playing_time, wage_contribution_percent: terms.wage_contribution_percent, recall_terms: terms.recall_terms }); }} className="rounded-lg border border-amber-200/20 px-3 py-2 text-[10px] text-amber-100/80 disabled:opacity-35">Counter terms</button>
+                  <button type="button" disabled={loanBusy || offer.status === "agreed" || offer.negotiation_rounds >= 3} onClick={() => { const terms = loanTermEdits[offer.id] ?? offer; handleLoanAction("counter", { offer_id: offer.id, duration_gameweeks: terms.duration_gameweeks, playing_time: terms.playing_time, wage_contribution_percent: terms.wage_contribution_percent, recall_terms: terms.recall_terms, loan_fee: terms.loan_fee }); }} className="rounded-lg border border-amber-200/20 px-3 py-2 text-[10px] text-amber-100/80 disabled:opacity-35">Counter terms</button>
                   <button type="button" disabled={loanBusy || !loans.window.is_open} onClick={() => handleLoanAction("accept", { offer_id: offer.id })} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{offer.status === "agreed" ? "Confirm loan" : "Accept terms"}</button>
                   <button type="button" disabled={loanBusy} onClick={() => handleLoanAction("reject", { offer_id: offer.id })} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60 disabled:opacity-40">Reject</button>
                 </div>
