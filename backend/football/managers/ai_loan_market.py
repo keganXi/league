@@ -194,6 +194,15 @@ def _register_loans(clubs, season_start, gameweek):
                 or locked_borrower.player_club.count() >= 40
             ):
                 continue
+
+            # Revalidate the parent club at registration, not just when the
+            # player was first listed. Earlier registrations in this market
+            # run may already have removed players from this cached squad.
+            parent_squad = players_by_club.get(locked_parent.pk, [])
+            parent_requirements = formation_requirements(formations[locked_parent.pk])
+            if not can_release_player(parent_squad, player, parent_requirements):
+                continue
+
             loan_fee = calculate_loan_fee(
                 player, locked.duration_gameweeks, locked.playing_time,
                 overall=ratings.get(player.pk, 0.0),
