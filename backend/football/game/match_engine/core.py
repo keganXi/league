@@ -23,11 +23,23 @@ from game.match_engine.simulation import _EngineTransition, _run_engine_steps
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
     resolve_spatial_interception, spatial_carry_opportunity,
+    select_spatial_defender,
 )
 
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, Timeline
 from game.squad.sub import Sub
+
+
+def _spatial_opponent(squad, fallback_options, attacker, timeline,
+                      preferred_position=None, include_goalkeeper=False):
+    """Prefer the defender actually closest and best placed on the pitch."""
+    selected = select_spatial_defender(
+        squad, attacker, timeline, fallback_options=fallback_options,
+        preferred_position=preferred_position,
+        include_goalkeeper=include_goalkeeper,
+    )
+    return selected or search_by_position(fallback_options, preferred_position)
 
 
 
@@ -101,7 +113,7 @@ class MatchEngine:
             self._change_possession()
 
         elif self.decision == "THROUGH":
-            self.player_b = search_by_position(self.def_b, PositionChoices.CB)
+            self.player_b = _spatial_opponent(self.team_b, self.def_b, self.player_a, self.timeline, PositionChoices.CB)
             outcome = through_decision(self.player_a, self.player_b, self.timeline, self.minute)
             if outcome:
                 self.ball_to = through_to()
@@ -152,9 +164,7 @@ class MatchEngine:
 
     def _player_action(self, options_a, options_b, position_b):
         self.player_a = search_by_position(options_a, self.ball_to)  # get player_a by position.
-        self.player_b = search_by_position(
-            options_b, position_b
-        )
+        self.player_b = _spatial_opponent(self.team_b, options_b, self.player_a, self.timeline, position_b)
         self.decision = player_decision(player_a.match_position, player_a.traits, dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
         # reduce stamina
         PlayerAttributes(self.player_a).match_stamina(minute=self.minute, activity=action_intensity(self.decision))
@@ -514,9 +524,7 @@ def _match_engine_step(
                     )
 
             player_a = search_by_position(att_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(
-                def_b, PositionChoices.CB
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, PositionChoices.CB)  # get player_b by position.
             # position = player_a.match_position if player_a.match_position else BALL_TO
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
@@ -559,7 +567,7 @@ def _match_engine_step(
                     )
 
             elif decision == "THROUGH":
-                player_b = search_by_position(def_b, PositionChoices.CB)
+                player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
                     return _EngineTransition(
@@ -651,9 +659,7 @@ def _match_engine_step(
                 else PositionChoices.LB
             )
             player_a = search_by_position(att_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(
-                def_b, player_b_position
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, player_b_position)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
@@ -695,7 +701,7 @@ def _match_engine_step(
                     )
 
             elif decision == "THROUGH":
-                player_b = search_by_position(def_b, PositionChoices.CB)
+                player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
                     return _EngineTransition(
@@ -787,9 +793,7 @@ def _match_engine_step(
                     )
 
             player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(
-                mid_b, PositionChoices.CDM
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, mid_b, player_a, TIMELINE, PositionChoices.CDM)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
@@ -831,7 +835,7 @@ def _match_engine_step(
                     )
 
             elif decision == "THROUGH":
-                player_b = search_by_position(def_b, PositionChoices.CB)
+                player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
                     return _EngineTransition(
@@ -918,7 +922,7 @@ def _match_engine_step(
                     )
 
             player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(mid_b, BALL_TO)  # get player_b by position.
+            player_b = _spatial_opponent(team_b, mid_b, player_a, TIMELINE, BALL_TO) # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
@@ -1028,9 +1032,7 @@ def _match_engine_step(
 
         elif BALL_TO == PositionChoices.CB:
             player_a = search_by_position(def_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(
-                att_b, PositionChoices.ST
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, att_b, player_a, TIMELINE, PositionChoices.ST)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
@@ -1072,7 +1074,7 @@ def _match_engine_step(
                     )
 
             elif decision == "THROUGH":
-                player_b = search_by_position(def_b, BALL_TO)
+                player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, BALL_TO)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
                     return _EngineTransition(
@@ -1146,9 +1148,7 @@ def _match_engine_step(
                 else PositionChoices.LW
             )
             player_a = search_by_position(def_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
-            player_b = search_by_position(
-                att_b, player_b_position
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, att_b, player_a, TIMELINE, player_b_position)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
@@ -1212,7 +1212,7 @@ def _match_engine_step(
                     )
 
             elif decision == "THROUGH":
-                player_b = search_by_position(def_b, PositionChoices.CB)
+                player_b = _spatial_opponent(team_b, def_b, player_a, TIMELINE, PositionChoices.CB)
                 outcome = through_decision(player_a, player_b, TIMELINE, MINUTE)
                 if outcome:
                     return _EngineTransition(
@@ -1281,9 +1281,7 @@ def _match_engine_step(
 
         elif BALL_TO == PositionChoices.GK:
             player_a = gk_a  # get player_a by position.
-            player_b = search_by_position(
-                att_b, PositionChoices.ST
-            )  # get player_b by position.
+            player_b = _spatial_opponent(team_b, att_b, player_a, TIMELINE, PositionChoices.ST)  # get player_b by position.
             decision = player_decision(BALL_TO, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
                 "type": str(decision).lower(),
