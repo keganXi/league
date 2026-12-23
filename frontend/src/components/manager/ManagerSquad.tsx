@@ -256,7 +256,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
             </div> : <p className="mt-2 text-xs text-white/35">The assistant coach has not identified any players who currently need a loan move.</p>}
           </div>
           {loans?.incoming_offers.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming loan offers · {loans.incoming_offers.length}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Loan offers & negotiations · {loans.incoming_offers.length}</p>
             <div className="mt-2 space-y-2">
               {paginatedLoanOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
                 <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold">{offer.player_name}</p><p className="mt-1 text-[10px] text-white/40">{offer.approach_type === "manager" ? `Your offer to ${offer.parent_club || "the club"}` : offer.borrower_club} · {offer.duration_gameweeks} GWs · One-off fee {formatMoney(offer.loan_fee)}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-sky-100/60">{offer.approach_type === "manager" ? "Your outgoing loan offer" : offer.approach_type === "unsolicited" ? "Unsolicited approach" : "Response to your loan listing"}</p></div>
