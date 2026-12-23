@@ -56,12 +56,16 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
     listed = 0
     window_start, window_end = window_bounds
     for club in clubs:
-        already_listed = AIClubTransferListing.objects.filter(
+        existing_listings = AIClubTransferListing.objects.filter(
             seller_club=club,
             season_start=season_start,
             listed_gameweek__range=(window_start, window_end),
-        ).exists()
-        if already_listed:
+            status__in=("active", "completed"),
+        )
+        already_listed_ids = set(existing_listings.values_list("player_id", flat=True))
+        # Give the AI market a meaningful pool of targets without flooding it.
+        remaining_listing_slots = max(0, 3 - existing_listings.count())
+        if remaining_listing_slots == 0:
             continue
 
         players, overall = _club_players(club)
@@ -88,31 +92,35 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
 
         if not candidates:
             continue
-        candidate = sorted(
-            candidates,
+        candidates = [
+            player for player in candidates
+            if player.id not in already_listed_ids
+        ]
+        candidates.sort(
             key=lambda player: (
                 overall.get(player.id, 0),
                 -_age(player, season_start),
             ),
-        )[0]
-        price = _market_price(candidate, overall.get(candidate.id, 0), season_start)
-        with transaction.atomic():
-            locked = Player.objects.select_for_update().get(pk=candidate.pk)
-            if locked.club_id != club.id or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                continue
-            try:
-                AIClubTransferListing.objects.create(
-                    player=locked,
-                    seller_club=club,
-                    asking_price=price,
-                    season_start=season_start,
-                    listed_gameweek=gameweek,
-                )
-            except IntegrityError:
-                continue
-            locked.transfer_status = TransferStatusChoices.TRANSFER_LISTED
-            locked.save(update_fields=("transfer_status",))
-            listed += 1
+        )
+        for candidate in candidates[:remaining_listing_slots]:
+            price = _market_price(candidate, overall.get(candidate.id, 0), season_start)
+            with transaction.atomic():
+                locked = Player.objects.select_for_update().get(pk=candidate.pk)
+                if locked.club_id != club.id or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                    continue
+                try:
+                    AIClubTransferListing.objects.create(
+                        player=locked,
+                        seller_club=club,
+                        asking_price=price,
+                        season_start=season_start,
+                        listed_gameweek=gameweek,
+                    )
+                except IntegrityError:
+                    continue
+                locked.transfer_status = TransferStatusChoices.TRANSFER_LISTED
+                locked.save(update_fields=("transfer_status",))
+                listed += 1
     return listed
 
 
@@ -160,25 +168,34 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         if not needs:
             continue
         needs.sort(key=lambda item: (-item[0], item[1]))
-        need_gap, needed_group, average_quality = needs[0]
+        listing = None
+        # Try the buyer's next positional needs if its biggest gap has no
+        # suitable listed player. Previously that first failed check stopped
+        # the club from considering every other position.
+        for need_gap, needed_group, average_quality in needs:
+            candidates = []
+            for candidate_listing in active_listings:
+                if candidate_listing.seller_club_id == buyer.id:
+                    continue
+                if _group_for(candidate_listing.player.position) != needed_group:
+                    continue
+                player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
+                if average_quality and player_overall < average_quality - 1.2:
+                    continue
+                if buyer.transfer_budget < candidate_listing.asking_price:
+                    continue
+                candidates.append((player_overall, candidate_listing))
+            if candidates:
+                candidates.sort(
+                    key=lambda item: (
+                        -item[0], item[1].asking_price, item[1].listed_gameweek
+                    )
+                )
+                listing = candidates[0][1]
+                break
 
-        candidates = []
-        for listing in active_listings:
-            if listing.seller_club_id == buyer.id:
-                continue
-            if _group_for(listing.player.position) != needed_group:
-                continue
-            player_overall = listing_overall.get(listing.player_id, 0.0)
-            if average_quality and player_overall < average_quality - 1.2:
-                continue
-            if buyer.transfer_budget < listing.asking_price:
-                continue
-            candidates.append((player_overall, listing))
-
-        if not candidates:
+        if listing is None:
             continue
-        candidates.sort(key=lambda item: (-item[0], item[1].asking_price, item[1].listed_gameweek))
-        listing = candidates[0][1]
 
         with transaction.atomic():
             locked_listing = AIClubTransferListing.objects.select_for_update().select_related(
