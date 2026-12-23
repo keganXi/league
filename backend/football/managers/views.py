@@ -924,12 +924,16 @@ class CareerPlayerSalesAPI(APIView):
             if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
                 return Response({"message": "Remove the player from the loan list before listing them for a permanent sale."}, status=status.HTTP_400_BAD_REQUEST)
 
-            _, position_group = career_loan_position_group(player.position)
-            position_count = career.club.player_club.filter(position__in=position_group, transfer_status=TransferStatusChoices.NOT_FOR_SALE).count()
-            if position_count < 2:
-                return Response({
-                    "message": f"You need at least 2 players in the {career_loan_position_group(player.position)[0]} group to sell this player."
-                }, status=status.HTTP_400_BAD_REQUEST)
+            if player.transfer_status != TransferStatusChoices.TRANSFER_LISTED:
+                _, position_group = career_loan_position_group(player.position)
+                position_count = career.club.player_club.filter(
+                    position__in=position_group,
+                    transfer_status=TransferStatusChoices.NOT_FOR_SALE,
+                ).count()
+                if position_count < 2:
+                    return Response({
+                        "message": f"You need at least 2 players in the {career_loan_position_group(player.position)[0]} group to sell this player."
+                    }, status=status.HTTP_400_BAD_REQUEST)
 
             try:
                 asking_price = int(request.data.get("asking_price"))
