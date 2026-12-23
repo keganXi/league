@@ -11,6 +11,8 @@ from game.match_engine.spatial import (
     mirror_point,
     move_towards,
     role_coordinates,
+    spatial_receiver_role,
+    consume_spatial_receiver_id,
 )
 
 
@@ -1758,6 +1760,65 @@ class SpatialGeometryTests(unittest.TestCase):
                 role_coordinates("CAM", "midfield"),
             ),
         )
+
+
+    def test_receiver_scan_selects_open_forward_coordinates_not_preferred_role(self):
+        passer = SimpleNamespace(id=1, full_name="Passer", match_position="CM", club="Home FC", vision=8.0)
+        forward = SimpleNamespace(id=2, full_name="Forward", match_position="ST", club="Home FC")
+        wide = SimpleNamespace(id=3, full_name="Wide Player", match_position="RW", club="Home FC")
+        defender = SimpleNamespace(id=4, full_name="Defender", match_position="CB", club="Away FC")
+        squad = SimpleNamespace(
+            goalkeeper=[], defence=[], midfield=[], attack=[passer, forward, wide],
+            manager={"tactical_awareness": 8.0},
+            tactics=SimpleNamespace(in_possession=SimpleNamespace(passing_directness="mixed", tempo="standard")),
+        )
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "1", "x": 40.0, "y": 50.0},
+                    {"id": "2", "x": 68.0, "y": 50.0, "movement": "run_in_behind"},
+                    {"id": "3", "x": 48.0, "y": 82.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "4", "x": 54.0, "y": 50.0},
+                ]},
+            ]
+        }])
+
+        selected_role = spatial_receiver_role(squad, passer, "RW", timeline)
+        self.assertEqual(consume_spatial_receiver_id(timeline), "3" if selected_role == "RW" else "2")
+        self.assertEqual(timeline.__dict__["_spatial_selected_pass_target"]["receiver_id"],
+                         "3" if selected_role == "RW" else "2")
+
+    def test_receiver_scan_can_recycle_backwards_when_forward_lane_is_blocked(self):
+        passer = SimpleNamespace(id=11, full_name="Passer", match_position="CM", club="Home FC", vision=7.0)
+        forward = SimpleNamespace(id=12, full_name="Forward", match_position="ST", club="Home FC")
+        support = SimpleNamespace(id=13, full_name="Support", match_position="CB", club="Home FC")
+        blockers = [
+            SimpleNamespace(id=14, full_name="Blocker A", match_position="CB", club="Away FC"),
+            SimpleNamespace(id=15, full_name="Blocker B", match_position="CB", club="Away FC"),
+        ]
+        squad = SimpleNamespace(
+            goalkeeper=[], defence=[support], midfield=[], attack=[passer, forward],
+            manager={"tactical_awareness": 7.0},
+            tactics=SimpleNamespace(in_possession=SimpleNamespace(passing_directness="short", tempo="slow")),
+        )
+        timeline = SimpleNamespace(spatial_snapshots=[{
+            "teams": [
+                {"club": "Home FC", "attacks_right": True, "players": [
+                    {"id": "11", "x": 55.0, "y": 50.0},
+                    {"id": "12", "x": 78.0, "y": 50.0},
+                    {"id": "13", "x": 43.0, "y": 72.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "14", "x": 65.0, "y": 49.0},
+                    {"id": "15", "x": 68.0, "y": 51.0},
+                ]},
+            ]
+        }])
+
+        spatial_receiver_role(squad, passer, "ST", timeline)
+        self.assertEqual(consume_spatial_receiver_id(timeline), "13")
 
 
 if __name__ == "__main__":
