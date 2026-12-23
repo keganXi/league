@@ -673,3 +673,12 @@ No backend tests, local migrations or frontend build have been run from this env
 - Removed the artificial one-purchase-per-AI-club-per-window restriction. During each processed transfer-window gameweek, an AI club can complete multiple signings while it has genuine positional needs, enough transfer budget and fewer than 30 registered players. The market rechecks its squad, needs, available listings and remaining budget after every signing; the 30-player cap remains a hard registration limit.
 - Gameweek idempotency records mean this tuning affects newly processed transfer-window rounds; already-processed rounds in an existing save are not automatically replayed.
 - Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, no club makes more than one permanent purchase in the window, budgets and registrations update, and the Transfer Hub shows only completed deals.
+
+### AI surplus-listing criteria adjustment (latest)
+
+- AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
+- Clubs now assess players outside the two strongest players in a positional group, provided at least three players are registered in that group. Permanent-transfer candidates must be at least 22; AI loan listings favour those aged 23 or younger, while older surplus players can be listed when the group has at least four players.
+- The intention is to create visible transfer/loan market activity without allowing clubs to hollow out a position: the two strongest players in each group are retained by this listing assessment.
+- Existing limits remain: up to three permanent listings per AI club per window, one AI loan listing per club per window, transfers/loans only in Summer GW1–4 or January GW20–22, and the 30-player registration cap.
+- These changes affect future unprocessed transfer-window gameweeks. Existing idempotency records do not automatically rerun previously processed rounds.
+
