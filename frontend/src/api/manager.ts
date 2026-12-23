@@ -326,7 +326,7 @@ export interface CareerLoanOffer {
   recall_terms: string;
   negotiation_rounds: number;
   loan_fee: number;
-  approach_type: "listed" | "unsolicited";
+  approach_type: "listed" | "unsolicited" | "manager";
   created_at: string;
 }
 
