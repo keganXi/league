@@ -10,7 +10,7 @@ from managers.market_performance import load_market_snapshot
 from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
-    player_roles, role_depths, top_two_by_role_ids,
+    player_roles, role_depths, top_two_by_position_ids,
 )
 
 
@@ -71,11 +71,11 @@ def _list_surplus_players(clubs, season_start, gameweek):
         remaining_players = list(players)
         candidates = []
 
-        # Protect the two highest-rated players in every role as well as
-        # preserving the formation's two-deep cover. Youth alone is not a
-        # reason to loan a player; lower-rated eligible players are considered
-        # first, regardless of age.
-        protected_ids = top_two_by_role_ids(players, ratings)
+        # Protect the two highest-rated players in each exact primary position.
+        # Alternative positions affect formation depth only, not this ranking.
+        # Youth alone is not a reason to loan a player; lower-rated eligible
+        # players are considered first, regardless of age.
+        protected_ids = top_two_by_position_ids(players, ratings)
         for player in players:
             if (
                 player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
