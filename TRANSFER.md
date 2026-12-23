@@ -126,7 +126,7 @@ The user approved this phased plan:
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
 4. **Recall mechanics and loan returns** — implemented and manually confirmed working by the user.
-5. **AI club transfer and loan activity** — Phase 5A permanent AI-to-AI market and Phase 5B AI-to-AI loan activity implemented; awaiting manual testing.
+5. **AI club transfer and loan activity** — Phases 5A and 5B (AI-to-AI permanent transfers and loans) implemented; Phase 5C (time-based AI interest in manager-listed loans) underway. Manager-facing permanent bids and negotiation/counteroffers remain outstanding.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
 
@@ -506,9 +506,11 @@ The AI loan market is intentionally AI-to-AI at this stage. AI clubs do not yet 
 Branch: `feature/career-player-loans`.
 
 - Removed immediate loan offers when the manager lists a player. A listing now records the Career Mode season and gameweek in which it was created.
-- After subsequent completed league gameweeks inside the Summer (GW1–4) or January (GW20–22) window, AI clubs assess the listing.
+- After the listing gameweek (or a later completed league gameweek) inside the Summer (GW1–4) or January (GW20–22) window, AI clubs assess the listing.
 - Assessment considers positional depth, squad quality, player quality, age and the expected playing-time role.
 - A listing can attract up to three distinct clubs over time, but no offer is guaranteed. Clubs already managing a Career Mode save are excluded from AI bidding.
 - The market evaluation is attached to the completed-gameweek pipeline and records the last evaluated gameweek to prevent duplicate offers if a match response is replayed.
 - This slice covers loan interest/offers. Permanent-transfer listings still use the older immediate test-offer behaviour; replacing that and adding negotiation/counteroffers is a subsequent slice of Phase 5C.
-- Manual testing and migration application are required; no tests or frontend build have been run.
+- Apply migration `managers.0011_career_loan_interest_timing` before testing.
+- Manual testing: list a player before completing a transfer-window gameweek; complete the league round and check that a suitable AI club can submit an offer. Replay the same completed round and confirm no duplicate offer appears. Check that an unsuitable player can remain listed without an offer, and that no new offers are generated outside the transfer windows.
+- No backend tests or frontend build have been run.
