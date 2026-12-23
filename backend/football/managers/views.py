@@ -851,6 +851,9 @@ class CareerPlayerSalesAPI(APIView):
                 "buyer_club_id": offer.buyer_club_id,
                 "asking_price": offer.asking_price,
                 "offer_amount": offer.offer_amount,
+                "counter_amount": offer.counter_amount,
+                "buyer_counter_amount": offer.buyer_counter_amount,
+                "negotiation_rounds": offer.negotiation_rounds,
                 "status": offer.status,
                 "created_at": offer.created_at,
             })
@@ -898,7 +901,7 @@ class CareerPlayerSalesAPI(APIView):
             player_id = int(request.data.get("player_id"))
         except (TypeError, ValueError):
             player_id = None
-        if action not in {"list", "delist", "accept", "reject"}:
+        if action not in {"list", "delist", "accept", "reject", "counter"}:
             return Response({"message": "Choose a valid transfer action."}, status=status.HTTP_400_BAD_REQUEST)
 
         if action in {"list", "delist"}:
@@ -957,7 +960,8 @@ class CareerPlayerSalesAPI(APIView):
         except (TypeError, ValueError):
             return Response({"message": "Choose a valid offer."}, status=status.HTTP_400_BAD_REQUEST)
         offer = CareerTransferOffer.objects.select_related("player", "buyer_club").filter(
-            pk=offer_id, seller_club=career.club, status="pending"
+            pk=offer_id, seller_club=career.club,
+            status__in=("pending", "buyer_countered", "agreed"),
         ).first()
         if offer is None:
             return Response({"message": "That offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
@@ -968,20 +972,82 @@ class CareerPlayerSalesAPI(APIView):
             offer.save(update_fields=("status", "resolved_at"))
             return Response({"message": "Offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
+        if action == "counter":
+            try:
+                counter_amount = int(request.data.get("counter_amount"))
+            except (TypeError, ValueError):
+                return Response({"message": "Enter a valid counteroffer amount."}, status=status.HTTP_400_BAD_REQUEST)
+            if counter_amount <= 0:
+                return Response({"message": "Your counteroffer must be greater than zero."}, status=status.HTTP_400_BAD_REQUEST)
+            with transaction.atomic():
+                offer = CareerTransferOffer.objects.select_for_update().select_related("buyer_club").get(pk=offer.pk)
+                buyer = Club.objects.select_for_update().get(pk=offer.buyer_club_id)
+                current_amount = (
+                    offer.buyer_counter_amount
+                    if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
+                    else offer.offer_amount
+                )
+                if offer.status not in {"pending", "buyer_countered", "agreed"}:
+                    return Response({"message": "This offer is no longer open for negotiation."}, status=status.HTTP_409_CONFLICT)
+                if counter_amount <= current_amount:
+                    return Response({"message": "Your counteroffer must be higher than the club's current offer."}, status=status.HTTP_400_BAD_REQUEST)
+                if offer.negotiation_rounds >= 3:
+                    return Response({"message": "You have reached the maximum of three negotiation rounds."}, status=status.HTTP_409_CONFLICT)
+
+                round_number = offer.negotiation_rounds + 1
+                offer.negotiation_rounds = round_number
+                offer.counter_amount = counter_amount
+                offer.buyer_counter_amount = None
+                if counter_amount <= int(offer.asking_price * 1.05) and counter_amount <= buyer.transfer_budget:
+                    # The club has accepted the manager's fee; the manager still
+                    # confirms the agreed deal before registration is completed.
+                    offer.offer_amount = counter_amount
+                    offer.status = "agreed"
+                else:
+                    # AI clubs become progressively more flexible, but will not
+                    # counter above their budget or beyond the manager's demand.
+                    target = int(offer.asking_price * (0.82 + 0.04 * round_number))
+                    ai_counter = min(counter_amount - 1, max(current_amount + 1, target))
+                    if ai_counter > current_amount and ai_counter <= buyer.transfer_budget:
+                        offer.buyer_counter_amount = ai_counter
+                        offer.status = "buyer_countered"
+                    else:
+                        offer.status = "rejected"
+                        offer.resolved_at = timezone.now()
+                offer.save(update_fields=(
+                    "negotiation_rounds", "counter_amount", "buyer_counter_amount",
+                    "offer_amount", "status", "resolved_at",
+                ))
+            return Response({
+                "message": (
+                    f"{buyer.name} has agreed to your fee. Confirm the transfer to complete the deal."
+                    if offer.status == "agreed"
+                    else f"{buyer.name} has countered at £{offer.buyer_counter_amount:,}."
+                    if offer.status == "buyer_countered"
+                    else f"{buyer.name} has withdrawn from negotiations."
+                ),
+                "data": self._payload(career),
+            }, status=status.HTTP_200_OK)
+
         with transaction.atomic():
             offer = CareerTransferOffer.objects.select_for_update().select_related("player", "buyer_club", "seller_club").get(pk=offer.pk)
             player = Player.objects.select_for_update().get(pk=offer.player_id)
             buyer = Club.objects.select_for_update().get(pk=offer.buyer_club_id)
             seller = Club.objects.select_for_update().get(pk=offer.seller_club_id)
-            if offer.status != "pending" or player.club_id != seller.id:
+            if offer.status not in {"pending", "buyer_countered", "agreed"} or player.club_id != seller.id:
                 return Response({"message": "This offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
-            if buyer.transfer_budget < offer.offer_amount:
+            final_fee = (
+                offer.buyer_counter_amount
+                if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
+                else offer.offer_amount
+            )
+            if buyer.transfer_budget < final_fee:
                 return Response({"message": f"{buyer.name} no longer has enough transfer budget for this offer."}, status=status.HTTP_409_CONFLICT)
             if buyer.player_club.count() >= 30:
                 return Response({"message": f"{buyer.name} already has 30 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
 
-            buyer.transfer_budget -= offer.offer_amount
-            seller.transfer_budget += offer.offer_amount
+            buyer.transfer_budget -= final_fee
+            seller.transfer_budget += final_fee
             buyer.save(update_fields=("transfer_budget",))
             seller.save(update_fields=("transfer_budget",))
             player.club = buyer
@@ -1005,7 +1071,7 @@ class CareerPlayerSalesAPI(APIView):
                 draft.save(update_fields=("starting_xi", "substitutes", "slots", "updated_at"))
             Transfer.objects.create(
                 player=player, club_in=buyer, club_out=seller,
-                cost=offer.offer_amount, status=TransferStatus.PERMANENT,
+                cost=final_fee, status=TransferStatus.PERMANENT,
                 start=season_year()["start"],
                 end=season_year()["end"],
             )
