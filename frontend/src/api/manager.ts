@@ -324,6 +324,7 @@ export interface CareerLoanOffer {
   wage_contribution_percent: number;
   recall_terms: string;
   negotiation_rounds: number;
+  loan_fee: number;
   approach_type: "listed" | "unsolicited";
   created_at: string;
 }
@@ -344,6 +345,7 @@ export interface CareerLoanListing {
   start_gameweek?: number;
   end_gameweek?: number;
   agreement_status?: string;
+  loan_fee?: number;
   can_recall?: boolean;
 }
 
@@ -380,6 +382,7 @@ export const manageCareerLoan = async (
     playing_time?: string;
     wage_contribution_percent?: number;
     recall_terms?: string;
+    loan_fee?: number;
   } = {},
 ): Promise<{ message: string; data: CareerLoanMarket }> => {
   const res = await fetch(apiUrl.concat("managers/career/loans/"), {
