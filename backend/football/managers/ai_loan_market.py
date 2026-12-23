@@ -11,6 +11,7 @@ from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
     player_roles, role_depths, top_two_by_position_ids,
+    available_squad_players,
 )
 
 
@@ -68,14 +69,16 @@ def _list_surplus_players(clubs, season_start, gameweek):
     for club in clubs:
         players = players_by_club.get(club.pk, [])
         requirements = formation_requirements(formations[club.pk])
-        remaining_players = list(players)
+        # Players already listed for permanent transfer are unavailable as
+        # squad cover, even if their transfer has not completed yet.
+        remaining_players = available_squad_players(players)
         candidates = []
 
         # Protect the two highest-rated players in each exact primary position.
         # Alternative positions affect formation depth only, not this ranking.
         # Youth alone is not a reason to loan a player; lower-rated eligible
         # players are considered first, regardless of age.
-        protected_ids = top_two_by_position_ids(players, ratings)
+        protected_ids = top_two_by_position_ids(remaining_players, ratings)
         for player in players:
             if (
                 player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
