@@ -54,7 +54,7 @@ def _complete_due_loans(season_start, league, gameweek):
     return returned
 
 
-def _list_surplus_players(clubs, season_start, gameweek, window):
+def _list_surplus_players(clubs, season_start, gameweek):
     """List every genuine loan prospect while preserving two available players per group.
 
     Young players are assessed against competition in their exact position rather
@@ -239,7 +239,7 @@ def process_ai_loan_market(season_start, league, gameweek):
             window = (1, 4) if 1 <= gameweek <= 4 else (20, 22) if 20 <= gameweek <= 22 else None
             if window is None:
                 return {"listed": 0, "registered": 0, "returned": returned}
-            listed = _list_surplus_players(clubs, season_start, gameweek, window)
+            listed = _list_surplus_players(clubs, season_start, gameweek)
             registered = _register_loans(clubs, season_start, gameweek)
             return {"listed": listed, "registered": registered, "returned": returned}
     except IntegrityError:
