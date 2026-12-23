@@ -152,15 +152,20 @@ def _register_loans(clubs, season_start, gameweek):
             if locked.status != "listed":
                 continue
             player = Player.objects.select_for_update().get(pk=locked.player_id)
-            if player.club_id != locked.parent_club_id or player.transfer_status != TransferStatusChoices.LOAN_LISTED:
+            locked_borrower = Club.objects.select_for_update().get(pk=borrower.pk)
+            if (
+                player.club_id != locked.parent_club_id
+                or player.transfer_status != TransferStatusChoices.LOAN_LISTED
+                or locked_borrower.player_club.count() >= 30
+            ):
                 continue
             duration = locked.duration_gameweeks
             max_gw = 46 if borrower.league == "Championship" else 38
             end_gw = min(gameweek + duration - 1, max_gw)
-            player.club = borrower
+            player.club = locked_borrower
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
-            locked.borrower_club = borrower
+            locked.borrower_club = locked_borrower
             locked.start_gameweek = gameweek
             locked.end_gameweek = end_gw
             locked.status = "active"
