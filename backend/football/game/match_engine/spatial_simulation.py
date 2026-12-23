@@ -272,3 +272,29 @@ class SpatialSimulation:
         if record is not None:
             record(live_state, events)
         return live_state, events
+
+
+def resolve_spatial_carrier_duel(match):
+    """Run one spatial contact phase for the current controlled carrier."""
+    from copy import deepcopy
+
+    state = (
+        getattr(match, "spatial_state", None)
+        or (getattr(match, "spatial_snapshots", []) or [None])[-1]
+    )
+    if not isinstance(state, dict) or not state.get("teams"):
+        return []
+    state = deepcopy(state)
+    if state.get("ball_state", {}).get("mode") != "controlled":
+        return []
+    updated, events = SpatialSimulation(tick_seconds=0.1).tick(
+        state, decide=lambda snapshot: {}
+    )
+    try:
+        match.spatial_state = updated
+    except (AttributeError, TypeError):
+        match.__dict__["spatial_state"] = updated
+    return [
+        event for event in events
+        if event.get("type") in ("tackle_won", "ball_recovery", "ball_interception")
+    ]
