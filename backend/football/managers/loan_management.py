@@ -147,7 +147,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
     human_careers = list(
         ManagerCareer.objects.select_related("club").filter(club__league=league)
     )
-    human_club_ids = {career.club_id for career in human_careers}
+    human_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
     listings = list(
         CareerLoanListing.objects.filter(
             season_start=season_start, parent_club__league=league,
@@ -231,7 +231,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 continue
             need_score = (depth_limit - depth + 1) * 2
             quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
-            age = _age(listing.player, season_start)
+            age = listing.player.age or 0
             development_fit = (
                 1.5 if listing.playing_time == "prospect" and age <= 23
                 else 0.5 if listing.playing_time in {"regular", "important"} and age > 23
