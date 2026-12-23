@@ -321,6 +321,8 @@ class CareerTransferOffer(models.Model):
     """An AI club's permanent bid for a player listed by a career manager."""
     STATUS_CHOICES = [
         ("pending", "Pending"),
+        ("buyer_countered", "Buyer countered"),
+        ("agreed", "Fee agreed"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
@@ -329,7 +331,10 @@ class CareerTransferOffer(models.Model):
     buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
     asking_price = models.PositiveBigIntegerField()
     offer_amount = models.PositiveBigIntegerField()
-    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
+    buyer_counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
+    negotiation_rounds = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
