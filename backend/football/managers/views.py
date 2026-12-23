@@ -1908,7 +1908,7 @@ class CareerTransferHubAPI(APIView):
                 "player": listing.player.full_name,
                 "player_image": listing.player.image.url if listing.player.image else "",
                 "position": listing.player.position,
-                "age": listing.player.age,
+                "age": _age(listing.player, season_start),
                 "parent_club": listing.parent_club.name,
                 "parent_club_id": listing.parent_club_id,
                 "borrower_club": listing.borrower_club.name if listing.borrower_club else "",
