@@ -102,3 +102,10 @@ Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver 
 - In possession, off-ball players evaluate nearby coordinates around the ball, favouring reachable passing angles with space from opponents and enough separation from teammates. They move towards those support positions instead of only advancing towards a fixed role anchor.
 - Support movement is more decisive, while existing specialised runs, drop-deeper support, and player instructions remain part of the movement decision.
 - Added focused tests for open-coordinate support movement and defensive compactness. Tests have been added but not executed.
+
+
+### Phase 2 — coordinated support lanes
+
+- Off-ball support destinations are now reserved as the team is positioned. Later teammates score their candidate coordinates against already selected support pockets, discouraging multiple players from converging on the same passing lane.
+- Dedicated runs in behind and drop-deeper support retain priority and are not treated as ordinary reserved support pockets.
+- Added a focused test to check that a player avoids a teammate's already selected receiving lane. Tests have not been executed.
