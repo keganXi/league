@@ -24,6 +24,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [saleError, setSaleError] = useState("");
   const [saleBusy, setSaleBusy] = useState(false);
   const [askingPrice, setAskingPrice] = useState("");
+  const [counterAmounts, setCounterAmounts] = useState<Record<number, string>>({});
   const [loans, setLoans] = useState<CareerLoanMarket | null>(null);
   const [loanError, setLoanError] = useState("");
   const [loanBusy, setLoanBusy] = useState(false);
@@ -63,9 +64,10 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   }, [career.career_id]);
 
   const handleSaleAction = async (
-    action: "list" | "delist" | "accept" | "reject",
+    action: "list" | "delist" | "accept" | "reject" | "counter",
     playerId?: number,
     offerId?: number,
+    counterAmount?: number,
   ) => {
     setSaleBusy(true);
     setSaleError("");
@@ -74,6 +76,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
         career.career_id, action, playerId,
         action === "list" ? Number(askingPrice) : undefined,
         offerId,
+        counterAmount,
       );
       setSales(result.data);
       if (action === "accept") {
@@ -123,8 +126,12 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const salePlayer = (playerId: number): CareerSalePlayer | undefined =>
     sales?.players.find((item) => item.id === playerId);
   const pendingOffers = sales?.players.flatMap((player) =>
-    player.offers.filter((offer) => offer.status === "pending").map((offer) => ({ ...offer, player }))
+    player.offers.filter((offer) => ["pending", "buyer_countered", "agreed"].includes(offer.status)).map((offer) => ({ ...offer, player }))
   ) || [];
+  const currentOfferAmount = (offer: CareerSaleOffer) =>
+    offer.status === "buyer_countered" && offer.buyer_counter_amount !== null
+      ? offer.buyer_counter_amount
+      : offer.offer_amount;
   const formatMoney = (value: number) => new Intl.NumberFormat("en-GB", {
     style: "currency", currency: "GBP", maximumFractionDigits: 0,
   }).format(value || 0);
@@ -176,9 +183,13 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
           {pendingOffers.length ? <div className="mt-4 space-y-2">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Incoming offers · {pendingOffers.length}</p>
             {pendingOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-black/15 p-3">
-              <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold text-white">{offer.player.name}</p><p className="mt-1 text-[10px] text-white/40">{offer.buyer_club} · Asking {formatMoney(offer.asking_price)}</p></div>
-              <p className="text-sm font-semibold tabular-nums text-emerald-200">{formatMoney(offer.offer_amount)}</p>
-              <div className="flex gap-2"><button type="button" disabled={saleBusy} onClick={() => handleSaleAction("accept", undefined, offer.id)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">Accept</button><button type="button" disabled={saleBusy} onClick={() => handleSaleAction("reject", undefined, offer.id)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60 hover:bg-white/[0.05] disabled:opacity-40">Reject</button></div>
+              <div className="min-w-[150px] flex-1"><p className="text-xs font-semibold text-white">{offer.player.name}</p><p className="mt-1 text-[10px] text-white/40">{offer.buyer_club} · Asking {formatMoney(offer.asking_price)}</p><p className="mt-1 text-[9px] text-white/35">{offer.status === "agreed" ? "Club accepted your counter · awaiting your confirmation" : offer.status === "buyer_countered" ? "Club has made a counteroffer" : "Initial offer"} · Round {offer.negotiation_rounds}/3</p></div>
+              <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{formatMoney(currentOfferAmount(offer))}</p>{offer.status === "buyer_countered" && <p className="text-[9px] text-white/35">Club counter</p>}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" disabled={saleBusy} onClick={() => handleSaleAction("accept", undefined, offer.id)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">Accept</button>
+                <button type="button" disabled={saleBusy} onClick={() => handleSaleAction("reject", undefined, offer.id)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60 hover:bg-white/[0.05] disabled:opacity-40">Reject</button>
+                {offer.negotiation_rounds < 3 && <div className="flex items-center gap-1"><input aria-label={`Counteroffer for ${offer.player.name}`} type="number" min={currentOfferAmount(offer)+1} value={counterAmounts[offer.id] ?? String(Math.max(currentOfferAmount(offer)+1, offer.asking_price))} onChange={(event) => setCounterAmounts((current) => ({...current, [offer.id]: event.target.value}))} className="w-28 rounded-lg border border-white/10 bg-black/30 px-2 py-2 text-[10px] text-white" /><button type="button" disabled={saleBusy || !/^\\d+$/.test(counterAmounts[offer.id] ?? String(Math.max(currentOfferAmount(offer)+1, offer.asking_price))) || Number(counterAmounts[offer.id] ?? Math.max(currentOfferAmount(offer)+1, offer.asking_price)) <= currentOfferAmount(offer)} onClick={() => handleSaleAction("counter", undefined, offer.id, Number(counterAmounts[offer.id] ?? Math.max(currentOfferAmount(offer)+1, offer.asking_price)))} className="rounded-lg border border-amber-200/20 px-3 py-2 text-[10px] text-amber-100/80 disabled:opacity-40">Counter</button></div>}
+              </div>
             </div>)}
           </div> : <p className="mt-4 text-xs text-white/35">No incoming offers. List a player to invite bids from other clubs.</p>}
           {sales?.players.some((player) => player.transfer_status === "Transfer Listed") && <div className="mt-4 border-t border-white/[0.06] pt-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Currently listed</p><div className="mt-2 flex flex-wrap gap-2">{sales.players.filter((player) => player.transfer_status === "Transfer Listed").map((player) => <span key={player.id} className="rounded-lg border border-amber-300/15 bg-amber-300/[0.05] px-2.5 py-1.5 text-[10px] text-amber-100/80">{player.name} · {formatMoney(player.value)}</span>)}</div></div>}
