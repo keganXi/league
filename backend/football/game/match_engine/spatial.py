@@ -915,9 +915,13 @@ def build_spatial_snapshot(
                 current_point = move_towards(previous_point, anchor, 2.4)
                 movement = "formation_shift"
             elif in_possession and carrier and entry["id"] == carrier["id"]:
-                target = (100.0 if attacks_right else 0.0, previous_point[1])
-                current_point = move_towards(previous_point, target, 2.5)
-                movement = "carry"
+                carry_target = _best_carry_destination(
+                    previous_snapshot, previous_point, club, direction
+                ) if previous_snapshot else (
+                    clamp(previous_point[0] + (direction * 5.0)), previous_point[1]
+                )
+                current_point = move_towards(previous_point, carry_target, 2.5)
+                movement = "carry_to_space"
             elif in_possession and entry["group"] in ("attack", "midfield", "defence"):
                 forward_push = 4.0 if instruction == "attacking" else (
                     3.0 if instruction in ("creative", "central_play") else 1.5
@@ -1401,6 +1405,63 @@ def consume_spatial_receiver_id(timeline):
 
 
 
+def _best_carry_destination(snapshot, start, club, direction):
+    """Choose a forward destination by comparing actual pitch-space options."""
+    opponents = [
+        (float(player["x"]), float(player["y"]))
+        for team in snapshot.get("teams", []) if team.get("club") != club
+        for player in team.get("players", [])
+    ]
+    teammates = [
+        (float(player["x"]), float(player["y"]))
+        for team in snapshot.get("teams", []) if team.get("club") == club
+        for player in team.get("players", [])
+        if distance(start, (player["x"], player["y"])) > 2.0
+    ]
+    if not opponents:
+        return (clamp(start[0] + (direction * 8.0)), start[1])
+
+    candidates = []
+    # Sample several distances and lateral angles. A carrier can attack
+    # diagonally into a channel instead of being forced straight forward.
+    for travel in (4.0, 7.0, 10.0):
+        for angle in (-38, -24, -12, 0, 12, 24, 38):
+            radians = angle * pi / 180.0
+            target = clamp_point((
+                start[0] + (direction * travel * cos(radians)),
+                start[1] + (travel * sin(radians)),
+            ))
+            progress = (target[0] - start[0]) * direction
+            if progress < 1.5:
+                continue
+            nearest = min(distance(target, opponent) for opponent in opponents)
+            lane_clearance = min(
+                _point_to_segment_distance(opponent, start, target)
+                for opponent in opponents
+            )
+            teammate_clearance = min(
+                (distance(target, teammate) for teammate in teammates),
+                default=18.0,
+            )
+            sideline_penalty = max(0.0, 5.0 - min(target[1], 100.0 - target[1])) * 0.35
+            pressure_penalty = max(0.0, 4.0 - nearest) * 1.8
+            lane_penalty = max(0.0, 3.0 - lane_clearance) * 1.25
+            crowding_penalty = max(0.0, 5.0 - teammate_clearance) * 0.25
+            score = (
+                (progress * 0.42)
+                + (min(nearest, 16.0) * 0.38)
+                + (min(lane_clearance, 10.0) * 0.42)
+                + (min(teammate_clearance, 12.0) * 0.08)
+                - sideline_penalty - pressure_penalty
+                - lane_penalty - crowding_penalty
+            )
+            candidates.append((score, target))
+    if not candidates:
+        return (clamp(start[0] + (direction * 3.0)), start[1])
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
 def spatial_carry_opportunity(timeline, carrier):
     """Score open forward space so the carrier can advance before recycling."""
     snapshots = getattr(timeline, "spatial_snapshots", []) or []
@@ -1410,27 +1471,24 @@ def spatial_carry_opportunity(timeline, carrier):
     if not match or str(getattr(carrier, "match_position", "")).upper() == "GK":
         return 0.0
     carrier_entry, team = match
-    point = (carrier_entry["x"], carrier_entry["y"])
+    point = (float(carrier_entry["x"]), float(carrier_entry["y"]))
     direction = 1.0 if team.get("attacks_right", True) else -1.0
-    opponents = [
-        (player["x"], player["y"])
+    target = _best_carry_destination(snapshots[-1], point, team.get("club"), direction)
+    progress = (target[0] - point[0]) * direction
+    nearest = min((
+        distance(target, (player["x"], player["y"]))
         for other in snapshots[-1].get("teams", [])
         if other.get("club") != team.get("club")
         for player in other.get("players", [])
-    ]
-    if not opponents:
-        return 0.0
-    forward_cone = [p for p in opponents if (p[0] - point[0]) * direction > 1.5 and abs(p[1] - point[1]) <= 10.0]
-    nearest = min((distance(point, p) for p in forward_cone), default=18.0)
-    pressure = min((distance(point, p) for p in opponents), default=18.0)
-    space_score = max(0.0, min(1.0, (nearest - 3.0) / 12.0))
-    pressure_score = max(0.0, min(1.0, (pressure - 2.5) / 8.0))
-    progress = point[0] if direction > 0 else 100.0 - point[0]
-    final_third_scale = 0.45 if progress >= 78.0 else 1.0
+    ), default=18.0)
+    space_score = max(0.0, min(1.0, (nearest - 2.5) / 10.0))
+    progress_score = max(0.0, min(1.0, progress / 10.0))
+    progress_position = point[0] if direction > 0 else 100.0 - point[0]
+    final_third_scale = 0.45 if progress_position >= 78.0 else 1.0
     dribbling = max(0.0, min(10.0, float(getattr(carrier, "dribbling", 5.0) or 0.0)))
     speed = max(0.0, min(10.0, float(getattr(carrier, "speed", 5.0) or 0.0)))
     player_execution = 0.7 + (dribbling * 0.03) + (speed * 0.02)
-    carry_score = space_score * pressure_score * final_third_scale * player_execution
+    carry_score = space_score * progress_score * final_third_scale * player_execution
     # A pace-and-dribbling wide forward is more inclined to attack open grass
     # personally, but the boost only applies when the lane is genuinely available.
     carrier_position = getattr(carrier, "match_position", "")
