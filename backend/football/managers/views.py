@@ -1851,6 +1851,11 @@ class CareerLoanMarketAPI(APIView):
                 if ai_listing is not None:
                     ai_listing.status = "negotiating"
                     ai_listing.save(update_fields=("status", "updated_at"))
+                else:
+                    # Reserve an unlisted target while the manager confirms the
+                    # agreed proposal so another market process cannot list/sell him.
+                    player.transfer_status = TransferStatusChoices.LOAN_LISTED
+                    player.save(update_fields=("transfer_status",))
                 offer = CareerLoanOffer.objects.create(
                     listing=listing, borrower_club=career.club, duration_gameweeks=duration,
                     playing_time=playing_time, wage_contribution_percent=wage_percent,
@@ -1963,12 +1968,20 @@ class CareerLoanMarketAPI(APIView):
             if offer.listing.approach_type == "manager":
                 offer.listing.status = "withdrawn"
                 offer.listing.save(update_fields=("status", "updated_at"))
-                AIClubLoanListing.objects.filter(
+                reserved_listing = AIClubLoanListing.objects.filter(
                     player_id=offer.listing.player_id,
                     parent_club_id=offer.listing.parent_club_id,
                     season_start=season_year()["start"],
                     status="negotiating",
-                ).update(status="listed", updated_at=timezone.now())
+                )
+                if reserved_listing.exists():
+                    reserved_listing.update(status="listed", updated_at=timezone.now())
+                else:
+                    Player.objects.filter(
+                        pk=offer.listing.player_id,
+                        club_id=offer.listing.parent_club_id,
+                        transfer_status=TransferStatusChoices.LOAN_LISTED,
+                    ).update(transfer_status=TransferStatusChoices.NOT_FOR_SALE)
             return Response({"message": "Loan offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         if action == "counter":
