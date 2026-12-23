@@ -1,6 +1,7 @@
 from django.db import transaction
 
-from clubs.models import SeasonFixture
+from clubs.models import Club, SeasonFixture
+from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
 from managers.models import CareerLoanAgreement, ManagerTacticsDraft
 from players.models import Player, TransferStatusChoices
 
@@ -119,3 +120,100 @@ def process_due_loan_returns_for_career(career):
 def recall_career_loan(agreement):
     """Recall an active loan when its agreed recall clause permits it."""
     return return_career_loan(agreement, status_value="recalled")
+
+
+
+def _loan_position_group(position):
+    if position == "GK":
+        return {"GK"}, 2
+    if position in {"CB", "RCB", "LCB", "RB", "LB", "RWB", "LWB"}:
+        return {"CB", "RCB", "LCB", "RB", "LB", "RWB", "LWB"}, 6
+    if position in {"CDM", "RCDM", "LCDM", "CM", "RCM", "LCM", "CAM", "LAM", "RAM"}:
+        return {"CDM", "RCDM", "LCDM", "CM", "RCM", "LCM", "CAM", "LAM", "RAM"}, 7
+    return {"ST", "LS", "RS", "LW", "RW", "LM", "RM"}, 5
+
+
+def process_career_loan_market_interest(season_start, league, gameweek):
+    """Let AI clubs assess manager-listed loanees after subsequent completed rounds.
+
+    Each listing is evaluated once per completed gameweek. A listing can attract
+    up to three distinct clubs over time, but only clubs with a real positional
+    need and a suitable quality fit can make an offer.
+    """
+    fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
+    if not fixtures.exists() or fixtures.filter(played=False).exists():
+        return 0
+    if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
+        return 0
+
+    human_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
+    listings = CareerLoanListing.objects.filter(
+        season_start=season_start,
+        parent_club__league=league,
+        status="listed",
+        listed_gameweek__lt=gameweek,
+        last_interest_gameweek__lt=gameweek,
+    ).select_related("player", "parent_club", "career")
+
+    created = 0
+    for listing in listings:
+        listing.last_interest_gameweek = gameweek
+        listing.save(update_fields=("last_interest_gameweek", "updated_at"))
+
+        previous_buyer_ids = set(
+            listing.offers.values_list("borrower_club_id", flat=True)
+        )
+        if len(previous_buyer_ids) >= 3:
+            continue
+
+        position_group, depth_limit = _loan_position_group(listing.player.position)
+        player_overall = next(
+            (
+                float(row.get("overall") or 0)
+                for row in listing.parent_club.player_club.all().overall()
+                if row["id"] == listing.player_id
+            ),
+            0.0,
+        )
+        clubs = Club.objects.filter(
+            country=listing.parent_club.country,
+        ).exclude(pk=listing.parent_club_id).exclude(
+            pk__in=human_club_ids | previous_buyer_ids
+        )
+        candidates = []
+        for club in clubs:
+            positional_players = club.player_club.filter(position__in=position_group)
+            depth = positional_players.count()
+            if depth > depth_limit:
+                continue
+            ratings = [
+                float(row.get("overall") or 0)
+                for row in positional_players.overall()
+            ]
+            average_quality = sum(ratings) / len(ratings) if ratings else 0.0
+            if player_overall < max(4.5, average_quality - 2.0):
+                continue
+
+            need_score = (depth_limit - depth + 1) * 2
+            quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
+            age = listing.player.age or 0
+            development_fit = (
+                1.5 if listing.playing_time == "prospect" and age <= 23
+                else 0.5 if listing.playing_time in {"regular", "important"} and age > 23
+                else 0.0
+            )
+            candidates.append((need_score + quality_fit + development_fit, club))
+
+        candidates.sort(key=lambda item: (-item[0], float(item[1].influence or 0), item[1].name))
+        if not candidates:
+            continue
+
+        borrower = candidates[0][1]
+        CareerLoanOffer.objects.create(
+            listing=listing,
+            borrower_club=borrower,
+            status="pending",
+        )
+        created += 1
+
+    return created
