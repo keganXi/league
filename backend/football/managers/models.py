@@ -449,12 +449,19 @@ class CareerLoanOffer(models.Model):
     """An AI club's response to a career manager's outgoing loan listing."""
     STATUS_CHOICES = [
         ("pending", "Pending"),
+        ("buyer_countered", "AI countered"),
+        ("agreed", "Terms agreed"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
     listing = models.ForeignKey(CareerLoanListing, on_delete=models.CASCADE, related_name="offers")
     borrower_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_incoming_loan_offers")
-    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    duration_gameweeks = models.PositiveSmallIntegerField(default=12)
+    playing_time = models.CharField(max_length=12, choices=CareerLoanListing.PLAYING_TIME_CHOICES, default="regular")
+    wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
+    recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES, default="window")
+    negotiation_rounds = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
