@@ -30,6 +30,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [league, setLeague] = useState("");
   const [tab, setTab] = useState<HubTab>("overview");
   const [selectedClub, setSelectedClub] = useState<number | "">("");
+  const [transferListPage, setTransferListPage] = useState(1);
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -100,6 +101,21 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const clubs = data?.clubs ?? [];
   const transfers = data?.transfers ?? [];
   const selectedClubData = clubs.find((club) => club.club_id === selectedClub);
+  const transferListPageSize = 10;
+  const transferListPageCount = Math.max(
+    1,
+    Math.ceil((data?.available_players.length ?? 0) / transferListPageSize),
+  );
+  const paginatedAvailablePlayers = useMemo(
+    () => (data?.available_players ?? []).slice(
+      (transferListPage - 1) * transferListPageSize,
+      transferListPage * transferListPageSize,
+    ),
+    [data?.available_players, transferListPage],
+  );
+  useEffect(() => {
+    setTransferListPage((page) => Math.min(page, transferListPageCount));
+  }, [transferListPageCount]);
   const clubTransfers = useMemo(
     () => transfers.filter((transfer) =>
       selectedClub === "" ||
@@ -134,7 +150,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
           </div>
           <label className="flex flex-col gap-2 text-[10px] font-semibold uppercase tracking-wider text-white/40">
             League
-            <select value={league} onChange={(event) => { setSelectedClub(""); setLeague(event.target.value); }} className="min-w-[220px] rounded-xl border border-white/10 bg-[#101917] px-4 py-3 text-sm font-medium normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
+            <select value={league} onChange={(event) => { setSelectedClub(""); setTransferListPage(1); setLeague(event.target.value); }} className="min-w-[220px] rounded-xl border border-white/10 bg-[#101917] px-4 py-3 text-sm font-medium normal-case tracking-normal text-white outline-none focus:border-emerald-300/40">
               {(data?.available_leagues ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
@@ -270,12 +286,34 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                     <span className="text-xs tabular-nums text-white/40">{data.available_players.length} available</span>
                   </div>
                   {data.available_players.length ? <div className="mt-4 divide-y divide-white/[0.06]">
-                    {data.available_players.map((player) => <div key={player.id} className="flex flex-wrap items-center gap-3 py-3">
+                    {paginatedAvailablePlayers.map((player) => <div key={player.id} className="flex flex-wrap items-center gap-3 py-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(player.player_image) ? <img src={imageUrl(player.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{player.player.slice(0, 1)}</span>}</div>
                       <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{player.player}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · Age {player.age} · {player.club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Listed in GW{player.listed_gameweek}</p></div>
                       <p className="text-sm font-semibold tabular-nums text-emerald-200">{money(player.asking_price)}</p>
                     </div>)}
                   </div> : <p className="mt-5 text-sm text-white/40">No clubs have listed players in this league yet. Listings are generated as gameweeks are completed during transfer windows.</p>}
+                  {data.available_players.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+                    <p className="text-[10px] tabular-nums text-white/40">
+                      Showing {(transferListPage - 1) * transferListPageSize + 1}–{Math.min(transferListPage * transferListPageSize, data.available_players.length)} of {data.available_players.length}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTransferListPage((page) => Math.max(1, page - 1))}
+                        disabled={transferListPage === 1}
+                        className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-medium text-white/70 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30"
+                      >Previous</button>
+                      <span className="min-w-[64px] text-center text-[10px] tabular-nums text-white/50">
+                        {transferListPage} / {transferListPageCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTransferListPage((page) => Math.min(transferListPageCount, page + 1))}
+                        disabled={transferListPage >= transferListPageCount}
+                        className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-medium text-white/70 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30"
+                      >Next</button>
+                    </div>
+                  </div>}
                 </section>
                 <section className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
                   <div className="flex flex-wrap items-end justify-between gap-3">
