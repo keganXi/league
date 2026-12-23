@@ -11,6 +11,7 @@ from managers.models import (
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age, _market_valuation
 from managers.market_performance import load_market_snapshot, recent_form_averages
+from managers.loan_rules import active_loan_player_ids
 
 
 POSITION_GROUPS = {
@@ -84,6 +85,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
             buyers = [club for club in clubs if club.pk not in managed_ids]
             players_by_club, ratings = load_market_snapshot(clubs)
             all_players = [player for squad in players_by_club.values() for player in squad]
+            loaned_ids = active_loan_player_ids(player.pk for player in all_players)
             forms = recent_form_averages(all_players)
 
             # Precompute each buyer's positional depth and quality once. Candidate
@@ -127,7 +129,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
             for career in managed_careers:
                 seller = career.club
                 for player in players_by_club.get(seller.pk, []):
-                    if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
+                    if player.pk in loaned_ids or player.transfer_status == TransferStatusChoices.LOAN_LISTED:
                         continue
                     listing = active_listings.get((career.pk, player.pk))
                     if listing:
