@@ -107,3 +107,11 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 - Player speed limits movement per tick, and all 22 active player positions are updated in one movement phase.
 - The adapter persists the resulting state back to Match.spatial_state and supports interaction/event callbacks.
 - This is an integration seam, not yet the production match driver: legacy match actions still decide possession and action outcomes. Ball-flight trajectories and real spatial interaction resolution remain future phases.
+
+
+### Spatial defensive actor selection
+
+- Added a live-coordinate defender selector that considers the full outfield squad rather than only the expected positional matchup.
+- Actual distance to the ball carrier is the main factor; goal-side positioning, approach movement, tackling/positioning ability, and role preference are secondary adjustments.
+- Legacy positional selection remains the fallback when spatial state or player coordinates are unavailable.
+- The selector is now used by the compatibility action flow wherever it chooses an opposing player for a pass, dribble, through ball, cross, or shot blocker. This improves actor selection but does not yet make the fixed-tick loop resolve tackles or possession changes itself.
