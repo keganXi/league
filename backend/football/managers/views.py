@@ -1573,7 +1573,7 @@ class CareerLoanMarketAPI(APIView):
             max_gameweek = SeasonFixture.objects.filter(
                 start=season_year()["start"], league=career.club.league
             ).aggregate(max_gw=Max("gw"))["max_gw"] or current_gw
-            end_gw = min(current_gw + listing.duration_gameweeks - 1, max_gameweek)
+            end_gw = min(current_gw + offer.duration_gameweeks - 1, max_gameweek)
             agreement = CareerLoanAgreement.objects.create(
                 listing=listing,
                 offer=offer,
