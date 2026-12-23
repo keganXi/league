@@ -1,6 +1,7 @@
 # Add gameweek-timed manager listings and unsolicited transfer bid metadata.
 
 from django.db import migrations, models
+from django.db.models import F
 import django.db.models.deletion
 
 
@@ -15,6 +16,10 @@ class Migration(migrations.Migration):
             model_name="careertransferoffer",
             name="market_value",
             field=models.PositiveBigIntegerField(default=1),
+        ),
+        migrations.RunPython(
+            lambda apps, schema_editor: apps.get_model("managers", "CareerTransferOffer").objects.filter(market_value=1).update(market_value=F("asking_price")),
+            migrations.RunPython.noop,
         ),
         migrations.AddField(
             model_name="careertransferoffer",
