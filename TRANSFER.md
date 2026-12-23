@@ -682,8 +682,10 @@ No backend tests, local migrations or frontend build have been run from this env
 ### AI surplus-listing criteria adjustment (latest)
 
 - AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
-- Clubs now assess players outside the two strongest players in a positional group, provided at least three players are registered in that group. Permanent-transfer candidates must be at least 22; AI loan listings favour those aged 23 or younger, while older surplus players can be listed when the group has at least four players.
-- The intention is to create visible transfer/loan market activity without allowing clubs to hollow out a position: the two strongest players in each group are retained by this listing assessment.
-- Existing limits remain: up to three permanent listings per AI club per window, one AI loan listing per club per window, transfers/loans only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
+- Permanent-transfer candidates are still assessed as surplus players outside the two strongest in a broad positional group and must be at least 22.
+- AI loan listings now prioritise blocked young prospects aged 21 or younger: a prospect qualifies when an older player with at least the same overall rating competes in the exact same position. This avoids broad defence/midfield/attack rankings hiding young players who have senior competition directly ahead of them.
+- Multiple players can be loan-listed by the same AI club in one window. The listing pass processes eligible players in priority order and rechecks available depth after each listing, never reducing a positional group below two available players.
+- Older AI loan candidates retain the surplus rule: they must be outside the two strongest players in a broad positional group containing at least four available players.
+- AI loan listings use the "prospect" playing-time expectation for qualifying young players and "squad" for older surplus players. Existing limits remain: up to three permanent listings per AI club per window, loans/transfers only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
 - These changes affect future unprocessed transfer-window gameweeks. Existing idempotency records do not automatically rerun previously processed rounds.
 
