@@ -142,9 +142,14 @@ class SpatialMatchLoop:
                 if key not in ("teams", "ball", "ball_state", "simulation_time", "tick")
             }
             metadata["teams"] = refreshed_teams
-            metadata["ball_state"] = deepcopy(proposed.get("ball_state", {}))
-            # Preserve the old ball point for loose-ball travel. Controlled
-            # possession is attached to the carrier after player movement.
+            previous_ball_state = previous_state.get("ball_state", {}) or {}
+            metadata["ball_state"] = deepcopy(
+                previous_ball_state
+                if previous_ball_state.get("mode") == "in_flight"
+                else proposed.get("ball_state", {})
+            )
+            # Preserve an active trajectory across builder refreshes. The
+            # formation builder describes tactical shape, not ball ownership.
             metadata["ball"] = deepcopy(
                 previous_state.get("ball", proposed.get("ball", {}))
             )
