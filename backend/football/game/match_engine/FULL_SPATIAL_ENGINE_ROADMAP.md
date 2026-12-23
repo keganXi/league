@@ -119,7 +119,7 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 
 ### Fixed-tick defensive interactions
 
-- The fixed-tick simulation now resolves loose-ball recoveries after ball travel using player proximity, control, and first-touch quality.
+- The fixed-tick simulation now resolves loose-ball recoveries and interceptions along the ball's travel segment using player proximity, control, and first-touch quality.
 - Close-range tackles are evaluated after all players move. The best eligible defender is selected using distance, approach movement, tackling, positioning, and aggression against the carrier's control, dribbling, and strength.
 - Successful tackles transfer the ball carrier and possession club in the authoritative spatial state and emit a structured `tackle_won` event. A short per-defender cooldown prevents repeated tackle events every tick.
-- These are deterministic spatial outcomes and do not yet replace the legacy action/statistics pipeline in production. The tick loop can emit interaction events through its existing event callback; wiring those events to the full match-statistics/commentary system and migrating pass/shot flight are still outstanding.
+- These are deterministic spatial outcomes and do not yet replace the legacy action/statistics pipeline in production. The tick loop can emit interaction events through its existing event callback; wiring those events to the full match-statistics/commentary system and migrating controlled pass/shot flight are still outstanding.
