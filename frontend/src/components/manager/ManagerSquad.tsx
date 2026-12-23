@@ -111,6 +111,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
     try {
       const result = await manageCareerLoan(career.career_id, action, details);
       setLoans(result.data);
+      setLoanTermEdits({});
       if (action === "accept") {
         setPlayers(await fetchCareerSquad(career.career_id));
         setSelected(null);
