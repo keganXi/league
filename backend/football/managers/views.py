@@ -939,7 +939,8 @@ class CareerPlayerSalesAPI(APIView):
             buyers = list(
                 Club.objects.exclude(pk=career.club_id)
                 .exclude(pk__in=existing_buyer_ids)
-                .filter(transfer_budget__gte=int(asking_price * 0.75))
+                .annotate(squad_size=Count("player_club"))
+                .filter(transfer_budget__gte=int(asking_price * 0.75), squad_size__lt=30)
                 .order_by("-influence", "name")[:3]
             )
             for index, buyer in enumerate(buyers):
@@ -976,6 +977,8 @@ class CareerPlayerSalesAPI(APIView):
                 return Response({"message": "This offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             if buyer.transfer_budget < offer.offer_amount:
                 return Response({"message": f"{buyer.name} no longer has enough transfer budget for this offer."}, status=status.HTTP_409_CONFLICT)
+            if buyer.player_club.count() >= 30:
+                return Response({"message": f"{buyer.name} already has 30 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
 
             buyer.transfer_budget -= offer.offer_amount
             seller.transfer_budget += offer.offer_amount
