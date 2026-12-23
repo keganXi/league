@@ -119,7 +119,7 @@ class SpatialMatchLoop:
                     )
                     if source is not None:
                         for attribute in (
-                            "tackling", "positioning", "aggression", "control",
+                            "passing", "vision", "shooting", "tackling", "positioning", "aggression", "control",
                             "dribbling", "strength", "first_touch", "interceptions",
                         ):
                             value = getattr(source, attribute, None)
