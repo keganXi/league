@@ -665,6 +665,21 @@ export interface CareerTransferHubData {
     asking_price: number;
     listed_gameweek: number;
   }[];
+  loans: {
+    id: number;
+    player: string;
+    player_image: string;
+    position: string;
+    age: number;
+    parent_club: string;
+    parent_club_id: number;
+    borrower_club: string;
+    status: "listed" | "active";
+    playing_time: string;
+    listed_gameweek: number;
+    start_gameweek: number | null;
+    end_gameweek: number | null;
+  }[];
 }
 
 export const fetchCareerTransferHub = async (
