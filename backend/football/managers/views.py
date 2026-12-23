@@ -1200,8 +1200,12 @@ class CareerLoanMarketAPI(APIView):
         appearances = {row["player_id"]: row["appearances"] for row in appearance_rows}
         current_gw = max(1, window_state["current_gameweek"] - 1)
 
+        # Only available players count toward positional depth. A loan recommendation
+        # must leave at least two available players in the positional group.
         grouped = {}
         for player in squad:
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                continue
             group_name, _ = career_loan_position_group(player.position)
             grouped.setdefault(group_name, []).append(player)
         ranks = {}
@@ -1211,13 +1215,15 @@ class CareerLoanMarketAPI(APIView):
 
         recommendations = []
         for player in squad:
-            if player.transfer_status in {TransferStatusChoices.TRANSFER_LISTED, TransferStatusChoices.LOAN_LISTED}:
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
             age = _age(player, season_start)
             rank = ranks.get(player.id, 1)
             apps = appearances.get(player.id, 0)
             group_name, _ = career_loan_position_group(player.position)
             group_depth = len(grouped.get(group_name, []))
+            if group_depth < 3:
+                continue
             expected_appearances = apps / current_gw
             young_prospect = age <= 23 and rank >= 2 and group_depth >= 3
             low_involvement = current_gw >= 3 and expected_appearances < 0.35 and rank >= 2
