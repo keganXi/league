@@ -533,6 +533,7 @@ class AIClubLoanListing(models.Model):
     playing_time = models.CharField(max_length=12, choices=PLAYING_TIME_CHOICES, default="prospect")
     wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
     recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES, default="window")
+    loan_fee = models.PositiveBigIntegerField(default=0)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="listed")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
