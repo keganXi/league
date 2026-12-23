@@ -96,7 +96,8 @@ class SpatialBallFlightTests(unittest.TestCase):
             state, decide=lambda snapshot: {}
         )
         self.assertTrue(any(event["type"] == "shot_saved" for event in events))
-        self.assertEqual(updated["ball_state"]["mode"], "loose")
+        self.assertEqual(updated["ball_state"]["mode"], "controlled")
+        self.assertEqual(updated["ball_state"]["carrier_id"], "keeper")
 
     def test_shot_past_goalkeeper_is_recorded_as_goal(self):
         state = {
