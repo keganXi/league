@@ -42,6 +42,13 @@ class FormationSquadPlanningTests(SimpleTestCase):
         self.assertFalse(can_release_player(four, four[-1], requirements))
         self.assertTrue(can_release_player(five, five[-1], requirements))
 
+    def test_433_protects_all_six_central_midfielders(self):
+        requirements = formation_requirements(433)
+        six = [_Player(i, "CM") for i in range(6)]
+        seven = [_Player(i, "CM") for i in range(7)]
+        self.assertFalse(can_release_player(six, six[-1], requirements))
+        self.assertTrue(can_release_player(seven, seven[-1], requirements))
+
     def test_alternate_position_counts_without_double_counting_a_player(self):
         requirements = {"centre_back": 1, "striker": 1}
         versatile = _Player(1, "CB", ("ST",))
