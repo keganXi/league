@@ -673,6 +673,14 @@ export interface CareerTransferHubData {
     asking_price: number;
     listed_gameweek: number;
   }[];
+  loan_diagnostics: {
+    ai_clubs: number;
+    listed: number;
+    active: number;
+    completed: number;
+    withdrawn: number;
+    processed_gameweeks: number[];
+  };
   loans: {
     id: number;
     player: string;
