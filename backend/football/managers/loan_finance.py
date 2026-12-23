@@ -3,6 +3,7 @@
 Wages are intentionally excluded. The fee is paid once at registration.
 """
 from players.scouting import _age, _market_valuation
+from utilities.utils import season_year
 
 
 DURATION_MULTIPLIERS = {
@@ -30,6 +31,6 @@ def calculate_loan_fee(player, duration_gameweeks, playing_time, overall=None, f
             None,
         )
         overall = float(row.get("overall") or 0) if row else 0.0
-    age = _age(player, __import__("players.scouting", fromlist=["season_year"]).season_year()["start"])
+    age = _age(player, season_year()["start"])
     market_value = _market_valuation(float(overall or 0), age, float(form or 5.0))["market_value"]
     return max(0, int(round(market_value * BASE_LOAN_RATE * duration_multiplier * role_multiplier)))
