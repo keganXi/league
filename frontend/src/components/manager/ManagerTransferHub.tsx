@@ -33,6 +33,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [selectedClub, setSelectedClub] = useState<number | "">("");
   const [transferListPage, setTransferListPage] = useState(1);
   const [loanListPage, setLoanListPage] = useState(1);
+  const [unlistedSearch, setUnlistedSearch] = useState("");
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -103,6 +104,12 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const clubs = data?.clubs ?? [];
   const transfers = data?.transfers ?? [];
   const selectedClubData = clubs.find((club) => club.club_id === selectedClub);
+  const filteredUnlistedLoanTargets = useMemo(() => {
+    const query = unlistedSearch.trim().toLocaleLowerCase();
+    return (data?.unlisted_loan_targets ?? []).filter((player) =>
+      !query || player.player.toLocaleLowerCase().includes(query) || player.club.toLocaleLowerCase().includes(query) || player.position.toLocaleLowerCase().includes(query),
+    );
+  }, [data?.unlisted_loan_targets, unlistedSearch]);
   const transferListPageSize = 10;
   const loanListPageSize = 10;
   const loanListPageCount = Math.max(
@@ -369,10 +376,114 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                   </div>}
                 </section>
               </div>
+              <section className="mt-5 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/65">Direct club approaches</p>
+                    <h2 className="mt-1 text-lg font-semibold">Approach players not listed for loan</h2>
+                    <p className="mt-1 text-xs text-white/40">Browse AI clubs' squads and send a proposal. Each club checks its formation depth and protects its two highest-rated players in each exact position.</p>
+                  </div>
+                  <span className="text-xs tabular-nums text-white/40">{filteredUnlistedLoanTargets.length} players</span>
+                </div>
+                <input
+                  type="search"
+                  value={unlistedSearch}
+                  onChange={(event) => setUnlistedSearch(event.target.value)}
+                  placeholder="Search player, position or club…"
+                  aria-label="Search unlisted loan targets"
+                  className="mt-4 w-full rounded-lg border border-white/10 bg-[#080d0c] px-3 py-2 text-xs text-white placeholder:text-white/25"
+                />
+                {filteredUnlistedLoanTargets.length ? (
+                  <div className="mt-3 divide-y divide-white/[0.06]">
+                    {filteredUnlistedLoanTargets.slice(0, 30).map((player) => (
+                      <div key={player.player_id} className="flex flex-wrap items-center gap-3 py-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">
+                          {imageUrl(player.player_image) ? <img src={imageUrl(player.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{player.player.slice(0, 1)}</span>}
+                        </div>
+                        <div className="min-w-[150px] flex-1">
+                          <p className="text-sm font-semibold">{player.player}</p>
+                          <p className="mt-1 text-[10px] text-white/40">{player.position} · Age {player.age} · {player.club}</p>
+                        </div>
+                        <AIUnlistedPlayerLoanOffer careerId={career.career_id} player={player} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-4 text-sm text-white/40">No unlisted AI players match this search in the selected league.</p>
+                )}
+                {filteredUnlistedLoanTargets.length > 30 && <p className="mt-3 text-[10px] text-white/35">Showing the first 30 matches. Refine your search to find another player.</p>}
+              </section>
             </>}
           </>}
       </div>
     </main>
+  );
+};
+
+const AIUnlistedPlayerLoanOffer: React.FC<{
+  careerId: number;
+  player: CareerTransferHubData["unlisted_loan_targets"][number];
+}> = ({ careerId, player }) => {
+  const [open, setOpen] = useState(false);
+  const [duration, setDuration] = useState("12");
+  const [playingTime, setPlayingTime] = useState("squad");
+  const [wagePercent, setWagePercent] = useState("50");
+  const [recall, setRecall] = useState("window");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const submit = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await manageCareerLoan(careerId, "approach", {
+        player_id: player.player_id,
+        duration_gameweeks: Number(duration),
+        playing_time: playingTime,
+        wage_contribution_percent: Number(wagePercent),
+        recall_terms: recall,
+      });
+      setMessage(result.message);
+      setOpen(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to approach this player.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="w-full sm:w-auto">
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-sky-200/25 bg-sky-200/10 px-3 py-2 text-[10px] font-semibold text-sky-100 hover:bg-sky-200/15">Approach for loan</button>
+      ) : (
+        <div className="grid w-full gap-2 rounded-xl border border-white/[0.08] bg-black/15 p-3 sm:min-w-[440px] sm:grid-cols-2">
+          <label className="text-[9px] text-white/45">Duration
+            <select value={duration} onChange={(event) => setDuration(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="4">4 gameweeks</option><option value="8">8 gameweeks</option><option value="12">12 gameweeks</option><option value="38">Rest of season</option>
+            </select>
+          </label>
+          <label className="text-[9px] text-white/45">Expected playing time
+            <select value={playingTime} onChange={(event) => setPlayingTime(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="prospect">Prospect</option><option value="squad">Squad player</option><option value="regular">Regular starter</option><option value="important">Important</option>
+            </select>
+          </label>
+          <label className="text-[9px] text-white/45">Wages paid by your club (%)
+            <input type="number" min="0" max="100" value={wagePercent} onChange={(event) => setWagePercent(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white" />
+          </label>
+          <label className="text-[9px] text-white/45">Recall conditions
+            <select value={recall} onChange={(event) => setRecall(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="immediate">Any time</option><option value="window">Transfer windows only</option><option value="none">No recall</option>
+            </select>
+          </label>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button type="button" disabled={busy || !/^\\d+$/.test(wagePercent) || Number(wagePercent) < 0 || Number(wagePercent) > 100} onClick={submit} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{busy ? "Sending…" : "Send loan approach"}</button>
+            <button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60">Cancel</button>
+          </div>
+        </div>
+      )}
+      {message && <p role="status" className="mt-2 text-[10px] leading-4 text-emerald-200/75">{message}</p>}
+    </div>
   );
 };
 
