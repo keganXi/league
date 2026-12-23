@@ -956,8 +956,8 @@ class CareerRecruitmentAPI(APIView):
                 self._send_mail(
                     career, f"transfer-offer-{offer.id}-manager-walkaway",
                     f"Negotiations ended: {offer.player.full_name}",
-                    f"You rejected {offer.seller_club.name}'s latest counteroffer for {offer.player.full_name}. "
-                    f"Your bid of £{offer.offer_amount:,} was withdrawn and negotiations are now closed.",
+                    f"You chose not to proceed with {offer.seller_club.name} over {offer.player.full_name}. "
+                    f"Your latest bid of £{offer.offer_amount:,} was withdrawn and negotiations are now closed.",
                 )
                 return Response({"message": "Negotiations ended. A copy has been sent to your inbox.", "data": self._payload(career)}, status=status.HTTP_200_OK)
             if action == "counter":
