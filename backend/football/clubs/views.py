@@ -13,6 +13,8 @@ from clubs.trophies import award_league_title_if_complete
 from players.monthly_awards import record_monthly_fixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from managers.job_security import process_completed_fixture
+from managers.ai_transfer_market import process_ai_transfer_market
+from managers.ai_loan_market import process_ai_loan_market
 
 # serializers
 from clubs.serializers import (
@@ -1271,6 +1273,9 @@ class PlayMatchAPI(APIView):
                 fixture_qs.home.manager_club.first(),
                 fixture_qs.away.manager_club.first(),
             )
+            if fixture_qs.league != LeagueChoices.FRIENDLY:
+                process_ai_transfer_market(fixture_qs.start, fixture_qs.league, fixture_qs.gw)
+                process_ai_loan_market(fixture_qs.start, fixture_qs.league, fixture_qs.gw)
             if fixture_qs.gw == {
                 LeagueChoices.PREMIER_LEAGUE: 38,
                 LeagueChoices.LA_LIGA: 38,
