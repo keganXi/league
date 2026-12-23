@@ -78,15 +78,6 @@ def _list_surplus_players(clubs, season_start, gameweek, window):
             players_by_position.setdefault(player.position, []).append(player)
             players_by_group.setdefault(group, []).append(player)
 
-        position_ranks = {}
-        for position, members in players_by_position.items():
-            ranked = sorted(
-                members, key=lambda p: ratings.get(p.id, 0), reverse=True
-            )
-            position_ranks.update(
-                {player.id: rank for rank, player in enumerate(ranked, start=1)}
-            )
-
         candidates = []
         for group, members in players_by_group.items():
             if len(members) < 3:
