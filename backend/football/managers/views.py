@@ -2425,6 +2425,36 @@ class CareerTransferHubAPI(APIView):
                 "listed_gameweek": listing.listed_gameweek,
             })
 
+        managed_club_ids = ManagerCareer.objects.values_list("club_id", flat=True)
+        unlisted_targets = list(
+            Player.objects.filter(
+                club__league=selected_league,
+                transfer_status=TransferStatusChoices.NOT_FOR_SALE,
+            ).exclude(
+                club_id__in=managed_club_ids,
+            ).select_related("club").order_by("club__name", "position", "full_name")
+        )
+        active_loan_ids = active_loan_player_ids(player.pk for player in unlisted_targets)
+        already_approached_ids = set(CareerLoanListing.objects.filter(
+            season_start=season_start,
+            status__in=("approached", "listed", "loaned"),
+        ).values_list("player_id", flat=True))
+        unlisted_loan_targets = [
+            {
+                "player_id": player.pk,
+                "player": player.full_name,
+                "player_image": player.image.url if player.image else "",
+                "position": player.position,
+                "age": _age(player, season_start),
+                "club": player.club.name,
+                "club_id": player.club_id,
+                "club_image": player.club.image.url if player.club.image else "",
+            }
+            for player in unlisted_targets
+            if player.pk not in active_loan_ids
+            and player.pk not in already_approached_ids
+        ]
+
         loan_rows = []
         loan_listings = AIClubLoanListing.objects.filter(
             season_start=season_start,
@@ -2466,7 +2496,6 @@ class CareerTransferHubAPI(APIView):
                 league=selected_league,
             ).order_by("gameweek").values_list("gameweek", flat=True)
         )
-        managed_club_ids = ManagerCareer.objects.values_list("club_id", flat=True)
         ai_club_count = Club.objects.filter(league=selected_league).exclude(
             pk__in=managed_club_ids
         ).count()
@@ -2516,6 +2545,7 @@ class CareerTransferHubAPI(APIView):
             "transfers": transfer_rows,
             "available_players": available_players,
             "loans": loan_rows,
+            "unlisted_loan_targets": unlisted_loan_targets,
             "loan_diagnostics": {
                 "ai_clubs": ai_club_count,
                 "listed": loan_status_counts.get("listed", 0),
