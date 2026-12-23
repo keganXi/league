@@ -6,6 +6,7 @@ from clubs.models import Club, SeasonFixture
 from managers.models import AIClubLoanListing, AIClubLoanMarketRun, ManagerCareer
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
+from managers.market_performance import load_market_snapshot
 
 
 POSITION_GROUPS = {
@@ -55,17 +56,11 @@ def _complete_due_loans(season_start, league, gameweek):
 
 
 def _list_surplus_players(clubs, season_start, gameweek):
-    """List available U21 development prospects and older surplus players.
-
-    Preserve at least two available players in each broad positional group.
-    Young players do not need a same-position senior blocker to qualify.
-    """
+    """List surplus players from one preloaded squad/rating snapshot."""
     listed = 0
+    players_by_club, ratings = load_market_snapshot(clubs)
     for club in clubs:
-        players = list(
-            club.player_club.all().order_by("position", "full_name")
-        )
-        ratings = _ratings(club)
+        players = players_by_club.get(club.pk, [])
         available_by_group = {}
         players_by_group = {}
         for player in players:
@@ -79,30 +74,15 @@ def _list_surplus_players(clubs, season_start, gameweek):
         for group, members in players_by_group.items():
             if len(members) < 3:
                 continue
-            ranked_group = sorted(
-                members, key=lambda p: ratings.get(p.id, 0), reverse=True
-            )
-            group_ranks = {
-                player.id: rank
-                for rank, player in enumerate(ranked_group, start=1)
-            }
+            ranked = sorted(members, key=lambda p: ratings.get(p.pk, 0), reverse=True)
+            group_ranks = {player.pk: rank for rank, player in enumerate(ranked, start=1)}
             for player in members:
                 age = _age(player, season_start)
                 if age <= 21:
-                    # Every available U21 player is considered a development
-                    # loan prospect. Do not require a same-position senior
-                    # blocker: the purpose is to create a reliable pathway for
-                    # young players who need first-team minutes elsewhere.
-                    candidates.append(
-                        (0, ratings.get(player.id, 0), player, "prospect")
-                    )
-                elif len(members) >= 4 and group_ranks[player.id] > 2:
-                    candidates.append(
-                        (1, ratings.get(player.id, 0), player, "squad")
-                    )
+                    candidates.append((0, ratings.get(player.pk, 0), player, "prospect"))
+                elif len(members) >= 4 and group_ranks[player.pk] > 2:
+                    candidates.append((1, ratings.get(player.pk, 0), player, "squad"))
 
-        # Prioritise U21 development prospects, then older surplus players.
-        # Recheck group depth after every successful listing.
         candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
         for _, _, candidate, playing_time in candidates:
             group = _group(candidate.position)
@@ -112,65 +92,75 @@ def _list_surplus_players(clubs, season_start, gameweek):
                 with transaction.atomic():
                     locked = Player.objects.select_for_update().get(pk=candidate.pk)
                     if (
-                        locked.club_id != club.id
+                        locked.club_id != club.pk
                         or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE
                         or available_by_group.get(group, 0) <= 2
                     ):
                         continue
                     AIClubLoanListing.objects.create(
-                        player=locked,
-                        parent_club=club,
-                        season_start=season_start,
-                        listed_gameweek=gameweek,
-                        duration_gameweeks=12,
-                        playing_time=playing_time,
-                        wage_contribution_percent=50,
-                        recall_terms="window",
+                        player=locked, parent_club=club,
+                        season_start=season_start, listed_gameweek=gameweek,
+                        duration_gameweeks=12, playing_time=playing_time,
+                        wage_contribution_percent=50, recall_terms="window",
                     )
                     locked.transfer_status = TransferStatusChoices.LOAN_LISTED
                     locked.save(update_fields=("transfer_status",))
+                    candidate.transfer_status = TransferStatusChoices.LOAN_LISTED
                     available_by_group[group] -= 1
                     listed += 1
             except IntegrityError:
                 continue
     return listed
 
-def _find_borrower_need(club, player, player_overall):
-    group = _group(player.position)
-    positions = POSITION_GROUPS[group]
-    squad = list(club.player_club.filter(position__in=positions))
-    limit = GROUP_LIMITS[group]
-    if len(squad) >= limit:
-        return False
-    ratings = _ratings(club)
-    average = sum(ratings.get(item.id, 0) for item in squad) / len(squad) if squad else 0
-    return player_overall >= max(4.5, average - 1.5)
-
 
 def _register_loans(clubs, season_start, gameweek):
     registered = 0
     listings = list(AIClubLoanListing.objects.filter(
-        status="listed",
-        season_start=season_start,
-        listed_gameweek__lte=gameweek,
+        status="listed", season_start=season_start, listed_gameweek__lte=gameweek,
     ).select_related("player", "parent_club").order_by("listed_gameweek", "created_at"))
-    player_ratings = {
-        row["id"]: float(row.get("overall") or 0)
-        for row in Player.objects.filter(pk__in=[item.player_id for item in listings]).overall()
-    }
+    if not listings:
+        return 0
+
+    players_by_club, ratings = load_market_snapshot(clubs)
+    profiles = {}
+    for club in clubs:
+        squad = players_by_club.get(club.pk, [])
+        grouped = {}
+        for player in squad:
+            grouped.setdefault(_group(player.position), []).append(
+                ratings.get(player.pk, 0.0)
+            )
+        profiles[club.pk] = {
+            "count": len(squad),
+            "groups": {
+                group: {
+                    "depth": len(values),
+                    "average": sum(values) / len(values) if values else 0.0,
+                }
+                for group, values in grouped.items()
+            },
+        }
+
     for borrower in clubs:
-        if borrower.player_club.count() >= 40:
+        profile = profiles[borrower.pk]
+        if profile["count"] >= 40:
             continue
-        candidates = [
-            item for item in listings
-            if item.parent_club_id != borrower.id
-            and _find_borrower_need(borrower, item.player, player_ratings.get(item.player_id, 0))
-        ]
+        candidates = []
+        for listing in listings:
+            if listing.status != "listed" or listing.parent_club_id == borrower.pk:
+                continue
+            group = _group(listing.player.position)
+            positional = profile["groups"].get(group, {"depth": 0, "average": 0.0})
+            if positional["depth"] >= GROUP_LIMITS[group]:
+                continue
+            player_overall = ratings.get(listing.player_id, 0.0)
+            if player_overall < max(4.5, positional["average"] - 1.5):
+                continue
+            candidates.append(listing)
         if not candidates:
             continue
         candidates.sort(key=lambda item: (
-            player_ratings.get(item.player_id, 0),
-            item.playing_time == "prospect",
+            ratings.get(item.player_id, 0.0), item.playing_time == "prospect",
         ), reverse=True)
         listing = candidates[0]
         with transaction.atomic():
@@ -178,6 +168,7 @@ def _register_loans(clubs, season_start, gameweek):
                 "player", "parent_club"
             ).get(pk=listing.pk)
             if locked.status != "listed":
+                listing.status = locked.status
                 continue
             player = Player.objects.select_for_update().get(pk=locked.player_id)
             locked_borrower = Club.objects.select_for_update().get(pk=borrower.pk)
@@ -187,9 +178,8 @@ def _register_loans(clubs, season_start, gameweek):
                 or locked_borrower.player_club.count() >= 40
             ):
                 continue
-            duration = locked.duration_gameweeks
             max_gw = 46 if borrower.league == "Championship" else 38
-            end_gw = min(gameweek + duration - 1, max_gw)
+            end_gw = min(gameweek + locked.duration_gameweeks - 1, max_gw)
             player.club = locked_borrower
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
@@ -200,10 +190,22 @@ def _register_loans(clubs, season_start, gameweek):
             locked.save(update_fields=(
                 "borrower_club", "start_gameweek", "end_gameweek", "status", "updated_at"
             ))
+            listing.status = "active"
+            # Update cached squads so the next buyer sees the new registration.
+            players_by_club.get(locked.parent_club_id, []).remove(player) if player in players_by_club.get(locked.parent_club_id, []) else None
+            players_by_club.setdefault(borrower.pk, []).append(player)
+            profile["count"] += 1
+            group = _group(player.position)
+            group_profile = profile["groups"].setdefault(group, {"depth": 0, "average": 0.0})
+            old_depth = group_profile["depth"]
+            group_profile["depth"] += 1
+            group_profile["average"] = (
+                (group_profile["average"] * old_depth + ratings.get(player.pk, 0.0))
+                / group_profile["depth"]
+            )
             registered += 1
             listings = [item for item in listings if item.pk != locked.pk]
     return registered
-
 
 def process_ai_loan_market(season_start, league, gameweek):
     """Run AI loan decisions once after the complete league round has finished."""
