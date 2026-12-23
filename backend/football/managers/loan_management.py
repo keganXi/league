@@ -1,4 +1,5 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from clubs.models import Club, SeasonFixture
 from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
@@ -189,6 +190,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
     listings_to_update = []
     for listing in listings:
         listing.last_interest_gameweek = gameweek
+        listing.updated_at = timezone.now()
         listings_to_update.append(listing)
         previous_ids = offers_by_listing.get(listing.pk, set())
         if len(previous_ids) >= 3:
@@ -238,11 +240,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 wage_contribution_percent=listing.wage_contribution_percent,
                 recall_terms=listing.recall_terms, status="pending",
             )
-        except Exception as exc:
-            # Preserve market progress if another worker creates the same offer.
-            from django.db import IntegrityError
-            if not isinstance(exc, IntegrityError):
-                raise
+        except IntegrityError:
             continue
         offers_by_listing.setdefault(listing.pk, set()).add(borrower.pk)
         created += 1
@@ -276,6 +274,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             if listing.last_interest_gameweek >= gameweek:
                 continue
             listing.last_interest_gameweek = gameweek
+            listing.updated_at = timezone.now()
             listings_to_update.append(listing)
             previous_ids = offers_by_listing.get(listing.pk)
             if previous_ids is None:
@@ -320,10 +319,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                         wage_contribution_percent=listing.wage_contribution_percent,
                         recall_terms=listing.recall_terms, status="pending",
                     )
-                except Exception as exc:
-                    from django.db import IntegrityError
-                    if not isinstance(exc, IntegrityError):
-                        raise
+                except IntegrityError:
                     continue
                 previous_ids.add(borrower.pk)
                 created += 1
