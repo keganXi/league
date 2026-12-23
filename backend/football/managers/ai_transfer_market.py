@@ -132,6 +132,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         # Keep recruiting while the club has a genuine squad need, an open
         # registration slot and enough budget. There is no per-window signing cap.
         while True:
+            buyer.refresh_from_db(fields=("transfer_budget",))
             buyer_players, buyer_overall = _club_players(buyer)
             if len(buyer_players) >= 30:
                 break
