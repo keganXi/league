@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -850,6 +850,8 @@ class CareerPlayerSalesAPI(APIView):
                 "buyer_club": offer.buyer_club.name,
                 "buyer_club_id": offer.buyer_club_id,
                 "asking_price": offer.asking_price,
+                "market_value": offer.market_value,
+                "approach_type": offer.approach_type,
                 "offer_amount": offer.offer_amount,
                 "counter_amount": offer.counter_amount,
                 "buyer_counter_amount": offer.buyer_counter_amount,
@@ -912,6 +914,7 @@ class CareerPlayerSalesAPI(APIView):
             if action == "delist":
                 player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
                 player.save(update_fields=("transfer_status",))
+                CareerTransferListing.objects.filter(career=career, player=player, status="active").update(status="withdrawn", updated_at=timezone.now())
                 CareerTransferOffer.objects.filter(
                     player=player, seller_club=career.club,
                     status__in=("pending", "buyer_countered", "agreed"),
@@ -935,27 +938,22 @@ class CareerPlayerSalesAPI(APIView):
             if asking_price <= 0:
                 return Response({"message": "The asking price must be greater than zero."}, status=status.HTTP_400_BAD_REQUEST)
 
+            window_state = career_transfer_window_state(career.club)
+            if not window_state["is_open"]:
+                return Response({"message": "Players can only be listed during the summer (GW1–4) or January (GW20–22) transfer windows."}, status=status.HTTP_400_BAD_REQUEST)
             player.transfer_status = TransferStatusChoices.TRANSFER_LISTED
             player.save(update_fields=("transfer_status",))
-            existing_buyer_ids = CareerTransferOffer.objects.filter(
-                player=player, seller_club=career.club, status="pending"
-            ).values_list("buyer_club_id", flat=True)
-            # Generate a small, initial set of realistic bids. Broader AI market
-            # activity and ongoing negotiations are handled in a later phase.
-            buyers = list(
-                Club.objects.exclude(pk=career.club_id)
-                .exclude(pk__in=existing_buyer_ids)
-                .annotate(squad_size=Count("player_club"))
-                .filter(transfer_budget__gte=int(asking_price * 0.75), squad_size__lt=30)
-                .order_by("-influence", "name")[:3]
+            CareerTransferListing.objects.update_or_create(
+                career=career, player=player,
+                defaults={
+                    "seller_club": career.club,
+                    "asking_price": asking_price,
+                    "season_start": season_year()["start"],
+                    "listed_gameweek": window_state["current_gameweek"],
+                    "last_interest_gameweek": 0,
+                    "status": "active",
+                },
             )
-            for index, buyer in enumerate(buyers):
-                offer_amount = max(1, int(asking_price * (0.78 + index * 0.06)))
-                if offer_amount <= buyer.transfer_budget:
-                    CareerTransferOffer.objects.create(
-                        player=player, seller_club=career.club, buyer_club=buyer,
-                        asking_price=asking_price, offer_amount=offer_amount,
-                    )
             return Response({"message": f"{player.full_name} has been listed for transfer.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         try:
@@ -1001,15 +999,23 @@ class CareerPlayerSalesAPI(APIView):
                 offer.negotiation_rounds = round_number
                 offer.counter_amount = counter_amount
                 offer.buyer_counter_amount = None
-                if counter_amount <= int(offer.asking_price * 1.05) and counter_amount <= buyer.transfer_budget:
-                    # The club has accepted the manager's fee; the manager still
-                    # confirms the agreed deal before registration is completed.
+                premium = 1.05
+                if offer.market_value and offer.market_value > 0:
+                    # High-quality/important players can command a 15–25% premium
+                    # over market value when their club is reluctant to sell.
+                    player_overall = next(
+                        (float(row.get("overall") or 0) for row in Player.objects.filter(pk=offer.player_id).overall()),
+                        0.0,
+                    )
+                    premium = 1.25 if player_overall >= 8.0 else 1.15 if player_overall >= 7.0 else 1.05
+                seller_ceiling = int(offer.market_value * premium)
+                if counter_amount <= seller_ceiling and counter_amount <= buyer.transfer_budget:
                     offer.offer_amount = counter_amount
                     offer.status = "agreed"
                 else:
-                    # AI clubs become progressively more flexible, but will not
-                    # counter above their budget or beyond the manager's demand.
-                    target = int(offer.asking_price * (0.82 + 0.04 * round_number))
+                    # AI flexibility rises through the negotiation rounds, with
+                    # the player's market value as the reference point.
+                    target = int(offer.market_value * (0.95 + 0.10 * round_number))
                     ai_counter = min(counter_amount - 1, target)
                     if ai_counter > current_amount and ai_counter <= buyer.transfer_budget:
                         offer.buyer_counter_amount = ai_counter
@@ -1085,6 +1091,7 @@ class CareerPlayerSalesAPI(APIView):
             )
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
+            CareerTransferListing.objects.filter(career=career, player=player, status="active").update(status="completed", updated_at=timezone.now())
             offer.save(update_fields=("status", "resolved_at"))
             CareerTransferOffer.objects.filter(
                 player=player, seller_club=seller,
