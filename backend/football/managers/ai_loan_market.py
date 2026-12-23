@@ -55,62 +55,98 @@ def _complete_due_loans(season_start, league, gameweek):
 
 
 def _list_surplus_players(clubs, season_start, gameweek, window):
+    """List every genuine loan prospect while preserving two available players per group.
+
+    Young players are assessed against competition in their exact position rather
+    than being hidden by a broad defence/midfield/attack ranking. Older players
+    retain the stricter surplus-player rule.
+    """
     listed = 0
-    start, end = window
     for club in clubs:
-        if AIClubLoanListing.objects.filter(
-            parent_club=club, season_start=season_start,
-            listed_gameweek__range=(start, end),
-        ).exists():
-            continue
-        players = list(club.player_club.all().order_by("position", "full_name"))
+        players = list(
+            club.player_club.all().order_by("position", "full_name")
+        )
         ratings = _ratings(club)
-        groups = {}
+        available_by_group = {}
+        players_by_position = {}
+        players_by_group = {}
         for player in players:
-            groups.setdefault(_group(player.position), []).append(player)
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+                continue
+            group = _group(player.position)
+            available_by_group[group] = available_by_group.get(group, 0) + 1
+            players_by_position.setdefault(player.position, []).append(player)
+            players_by_group.setdefault(group, []).append(player)
+
+        position_ranks = {}
+        for position, members in players_by_position.items():
+            ranked = sorted(
+                members, key=lambda p: ratings.get(p.id, 0), reverse=True
+            )
+            position_ranks.update(
+                {player.id: rank for rank, player in enumerate(ranked, start=1)}
+            )
+
         candidates = []
-        for group, members in groups.items():
-            # Retain the two strongest players in each group. The previous
-            # group-size thresholds were so high that ordinary squads rarely
-            # produced any loan listings.
+        for group, members in players_by_group.items():
             if len(members) < 3:
                 continue
-            ranked = sorted(members, key=lambda p: ratings.get(p.id, 0), reverse=True)
-            for player in ranked[2:]:
+            ranked_group = sorted(
+                members, key=lambda p: ratings.get(p.id, 0), reverse=True
+            )
+            group_ranks = {
+                player.id: rank
+                for rank, player in enumerate(ranked_group, start=1)
+            }
+            for player in members:
                 age = _age(player, season_start)
-                if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                    continue
-                # Young players outside the strongest two are loan candidates.
-                # Older players are considered only when the group has at least
-                # four players, so the club is not loaning out needed depth.
-                if age <= 23 or len(members) >= 4:
-                    candidates.append((age > 23, ratings.get(player.id, 0), player))
-        if not candidates:
-            continue
-        candidates.sort(key=lambda item: (item[0], item[1]))
-        player = candidates[0][2]
-        try:
-            with transaction.atomic():
-                locked = Player.objects.select_for_update().get(pk=player.pk)
-                if locked.club_id != club.id or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                    continue
-                AIClubLoanListing.objects.create(
-                    player=locked,
-                    parent_club=club,
-                    season_start=season_start,
-                    listed_gameweek=gameweek,
-                    duration_gameweeks=12,
-                    playing_time="prospect" if _age(locked, season_start) <= 23 else "squad",
-                    wage_contribution_percent=50,
-                    recall_terms="window",
-                )
-                locked.transfer_status = TransferStatusChoices.LOAN_LISTED
-                locked.save(update_fields=("transfer_status",))
-                listed += 1
-        except IntegrityError:
-            continue
-    return listed
+                if age <= 21:
+                    # A prospect is loan-listed when at least one established
+                    # same-position player is ahead of him. Broad group rankings
+                    # must not hide blocked young forwards or midfielders.
+                    blocked = position_ranks.get(player.id, 1) > 1
+                    if blocked:
+                        candidates.append(
+                            (0, ratings.get(player.id, 0), player, "prospect")
+                        )
+                elif len(members) >= 4 and group_ranks[player.id] > 2:
+                    candidates.append(
+                        (1, ratings.get(player.id, 0), player, "squad")
+                    )
 
+        # Prioritise younger blocked prospects, then the weakest eligible
+        # surplus players. Recheck group depth after every successful listing.
+        candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
+        for _, _, candidate, playing_time in candidates:
+            group = _group(candidate.position)
+            if available_by_group.get(group, 0) <= 2:
+                continue
+            try:
+                with transaction.atomic():
+                    locked = Player.objects.select_for_update().get(pk=candidate.pk)
+                    if (
+                        locked.club_id != club.id
+                        or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE
+                        or available_by_group.get(group, 0) <= 2
+                    ):
+                        continue
+                    AIClubLoanListing.objects.create(
+                        player=locked,
+                        parent_club=club,
+                        season_start=season_start,
+                        listed_gameweek=gameweek,
+                        duration_gameweeks=12,
+                        playing_time=playing_time,
+                        wage_contribution_percent=50,
+                        recall_terms="window",
+                    )
+                    locked.transfer_status = TransferStatusChoices.LOAN_LISTED
+                    locked.save(update_fields=("transfer_status",))
+                    available_by_group[group] -= 1
+                    listed += 1
+            except IntegrityError:
+                continue
+    return listed
 
 def _find_borrower_need(club, player, player_overall):
     group = _group(player.position)
