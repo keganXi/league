@@ -1,6 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from managers.market_performance import load_market_snapshot, recent_form_averages
+from managers.market_performance import load_market_snapshot, recent_form_averages\nfrom managers.squad_planning import (\n    can_release_player, formation_requirements, manager_formations,\n    player_roles, role_depths,\n)
 
 from clubs.models import Club, SeasonFixture
 from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
@@ -84,27 +84,25 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         if not remaining_slots:
             continue
         players = players_by_club.get(club.pk, [])
-        players_by_position = {}
-        for player in players:
-            players_by_position.setdefault(player.position, []).append(player)
-        candidates = []
-        for members in players_by_position.values():
-            if len(members) < 3:
-                continue
-            ranked = sorted(
-                members, key=lambda p: overall.get(p.pk, 0), reverse=True
-            )
-            # Position rank is based on the whole squad, not age or market status.
-            for player in ranked[2:]:
-                if (
-                    player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
-                    and player.pk not in already_listed_ids
-                ):
-                    candidates.append(player)
+        requirements = formation_requirements(manager_formations([club])[club.pk])
+        candidates = [
+            player for player in players
+            if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
+            and player.pk not in already_listed_ids
+        ]
         candidates.sort(
             key=lambda p: (overall.get(p.pk, 0), -_age(p, season_start))
         )
-        for candidate in candidates[:remaining_slots]:
+        selected = []
+        for candidate in candidates:
+            if len(selected) >= remaining_slots:
+                break
+            if can_release_player(players, candidate, requirements):
+                selected.append(candidate)
+                # A player already selected for sale must not be counted as cover
+                # when deciding whether another player can leave.
+                players.remove(candidate)
+        for candidate in selected:
             price = _market_price(
                 candidate, overall.get(candidate.pk, 0), season_start,
                 forms.get(candidate.pk, 6.5),
@@ -147,36 +145,42 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         for listing in listings
     }
 
+    formations = manager_formations(clubs)
     for buyer in clubs:
         buyer_players = players_by_club.get(buyer.pk, [])
+        requirements = formation_requirements(formations[buyer.pk])
         while True:
             if len(buyer_players) >= 40:
                 break
-            grouped = {}
-            for player in buyer_players:
-                grouped.setdefault(_group_for(player.position), []).append(player)
+            depths = role_depths(buyer_players)
+            role_members = {
+                role: [p for p in buyer_players if role in player_roles(p)]
+                for role in requirements
+            }
             needs = []
-            for group, limit in GROUP_LIMITS.items():
-                members = grouped.get(group, [])
-                if len(members) < limit:
+            for role, required_depth in requirements.items():
+                members = role_members[role]
+                depth = depths.get(role, 0)
+                if depth < required_depth:
                     average = (
                         sum(overall.get(p.pk, 0) for p in members) / len(members)
-                        if members else 0
+                        if members else 0.0
                     )
-                    needs.append((limit - len(members), group, average))
+                    needs.append((required_depth - depth, role, average))
             if not needs:
                 break
             needs.sort(key=lambda item: (-item[0], item[1]))
 
             listing = None
-            for _, needed_group, average_quality in needs:
+            for _, needed_role, average_quality in needs:
                 candidates = []
                 for candidate_listing in listings:
                     if candidate_listing.status != "active" or candidate_listing.seller_club_id == buyer.pk:
                         continue
-                    if _group_for(candidate_listing.player.position) != needed_group:
+                    if needed_role not in player_roles(candidate_listing.player):
                         continue
                     player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
+                    # A signing should strengthen the unit, not just inflate squad size.
                     if average_quality and player_overall < average_quality - 1.2:
                         continue
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
