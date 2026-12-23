@@ -180,9 +180,23 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             },
         }
 
+    unsolicited_by_player = {
+        listing.player_id: listing
+        for listing in CareerLoanListing.objects.filter(
+            career__in=human_careers, approach_type="unsolicited",
+            season_start=season_start, status="approached",
+        )
+    }
     offers_by_listing = {}
     for listing_id, borrower_id in CareerLoanOffer.objects.filter(
         listing__in=listings
+    ).values_list("listing_id", "borrower_club_id"):
+        offers_by_listing.setdefault(listing_id, set()).add(borrower_id)
+    for listing_id, borrower_id in CareerLoanOffer.objects.filter(
+        listing__career__in=human_careers,
+        listing__approach_type="unsolicited",
+        listing__season_start=season_start,
+        listing__status="approached",
     ).values_list("listing_id", "borrower_club_id"):
         offers_by_listing.setdefault(listing_id, set()).add(borrower_id)
 
@@ -258,10 +272,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             )["depth"]
             if parent_depth < 3:
                 continue
-            listing = CareerLoanListing.objects.filter(
-                career=career, player=player, approach_type="unsolicited",
-                season_start=season_start, status="approached",
-            ).first()
+            listing = unsolicited_by_player.get(player.pk)
             if listing is None:
                 listing = CareerLoanListing.objects.create(
                     career=career, player=player, parent_club=career.club,
@@ -271,6 +282,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                     wage_contribution_percent=50, recall_terms="window",
                     approach_type="unsolicited", status="approached",
                 )
+                unsolicited_by_player[player.pk] = listing
             if listing.last_interest_gameweek >= gameweek:
                 continue
             listing.last_interest_gameweek = gameweek
