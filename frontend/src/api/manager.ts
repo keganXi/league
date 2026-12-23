@@ -484,7 +484,10 @@ export interface CareerSaleOffer {
   buyer_club_id: number;
   asking_price: number;
   offer_amount: number;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
+  counter_amount: number | null;
+  buyer_counter_amount: number | null;
+  negotiation_rounds: number;
   created_at: string;
 }
 
@@ -516,17 +519,18 @@ export const fetchCareerPlayerSales = async (careerId: number): Promise<CareerPl
 
 export const manageCareerPlayerSale = async (
   careerId: number,
-  action: "list" | "delist" | "accept" | "reject",
+  action: "list" | "delist" | "accept" | "reject" | "counter",
   playerId?: number,
   askingPrice?: number,
   offerId?: number,
+  counterAmount?: number,
 ): Promise<{ message: string; data: CareerPlayerSales }> => {
   const res = await fetch(apiUrl.concat("managers/career/player-sales/"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       career_id: careerId, action, player_id: playerId,
-      asking_price: askingPrice, offer_id: offerId,
+      asking_price: askingPrice, offer_id: offerId, counter_amount: counterAmount,
     }),
   });
   const data = await res.json();
