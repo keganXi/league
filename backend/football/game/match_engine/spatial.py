@@ -462,7 +462,14 @@ def build_spatial_snapshot(
     This state informs receiver and carry selection, while action success is
     still resolved by the match engine.
     """
-    previous_snapshot = previous_snapshot or {}
+    # The current spatial state is authoritative. The snapshot history remains
+    # available for replays and analytics, while older saved matches fall back
+    # to their most recent historical snapshot.
+    stored_state = getattr(match, "spatial_state", None)
+    if isinstance(stored_state, dict) and stored_state:
+        previous_snapshot = stored_state
+    else:
+        previous_snapshot = previous_snapshot or {}
     home_club = str(match.stats.home.name)
     away_club = str(match.stats.away.name)
     previous_teams = {
@@ -1009,6 +1016,22 @@ def build_spatial_snapshot(
                     current_point[1],
                 )
 
+            elapsed_minutes = max(
+                0.1,
+                float(minute) - float(previous_snapshot.get("minute", minute)),
+            ) if entry["had_previous"] else 0.1
+            velocity_x = (
+                (current_point[0] - previous_point[0]) / elapsed_minutes
+                if entry["had_previous"] else 0.0
+            )
+            velocity_y = (
+                (current_point[1] - previous_point[1]) / elapsed_minutes
+                if entry["had_previous"] else 0.0
+            )
+            stamina = max(
+                0.0,
+                min(10.0, float(getattr(entry["player"], "stamina", 10.0) or 0.0)),
+            )
             players.append({
                 "id": entry["id"],
                 "name": entry["name"],
@@ -1017,7 +1040,12 @@ def build_spatial_snapshot(
                 "role": entry.get("role", "none"),
                 "x": current_point[0],
                 "y": current_point[1],
+                "vx": round(velocity_x, 3),
+                "vy": round(velocity_y, 3),
                 "movement": movement,
+                "movement_intent": movement,
+                "stamina": round(stamina, 2),
+                "fatigue": round(10.0 - stamina, 2),
                 "interceptions": float(getattr(entry["player"], "interceptions", 0.0) or 0.0),
             })
 
@@ -1108,8 +1136,34 @@ def build_spatial_snapshot(
                 last_action["target_player_id"] = str(target_player_id)
                 last_action["target_player_name"] = actual_receiver.get("name")
 
-    return {
+    previous_ball_point = (
+        (float(previous_ball.get("x", ball_point[0])), float(previous_ball.get("y", ball_point[1])))
+        if previous_ball else ball_point
+    )
+    elapsed_minutes = max(
+        0.1,
+        float(minute) - float(previous_snapshot.get("minute", minute)),
+    ) if previous_ball else 0.1
+    ball_state = {
+        "x": ball_point[0],
+        "y": ball_point[1],
+        "vx": round((ball_point[0] - previous_ball_point[0]) / elapsed_minutes, 3),
+        "vy": round((ball_point[1] - previous_ball_point[1]) / elapsed_minutes, 3),
+        "mode": "controlled" if carrier_entry else "loose",
+        "carrier_id": str(ball_carrier_id) if carrier_entry and ball_carrier_id else None,
+    }
+    snapshot = {
+        "state_version": 1,
         "minute": round(float(minute), 1),
+        "pitch": {
+            "min_x": PITCH_MIN,
+            "max_x": PITCH_MAX,
+            "min_y": PITCH_MIN,
+            "max_y": PITCH_MAX,
+            "left_goal_x": PITCH_MIN,
+            "right_goal_x": PITCH_MAX,
+            "goal_center_y": 50.0,
+        },
         "possession_club": possession_club,
         "transition": (
             "possession_won" if previous_snapshot.get("possession_club") and previous_snapshot.get("possession_club") != possession_club
@@ -1117,12 +1171,22 @@ def build_spatial_snapshot(
         ),
         "ball_to": role or None,
         "ball": {"x": ball_point[0], "y": ball_point[1]},
+        "ball_state": ball_state,
         "ball_position_type": "pass_path" if ball_path else "role_anchor",
         "ball_path": ball_path,
         "through_ball": bool(through_ball),
         "last_action": last_action,
+        "active_player_count": sum(len(team.get("players", [])) for team in teams),
         "teams": teams,
     }
+    # Persist one authoritative live state while retaining spatial_snapshots
+    # as the historical event trail used by replays and existing consumers.
+    try:
+        match.spatial_state = snapshot
+    except (AttributeError, TypeError):
+        if hasattr(match, "__dict__"):
+            match.__dict__["spatial_state"] = snapshot
+    return snapshot
 
 
 def _snapshot_player(snapshot, player):
