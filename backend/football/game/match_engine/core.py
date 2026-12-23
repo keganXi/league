@@ -12,7 +12,7 @@ from game.match_engine.core_utils import (
     player_decision,
     search_by_position,
     shoot,
-    _shot_opportunity_score,
+    _shot_opportunity_score, _record_shot_xg, _pending_goal_assist, _build_goal_highlight,
     through_ball_outcome,
     through_decision,
     through_to,
@@ -674,6 +674,84 @@ def _match_engine_step(
                 ),
                 player=winner,
             ))
+
+    # Convert spatial shot events into the same scoreboard, player and
+    # match-stat updates used by the compatibility shot resolver.
+    for event in spatial_events if spatial_tick else []:
+        event_type = event.get("type")
+        if event_type not in ("goal", "shot_saved", "shot_wide"):
+            continue
+        shooter = _find_match_player(TIMELINE, event.get("shooter_id"))
+        keeper = _find_match_player(TIMELINE, event.get("player_id"))
+        if shooter is not None:
+            side = (
+                TIMELINE.stats.home
+                if shooter.club == TIMELINE.stats.home.name
+                else TIMELINE.stats.away
+            )
+            side.__dict__["shots"] = int(side.shots or 0) + 1
+            shooter.__dict__["shots_stat"] = int(
+                getattr(shooter, "shots_stat", 0) or 0
+            ) + 1
+            _record_shot_xg(TIMELINE, shooter)
+        if event_type in ("goal", "shot_saved") and shooter is not None:
+            shooter.__dict__["shots_on_target_stat"] = int(
+                getattr(shooter, "shots_on_target_stat", 0) or 0
+            ) + 1
+        if event_type == "shot_saved":
+            if keeper is not None:
+                keeper.__dict__["saves_stat"] = int(
+                    getattr(keeper, "saves_stat", 0) or 0
+                ) + 1
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=f"SAVED! {keeper.full_name if keeper else 'The goalkeeper'} keeps out the spatial shot.",
+                player=keeper or shooter,
+            ))
+        elif event_type == "shot_wide":
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=f"{shooter.full_name if shooter else 'The attacker'} fires wide.",
+                player=shooter,
+            ))
+            TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+        elif event_type == "goal" and shooter is not None:
+            assist_by = _pending_goal_assist(TIMELINE, shooter)
+            shooter.__dict__["goals_stat"] = int(
+                getattr(shooter, "goals_stat", 0) or 0
+            ) + 1
+            if assist_by is not None:
+                assist_by.__dict__["assists_stat"] = int(
+                    getattr(assist_by, "assists_stat", 0) or 0
+                ) + 1
+            if shooter.club == TIMELINE.stats.home.name:
+                TIMELINE.scoreboard.__dict__["home_score"] = (
+                    int(TIMELINE.scoreboard.home_score or 0) + 1
+                )
+                TIMELINE.stats.home.scorers.append(shooter.full_name)
+                if assist_by is not None:
+                    TIMELINE.stats.home.assists.append(assist_by.full_name)
+            else:
+                TIMELINE.scoreboard.__dict__["away_score"] = (
+                    int(TIMELINE.scoreboard.away_score or 0) + 1
+                )
+                TIMELINE.stats.away.scorers.append(shooter.full_name)
+                if assist_by is not None:
+                    TIMELINE.stats.away.assists.append(assist_by.full_name)
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=(
+                    f"GOAL! {shooter.full_name} scores"
+                    + (f", assisted by {assist_by.full_name}." if assist_by else ".")
+                ),
+                player=shooter,
+                home_score=TIMELINE.scoreboard.home_score,
+                away_score=TIMELINE.scoreboard.away_score,
+                goal_highlight=_build_goal_highlight(
+                    TIMELINE, shooter, assist_by=assist_by, minute=MINUTE
+                ),
+            ))
+            TIMELINE.__dict__.pop("_pending_assist_player_id", None)
 
     MINUTE += 0.1
 
