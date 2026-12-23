@@ -8,6 +8,7 @@ from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
 from managers.loan_finance import calculate_loan_fee
+from managers.loan_rules import active_loan_player_ids
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
     player_roles, role_depths, top_two_by_position_ids,
@@ -68,6 +69,7 @@ def _list_surplus_players(clubs, season_start, gameweek):
     formations = manager_formations(clubs)
     for club in clubs:
         players = players_by_club.get(club.pk, [])
+        loaned_ids = active_loan_player_ids(player.pk for player in players)
         requirements = formation_requirements(formations[club.pk])
         # Players already listed for permanent transfer are unavailable as
         # squad cover, even if their transfer has not completed yet.
@@ -82,6 +84,7 @@ def _list_surplus_players(clubs, season_start, gameweek):
         for player in players:
             if (
                 player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
+                or player.pk in loaned_ids
                 or player.pk in protected_ids
             ):
                 continue
