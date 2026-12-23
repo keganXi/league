@@ -732,3 +732,22 @@ The manager has asked for loans to have a real financial consequence, including 
 - Permanent transfer and loan negotiations are separate workflows. Do not imply that shortlist transfer bids already support loans.
 - Current loan financial limitation: loan fees are not yet charged/credited, and wage contribution is stored only. Implement the fee transaction first as part of loan financial integration; recurring wage contributions depend on a real payroll/wage ledger.
 
+## Loan-fee implementation status (2026-12-23)
+
+The one-off loan-fee system is now implemented on `feature/career-player-loans`.
+
+- Each AI offer to a manager-owned loan listing receives its own calculated `loan_fee`; it is not stored on or shared through the listing.
+- The starting fee uses the same dynamic market valuation function as scouting/transfer valuation, which already incorporates current ability, estimated potential and age. The loan calculation is:
+
+  `loan fee = dynamic market value × 5% × duration multiplier × playing-time multiplier`
+
+  Duration multipliers: 4 GWs = 0.50; 8 GWs = 0.75; 12 GWs = 1.00; rest of season (38 GWs) = 1.25.
+
+  Playing-time multipliers: prospect = 0.80; squad player = 1.00; regular starter = 1.15; important first-team player = 1.30.
+
+- The fee is independently editable during manager counteroffers. AI clubs assess the requested fee against their available transfer budget and their willingness to increase the original proposal. An agreed offer still requires explicit manager confirmation.
+- At registration, the borrowing club is locked and checked for affordability; its transfer budget is debited and the parent club's budget is credited inside the same database transaction as agreement creation and player registration. The fee is stored on both the offer and agreement, and on the loan `Transfer` record for history. Repeated acceptance cannot charge twice.
+- AI-to-AI loan registrations use the same fee calculation and atomic budget debit/credit. Their fee is retained on the AI loan listing for Transfer Hub history. An AI club will not register a loan it cannot afford.
+- Zero-fee loans remain valid. No money moves when a listing is created, an offer is generated, negotiated, rejected or withdrawn.
+- **Wages are out of scope for this implementation.** Existing wage-contribution fields remain legacy loan terms only; they do not affect the fee calculation, club budgets or payroll. No recurring wage payments or wage ledger have been added.
+- New migrations: `0017_career_loan_fees` and `0018_ai_loan_fees`. Run `python manage.py migrate` before testing the updated branch.
