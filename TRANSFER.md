@@ -683,9 +683,9 @@ No backend tests, local migrations or frontend build have been run from this env
 
 - AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
 - Permanent-transfer candidates are still assessed as surplus players outside the two strongest in a broad positional group and must be at least 22.
-- AI loan listings may consider U21 players for development loans, but **the two highest-overall players in each broad positional group are protected at every age**. Being young alone does not make a club's first- or second-choice player available.
+- AI loan listings may consider U21 players for development loans, but **the two highest-overall players in each exact position are protected at every age**. Positions are evaluated separately (for example, CBs are ranked against CBs, not against all defenders). Being young alone does not make a club's first- or second-choice player at that position available.
 - Multiple players can be loan-listed by the same AI club in one window. Eligible players are processed in priority order and available depth is rechecked after each listing. The top-two quality safeguard is applied before the formation-aware two-deep depth check.
-- Older AI loan candidates must be outside the two strongest players in a broad positional group containing at least four available players. U21 candidates can be considered from third choice onward, including in smaller groups, provided the formation-aware two-deep safeguard still passes.
+- Older AI loan candidates must be outside the two strongest players in their exact position, and that exact position must have at least four available players. U21 candidates can be considered from third choice onward in their exact position, including in smaller groups, provided the formation-aware two-deep safeguard still passes.
 - AI loan listings use the "prospect" playing-time expectation for U21 players and "squad" for older surplus players. Existing limits remain: loans/transfers only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
 - Transfer Hub diagnostics now expose AI club count, listing/active/completed loan counts and processed market gameweeks.
 - Added an explicit **Backfill AI loan listings** action in the Transfer Hub debug section. It rechecks the latest fully completed transfer-window round for the selected league and creates any missing eligible AI listings, while preserving both the top-two quality safeguard and the formation-aware two-player positional-depth safeguard. This repairs saves where the relevant gameweeks were already marked processed before the prospect rules were widened.
@@ -755,7 +755,7 @@ The one-off loan-fee system is now implemented on `feature/career-player-loans`.
 
 ### AI loan listing quality safeguard (23 December 2026)
 
-- Fixed an AI loan-market selection issue where U21 prospects were eligible regardless of their ranking, and the listing pass did not explicitly protect the two strongest players in each broad positional group.
-- All AI loan candidates are now ranked by dynamic overall rating within their broad positional group (goalkeeper, defence, midfield, attack). The top two are never automatically listed for loan.
-- U21 players outside the top two remain eligible as development prospects. Players aged 22+ must also belong to a positional group with at least four players before they can be considered surplus.
+- Fixed an AI loan-market selection issue where U21 prospects were eligible regardless of their ranking, and the listing pass did not explicitly protect the two strongest players in each exact position.
+- All AI loan candidates are now ranked by dynamic overall rating within their exact position (CB against CB, RB against RB, CM against CM, and so on). The top two in each exact position are never automatically listed for loan.
+- U21 players outside the top two in their exact position remain eligible as development prospects. Players aged 22+ must also belong to an exact position with at least four players before they can be considered surplus.
 - The existing formation-aware two-deep squad check still runs after the ranking filter, and is rechecked as players are listed.
