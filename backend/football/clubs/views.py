@@ -1274,8 +1274,21 @@ class PlayMatchAPI(APIView):
                 fixture_qs.away.manager_club.first(),
             )
             if fixture_qs.league != LeagueChoices.FRIENDLY:
-                process_ai_transfer_market(fixture_qs.start, fixture_qs.league, fixture_qs.gw)
-                process_ai_loan_market(fixture_qs.start, fixture_qs.league, fixture_qs.gw)
+                completed_rounds = SeasonFixture.objects.filter(
+                    start=fixture_qs.start,
+                    end=fixture_qs.end,
+                    gw=fixture_qs.gw,
+                    played=True,
+                ).exclude(league=LeagueChoices.FRIENDLY).values_list(
+                    "league", "start", "gw"
+                ).distinct()
+                for completed_league, season_start, completed_gameweek in completed_rounds:
+                    process_ai_transfer_market(
+                        season_start, completed_league, completed_gameweek
+                    )
+                    process_ai_loan_market(
+                        season_start, completed_league, completed_gameweek
+                    )
             if fixture_qs.gw == {
                 LeagueChoices.PREMIER_LEAGUE: 38,
                 LeagueChoices.LA_LIGA: 38,
