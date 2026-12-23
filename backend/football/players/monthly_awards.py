@@ -80,7 +80,11 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
     for period_end, month in periods.items():
         if period_end > completed_gw:
             continue
-        gameweeks = list(range(period_end - 3, period_end + 1))
+        # Final periods can be shorter than four gameweeks (GW37–38 and GW45–46).
+        period_start = period_end - 3
+        if period_end % 4:
+            period_start = (period_end // 4) * 4 + 1
+        gameweeks = list(range(period_start, period_end + 1))
         period_fixtures = SeasonFixture.objects.filter(
             league=league, start=start, end=end, gw__in=gameweeks
         )
@@ -102,7 +106,7 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
             _award_manager_of_month(league, start, end, period_end, gameweeks, month)
 
         # Player awards are still Premier League-only and require player data.
-        if league == LeagueChoices.PREMIER_LEAGUE:
+        if league == LeagueChoices.PREMIER_LEAGUE and period_end in POTM_MONTHS:
             if period_fixtures.filter(player_performances__isnull=True).exists():
                 continue
             if not PlayerAwards.objects.filter(
@@ -185,6 +189,6 @@ def _award_manager_of_month(league, start, end, gw, gameweeks, month):
     runners_up = ", ".join(f"{r['manager'].full_name} ({r['club'].name}, {r['points']} pts)" for r in candidates[1:5])
     News.objects.create(
         title=f"{league} Manager of the Month: {month} {start}/{end}",
-        content=f"{winner['manager'].full_name} of {winner['club'].name} wins Manager of the Month with {winner['points']} points ({winner['wins']} wins, {winner['draws']} draws and {winner['losses']} losses) across GW{gameweeks[0]}–{gw}. Leading contenders: {runners_up or 'none'}.",
+        content=f"{winner['manager'].full_name} of {winner['club'].name} wins the {league} Manager of the Month award with {winner['points']} points ({winner['wins']} wins, {winner['draws']} draws and {winner['losses']} losses) across GW{gameweeks[0]}–{gw}. Leading contenders: {runners_up or 'none'}.",
         news_type="AWARDS", season=f"{start}/{end}",
     )
