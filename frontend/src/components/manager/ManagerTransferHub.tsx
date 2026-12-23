@@ -4,6 +4,7 @@ import {
   CareerTransferHubData,
   fetchCareerTransferHub,
   backfillCareerLoanListings,
+  manageCareerLoan,
 } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
@@ -341,6 +342,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(loan.player_image) ? <img src={imageUrl(loan.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{loan.player.slice(0, 1)}</span>}</div>
                       <div className="min-w-[170px] flex-1"><p className="text-sm font-semibold">{loan.player}</p><p className="mt-1 text-[10px] text-white/40">{loan.position} · Age {loan.age} · {loan.parent_club}{loan.borrower_club ? ` → ${loan.borrower_club}` : ""}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{loan.status === "active" ? `Loaned GW${loan.start_gameweek}–${loan.end_gameweek}` : loan.status === "completed" ? `Completed after GW${loan.end_gameweek}` : `Listed in GW${loan.listed_gameweek}`} · {loan.playing_time} minutes · {loan.status === "listed" ? "Fee assessed on registration" : `${money(loan.loan_fee)} one-off fee`}</p></div>
                       <span className={`rounded-full px-3 py-1 text-[9px] font-semibold uppercase tracking-wider ${loan.status === "active" ? "bg-sky-300/10 text-sky-200" : loan.status === "completed" ? "bg-white/[0.06] text-white/55" : "bg-emerald-300/10 text-emerald-200"}`}>{loan.status === "active" ? "Loan active" : loan.status === "completed" ? "Loan completed" : "Available"}</span>
+                      {loan.status === "listed" && <AIPlayerLoanOffer careerId={career.career_id} listing={loan} />}
                     </div>)}
                   </div> : <p className="mt-5 text-sm text-white/40">No club loan activity yet. Loan listings are generated as gameweeks are completed during transfer windows.</p>}
                   {data.loans.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
@@ -371,6 +373,73 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
           </>}
       </div>
     </main>
+  );
+};
+
+const AIPlayerLoanOffer: React.FC<{
+  careerId: number;
+  listing: CareerTransferHubData["loans"][number];
+}> = ({ careerId, listing }) => {
+  const [open, setOpen] = useState(false);
+  const [duration, setDuration] = useState(String(listing.duration_gameweeks || 12));
+  const [playingTime, setPlayingTime] = useState(listing.playing_time || "prospect");
+  const [wagePercent, setWagePercent] = useState(String(listing.wage_contribution_percent ?? 50));
+  const [recall, setRecall] = useState(listing.recall_terms || "window");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const submit = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await manageCareerLoan(careerId, "approach", {
+        ai_listing_id: listing.id,
+        duration_gameweeks: Number(duration),
+        playing_time: playingTime,
+        wage_contribution_percent: Number(wagePercent),
+        recall_terms: recall,
+      });
+      setMessage(result.message);
+      setOpen(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to send the loan offer.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="w-full border-t border-white/[0.06] pt-3">
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] hover:bg-sky-100">Offer to loan</button>
+      ) : (
+        <div className="grid w-full gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="text-[9px] text-white/45">Duration
+            <select value={duration} onChange={(event) => setDuration(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="4">4 gameweeks</option><option value="8">8 gameweeks</option><option value="12">12 gameweeks</option><option value="38">Rest of season</option>
+            </select>
+          </label>
+          <label className="text-[9px] text-white/45">Expected playing time
+            <select value={playingTime} onChange={(event) => setPlayingTime(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="prospect">Prospect</option><option value="squad">Squad player</option><option value="regular">Regular starter</option><option value="important">Important</option>
+            </select>
+          </label>
+          <label className="text-[9px] text-white/45">Wages paid by your club (%)
+            <input type="number" min="0" max="100" value={wagePercent} onChange={(event) => setWagePercent(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white" />
+          </label>
+          <label className="text-[9px] text-white/45">Recall conditions
+            <select value={recall} onChange={(event) => setRecall(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-2 text-[10px] text-white">
+              <option value="immediate">Any time</option><option value="window">Transfer windows only</option><option value="none">No recall</option>
+            </select>
+          </label>
+          <div className="flex items-center gap-2 sm:col-span-2 xl:col-span-4">
+            <button type="button" disabled={busy || !/^\d+$/.test(wagePercent) || Number(wagePercent) < 0 || Number(wagePercent) > 100} onClick={submit} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{busy ? "Sending…" : "Send loan offer"}</button>
+            <button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60">Cancel</button>
+          </div>
+        </div>
+      )}
+      {message && <p role="status" className="mt-2 text-[10px] leading-4 text-emerald-200/75">{message}</p>}
+    </div>
   );
 };
 
