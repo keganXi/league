@@ -70,15 +70,20 @@ def _list_surplus_players(clubs, season_start, gameweek, window):
             groups.setdefault(_group(player.position), []).append(player)
         candidates = []
         for group, members in groups.items():
-            if len(members) <= GROUP_LIMITS[group]:
+            # Retain the two strongest players in each group. The previous
+            # group-size thresholds were so high that ordinary squads rarely
+            # produced any loan listings.
+            if len(members) < 3:
                 continue
             ranked = sorted(members, key=lambda p: ratings.get(p.id, 0), reverse=True)
-            for player in ranked[GROUP_LIMITS[group]:]:
+            for player in ranked[2:]:
                 age = _age(player, season_start)
                 if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                     continue
-                # Prefer young prospects, but allow older surplus players too.
-                if age <= 23 or len(members) >= GROUP_LIMITS[group] + 2:
+                # Young players outside the strongest two are loan candidates.
+                # Older players are considered only when the group has at least
+                # four players, so the club is not loaning out needed depth.
+                if age <= 23 or len(members) >= 4:
                     candidates.append((age > 23, ratings.get(player.id, 0), player))
         if not candidates:
             continue
