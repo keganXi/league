@@ -16,7 +16,7 @@ FORMATION_SHAPES = {
     "4231": {"goalkeeper": 1, "centre_back": 2, "full_back": 2, "defensive_midfield": 2, "attacking_midfield": 1, "wide": 2, "striker": 1},
     "442": {"goalkeeper": 1, "centre_back": 2, "full_back": 2, "central_midfield": 2, "wide": 2, "striker": 2},
     "352": {"goalkeeper": 1, "centre_back": 3, "full_back": 2, "central_midfield": 2, "attacking_midfield": 1, "striker": 2},
-    "343": {"goalkeeper": 1, "centre_back": 3, "full_back": 2, "wide": 2, "striker": 2},
+    "343": {"goalkeeper": 1, "centre_back": 3, "full_back": 2, "central_midfield": 2, "wide": 2, "striker": 1},
     "4222": {"goalkeeper": 1, "centre_back": 2, "full_back": 2, "defensive_midfield": 2, "attacking_midfield": 2, "striker": 2},
     "41212": {"goalkeeper": 1, "centre_back": 2, "full_back": 2, "defensive_midfield": 1, "central_midfield": 2, "attacking_midfield": 1, "striker": 2},
     "3241": {"goalkeeper": 1, "centre_back": 3, "full_back": 2, "defensive_midfield": 2, "attacking_midfield": 2, "striker": 1},
