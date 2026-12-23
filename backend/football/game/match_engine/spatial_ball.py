@@ -212,7 +212,18 @@ def resolve_spatial_pass_flight(match, passer_id, receiver_id, pass_type="pass")
         return None
 
     origin = (float(passer[1].get("x", 50.0)), float(passer[1].get("y", 50.0)))
-    target = (float(receiver[1].get("x", 50.0)), float(receiver[1].get("y", 50.0)))
+    receiver_origin = (
+        float(receiver[1].get("x", 50.0)),
+        float(receiver[1].get("y", 50.0)),
+    )
+    target = receiver_origin
+    if pass_type == "through":
+        direction = 1.0 if receiver[0].get("attacks_right", True) else -1.0
+        run_distance = min(7.0, max(3.0, distance(origin, receiver_origin) * 0.18))
+        target = (
+            max(0.0, min(100.0, receiver_origin[0] + direction * run_distance)),
+            receiver_origin[1],
+        )
     if distance(origin, target) < 1.0:
         return None
     state["ball"] = {"x": origin[0], "y": origin[1], "z": 0.0}
@@ -232,8 +243,49 @@ def resolve_spatial_pass_flight(match, passer_id, receiver_id, pass_type="pass")
     simulation = SpatialSimulation(tick_seconds=0.1)
     events = []
     max_ticks = min(160, max(1, int(state["ball_state"]["flight_duration"] / 0.1) + 4))
+    def decide(snapshot):
+        ball_point = (
+            float(snapshot.get("ball", {}).get("x", origin[0])),
+            float(snapshot.get("ball", {}).get("y", origin[1])),
+        )
+        movement = {}
+        for team in snapshot.get("teams", []):
+            for player in team.get("players", []):
+                identity = str(player.get("id"))
+                player_speed = _rating(player, "speed")
+                max_speed = max(2.0, 4.0 + player_speed * 0.6)
+                if identity == str(receiver_id):
+                    movement[identity] = {
+                        "target": target, "max_speed": max_speed,
+                        "movement": "run_onto_pass",
+                    }
+                elif team.get("club") != passer[0].get("club"):
+                    # Defenders close the projected passing corridor rather
+                    # than reacting only after the ball reaches its endpoint.
+                    dx, dy = target[0] - origin[0], target[1] - origin[1]
+                    length_sq = max(0.0001, dx * dx + dy * dy)
+                    projection = (
+                        (ball_point[0] - origin[0]) * dx
+                        + (ball_point[1] - origin[1]) * dy
+                    ) / length_sq
+                    projection = max(0.08, min(0.92, projection))
+                    lane_point = (
+                        origin[0] + projection * dx,
+                        origin[1] + projection * dy,
+                    )
+                    player_point = (
+                        float(player.get("x", 50.0)),
+                        float(player.get("y", 50.0)),
+                    )
+                    if distance(player_point, lane_point) <= 12.0:
+                        movement[identity] = {
+                            "target": lane_point, "max_speed": max_speed,
+                            "movement": "close_pass_lane",
+                        }
+        return {"players": movement}
+
     for _ in range(max_ticks):
-        state, tick_events = simulation.tick(state, decide=lambda snapshot: {})
+        state, tick_events = simulation.tick(state, decide=decide)
         events.extend(tick_events)
         if state.get("ball_state", {}).get("mode") != "in_flight":
             break
