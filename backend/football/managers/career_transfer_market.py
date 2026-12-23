@@ -185,11 +185,12 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                         player, player_overall, season_start, forms.get(player.pk, 6.5)
                     )
                     try:
-                        CareerTransferOffer.objects.create(
-                            player=player, seller_club=seller, buyer_club=buyer,
-                            asking_price=asking_price, market_value=market_value,
-                            approach_type=approach_type, offer_amount=bid,
-                        )
+                        with transaction.atomic():
+                            CareerTransferOffer.objects.create(
+                                player=player, seller_club=seller, buyer_club=buyer,
+                                asking_price=asking_price, market_value=market_value,
+                                approach_type=approach_type, offer_amount=bid,
+                            )
                     except IntegrityError:
                         continue
                     previous_by_player.setdefault(player.pk, set()).add(buyer.pk)
