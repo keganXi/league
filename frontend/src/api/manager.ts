@@ -693,7 +693,7 @@ export interface CareerTransferHubData {
     parent_club: string;
     parent_club_id: number;
     borrower_club: string;
-    status: "listed" | "active";
+    status: "listed" | "active" | "completed";
     playing_time: string;
     loan_fee: number;
     listed_gameweek: number;
