@@ -110,6 +110,9 @@ def resolve_spatial_interactions(state, intents=None):
             events.append({
                 "type": "ball_interception" if intercepted else "ball_recovery",
                 "player_id": carrier_id, "club": team.get("club"),
+                "passer_id": ball_state.get("passer_id"),
+                "intended_receiver_id": ball_state.get("intended_receiver_id"),
+                "action": flight_action,
                 "x": player["x"], "y": player["y"],
             })
         return events
