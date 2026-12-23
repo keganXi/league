@@ -269,6 +269,7 @@ export interface SpatialSnapshot {
     transition?: string | null,
     ball_to?: string | null,
     ball?: { x: number, y: number },
+    ball_state?: { x: number, y: number, vx?: number, vy?: number, mode?: string, carrier_id?: string | null },
     ball_path?: {
         start: { x: number, y: number },
         end: { x: number, y: number },
