@@ -355,7 +355,10 @@ class SpatialGeometryTests(unittest.TestCase):
         second_half = build_spatial_snapshot(match, home, away, "ST", 60.0)
 
         self.assertEqual(first_half["teams"][0]["players"][0]["x"], 82.0)
-        self.assertEqual(second_half["teams"][0]["players"][0]["x"], 18.0)
+        # The attacking direction changes at half-time, but the player does
+        # not teleport to the opposite role anchor.
+        self.assertEqual(second_half["teams"][0]["players"][0]["x"], 79.5)
+        self.assertLess(second_half["teams"][0]["players"][0]["vx"], 0.0)
 
     def test_carrier_and_support_players_move_over_successive_snapshots(self):
         def player(player_id, name, role, club):
