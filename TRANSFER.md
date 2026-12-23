@@ -553,3 +553,45 @@ Migration: `managers.0012_career_transfer_negotiations`.
 8. Confirm a buyer with 30 players or insufficient budget cannot complete the transfer.
 
 No backend tests or frontend build have been run from this environment.
+
+
+## Phase 5E — Realistic AI interest in permanent transfers (implemented; awaiting manual testing)
+
+Branch: `feature/career-player-loans`.
+
+### Implemented behaviour
+
+- Removed the immediate test bids created when a manager lists a player. Listing a player now records the asking price, Career Mode season and gameweek; it does not guarantee an offer.
+- After a complete league gameweek during the Summer (GW1–4) or January (GW20–22) window, AI clubs assess eligible players belonging to Career Mode-managed clubs.
+- AI clubs can approach both transfer-listed players and players who have **not** been listed. An unlisted player can receive an unsolicited permanent-transfer offer while remaining in the seller's squad.
+- Interest is based on positional depth, squad size, player quality and whether the target is a credible upgrade. Clubs controlled by another Career Mode save are excluded, and clubs at the 30-player limit are not considered.
+- Each player can attract up to three distinct AI clubs over time. Offers are generated one at a time as completed gameweeks progress; no suitable interest means no offer.
+- A unique league/season/gameweek run record prevents duplicate market activity if a completed match response is replayed.
+- Incoming offers identify whether they are for a listed player or an unsolicited approach and show the player's market value.
+- Existing accept/reject/counter/confirm negotiation flow is retained. The AI's willingness to meet a manager's counter is now measured against market value: players rated 7.0+ can command up to a 15% premium, and players rated 8.0+ can command up to a 25% premium, subject to the buyer's budget. AI counteroffers become more flexible over up to three manager counter rounds.
+- Completing a sale still requires an open transfer window, enough buyer budget and fewer than 30 registered players. The sale updates both budgets, the player's registration and the Transfer Hub record; competing offers close.
+- Listed-player timing is stored separately from the player's transfer status so the market can wait until a subsequent completed gameweek before generating interest.
+
+### Migration
+
+Apply `managers.0013_career_transfer_market_interest` after the previous `0012_career_transfer_negotiations` migration.
+
+### Manual testing checklist
+
+1. Apply migrations through `0013_career_transfer_market_interest`.
+2. List a player during Summer GW1–4 or January GW20–22. Confirm no offer appears immediately.
+3. Complete the same gameweek and confirm the newly listed player does not receive an offer until a subsequent completed gameweek.
+4. Complete a later window gameweek and confirm a suitable AI club may approach; confirm unsuitable players can remain listed without offers.
+5. Keep a good player unlisted and complete a transfer-window gameweek. Confirm an AI club with a positional need can make an unsolicited approach without the player being transfer-listed.
+6. Confirm a player can attract up to three distinct clubs over successive gameweeks, with no duplicate offer from the same club.
+7. Replay a completed gameweek and confirm no duplicate market run or offers.
+8. Counter an offer at market value, 15% above market value and (for a top-rated player) 25% above market value. Confirm the AI response respects the premium ceiling and buyer budget.
+9. Confirm acceptance is blocked outside the transfer windows and when the buyer has 30 players or insufficient funds.
+10. Complete a deal and confirm the fee, budgets, player registration, tactical-draft cleanup and Transfer Hub entry.
+
+No backend tests, local migrations or frontend build have been run from this environment. Manual testing is required.
+
+### Remaining transfer-market work
+
+- Phase 5F should extend the same unsolicited-approach principle to loans: AI clubs may approach players who are not loan-listed, with the parent club able to negotiate playing-time, duration, wage contribution and recall terms. Loan negotiations and the wage-ledger limitation must remain separate from permanent transfer fees.
+- The 15%/25% premium examples are now part of the permanent-transfer negotiation rules. The premium tiers are currently derived from player overall; richer squad-importance, age and potential weighting can be refined after manual testing.
