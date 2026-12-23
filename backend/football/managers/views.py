@@ -1707,7 +1707,7 @@ class CareerLoanMarketAPI(APIView):
         process_due_loan_returns_for_career(career)
         action = request.data.get("action")
         window = career_transfer_window_state(career.club)
-        if action in {"offer", "accept"} and not window["is_open"]:
+        if action in {"offer", "approach", "accept"} and not window["is_open"]:
             return Response({
                 "message": f"The transfer window is closed (current gameweek: {window['current_gameweek']}).",
             }, status=status.HTTP_400_BAD_REQUEST)
@@ -1899,6 +1899,9 @@ class CareerLoanMarketAPI(APIView):
             offer.status = "rejected"
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
+            if offer.listing.approach_type == "manager":
+                offer.listing.status = "withdrawn"
+                offer.listing.save(update_fields=("status", "updated_at"))
             return Response({"message": "Loan offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         if action == "counter":
@@ -2372,6 +2375,9 @@ class CareerTransferHubAPI(APIView):
                 "status": listing.status,
                 "playing_time": listing.playing_time,
                 "loan_fee": listing.loan_fee,
+                "duration_gameweeks": listing.duration_gameweeks,
+                "wage_contribution_percent": listing.wage_contribution_percent,
+                "recall_terms": listing.recall_terms,
                 "listed_gameweek": listing.listed_gameweek,
                 "start_gameweek": listing.start_gameweek,
                 "end_gameweek": listing.end_gameweek,
