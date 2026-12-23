@@ -727,7 +727,7 @@ The following section records the original requirements that guided the loan-fee
 ### Other recent transfer-centre decisions to preserve
 
 - Scouting remains separate from the manager's shortlist and transfer administration.
-- The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented. Managers can now make loan offers for AI-listed players from Transfer Hub; initiating a loan offer directly from the shortlist/player profile remains unimplemented.
+- The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented. Managers can approach both listed and unlisted AI players for loans from the Transfer Hub; initiating a loan offer directly from the shortlist/player profile remains unimplemented.
 - The career inbox is a persistent email-style workspace. It should include recruitment outcomes such as opening-bid responses, revised-bid responses, rejected/declined counteroffers, completed signings, and alerts when a shortlisted player moves clubs or joins the manager's club. Notifications must be deduplicated per career/event.
 - Permanent transfer and loan negotiations are separate workflows. Do not imply that shortlist transfer bids already support loans.
 - Current loan financial limitation: recurring wage contributions are stored only and have no financial effect. One-off loan fees are implemented; recurring wage contributions remain out of scope until a real payroll/wage ledger exists.
@@ -791,5 +791,19 @@ Manual testing still required: send an offer from a listed AI player, confirm th
 - Loan performance tracking (appearances, starts, minutes, form and development feedback) remains a future enhancement, not a prerequisite for the current transfer workflows.
 - Manager-initiated permanent purchases from the shortlist are not yet a complete dedicated purchase workflow; the existing manager permanent-sale and AI-offer workflows remain distinct.
 - Wage contributions on loans are stored as agreed terms only. There is no payroll ledger, so no recurring wage payments are currently applied.
-- Managers can approach AI loan listings from Transfer Hub. Direct loan offers from the shortlist/player profile remain unimplemented.
+- Managers can approach listed or unlisted players at AI-controlled clubs from Transfer Hub. Direct loan offers from the shortlist/player profile remain unimplemented.
 - Cross-league AI transfer and loan changes, and the borrowed-player sale restriction, require manual Career Mode testing. Apply all migrations on the branch before testing. Backend tests and frontend builds have not been run from this environment; do not treat this README as a claim of automated verification.
+
+
+## Direct loan approaches for unlisted AI players (2026-12-23)
+
+- The Transfer Hub now includes a searchable **Approach players not listed for loan** section for the selected league.
+- It shows players registered at AI-controlled clubs who are not already transfer-listed, loan-listed, out on loan, or involved in an active loan approach.
+- The manager can choose duration, expected playing time, wage contribution and recall terms, then submit an approach using the player's ID rather than an AI loan-listing ID.
+- The AI parent club evaluates the request against its current squad: the two highest-rated players in each exact primary position are protected, and releasing the player must preserve the club's formation-specific two-deep positional cover. Players who fail either check are rejected with a reason.
+- An eligible unlisted player is accepted in principle using the existing manager-loan offer workflow. The player is temporarily marked loan-listed while the manager confirms the agreement, preventing permanent-transfer listing or another loan-market process from taking the player.
+- If the manager rejects the agreed approach, the player is returned to normal availability. If confirmed, the existing loan registration, one-off fee, budget, expiry and recall logic is reused.
+- Listed-player approaches continue to use their existing AI listing reservation flow. Cross-league approaches remain supported.
+- No migration is required; this reuses the existing loan listing and offer models.
+
+Manual testing required: approach an unlisted player who is outside the club's protected top two and passes formation depth; verify the inbox and Squad Management offer; reject one proposal and confirm the player becomes available again; confirm another and verify registration, fee and loan return. Also test rejection of a protected player and a player whose release would break formation depth. Backend tests and frontend build have not been run from this environment.
