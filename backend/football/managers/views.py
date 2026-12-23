@@ -18,6 +18,7 @@ from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
+from managers.market_performance import load_market_snapshot
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths,
@@ -1168,8 +1169,9 @@ class CareerLoanMarketAPI(APIView):
             ).order_by("influence", "name")
         )
         formations = manager_formations(clubs)
+        players_by_club, ratings_by_player = load_market_snapshot(clubs)
         for club in clubs:
-            squad = list(club.player_club.all().prefetch_related("alt_position"))
+            squad = players_by_club.get(club.pk, [])
             requirements = formation_requirements(formations[club.pk])
             depths = role_depths(squad, requirements)
             useful_roles = [
@@ -1181,10 +1183,7 @@ class CareerLoanMarketAPI(APIView):
             role_averages = []
             for role in useful_roles:
                 members = [member for member in squad if role in player_roles(member)]
-                ratings = [
-                    float(row.get("overall") or 0)
-                    for row in Player.objects.filter(pk__in=[member.pk for member in members]).overall()
-                ]
+                ratings = [ratings_by_player.get(member.pk, 0.0) for member in members]
                 role_averages.append(sum(ratings) / len(ratings) if ratings else 0.0)
             average_quality = min(role_averages) if role_averages else 0.0
             if player_overall < max(4.5, average_quality - 1.5):
@@ -1233,7 +1232,6 @@ class CareerLoanMarketAPI(APIView):
             for role in requirements
         }
         ranks = {}
-        depths = {}
         for player in available_squad:
             roles = player_roles(player)
             ranked_roles = [
