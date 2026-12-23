@@ -466,9 +466,10 @@ The user approved Phase 5 on `feature/career-player-loans`. The first slice adds
 
 ### Current boundaries
 - This is the first AI-market slice: AI-to-AI permanent listings and purchases are implemented.
-- AI clubs do not yet initiate loans or recalls; those remain a subsequent Phase 5 step.
-- AI offers to the user's own listed players still use the existing career-sale flow. The immediate test offers on user listings have not yet been replaced by the later time-based negotiation system.
-- The market simulation is league-local for this first pass; cross-league recruitment and negotiation/counter-offer logic are not included.
+- AI loan listings, AI-to-AI loan registrations and loan returns are implemented in Phase 5B; manager-player loan approaches and loan-term negotiations are implemented in Phase 5C/5F.
+- AI offers to manager-owned players are handled by the later Career Mode transfer-market flow (Phases 5D–5E), including unsolicited approaches and manager/AI fee negotiations.
+- AI-to-AI permanent transfers still use the automated listing-and-purchase flow described in the latest tuning notes below. A full AI-to-AI counter-offer negotiation loop is **not implemented**; purchases currently complete at the listing asking price.
+- The AI-to-AI market is league-local; cross-league recruitment is not implemented.
 - No backend tests or frontend build have been run for this change. Manual Career Mode testing is required.
 
 ## Phase 5B — AI club loan activity (implemented; awaiting manual testing)
@@ -520,7 +521,7 @@ Branch: `feature/career-player-loans`.
 ## Squad registration limits (added)
 
 - A manager cannot list a player for permanent sale or loan if removing that player would leave fewer than two players in the player's positional group (goalkeeper, defence, midfield or attack).
-- Clubs are capped at 30 registered players. AI permanent-transfer purchases and AI loan registrations skip clubs already at the cap; accepting an incoming loan offer is also blocked when the borrowing club has 40 players.
+- Clubs are capped at **40 registered players**. AI permanent-transfer purchases, AI loan registrations, unsolicited loan approaches and manager-confirmed permanent/loan deals enforce this cap.
 - The 40-player cap must also be applied to any future user-initiated permanent purchase flow. The current Career Mode API in this branch does not yet expose a user purchase/signing action, so that purchase-side check will be added when that workflow is implemented.
 
 ## Phase 5D — Permanent transfer negotiations (implemented; awaiting manual testing)
@@ -536,7 +537,7 @@ Branch: `feature/career-player-loans`.
 - Competing open offers are closed when a player is sold or delisted.
 - Negotiations may continue while the transfer window is closed, but final acceptance/registration is blocked until the Summer GW1–4 or January GW20–22 window is open.
 - Existing squad registration rules remain in force: buyer must have fewer than 40 players and enough transfer budget at completion.
-- The immediate test-offer generation was removed in Phase 5E and replaced with delayed, gameweek-based AI interest in listed and unlisted manager-owned players.
+- The immediate test-offer generation was removed in Phase 5E and replaced with gameweek-based AI interest in listed and unlisted manager-owned players.
 - Loan offer negotiation is not included; outgoing-loan terms remain the current listing terms and AI offers.
 
 Migration: `managers.0012_career_transfer_negotiations`.
@@ -565,12 +566,12 @@ Branch: `feature/career-player-loans`.
 - After a complete league gameweek during the Summer (GW1–4) or January (GW20–22) window, AI clubs assess eligible players belonging to Career Mode-managed clubs.
 - AI clubs can approach both transfer-listed players and players who have **not** been listed. An unlisted player can receive an unsolicited permanent-transfer offer while remaining in the seller's squad.
 - Interest is based on positional depth, squad size, player quality and whether the target is a credible upgrade. Clubs controlled by another Career Mode save are excluded, and clubs at the 40-player limit are not considered.
-- Each player can attract up to three distinct AI clubs over time. Offers are generated one at a time as completed gameweeks progress; no suitable interest means no offer.
+- Each player can attract up to three distinct AI clubs over time. Offers are generated one at a time as completed gameweeks progress; no suitable interest means no offer. A newly listed player is intentionally not eligible for an approach until a later completed gameweek.
 - A unique league/season/gameweek run record prevents duplicate market activity if a completed match response is replayed.
 - Incoming offers identify whether they are for a listed player or an unsolicited approach and show the player's market value.
 - Existing accept/reject/counter/confirm negotiation flow is retained. The AI's willingness to meet a manager's counter is now measured against market value: players rated 7.0+ can command up to a 15% premium, and players rated 8.0+ can command up to a 25% premium, subject to the buyer's budget. AI counteroffers become more flexible over up to three manager counter rounds.
 - Completing a sale still requires an open transfer window, enough buyer budget and fewer than 40 registered players. The sale updates both budgets, the player's registration and the Transfer Hub record; competing offers close.
-- Listed-player timing is stored separately from the player's transfer status so the market can wait until a subsequent completed gameweek before generating interest.
+- Listed-player timing is stored separately from the player's transfer status so the market can wait until a subsequent completed gameweek before generating interest. This one-gameweek delay applies to AI interest in manager-listed players; it is separate from the AI-to-AI listing/purchase process.
 
 ### Migration
 
@@ -672,7 +673,8 @@ No backend tests, local migrations or frontend build have been run from this env
 - Buyers now evaluate positional needs from largest to smallest and continue to the next need when no suitable listed player matches the first. This fixes the previous failure mode where one unmatched biggest need caused the club to skip all available targets.
 - Removed the artificial one-purchase-per-AI-club-per-window restriction. During each processed transfer-window gameweek, an AI club can complete multiple signings while it has genuine positional needs, enough transfer budget and fewer than 40 registered players. The market rechecks its squad, needs, available listings and remaining budget after every signing; the 40-player cap remains a hard registration limit.
 - Gameweek idempotency records mean this tuning affects newly processed transfer-window rounds; already-processed rounds in an existing save are not automatically replayed.
-- Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, no club makes more than one permanent purchase in the window, budgets and registrations update, and the Transfer Hub shows only completed deals.
+- Manual test: in a fresh transfer window, verify several AI clubs list up to three surplus players, buyers select suitable targets across their different positional needs, and an AI club can complete multiple permanent purchases in the same window when it has further positional needs, sufficient budget and registration space. Confirm budgets and registrations update and the Transfer Hub shows only completed deals.
+- Current limitation: AI-to-AI purchases are completed at the listing asking price; AI-to-AI counter-offer negotiations are not yet implemented. The market also processes listing and buying within its existing completed-gameweek run, but same-gameweek eligibility for newly created listings has not yet been added. These are potential follow-up improvements, not current behaviour.
 
 ### AI surplus-listing criteria adjustment (latest)
 
