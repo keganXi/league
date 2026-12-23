@@ -9,7 +9,7 @@ from managers.squad_planning import (
 from clubs.models import Club, SeasonFixture
 from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
-from players.scouting import _age, _market_valuation
+from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
 
@@ -21,6 +21,82 @@ POSITION_GROUPS = {
     "attack": {"ST", "LS", "RS", "LW", "RW", "LM", "RM"},
 }
 GROUP_LIMITS = {"goalkeeper": 2, "defence": 6, "midfield": 7, "attack": 5}
+
+# Recruitment is assessed by the actual position, not broad defence/midfield/attack
+# buckets. Related variants are grouped only where they are interchangeable.
+POSITION_FAMILIES = {
+    "GK": {"GK"},
+    "CB": {"CB", "RCB", "LCB"},
+    "LB": {"LB", "LWB"},
+    "RB": {"RB", "RWB"},
+    "CDM": {"CDM", "LCDM", "RCDM"},
+    "CM": {"CM", "LCM", "RCM"},
+    "CAM": {"CAM", "LAM", "RAM"},
+    "LW": {"LW"}, "RW": {"RW"},
+    "LM": {"LM"}, "RM": {"RM"},
+    "ST": {"ST"}, "LS": {"LS"}, "RS": {"RS"},
+}
+
+
+def _position_members(players, position):
+    accepted = POSITION_FAMILIES.get(position, {position})
+    return [
+        player for player in players
+        if player.position in accepted
+        or any(option.title in accepted for option in player.alt_position.all())
+    ]
+
+
+def _protected_position_ranks(players, ratings):
+    """Rank the two best players in each exact primary position."""
+    grouped = {}
+    for player in players:
+        grouped.setdefault(player.position, []).append(player)
+    ranks = {}
+    for position_players in grouped.values():
+        ordered = sorted(
+            position_players,
+            key=lambda player: (-float(ratings.get(player.pk, 0.0)), player.pk),
+        )
+        for rank, player in enumerate(ordered[:2], start=1):
+            ranks[player.pk] = rank
+    return ranks
+
+
+def _recruitment_needs(players, ratings, season_start):
+    needs = []
+    for position in POSITION_FAMILIES:
+        members = _position_members(players, position)
+        ranked = sorted(
+            members, key=lambda player: ratings.get(player.pk, 0.0), reverse=True
+        )
+        current = [ratings.get(player.pk, 0.0) for player in ranked]
+        if len(ranked) < 2:
+            needs.append((3 - len(ranked), position, 0.0, 0.0, "depth"))
+            continue
+        starter, backup = current[0], current[1]
+        # A clear upgrade on the current starter, or a younger player who is
+        # already better than the backup and has a projected starter ceiling.
+        needs.append((0, position, starter + 1.25, backup, "upgrade"))
+    return needs
+
+
+def _candidate_fits_need(player, need, rating, season_start):
+    _, position, upgrade_floor, backup_rating, need_type = need
+    accepted = POSITION_FAMILIES[position]
+    if player.position not in accepted and not any(
+        option.title in accepted for option in player.alt_position.all()
+    ):
+        return False
+    age = _age(player, season_start)
+    potential = estimated_potential(rating, age)
+    if need_type == "depth":
+        return rating >= max(4.5, backup_rating)
+    if rating >= upgrade_floor:
+        return True
+    return age <= 24 and rating > backup_rating and potential >= upgrade_floor
+
+
 
 
 def _window_bounds(gameweek):
@@ -92,6 +168,7 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         players = players_by_club.get(club.pk, [])
         loaned_ids = active_loan_player_ids(player.pk for player in players)
         requirements = formation_requirements(formations[club.pk])
+        protected_ranks = _protected_position_ranks(players, overall)
         candidates = [
             player for player in players
             if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
@@ -118,10 +195,15 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
                 # when deciding whether another player can leave.
                 remaining_players.remove(candidate)
         for candidate in selected:
-            price = _market_price(
+            market_value = _market_price(
                 candidate, overall.get(candidate.pk, 0), season_start,
                 forms.get(candidate.pk, 6.5),
             )
+            protected_rank = protected_ranks.get(candidate.pk)
+            # Protected first/second-choice players are only made available at
+            # a premium: 40% for the best and 30% for the second-best.
+            premium = 0.40 if protected_rank == 1 else 0.30 if protected_rank == 2 else 0.0
+            price = int(market_value * (1.0 + premium))
             with transaction.atomic():
                 locked = Player.objects.select_for_update().get(pk=candidate.pk)
                 if locked.club_id != club.pk or locked.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
@@ -177,47 +259,22 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         while True:
             if len(buyer_players) >= 40:
                 break
-            depths = role_depths(buyer_players, requirements)
-            role_members = {
-                role: [p for p in buyer_players if role in player_roles(p)]
-                for role in requirements
-            }
-            needs = []
-            for role, required_depth in requirements.items():
-                members = role_members[role]
-                depth = depths.get(role, 0)
-                average = (
-                    sum(overall.get(p.pk, 0) for p in members) / len(members)
-                    if members else 0.0
-                )
-                if depth < required_depth:
-                    # Fill genuine two-deep squad gaps first.
-                    needs.append((required_depth - depth, role, max(0.0, average - 1.2)))
-                    continue
-
-                # Once depth is healthy, still pursue a clear first-team upgrade.
-                starter_count = max(1, required_depth // 2)
-                strongest = sorted(
-                    (overall.get(p.pk, 0.0) for p in members), reverse=True
-                )[:starter_count]
-                if len(strongest) == starter_count:
-                    upgrade_floor = min(strongest) + 1.5
-                    needs.append((0, role, upgrade_floor))
+            needs = _recruitment_needs(buyer_players, overall, season_start)
             if not needs:
                 break
+            # Missing position depth takes priority, then first-team upgrades.
             needs.sort(key=lambda item: (-item[0], item[1]))
 
             listing = None
-            for _, needed_role, minimum_quality in needs:
+            for need in needs:
                 candidates = []
                 for candidate_listing in listings:
                     if candidate_listing.status != "active" or candidate_listing.seller_club_id == buyer.pk:
                         continue
-                    if needed_role not in player_roles(candidate_listing.player):
-                        continue
                     player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
-                    # A signing should strengthen the unit, not just inflate squad size.
-                    if player_overall < minimum_quality:
+                    if not _candidate_fits_need(
+                        candidate_listing.player, need, player_overall, season_start
+                    ):
                         continue
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
                     if buyer.transfer_budget < minimum_fee:
