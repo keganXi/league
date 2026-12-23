@@ -10,7 +10,7 @@ from managers.market_performance import load_market_snapshot
 from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
-    player_roles, role_depths,
+    player_roles, role_depths, top_two_by_role_ids,
 )
 
 
@@ -71,22 +71,25 @@ def _list_surplus_players(clubs, season_start, gameweek):
         remaining_players = list(players)
         candidates = []
 
-        # Eligibility is governed by the club's actual formation-role depth,
-        # not arbitrary broad-group or exact-position rankings. The two-deep
-        # check below protects every role required by this formation, assigning
-        # versatile players to at most one role each.
+        # Protect the two highest-rated players in every role as well as
+        # preserving the formation's two-deep cover. Youth alone is not a
+        # reason to loan a player; lower-rated eligible players are considered
+        # first, regardless of age.
+        protected_ids = top_two_by_role_ids(players, ratings)
         for player in players:
-            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
+            if (
+                player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
+                or player.pk in protected_ids
+            ):
                 continue
 
             age = _age(player, season_start)
             playing_time = "prospect" if age <= 21 else "squad"
             candidates.append((
-                0 if playing_time == "prospect" else 1,
-                ratings.get(player.pk, 0), player, playing_time,
+                ratings.get(player.pk, 0), age, player, playing_time,
             ))
 
-        candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
+        candidates.sort(key=lambda item: (item[0], -item[1], item[2].full_name))
         for _, _, candidate, playing_time in candidates:
             if not can_release_player(remaining_players, candidate, requirements):
                 continue
