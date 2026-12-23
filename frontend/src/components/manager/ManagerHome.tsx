@@ -3,6 +3,7 @@ import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, Re
 import { serverUrl } from "../../utils/utils";
 import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
+import ManagerInbox from "./ManagerInbox";
 
 interface ManagerHomeProps {
   manager: CreatedManager;
@@ -32,7 +33,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox">("overview");
+  const [inboxUnread, setInboxUnread] = useState(0);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetPhrase, setResetPhrase] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
@@ -77,7 +79,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     return () => { active = false; };
   }, [career.career_id, selectedLeague]);
 
-  const portrait = manager.image
+  useEffect(() => {\n    let active = true;\n    import("../../api/manager").then(({ fetchCareerInbox }) => fetchCareerInbox(career.career_id).then((data) => { if (active) setInboxUnread(data.unread_count); }).catch(() => undefined));\n    return () => { active = false; };\n  }, [career.career_id, activeTab]);\n\n  const portrait = manager.image
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
 
@@ -170,7 +172,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <button type="button" onClick={() => setActiveTab("overview")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "overview" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Overview</button>
             <button type="button" onClick={() => setActiveTab("league")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "league" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>League &amp; fixtures</button>
             <button type="button" onClick={() => setActiveTab("scouting")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "scouting" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Scouting</button>
-            <button type="button" onClick={() => setActiveTab("shortlist")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "shortlist" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Shortlist</button>
+            <button type="button" onClick={() => setActiveTab("shortlist")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "shortlist" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Shortlist</button>\n            <button type="button" onClick={() => setActiveTab("inbox")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "inbox" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Inbox{inboxUnread > 0 ? ` (${inboxUnread})` : ""}</button>
           </div>
 
           {activeTab === "overview" ? (
