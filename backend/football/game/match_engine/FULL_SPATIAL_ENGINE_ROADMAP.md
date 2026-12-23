@@ -109,3 +109,11 @@ Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver 
 - Off-ball support destinations are now reserved as the team is positioned. Later teammates score their candidate coordinates against already selected support pockets, discouraging multiple players from converging on the same passing lane.
 - Dedicated runs in behind and drop-deeper support retain priority and are not treated as ordinary reserved support pockets.
 - Added a focused test to check that a player avoids a teammate's already selected receiving lane. Tests have not been executed.
+
+### Architecture migration — iterative action driver (in progress)
+
+- Replaced recursive calls between match actions with explicit engine-state transitions handled by a while loop.
+- The public match_engine interface and its existing arguments remain unchanged, including the resumable-match checkpoint path.
+- This removes match-length-dependent Python call-stack growth while retaining the existing action resolution and event/statistics behavior.
+- This is the first migration step, not yet the completed fixed-tick simulation. The next step is to separate each simulation tick into shared-state movement, player decision, interaction resolution, and event-recording phases.
+- Added a focused test that executes 5,000 transitions without recursion, plus argument and terminal-result tests. Tests have not been run in this environment.
