@@ -47,18 +47,38 @@ def player_roles(player):
     return roles
 
 
-def role_depths(players):
-    """Count role cover independently; this is deliberately conservative for versatile players."""
-    depths = {}
+def role_depths(players, requirements):
+    """Maximum one-player/one-role assignment, so versatile players aren't double-counted."""
+    slots = [
+        role
+        for role, required in requirements.items()
+        for _ in range(required)
+    ]
+    assigned = {}
+
+    def place(player, visited):
+        for index, role in enumerate(slots):
+            if index in visited or role not in player_roles(player):
+                continue
+            visited.add(index)
+            incumbent = assigned.get(index)
+            if incumbent is None or place(incumbent, visited):
+                assigned[index] = player
+                return True
+        return False
+
     for player in players:
-        for role in player_roles(player):
-            depths[role] = depths.get(role, 0) + 1
+        place(player, set())
+
+    depths = {role: 0 for role in requirements}
+    for index in assigned:
+        depths[slots[index]] += 1
     return depths
 
 
 def can_release_player(players, candidate, requirements):
     remaining = [player for player in players if player.pk != candidate.pk]
-    depths = role_depths(remaining)
+    depths = role_depths(remaining, requirements)
     return all(depths.get(role, 0) >= required for role, required in requirements.items())
 
 
