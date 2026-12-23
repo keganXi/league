@@ -330,6 +330,8 @@ class CareerTransferOffer(models.Model):
     seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_sales")
     buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
     asking_price = models.PositiveBigIntegerField()
+    market_value = models.PositiveBigIntegerField(default=1)
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited")], default="listed")
     offer_amount = models.PositiveBigIntegerField()
     counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
     buyer_counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
@@ -351,6 +353,46 @@ class CareerTransferOffer(models.Model):
     def __str__(self):
         return f"{self.buyer_club.name} bid for {self.player.full_name}"
 
+
+
+class CareerTransferListing(models.Model):
+    """A manager's active permanent-transfer listing and its gameweek timing."""
+    career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="transfer_listings")
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_transfer_listings")
+    seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_outgoing_transfer_listings")
+    asking_price = models.PositiveBigIntegerField()
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField(default=1)
+    last_interest_gameweek = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=[("active", "Active"), ("completed", "Completed"), ("withdrawn", "Withdrawn")], default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("career", "player"),
+                condition=models.Q(status="active"),
+                name="uniq_active_career_transfer_listing",
+            )
+        ]
+
+
+class CareerTransferMarketRun(models.Model):
+    """Idempotency record for manager-club interest during a completed league round."""
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start", "gameweek"),
+                name="uniq_career_transfer_market_round",
+            )
+        ]
 
 
 class CareerLoanListing(models.Model):
