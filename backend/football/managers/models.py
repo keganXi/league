@@ -202,7 +202,7 @@ class ManagerCareer(models.Model):
     manager = models.OneToOneField(Manager, on_delete=models.CASCADE, related_name="career")
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="manager_careers")
     board_trust = models.FloatField(default=25.0)
-    budget_access_percentage = models.FloatField(default=25.0)
+    budget_access_percentage = models.FloatField(default=50.0)
     last_reviewed_start = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
