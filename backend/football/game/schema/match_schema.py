@@ -169,6 +169,8 @@ class Match(BaseModel):
     stats: HomeAndAway
     tactical_snapshots: List[dict] = Field(default_factory=list)
     spatial_snapshots: List[dict] = Field(default_factory=list)
+    # Current authoritative pitch state; spatial_snapshots remains the history.
+    spatial_state: dict = Field(default_factory=dict)
     manager_impact: dict = Field(default_factory=dict)
     win_probability: dict = Field(default_factory=dict)
     # Serializable checkpoint state for live, resumable career matches.
