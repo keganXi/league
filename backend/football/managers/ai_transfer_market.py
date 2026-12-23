@@ -75,15 +75,17 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
 
         candidates = []
         for group, members in grouped.items():
-            limit = GROUP_LIMITS[group]
-            if len(members) <= limit:
+            # Keep the two strongest players in each positional group. The
+            # previous fixed limits (6 defenders, 7 midfielders, 5 attackers)
+            # were too high for many squads and prevented any listings.
+            if len(members) < 3:
                 continue
             ranked = sorted(
                 members,
                 key=lambda player: overall.get(player.id, 0),
                 reverse=True,
             )
-            for player in ranked[limit:]:
+            for player in ranked[2:]:
                 if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                     continue
                 if _age(player, season_start) < 22:
