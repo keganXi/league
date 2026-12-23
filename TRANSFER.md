@@ -126,7 +126,7 @@ The user approved this phased plan:
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
 4. **Recall mechanics and loan returns** — implemented and manually confirmed working by the user.
-5. **AI club transfer and loan activity** — Phases 5A and 5B (AI-to-AI permanent transfers and loans) implemented; Phase 5C (time-based AI interest in manager-listed loans) underway. Manager-facing permanent bids and negotiation/counteroffers remain outstanding.
+5. **AI club transfer and loan activity** — Phases 5A–5B (AI-to-AI transfers and loans), Phase 5C (time-based interest in manager-listed loans), Phase 5D (permanent-transfer negotiations) and Phase 5E (gameweek-based AI interest in listed and unlisted manager-owned players) are implemented. Phase 5F remains for unsolicited loan approaches and loan negotiations.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
 
@@ -510,7 +510,7 @@ Branch: `feature/career-player-loans`.
 - Assessment considers positional depth, squad quality, player quality, age and the expected playing-time role.
 - A listing can attract up to three distinct clubs over time, but no offer is guaranteed. Clubs already managing a Career Mode save are excluded from AI bidding.
 - The market evaluation is attached to the completed-gameweek pipeline and records the last evaluated gameweek to prevent duplicate offers if a match response is replayed.
-- This slice covers loan interest/offers. Permanent-transfer listings still use the older immediate test-offer behaviour; replacing that and adding negotiation/counteroffers is a subsequent slice of Phase 5C.
+- This slice covers loan interest/offers. Permanent-transfer interest was subsequently replaced by the gameweek-driven system in Phase 5E, while its negotiation layer was added in Phase 5D.
 - Apply migration `managers.0011_career_loan_interest_timing` before testing.
 - Manual testing: list a player before completing a transfer-window gameweek; complete the league round and check that a suitable AI club can submit an offer. Replay the same completed round and confirm no duplicate offer appears. Check that an unsuitable player can remain listed without an offer, and that no new offers are generated outside the transfer windows.
 - No backend tests or frontend build have been run.
@@ -527,7 +527,7 @@ Branch: `feature/career-player-loans`.
 
 Branch: `feature/career-player-loans`.
 
-- Added iterative fee negotiations to the manager's permanent-sale offer panel.
+- Added iterative fee negotiations to the manager's permanent-sale offer panel; the same negotiation path is now used for unsolicited AI approaches to unlisted squad players.
 - The manager can accept or reject an AI bid, or submit a higher counteroffer.
 - AI clubs can respond by accepting the manager's requested fee, making a counteroffer, or withdrawing when the requested amount is outside their budget/negotiation range.
 - The manager can accept the AI counter or submit another counter. Negotiations are limited to three manager counter rounds per offer.
@@ -536,7 +536,7 @@ Branch: `feature/career-player-loans`.
 - Competing open offers are closed when a player is sold or delisted.
 - Negotiations may continue while the transfer window is closed, but final acceptance/registration is blocked until the Summer GW1–4 or January GW20–22 window is open.
 - Existing squad registration rules remain in force: buyer must have fewer than 30 players and enough transfer budget at completion.
-- The existing immediate test-offer generation on permanent listings remains unchanged in this slice. Replacing it with delayed, gameweek-based AI interest is still outstanding.
+- The immediate test-offer generation was removed in Phase 5E and replaced with delayed, gameweek-based AI interest in listed and unlisted manager-owned players.
 - Loan offer negotiation is not included; outgoing-loan terms remain the current listing terms and AI offers.
 
 Migration: `managers.0012_career_transfer_negotiations`.
