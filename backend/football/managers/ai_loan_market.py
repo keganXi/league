@@ -101,8 +101,8 @@ def _list_surplus_players(clubs, season_start, gameweek):
                         (1, ratings.get(player.id, 0), player, "squad")
                     )
 
-        # Prioritise younger blocked prospects, then the weakest eligible
-        # surplus players. Recheck group depth after every successful listing.
+        # Prioritise U21 development prospects, then older surplus players.
+        # Recheck group depth after every successful listing.
         candidates.sort(key=lambda item: (item[0], item[1], item[2].full_name))
         for _, _, candidate, playing_time in candidates:
             group = _group(candidate.position)
