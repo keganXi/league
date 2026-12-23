@@ -513,6 +513,7 @@ class AIClubLoanListing(models.Model):
     """AI-to-AI loan listing and registration for Career Mode."""
     STATUS_CHOICES = [
         ("listed", "Available"),
+        ("negotiating", "Negotiation in progress"),
         ("active", "Currently loaned"),
         ("completed", "Completed"),
         ("withdrawn", "Withdrawn"),
