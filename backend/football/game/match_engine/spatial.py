@@ -1085,8 +1085,27 @@ def build_spatial_snapshot(
         ),
         None,
     )
+    if carrier_entry is None and role:
+        # Legacy match actions identify possession by role. Resolve that role
+        # to one actual player so the ball is still attached to a real marker.
+        possession_team = next(
+            (team for team in teams if team.get("club") == possession_club),
+            None,
+        )
+        if possession_team:
+            carrier_entry = next(
+                (
+                    player for player in possession_team.get("players", [])
+                    if player.get("position") == role
+                ),
+                None,
+            )
     if carrier_entry:
         ball_point = (carrier_entry["x"], carrier_entry["y"])
+        if not ball_carrier_id:
+            ball_carrier_id = str(carrier_entry.get("id"))
+        if hasattr(match, "__dict__"):
+            match.__dict__["_spatial_ball_carrier_id"] = str(carrier_entry.get("id"))
 
     ball_path = None
     if pass_from_player_id and target_player_id and previous_snapshot:
@@ -1153,7 +1172,7 @@ def build_spatial_snapshot(
         "vx": round((ball_point[0] - previous_ball_point[0]) / elapsed_minutes, 3),
         "vy": round((ball_point[1] - previous_ball_point[1]) / elapsed_minutes, 3),
         "mode": "controlled" if carrier_entry else "loose",
-        "carrier_id": str(ball_carrier_id) if carrier_entry and ball_carrier_id else None,
+        "carrier_id": str(carrier_entry.get("id")) if carrier_entry else None,
     }
     snapshot = {
         "state_version": 1,
