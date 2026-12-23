@@ -19,6 +19,7 @@ from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_ove
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
+from managers.loan_rules import player_is_on_loan
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths,
@@ -1764,7 +1765,6 @@ class CareerLoanMarketAPI(APIView):
                 return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
 
             from managers.loan_finance import calculate_loan_fee
-from managers.loan_rules import player_is_on_loan
 
             with transaction.atomic():
                 # The Transfer Hub allows the manager to browse other leagues.
