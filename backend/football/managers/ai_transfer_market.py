@@ -3,7 +3,7 @@ from django.db.models import Count
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
-    player_roles, role_depths,
+    player_roles, role_depths, available_squad_players,
 )
 
 from clubs.models import Club, SeasonFixture
@@ -99,7 +99,9 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         candidates.sort(
             key=lambda p: (overall.get(p.pk, 0), -_age(p, season_start))
         )
-        remaining_players = list(players)
+        # A player listed for a loan is already committed to leaving, so cannot
+        # be counted as cover when assessing permanent-transfer candidates.
+        remaining_players = available_squad_players(players)
         selected = []
         for candidate in candidates:
             if len(selected) >= remaining_slots:
