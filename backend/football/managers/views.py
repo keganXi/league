@@ -1161,27 +1161,38 @@ class CareerLoanMarketAPI(APIView):
 
     @staticmethod
     def _interest_for_player(career, player, player_overall, playing_time):
-        _, positions = career_loan_position_group(player.position)
-        depth_limits = {"goalkeeper": 2, "defence": 6, "midfield": 7, "attack": 5}
-        group_name, _ = career_loan_position_group(player.position)
         interested = []
-        clubs = Club.objects.exclude(pk=career.club_id).filter(
-            country=career.club.country
-        ).order_by("influence", "name")
+        clubs = list(
+            Club.objects.exclude(pk=career.club_id).filter(
+                country=career.club.country
+            ).order_by("influence", "name")
+        )
+        formations = manager_formations(clubs)
         for club in clubs:
-            positional_players = club.player_club.filter(position__in=positions)
-            depth = positional_players.count()
-            if depth > depth_limits[group_name]:
-                continue
-            ratings = [
-                float(row.get("overall") or 0)
-                for row in positional_players.overall()
+            squad = list(club.player_club.all().prefetch_related("alt_position"))
+            requirements = formation_requirements(formations[club.pk])
+            depths = role_depths(squad, requirements)
+            useful_roles = [
+                role for role, required in requirements.items()
+                if role in player_roles(player) and depths.get(role, 0) < required
             ]
-            average_quality = sum(ratings) / len(ratings) if ratings else 0.0
+            if not useful_roles:
+                continue
+            role_averages = []
+            for role in useful_roles:
+                members = [member for member in squad if role in player_roles(member)]
+                ratings = [
+                    float(row.get("overall") or 0)
+                    for row in Player.objects.filter(pk__in=[member.pk for member in members]).overall()
+                ]
+                role_averages.append(sum(ratings) / len(ratings) if ratings else 0.0)
+            average_quality = min(role_averages) if role_averages else 0.0
             if player_overall < max(4.5, average_quality - 1.5):
                 continue
-            # A club with a genuine positional gap is more likely to offer a role.
-            need_score = (depth_limits[group_name] - depth + 1) * 2
+            shortage = max(
+                requirements[role] - depths.get(role, 0) for role in useful_roles
+            )
+            need_score = (shortage + 1) * 2
             quality_fit = max(0.0, min(3.0, player_overall - average_quality + 1.5))
             development_fit = 1.0 if playing_time == "prospect" and player.age <= 23 else 0.0
             interested.append((need_score + quality_fit + development_fit, club))
@@ -1193,7 +1204,7 @@ class CareerLoanMarketAPI(APIView):
         season_start = season_year()["start"]
         window_state = career_transfer_window_state(career.club)
         squad = list(
-            career.club.player_club.all().select_related("club").order_by("position", "full_name")
+            career.club.player_club.all().select_related("club").prefetch_related("alt_position").order_by("position", "full_name")
         )
         overall_by_player = {
             row["id"]: float(row.get("overall") or 0)
