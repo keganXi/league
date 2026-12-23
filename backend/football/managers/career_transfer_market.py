@@ -1,6 +1,7 @@
 """Gameweek-driven AI interest in manager-owned permanent transfer targets."""
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from clubs.models import Club, SeasonFixture
 from managers.models import (
@@ -132,6 +133,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                     listing = active_listings.get((career.pk, player.pk))
                     if listing:
                         listing.last_interest_gameweek = gameweek
+                        listing.updated_at = timezone.now()
                         listings_to_update.append(listing)
                         asking_price = int(listing.asking_price)
                         approach_type = "listed"
