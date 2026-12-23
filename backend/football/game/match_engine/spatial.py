@@ -808,6 +808,7 @@ def build_spatial_snapshot(
                     "group": group,
                     "anchor": anchor,
                     "previous": previous_point,
+                    "previous_state": previous_player or substitute_source or {},
                     "had_previous": previous_player is not None,
                     "is_substitute_entry": substitute_source is not None,
                     "role_changed": bool(
@@ -1157,6 +1158,18 @@ def build_spatial_snapshot(
                 "stamina": round(stamina, 2),
                 "fatigue": round(10.0 - stamina, 2),
                 "interceptions": float(getattr(entry["player"], "interceptions", 0.0) or 0.0),
+                "tackle_cooldown": max(
+                    0.0,
+                    float(entry.get("previous_state", {}).get("tackle_cooldown", 0.0) or 0.0),
+                ),
+                **{
+                    attribute: float(getattr(entry["player"], attribute, 5.0) or 0.0)
+                    for attribute in (
+                        "speed", "tackling", "positioning", "aggression",
+                        "control", "dribbling", "strength", "first_touch",
+                        "jumping", "heading", "reflexes", "handling",
+                    )
+                },
             })
 
         teams.append({
