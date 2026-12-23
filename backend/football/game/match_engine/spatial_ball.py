@@ -82,7 +82,7 @@ def _resolve_shot_crossing(state, ball, ball_state, old_point, new_point):
     if abs(y - 50.0) > 7.32:
         ball_state.update({"mode": "dead", "carrier_id": None})
         ball.update({"mode": "dead", "z": 0.0})
-        return [{"type": "shot_wide", "x": goal_x, "y": y}]
+        return [{"type": "shot_wide", "shooter_id": ball_state.get("passer_id"), "x": goal_x, "y": y}]
     attacking_club = state.get("possession_club")
     defending_team = next(
         (team for team in state.get("teams", [])
@@ -114,13 +114,13 @@ def _resolve_shot_crossing(state, ball, ball_state, old_point, new_point):
                 "mode": "loose", "carrier_id": None, "vx": 0.0, "vy": 0.0,
             })
             return [{
-                "type": "shot_saved", "player_id": str(keeper.get("id")),
+                "type": "shot_saved", "shooter_id": ball_state.get("passer_id"), "player_id": str(keeper.get("id")),
                 "club": defending_team.get("club"), "x": keeper_point[0],
                 "y": keeper_point[1],
             }]
     ball_state.update({"mode": "dead", "carrier_id": None})
     ball.update({"mode": "dead", "z": 0.0})
-    return [{"type": "goal", "club": attacking_club, "x": goal_x, "y": y}]
+    return [{"type": "goal", "shooter_id": ball_state.get("passer_id"), "club": attacking_club, "x": goal_x, "y": y}]
 
 
 def advance_ball_flight(state, tick_seconds):
