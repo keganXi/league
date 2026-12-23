@@ -126,7 +126,7 @@ The user approved this phased plan:
 2. **List players for permanent transfer and receive offers** — implemented; user should manually test this before moving on.
 3. **Loan offers, acceptance and registration** — implemented on `feature/career-player-loans`; awaiting manual testing.
 4. **Recall mechanics and loan returns** — implemented and manually confirmed working by the user.
-5. **AI club transfer and loan activity** — Phases 5A–5B (AI-to-AI transfers and loans), Phase 5C (time-based interest in manager-listed loans), Phase 5D (permanent-transfer negotiations) and Phase 5E (gameweek-based AI interest in listed and unlisted manager-owned players) are implemented. Phase 5F remains for unsolicited loan approaches and loan negotiations.
+5. **AI club transfer and loan activity** — Phases 5A–5E are implemented. Phase 5F (unsolicited loan approaches and loan term negotiations) is now implemented; Phase 5G (loan performance tracking) is the next planned phase.
 
 Do not start Phase 3 until the user has manually tested Phase 2 or explicitly says to proceed.
 
@@ -597,7 +597,7 @@ No backend tests, local migrations or frontend build have been run from this env
 
 ### Remaining transfer-market work
 
-- Phase 5F should extend the same unsolicited-approach principle to loans: AI clubs may approach players who are not loan-listed, with the parent club able to negotiate playing-time, duration, wage contribution and recall terms. Loan negotiations and the wage-ledger limitation must remain separate from permanent transfer fees.
+- Phase 5G: loan performance tracking — record appearances, starts, minutes, performance and development while a player is away; compare actual playing time with the agreed expectation and provide assistant-coach guidance to continue, recall or reassess the loan.
 - The 15%/25% premium examples are now part of the permanent-transfer negotiation rules. The premium tiers are currently derived from player overall; richer squad-importance, age and potential weighting can be refined after manual testing.
 
 
