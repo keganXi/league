@@ -123,3 +123,14 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 - Close-range tackles are evaluated after all players move. The best eligible defender is selected using distance, approach movement, tackling, positioning, and aggression against the carrier's control, dribbling, and strength.
 - Successful tackles transfer the ball carrier and possession club in the authoritative spatial state and emit a structured `tackle_won` event. A short per-defender cooldown prevents repeated tackle events every tick.
 - These are deterministic spatial outcomes and do not yet replace the legacy action/statistics pipeline in production. The tick loop can emit interaction events through its existing event callback; wiring those events to the full match-statistics/commentary system and migrating controlled pass/shot flight are still outstanding.
+
+
+### Spatial ball flight foundation
+
+- Added a time-based ball-flight state with origin, destination, elapsed time, duration, velocity, flight type, passer, intended receiver, and action metadata.
+- The fixed-tick simulation can release a controlled ball toward a target and advance it over multiple ticks. Ground passes and aerial deliveries share the same trajectory model; aerial balls also carry a time-varying height value.
+- Existing path-interception and loose-ball recovery logic evaluates the moving ball during flight. Aerial contests additionally consider jumping, heading, positioning, and the ball's current height.
+- Completed deliveries become loose balls at their actual destination and can be claimed by nearby players. Structured arrival events identify the passer, intended receiver, and action.
+- Spatial shot trajectories can resolve a goal-line crossing, a wide attempt, a goalkeeper save based on position/reach/reflexes/handling, or a goal event.
+- This is a reusable fixed-tick foundation and is not yet wired into the legacy production pass/shot action pipeline. A caller must issue a ball intent with a target, speed, action, and optional receiver. Shot events are not yet mapped into the existing match score/statistics/commentary pipeline.
+- Focused tests cover gradual travel, aerial height/landing, receiving at the destination, goalkeeper saves, and goals. Tests have been added but have not yet been executed in this environment.
