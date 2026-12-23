@@ -4,8 +4,8 @@ from unittest.mock import patch
 from managers.loan_finance import calculate_loan_fee
 
 from managers.squad_planning import (
-    can_release_player, formation_requirements, role_depths,
-    top_two_by_position_ids,
+    available_squad_players, can_release_player, formation_requirements,
+    role_depths, top_two_by_position_ids,
 )
 
 
@@ -18,10 +18,11 @@ class _AlternatePositions:
 
 
 class _Player:
-    def __init__(self, pk, position, alternatives=()):
+    def __init__(self, pk, position, alternatives=(), transfer_status="not_for_sale"):
         self.pk = pk
         self.position = position
         self.alt_position = _AlternatePositions(alternatives)
+        self.transfer_status = transfer_status
 
 
 class FormationSquadPlanningTests(SimpleTestCase):
@@ -35,6 +36,17 @@ class FormationSquadPlanningTests(SimpleTestCase):
         self.assertEqual(formation_requirements("4-2-3-1")["defensive_midfield"], 4)
         self.assertEqual(formation_requirements(352)["centre_back"], 6)
         self.assertEqual(formation_requirements(352)["striker"], 4)
+
+    def test_players_listed_in_either_market_are_excluded_from_available_depth(self):
+        players = [
+            _Player(1, "CM"),
+            _Player(2, "CM", transfer_status="transfer_listed"),
+            _Player(3, "CM", transfer_status="loan_listed"),
+        ]
+        self.assertEqual(
+            [player.pk for player in available_squad_players(players)],
+            [1],
+        )
 
     def test_fourth_centre_back_is_protected_but_fifth_is_surplus(self):
         requirements = {"centre_back": 4}
