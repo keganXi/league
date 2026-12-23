@@ -4,6 +4,7 @@ from django.utils import timezone
 from clubs.models import Club, SeasonFixture
 from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
 from managers.models import CareerLoanAgreement, ManagerTacticsDraft
+from managers.loan_finance import calculate_loan_fee
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
@@ -258,13 +259,19 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         if not candidates:
             continue
         borrower = candidates[0][1]
+        loan_fee = calculate_loan_fee(
+            listing.player, listing.duration_gameweeks, listing.playing_time,
+            overall=player_overall,
+        )
+        if loan_fee > max(0, int(borrower.transfer_budget or 0)):
+            continue
         try:
             CareerLoanOffer.objects.create(
                 listing=listing, borrower_club=borrower,
                 duration_gameweeks=listing.duration_gameweeks,
                 playing_time=listing.playing_time,
                 wage_contribution_percent=listing.wage_contribution_percent,
-                recall_terms=listing.recall_terms, status="pending",
+                recall_terms=listing.recall_terms, loan_fee=loan_fee, status="pending",
             )
         except IntegrityError:
             continue
@@ -338,13 +345,19 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             )
             if candidates:
                 borrower = candidates[0][1]
+                loan_fee = calculate_loan_fee(
+                    player, listing.duration_gameweeks, listing.playing_time,
+                    overall=player_overall,
+                )
+                if loan_fee > max(0, int(borrower.transfer_budget or 0)):
+                    continue
                 try:
                     CareerLoanOffer.objects.create(
                         listing=listing, borrower_club=borrower,
                         duration_gameweeks=listing.duration_gameweeks,
                         playing_time=listing.playing_time,
                         wage_contribution_percent=listing.wage_contribution_percent,
-                        recall_terms=listing.recall_terms, status="pending",
+                        recall_terms=listing.recall_terms, loan_fee=loan_fee, status="pending",
                     )
                 except IntegrityError:
                     continue
