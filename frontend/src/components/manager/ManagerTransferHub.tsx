@@ -477,7 +477,7 @@ const AIUnlistedPlayerLoanOffer: React.FC<{
             </select>
           </label>
           <div className="flex items-center gap-2 sm:col-span-2">
-            <button type="button" disabled={busy || !/^\\d+$/.test(wagePercent) || Number(wagePercent) < 0 || Number(wagePercent) > 100} onClick={submit} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{busy ? "Sending…" : "Send loan approach"}</button>
+            <button type="button" disabled={busy || !/^\d+$/.test(wagePercent) || Number(wagePercent) < 0 || Number(wagePercent) > 100} onClick={submit} className="rounded-lg bg-sky-200 px-3 py-2 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{busy ? "Sending…" : "Send loan approach"}</button>
             <button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/60">Cancel</button>
           </div>
         </div>
