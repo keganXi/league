@@ -614,3 +614,21 @@ class AIClubMarketRun(models.Model):
 
     def __str__(self):
         return f"{self.league} {self.season_start} GW{self.gameweek} transfer market"
+
+
+class CareerInboxMessage(models.Model):
+    """Persistent transfer and scouting correspondence for a manager career."""
+    career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="inbox_messages")
+    event_key = models.CharField(max_length=180)
+    category = models.CharField(max_length=24, default="transfer")
+    sender = models.CharField(max_length=100, default="Transfer Desk")
+    subject = models.CharField(max_length=180)
+    body = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.UniqueConstraint(fields=("career", "event_key"), name="uniq_career_inbox_event")
+        ]
