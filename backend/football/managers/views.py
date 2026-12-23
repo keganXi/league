@@ -18,6 +18,10 @@ from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
+from managers.squad_planning import (
+    can_release_player, career_formation, formation_requirements,
+    manager_formations, player_roles, role_depths,
+)
 
 from django.db.models import F, Sum, Q, Prefetch
 from django.db.models.functions import Round
@@ -926,14 +930,15 @@ class CareerPlayerSalesAPI(APIView):
                 return Response({"message": "Remove the player from the loan list before listing them for a permanent sale."}, status=status.HTTP_400_BAD_REQUEST)
 
             if player.transfer_status != TransferStatusChoices.TRANSFER_LISTED:
-                _, position_group = career_loan_position_group(player.position)
-                position_count = career.club.player_club.filter(
-                    position__in=position_group,
-                    transfer_status=TransferStatusChoices.NOT_FOR_SALE,
-                ).count()
-                if position_count < 2:
+                available_squad = list(
+                    career.club.player_club.filter(
+                        transfer_status=TransferStatusChoices.NOT_FOR_SALE
+                    ).prefetch_related("alt_position")
+                )
+                requirements = formation_requirements(career_formation(career))
+                if not can_release_player(available_squad, player, requirements):
                     return Response({
-                        "message": f"You need at least 2 players in the {career_loan_position_group(player.position)[0]} group to sell this player."
+                        "message": "Your squad would fall below the two-player cover required for your current formation in one or more positions."
                     }, status=status.HTTP_400_BAD_REQUEST)
 
             try:
@@ -1201,28 +1206,44 @@ class CareerLoanMarketAPI(APIView):
         appearances = {row["player_id"]: row["appearances"] for row in appearance_rows}
         current_gw = max(1, window_state["current_gameweek"] - 1)
 
-        # Only available players count toward positional depth. A loan recommendation
-        # must leave at least two available players in the positional group.
-        grouped = {}
-        for player in squad:
-            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
-                continue
-            group_name, _ = career_loan_position_group(player.position)
-            grouped.setdefault(group_name, []).append(player)
+        # Recommendations must preserve two-deep cover for every role in the
+        # human manager's active formation, including alternate-position cover.
+        available_squad = [
+            player for player in squad
+            if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
+        ]
+        requirements = formation_requirements(career_formation(career))
+        role_members = {
+            role: sorted(
+                [member for member in available_squad if role in player_roles(member)],
+                key=lambda member: overall_by_player.get(member.id, 0),
+                reverse=True,
+            )
+            for role in requirements
+        }
         ranks = {}
-        for group_name, players in grouped.items():
-            ordered = sorted(players, key=lambda player: overall_by_player.get(player.id, 0), reverse=True)
-            ranks.update({player.id: index + 1 for index, player in enumerate(ordered)})
+        depths = {}
+        for player in available_squad:
+            roles = player_roles(player)
+            ranked_roles = [
+                (index + 1, role, len(role_members.get(role, [])))
+                for role in roles
+                for index, member in enumerate(role_members.get(role, []))
+                if member.id == player.id
+            ]
+            if ranked_roles:
+                rank, role_name, role_depth = min(ranked_roles, key=lambda item: item[0])
+                ranks[player.id] = (rank, role_name, role_depth)
 
         recommendations = []
         for player in squad:
             if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
+            if not can_release_player(available_squad, player, requirements):
+                continue
             age = _age(player, season_start)
-            rank = ranks.get(player.id, 1)
+            rank, group_name, group_depth = ranks.get(player.id, (1, "squad", 0))
             apps = appearances.get(player.id, 0)
-            group_name, _ = career_loan_position_group(player.position)
-            group_depth = len(grouped.get(group_name, []))
             if group_depth < 3:
                 continue
             expected_appearances = apps / current_gw
