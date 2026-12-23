@@ -167,7 +167,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
         squad = players_by_club.get(club.pk, [])
         groups = {}
         for member in squad:
-            group = _loan_position_group(member.position)[0]
+            group = frozenset(_loan_position_group(member.position)[0])
             groups.setdefault(group, []).append(ratings.get(member.pk, 0.0))
         profile_by_club[club.pk] = {
             "count": len(squad),
@@ -209,7 +209,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 continue
             profile = profile_by_club[club.pk]
             positional = profile["groups"].get(
-                position_group, {"depth": 0, "average": 0.0}
+                frozenset(position_group), {"depth": 0, "average": 0.0}
             )
             depth, average_quality = positional["depth"], positional["average"]
             if depth > depth_limit:
@@ -254,7 +254,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 continue
             position_group, depth_limit = _loan_position_group(player.position)
             parent_depth = parent_profile["groups"].get(
-                position_group, {"depth": 0}
+                frozenset(position_group), {"depth": 0}
             )["depth"]
             if parent_depth < 3:
                 continue
@@ -295,7 +295,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
                 ):
                     continue
                 positional = profile_by_club[club.pk]["groups"].get(
-                    position_group, {"depth": 0, "average": 0.0}
+                    frozenset(position_group), {"depth": 0, "average": 0.0}
                 )
                 depth, average_quality = positional["depth"], positional["average"]
                 if depth > depth_limit:
