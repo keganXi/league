@@ -430,8 +430,8 @@ def match_engine(
     # Capture the current pitch state before resolving this action. Receiver
     # identity and the recorded spatial path now feed pass resolution.
     previous_spatial_snapshot = (
-        TIMELINE.spatial_snapshots[-1]
-        if TIMELINE.spatial_snapshots else None
+        getattr(TIMELINE, "spatial_state", None)
+        or (TIMELINE.spatial_snapshots[-1] if TIMELINE.spatial_snapshots else None)
     )
     current_possession_club = None
     manager = getattr(team_a, "manager", {}) or {}
