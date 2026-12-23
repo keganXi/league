@@ -1267,11 +1267,23 @@ def _snapshot_player(snapshot, player):
     return None
 
 
-def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=False):
-    """Choose a role and retain the exact spatially selected teammate ID.
+def _point_to_segment_distance(point, start, end):
+    """Measure how close a defender is to the actual pass corridor."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length_squared = (dx * dx) + (dy * dy)
+    if length_squared <= 0.0001:
+        return distance(point, start)
+    projection = (((point[0] - start[0]) * dx) + ((point[1] - start[1]) * dy)) / length_squared
+    projection = max(0.0, min(1.0, projection))
+    closest = (start[0] + (projection * dx), start[1] + (projection * dy))
+    return distance(point, closest)
 
-    The next recursive match-engine call consumes that ID so it does not pick
-    another player at random from the same role bucket.
+
+def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=False):
+    """Scan every teammate's coordinates and select the best passing option.
+
+    Position labels are retained only as a compatibility value for the recursive
+    match-engine interface. They do not determine receiver eligibility or ranking.
     """
     timeline.__dict__.pop("_spatial_pending_receiver_id", None)
     snapshots = getattr(timeline, "spatial_snapshots", []) or []
@@ -1284,111 +1296,101 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
         return preferred_role
 
     passer_position, passing_team = passer_match
+    passer_point = (float(passer_position["x"]), float(passer_position["y"]))
     direction = 1.0 if passing_team.get("attacks_right", True) else -1.0
-    passer_point = (passer_position["x"], passer_position["y"])
     opposition = [
-        (player["x"], player["y"])
+        (float(player["x"]), float(player["y"]))
         for team in snapshot.get("teams", [])
         if team.get("club") != passing_team.get("club")
         for player in team.get("players", [])
     ]
-
+    tactics = getattr(squad, "tactics", None)
+    instructions = getattr(tactics, "in_possession", None)
+    directness = getattr(instructions, "passing_directness", "mixed")
+    tempo = getattr(instructions, "tempo", "standard")
+    manager = getattr(squad, "manager", {}) or {}
+    awareness = manager.get("tactical_awareness", 5.0) if isinstance(manager, dict) else getattr(manager, "tactical_awareness", 5.0)
+    awareness = max(0.0, min(10.0, float(awareness or 0.0)))
+    vision = max(0.0, min(10.0, float(getattr(passer, "vision", 5.0) or 0.0)))
     preferred = str(getattr(preferred_role, "value", preferred_role)).upper()
-    role_buckets = {
-        "LS": "ST", "RS": "ST", "ST": "ST",
-        "LM": "LW", "LW": "LW",
-        "RM": "RW", "RW": "RW",
-        "LAM": "CAM", "RAM": "CAM", "CAM": "CAM",
-        "LCM": "CM", "RCM": "CM", "CM": "CM",
-        "LCDM": "CDM", "RCDM": "CDM", "CDM": "CDM",
-        "RWB": "RB", "RB": "RB",
-        "LWB": "LB", "LB": "LB",
-        "LCB": "CB", "RCB": "CB", "CB": "CB",
-    }
-    candidates = []
-    for group in ("attack", "midfield", "defence"):
-        for player in getattr(squad, group, []):
-            role = getattr(player, "match_position", "") or getattr(player, "position", "")
-            role_value = str(getattr(role, "value", role)).upper()
-            bucket = role_buckets.get(role_value)
-            if not bucket:
-                continue
-            player_match = _snapshot_player(snapshot, player)
-            if not player_match:
-                continue
-            position, _ = player_match
-            point = (position["x"], position["y"])
-            separation = distance(passer_point, point)
-            nearest_opponent = min(
-                (distance(point, opponent) for opponent in opposition),
-                default=25.0,
-            )
-            forward_progress = (point[0] - passer_point[0]) * direction
-            tactics = getattr(squad, "tactics", None)
-            instructions = getattr(tactics, "in_possession", None)
-            directness = getattr(instructions, "passing_directness", "mixed")
-            tempo = getattr(instructions, "tempo", "standard")
-            manager = getattr(squad, "manager", {}) or {}
-            manager_awareness = (
-                manager.get("tactical_awareness", 5.0)
-                if isinstance(manager, dict)
-                else getattr(manager, "tactical_awareness", 5.0)
-            )
-            manager_awareness = max(0.0, min(10.0, float(manager_awareness or 0.0)))
-            vision = max(0.0, min(10.0, float(getattr(passer, "vision", 5.0) or 0.0)))
 
-            # Short-passing sides favour nearby, unmarked options. Direct sides
-            # value forward progress more, while still penalising receivers
-            # who are already tightly covered.
-            role_bonus = (1.0 + (manager_awareness * 0.2)) if bucket == preferred else 0.0
-            openness_weight = 0.25 + (0.025 * manager_awareness) + (0.015 * vision)
+    # The pass corridor is evaluated for each candidate individually. A
+    # defender near the segment is more dangerous than one merely near the
+    # receiver or passer.
+    candidates = []
+    for group in ("goalkeeper", "defence", "midfield", "attack"):
+        for teammate in getattr(squad, group, []):
+            if str(getattr(teammate, "id", "")) == str(getattr(passer, "id", "")):
+                continue
+            teammate_match = _snapshot_player(snapshot, teammate)
+            if not teammate_match:
+                continue
+            entry, _ = teammate_match
+            target = (float(entry["x"]), float(entry["y"]))
+            separation = distance(passer_point, target)
+            if separation < 2.0:
+                continue
+
+            forward_progress = (target[0] - passer_point[0]) * direction
+            nearest_opponent = min((distance(target, opponent) for opponent in opposition), default=25.0)
+            corridor_clearance = min(
+                (_point_to_segment_distance(opponent, passer_point, target) for opponent in opposition),
+                default=20.0,
+            )
+            # Ignore defenders clustered right beside the passer/receiver when
+            # measuring the middle of the lane; receiver pressure is scored
+            # separately above.
+            lane_penalty = max(0.0, 5.5 - corridor_clearance) * 1.15
+            pressure_penalty = max(0.0, 5.0 - nearest_opponent) * 0.85
+
             if directness == "short":
-                progress_weight = 0.08
-                distance_weight = 0.2
+                progress_weight, distance_weight = 0.10, 0.20
             elif directness == "direct":
-                progress_weight = 0.42
-                distance_weight = 0.045
+                progress_weight, distance_weight = 0.42, 0.045
             else:
-                progress_weight = 0.2
-                distance_weight = 0.09
+                progress_weight, distance_weight = 0.23, 0.09
             if through_ball:
-                progress_weight = max(progress_weight, 0.55)
-                distance_weight = 0.12
+                progress_weight, distance_weight = max(progress_weight, 0.58), 0.11
             elif tempo == "slow":
                 distance_weight += 0.035
 
-            pressure_penalty = max(0.0, 6.0 - nearest_opponent) * (
-                0.12 + (manager_awareness * 0.006)
-            )
-            through_bonus = max(-8.0, min(12.0, forward_progress)) * progress_weight
-            movement = position.get("movement", "")
-            run_bonus = 3.5 if movement == "run_in_behind" else (2.5 if movement == "drop_deeper_support" else 0.0)
-            offside_penalty = 0.0
-            if opposition and forward_progress > 0:
-                ordered_opponents = sorted(opposition, key=lambda point: point[0], reverse=direction > 0)
-                second_last_x = ordered_opponents[1][0] if len(ordered_opponents) > 1 else ordered_opponents[0][0]
-                offside_reference = max(passer_point[0], second_last_x) if direction > 0 else min(passer_point[0], second_last_x)
-                if (point[0] - offside_reference) * direction > -0.5:
-                    # Keep a fallback receiver available if every option is
-                    # beyond the line, but strongly prefer legal passing options.
-                    offside_penalty = 20.0 if through_ball else 14.0
+            # Forward options are preferred, but a safe recycle pass remains
+            # viable when every progressive lane is crowded or covered.
+            progress_score = max(-18.0, min(24.0, forward_progress)) * progress_weight
+            if forward_progress < -1.0:
+                progress_score -= min(5.0, abs(forward_progress) * 0.12)
+            openness_score = min(nearest_opponent, 20.0) * (0.24 + awareness * 0.012 + vision * 0.008)
+            run_bonus = 2.5 if entry.get("movement") in ("run_in_behind", "support_run") else 0.0
+            preferred_bonus = 0.35 if str(getattr(getattr(teammate, "match_position", ""), "value", getattr(teammate, "match_position", ""))).upper() == preferred else 0.0
             score = (
-                role_bonus + run_bonus
-                + min(nearest_opponent, 18.0) * openness_weight
-                + through_bonus
-                - separation * distance_weight
-                - pressure_penalty
-                - offside_penalty
+                progress_score + openness_score + run_bonus + preferred_bonus
+                + min(corridor_clearance, 12.0) * 0.22
+                - (separation * distance_weight)
+                - lane_penalty - pressure_penalty
             )
-            candidates.append((score, bucket, str(getattr(player, "id", ""))))
+            if through_ball and forward_progress <= 1.0:
+                score -= 8.0
+            role = getattr(teammate, "match_position", "") or getattr(teammate, "position", "")
+            role_value = str(getattr(role, "value", role)).upper()
+            bucket = ROLE_BUCKETS.get(role_value)
+            if bucket is None:
+                # Unknown role labels still remain eligible; the legacy
+                # interface receives a neutral midfield bucket.
+                bucket = "CM"
+            candidates.append((score, str(getattr(teammate, "id", "")), bucket, target))
 
     if not candidates:
-        timeline.__dict__.pop("_spatial_pending_receiver_id", None)
         return preferred_role
     candidates.sort(key=lambda candidate: candidate[0], reverse=True)
-    timeline.__dict__["_spatial_pending_receiver_id"] = candidates[0][2]
-    return candidates[0][1]
-
+    best_score, receiver_id, bucket, target = candidates[0]
+    timeline.__dict__["_spatial_pending_receiver_id"] = receiver_id
+    timeline.__dict__["_spatial_selected_pass_target"] = {
+        "receiver_id": receiver_id,
+        "x": target[0],
+        "y": target[1],
+        "score": round(best_score, 3),
+    }
+    return bucket
 
 def consume_spatial_receiver_id(timeline):
     """Consume the unique receiver selected by the immediately preceding role choice."""
