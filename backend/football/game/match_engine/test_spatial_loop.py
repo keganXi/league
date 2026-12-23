@@ -257,5 +257,30 @@ class SpatialMatchLoopTests(unittest.TestCase):
         self.assertEqual(updated["ball_state"]["carrier_id"], "home-player")
         self.assertEqual(events[0]["type"], "ball_recovery")
 
+
+    def test_fixed_tick_intercepts_ball_between_start_and_end_points(self):
+        from game.match_engine.spatial_simulation import SpatialSimulation
+
+        state = {
+            "teams": [
+                {"club": "Home", "players": [{
+                    "id": "passer", "x": 48.0, "y": 30.0,
+                    "control": 5.0, "first_touch": 5.0,
+                }]},
+                {"club": "Away", "players": [{
+                    "id": "interceptor", "x": 50.0, "y": 30.0,
+                    "control": 9.0, "first_touch": 9.0,
+                }]}
+            ],
+            "ball": {"x": 48.0, "y": 30.0},
+            "ball_state": {"mode": "loose", "carrier_id": None, "vx": 20.0, "vy": 0.0},
+        }
+        updated, events = SpatialSimulation(tick_seconds=0.1).tick(
+            state, decide=lambda snapshot: {}
+        )
+        self.assertAlmostEqual(updated["ball"]["x"], 50.0)
+        self.assertEqual(updated["ball_state"]["carrier_id"], "interceptor")
+        self.assertEqual(events[0]["type"], "ball_interception")
+
 if __name__ == "__main__":
     unittest.main()
