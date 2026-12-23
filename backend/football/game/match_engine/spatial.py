@@ -1772,10 +1772,6 @@ def select_spatial_defender(squad, attacker, timeline, fallback_options=None,
     if defending_club is None:
         return None
 
-    fallback_ids = {
-        str(getattr(player, "id", ""))
-        for player in (fallback_options or [])
-    }
     candidates = []
     groups = ("defence", "midfield", "attack")
     if include_goalkeeper:
@@ -1807,6 +1803,10 @@ def select_spatial_defender(squad, attacker, timeline, fallback_options=None,
             approach = max(-1.0, min(1.0, (vx * toward_x + vy * toward_y) / toward_length / 8.0))
             tackling = float(getattr(player, "tackling", 5.0) or 5.0)
             positioning = float(getattr(player, "positioning", 5.0) or 5.0)
+            if tackling > 10.0:
+                tackling /= 10.0
+            if positioning > 10.0:
+                positioning /= 10.0
             skill_bonus = ((tackling + positioning) / 2.0 - 5.0) * 0.10
             role = str(getattr(player, "match_position", "")).upper()
             role_bonus = 0.18 if preferred_position and (
