@@ -42,7 +42,7 @@ def _buyer_fit(buyer, player, player_overall):
     squad = list(buyer.player_club.filter(position__in=positions))
     depth = len(squad)
     limit = GROUP_LIMITS[group]
-    if buyer.player_club.count() >= 30:
+    if buyer.player_club.count() >= 40:
         return None
     ratings = {
         row["id"]: float(row.get("overall") or 0)
