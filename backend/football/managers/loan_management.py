@@ -161,7 +161,6 @@ def process_career_loan_market_interest(season_start, league, gameweek):
     countries.update(career.club.country for career in human_careers)
     clubs = list(Club.objects.filter(country__in=countries).order_by("name"))
     players_by_club, ratings = load_market_snapshot(clubs)
-    club_by_id = {club.pk: club for club in clubs}
     profile_by_club = {}
     for club in clubs:
         squad = players_by_club.get(club.pk, [])
