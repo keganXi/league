@@ -3,8 +3,6 @@
 The market runs evaluate the same squads repeatedly. Load each squad and its
 calculated ratings once, then reuse those values while evaluating candidates.
 """
-from collections import defaultdict
-
 from django.db.models import Prefetch
 
 from players.models import Player, PlayerForm
