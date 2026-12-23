@@ -540,6 +540,20 @@ def build_spatial_snapshot(
         players = []
         seen = set()
         player_entries = []
+        # Substitutes inherit the outgoing player's last pitch location.
+        # This keeps a substitution continuous instead of spawning the new
+        # player at a distant formation anchor.
+        previous_players_by_name = {
+            str(item.get("name", "")): item
+            for item in previous_team.get("players", [])
+        }
+        substitution_entries = {}
+        for change in (getattr(squad, "sub_changes", []) or []):
+            incoming_name = str(getattr(change, "on", "") or "")
+            outgoing_name = str(getattr(change, "off", "") or "")
+            outgoing_state = previous_players_by_name.get(outgoing_name)
+            if incoming_name and outgoing_state:
+                substitution_entries[incoming_name] = outgoing_state
         player_instructions = getattr(
             getattr(squad, "tactics", None), "player_instructions", {}
         ) or {}
@@ -711,9 +725,21 @@ def build_spatial_snapshot(
                     if defensive_duty == "stay_back" and group in ("defence", "midfield"):
                         anchor = (clamp(anchor[0] - (direction * 3.0)), anchor[1])
                 previous_player = previous_players.get(identity)
+                substitute_source = substitution_entries.get(
+                    str(getattr(player, "full_name", ""))
+                ) if previous_player is None else None
+                position_source = previous_player or substitute_source
                 previous_point = (
-                    (previous_player["x"], previous_player["y"])
-                    if previous_player else anchor
+                    (float(position_source["x"]), float(position_source["y"]))
+                    if position_source else anchor
+                )
+                previous_role = (
+                    str(position_source.get("position", "")).upper()
+                    if position_source else player_position
+                )
+                previous_group = (
+                    str(position_source.get("group", ""))
+                    if position_source else group
                 )
                 player_entries.append({
                     "player": player,
@@ -726,6 +752,11 @@ def build_spatial_snapshot(
                     "anchor": anchor,
                     "previous": previous_point,
                     "had_previous": previous_player is not None,
+                    "is_substitute_entry": substitute_source is not None,
+                    "role_changed": bool(
+                        position_source
+                        and (previous_role != player_position or previous_group != group)
+                    ),
                 })
 
         # Prefer the exact receiver/carrier selected by the match engine.
@@ -874,9 +905,15 @@ def build_spatial_snapshot(
             previous_point = entry["previous"]
             movement = "hold_shape"
 
-            if not entry["had_previous"]:
+            if entry.get("is_substitute_entry"):
+                current_point = move_towards(previous_point, anchor, 3.0)
+                movement = "substitution_entry"
+            elif not entry["had_previous"]:
                 current_point = anchor
                 movement = "starting_position"
+            elif entry.get("role_changed"):
+                current_point = move_towards(previous_point, anchor, 2.4)
+                movement = "formation_shift"
             elif in_possession and carrier and entry["id"] == carrier["id"]:
                 target = (100.0 if attacks_right else 0.0, previous_point[1])
                 current_point = move_towards(previous_point, target, 2.5)
