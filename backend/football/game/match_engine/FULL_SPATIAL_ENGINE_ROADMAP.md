@@ -80,3 +80,11 @@ Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver 
 - Added explicit normalized pitch boundary and goal-centre metadata plus an active-player count.
 - Ball flight is not yet physically advanced over time; trajectory travel and interception timing remain Phase 3 work.
 - Automated tests have been added for persistence and state metadata, but have not yet been run.
+
+### Phase 1 — substitution and formation continuity
+
+- Active spatial rosters are rebuilt from the current on-pitch squad every update, so substituted-off players leave the live state and substitutes enter it.
+- A substitute inherits the outgoing player's last recorded pitch coordinates and moves from there toward the inherited match role.
+- A player whose role or squad group changes during an in-match formation adjustment moves toward the new tactical anchor over multiple updates instead of being snapped instantly into place.
+- Added tests for substitution entry, outgoing-player removal, carrier handover, and formation-role movement.
+- Automated tests have not yet been run.
