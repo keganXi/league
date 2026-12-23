@@ -115,6 +115,15 @@ class SpatialMatchLoop:
                         float(getattr(source, "speed", 5.0) or 0.0)
                         if source else 5.0
                     )
+                    if source is not None:
+                        for attribute in (
+                            "tackling", "positioning", "aggression", "control",
+                            "dribbling", "strength", "first_touch", "interceptions",
+                        ):
+                            value = getattr(source, attribute, None)
+                            if value is not None:
+                                player[attribute] = float(value)
+                    player["speed"] = player_speed
                     player_intents[identity] = {
                         "target": proposed_positions.get(
                             identity, (player["x"], player["y"])
