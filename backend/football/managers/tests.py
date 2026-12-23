@@ -1,4 +1,7 @@
 from django.test import SimpleTestCase
+from unittest.mock import patch
+
+from managers.loan_finance import calculate_loan_fee
 
 from managers.squad_planning import (
     can_release_player, formation_requirements, role_depths,
@@ -47,3 +50,34 @@ class FormationSquadPlanningTests(SimpleTestCase):
             role_depths([versatile, striker], requirements),
             {"centre_back": 1, "striker": 1},
         )
+
+
+
+class LoanFeeCalculationTests(SimpleTestCase):
+    @patch("managers.loan_finance._market_valuation", return_value={"market_value": 1_000_000})
+    @patch("managers.loan_finance._age", return_value=25)
+    def test_fee_uses_duration_and_playing_time_multipliers(self, _age, _valuation):
+        fee = calculate_loan_fee(
+            player=object(),
+            duration_gameweeks=12,
+            playing_time="regular",
+            overall=7.0,
+        )
+        self.assertEqual(fee, 57_500)
+
+    @patch("managers.loan_finance._market_valuation", return_value={"market_value": 1_000_000})
+    @patch("managers.loan_finance._age", return_value=25)
+    def test_prospect_short_loan_is_cheaper_than_full_season_important_role(self, _age, _valuation):
+        short_fee = calculate_loan_fee(
+            player=object(),
+            duration_gameweeks=4,
+            playing_time="prospect",
+            overall=6.0,
+        )
+        season_fee = calculate_loan_fee(
+            player=object(),
+            duration_gameweeks=38,
+            playing_time="important",
+            overall=6.0,
+        )
+        self.assertLess(short_fee, season_fee)
