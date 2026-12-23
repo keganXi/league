@@ -469,7 +469,7 @@ The user approved Phase 5 on `feature/career-player-loans`. The first slice adds
 - AI loan listings, AI-to-AI loan registrations and loan returns are implemented in Phase 5B; manager-player loan approaches and loan-term negotiations are implemented in Phase 5C/5F.
 - AI offers to manager-owned players are handled by the later Career Mode transfer-market flow (Phases 5D–5E), including unsolicited approaches and manager/AI fee negotiations.
 - AI-to-AI permanent transfers use the automated same-gameweek listing, buying and short counter-offer flow described in the latest AI transfer activity tuning section below. Negotiations resolve automatically within the market run; they are not player-facing pending offers.
-- The AI-to-AI market is league-local; cross-league recruitment is not implemented.
+- The AI-to-AI permanent-transfer market now searches active listings across all leagues. Buyers are still processed by their own completed league gameweek.
 - No backend tests or frontend build have been run for this change. Manual Career Mode testing is required.
 
 ## Phase 5B — AI club loan activity (implemented; awaiting manual testing)
