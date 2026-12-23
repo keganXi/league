@@ -726,7 +726,7 @@ The following section records the original requirements that guided the loan-fee
 ### Other recent transfer-centre decisions to preserve
 
 - Scouting remains separate from the manager's shortlist and transfer administration.
-- The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented; a manager-initiated loan bid from the shortlist is not yet implemented.
+- The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented. Managers can now make loan offers for AI-listed players from Transfer Hub; initiating a loan offer directly from the shortlist/player profile remains unimplemented.
 - The career inbox is a persistent email-style workspace. It should include recruitment outcomes such as opening-bid responses, revised-bid responses, rejected/declined counteroffers, completed signings, and alerts when a shortlisted player moves clubs or joins the manager's club. Notifications must be deduplicated per career/event.
 - Permanent transfer and loan negotiations are separate workflows. Do not imply that shortlist transfer bids already support loans.
 - Current loan financial limitation: recurring wage contributions are stored only and have no financial effect. One-off loan fees are implemented; recurring wage contributions remain out of scope until a real payroll/wage ledger exists.
@@ -758,3 +758,17 @@ The one-off loan-fee system is now implemented on `feature/career-player-loans`.
 - All AI loan candidates are now ranked by dynamic overall rating within their exact position (CB against CB, RB against RB, CM against CM, and so on). The top two in each exact position are never automatically listed for loan.
 - U21 players outside the top two in their exact position remain eligible as development prospects. Players aged 22+ must also belong to an exact position with at least four players before they can be considered surplus.
 - The existing formation-aware two-deep squad check still runs after the ranking filter, and is rechecked as players are listed.
+
+
+## Manager-initiated loan offers (2026-12-23)
+
+- The Transfer Hub loan-market list now provides an **Offer to loan** action for AI clubs' available loan listings.
+- The manager chooses duration (4, 8, 12 gameweeks or rest of season), expected playing time, wage contribution and recall terms.
+- The one-off fee is calculated using the existing dynamic loan-fee formula and checked against the manager's available transfer budget before the proposal is created.
+- Because the AI club has already listed the player as surplus, it accepts the proposed terms in principle. The player is not moved and no money changes hands until the manager explicitly confirms the agreement in Squad Management → loan offers & negotiations.
+- The AI listing is reserved while the manager's offer is awaiting confirmation, preventing the AI market from loaning the same player elsewhere. Rejecting the offer releases the listing back to the market.
+- On confirmation, the existing loan registration flow is reused: the borrowing club pays the one-off fee, the parent club receives it, the player moves, and the existing expiry/recall rules apply. The AI loan-market listing is marked active and later completed when the player returns.
+- The offer is visible in the career inbox and in Squad Management. The Transfer Hub continues to show available listings and registered/completed activity, not pending negotiations.
+- Wage contribution remains a stored term only and has no financial effect until a wage ledger exists.
+
+Manual testing still required: send an offer from a listed AI player, confirm the calculated fee and inbox message, confirm the offer in Squad Management, verify both club budgets and player registration, then test rejection and loan return.
