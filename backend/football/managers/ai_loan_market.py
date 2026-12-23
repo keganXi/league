@@ -55,11 +55,10 @@ def _complete_due_loans(season_start, league, gameweek):
 
 
 def _list_surplus_players(clubs, season_start, gameweek):
-    """List every genuine loan prospect while preserving two available players per group.
+    """List available U21 development prospects and older surplus players.
 
-    Young players are assessed against competition in their exact position rather
-    than being hidden by a broad defence/midfield/attack ranking. Older players
-    retain the stricter surplus-player rule.
+    Preserve at least two available players in each broad positional group.
+    Young players do not need a same-position senior blocker to qualify.
     """
     listed = 0
     for club in clubs:
@@ -68,14 +67,12 @@ def _list_surplus_players(clubs, season_start, gameweek):
         )
         ratings = _ratings(club)
         available_by_group = {}
-        players_by_position = {}
         players_by_group = {}
         for player in players:
             if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
             group = _group(player.position)
             available_by_group[group] = available_by_group.get(group, 0) + 1
-            players_by_position.setdefault(player.position, []).append(player)
             players_by_group.setdefault(group, []).append(player)
 
         candidates = []
@@ -92,20 +89,13 @@ def _list_surplus_players(clubs, season_start, gameweek):
             for player in members:
                 age = _age(player, season_start)
                 if age <= 21:
-                    # A prospect is loan-listed when an older, at-least-as-good
-                    # player occupies the same position. Broad group rankings
-                    # must not hide blocked young forwards or midfielders.
-                    player_rating = ratings.get(player.id, 0)
-                    blocked_by_senior = any(
-                        other.id != player.id
-                        and _age(other, season_start) > 21
-                        and ratings.get(other.id, 0) >= player_rating
-                        for other in players_by_position.get(player.position, [])
+                    # Every available U21 player is considered a development
+                    # loan prospect. Do not require a same-position senior
+                    # blocker: the purpose is to create a reliable pathway for
+                    # young players who need first-team minutes elsewhere.
+                    candidates.append(
+                        (0, ratings.get(player.id, 0), player, "prospect")
                     )
-                    if blocked_by_senior:
-                        candidates.append(
-                            (0, ratings.get(player.id, 0), player, "prospect")
-                        )
                 elif len(members) >= 4 and group_ranks[player.id] > 2:
                     candidates.append(
                         (1, ratings.get(player.id, 0), player, "squad")
