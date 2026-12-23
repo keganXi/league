@@ -201,7 +201,9 @@ class SpatialSimulation:
         carrier_id = ball_state.get("carrier_id", ball.get("carrier_id"))
 
         ball_intent = intents.get("ball", {}) or {}
-        if mode == "controlled" and carrier_id is not None and ball_intent.get("target") is not None:
+        if ball_state.get("mode") == "in_flight":
+            pass
+        elif mode == "controlled" and carrier_id is not None and ball_intent.get("target") is not None:
             carrier = next(
                 (player for player in self._players(live_state)
                  if str(player.get("id")) == str(carrier_id)),
