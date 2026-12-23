@@ -792,7 +792,7 @@ class CareerRecruitmentAPI(APIView):
 
     @classmethod
     def _payload(cls, career):
-        shortlist, _ = Shortlist.objects.get_or_create(club=career.club)
+        shortlist = Shortlist.objects.filter(club=career.club).first() or Shortlist.objects.create(club=career.club)
         targets = shortlist.players.select_related("club").order_by("full_name")
         rows = [{
             "player_id": player.id,
