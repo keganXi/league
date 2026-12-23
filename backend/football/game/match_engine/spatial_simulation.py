@@ -35,29 +35,57 @@ def resolve_spatial_interactions(state, intents=None):
     mode = ball_state.get("mode", ball.get("mode", "controlled"))
     carrier_id = ball_state.get("carrier_id", ball.get("carrier_id"))
     ball_point = (float(ball.get("x", 50.0)), float(ball.get("y", 50.0)))
+    travel_start = ball.get("travel_start", ball_point)
+    travel_start = (float(travel_start[0]), float(travel_start[1]))
+    travel_end = ball_point
+    segment_length_sq = max(
+        0.0001,
+        (travel_end[0] - travel_start[0]) ** 2
+        + (travel_end[1] - travel_start[1]) ** 2,
+    )
     tick_seconds = float(state.get("tick_seconds", 0.1) or 0.1)
     events = []
 
     if mode != "controlled" or carrier_id is None:
         eligible = []
         for team, player in players:
-            separation = distance(
-                (float(player.get("x", 50.0)), float(player.get("y", 50.0))),
-                ball_point,
+            player_point = (
+                float(player.get("x", 50.0)), float(player.get("y", 50.0))
             )
-            if separation <= 1.25:
+            endpoint_distance = distance(player_point, ball_point)
+            progress = (
+                (player_point[0] - travel_start[0]) * (travel_end[0] - travel_start[0])
+                + (player_point[1] - travel_start[1]) * (travel_end[1] - travel_start[1])
+            ) / segment_length_sq
+            progress = max(0.0, min(1.0, progress))
+            closest_point = (
+                travel_start[0] + (travel_end[0] - travel_start[0]) * progress,
+                travel_start[1] + (travel_end[1] - travel_start[1]) * progress,
+            )
+            path_distance = distance(player_point, closest_point)
+            is_path_interception = (
+                distance(travel_start, travel_end) > 0.05
+                and 0.04 <= progress <= 0.96
+                and path_distance <= 1.15
+            )
+            separation = min(endpoint_distance, path_distance) if is_path_interception else endpoint_distance
+            if endpoint_distance <= 1.25 or is_path_interception:
                 control = _attribute(player, "control")
                 technique = _attribute(player, "first_touch", control)
                 score = (control * 0.55) + (technique * 0.25) - separation
-                eligible.append((score, -separation, team, player))
+                eligible.append((score, -separation, team, player, is_path_interception))
         if eligible:
             eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
-            _, _, team, player = eligible[0]
+            _, _, team, player, intercepted = eligible[0]
             carrier_id = str(player.get("id"))
             ball_state.update({"mode": "controlled", "carrier_id": carrier_id, "vx": 0.0, "vy": 0.0})
             ball.update({"mode": "controlled", "carrier_id": carrier_id, "x": player["x"], "y": player["y"]})
             state["possession_club"] = team.get("club")
-            events.append({"type": "ball_recovery", "player_id": carrier_id, "club": team.get("club"), "x": player["x"], "y": player["y"]})
+            events.append({
+                "type": "ball_interception" if intercepted else "ball_recovery",
+                "player_id": carrier_id, "club": team.get("club"),
+                "x": player["x"], "y": player["y"],
+            })
         return events
 
     carrier_pair = next(((team, player) for team, player in players if str(player.get("id")) == str(carrier_id)), None)
@@ -171,9 +199,13 @@ class SpatialSimulation:
                 "velocity", (ball_state.get("vx", 0.0), ball_state.get("vy", 0.0))
             )
             vx, vy = float(velocity[0]), float(velocity[1])
+            previous_ball_point = (
+                float(ball.get("x", 50.0)), float(ball.get("y", 50.0))
+            )
+            ball["travel_start"] = previous_ball_point
             ball["x"], ball["y"] = clamp_point((
-                float(ball.get("x", 50.0)) + vx * self.tick_seconds,
-                float(ball.get("y", 50.0)) + vy * self.tick_seconds,
+                previous_ball_point[0] + vx * self.tick_seconds,
+                previous_ball_point[1] + vy * self.tick_seconds,
             ))
             ball_state.update({
                 "mode": "loose", "vx": vx, "vy": vy, "carrier_id": None,
