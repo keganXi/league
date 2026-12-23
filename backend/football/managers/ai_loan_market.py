@@ -136,7 +136,7 @@ def _register_loans(clubs, season_start, gameweek):
         for row in Player.objects.filter(pk__in=[item.player_id for item in listings]).overall()
     }
     for borrower in clubs:
-        if borrower.player_club.count() >= 30:
+        if borrower.player_club.count() >= 40:
             continue
         candidates = [
             item for item in listings
@@ -161,7 +161,7 @@ def _register_loans(clubs, season_start, gameweek):
             if (
                 player.club_id != locked.parent_club_id
                 or player.transfer_status != TransferStatusChoices.LOAN_LISTED
-                or locked_borrower.player_club.count() >= 30
+                or locked_borrower.player_club.count() >= 40
             ):
                 continue
             duration = locked.duration_gameweeks
