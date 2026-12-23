@@ -1,0 +1,70 @@
+# Full Spatial Match Engine
+
+## Objective
+
+Make the live pitch state authoritative. Match actions should be selected and resolved from the positions, movement, pressure, passing lanes, available space, and goal geometry of all players—not primarily from positional buckets with spatial modifiers added afterwards.
+
+The existing normalized 0–100 pitch model and spatial snapshots are the foundation. This is an evolution of the current engine, not a replacement of the career-mode, match-statistics, commentary, or simulation interfaces.
+
+## Non-negotiable design rules
+
+- Maintain one authoritative position for every active player and the ball.
+- Use the same spatial rules for user-managed matches, AI matches, normal simulation, and skipped/fast simulation.
+- Select the actual player involved in an action from the live spatial state; positional roles are tactical context, not hard-coded action destinations.
+- Resolve passes against the actual passer-to-target lane and receiver movement.
+- Resolve shots from distance, angle, pressure, blockers, goalkeeper position, and shooter ability.
+- Make tactics and player instructions influence movement and choices through geometry.
+- Keep player attributes meaningful: space creates the opportunity; attributes and decisions determine execution.
+- Preserve existing match events, player statistics, ratings, substitutions, and API payloads unless a deliberate migration is required.
+- Keep deterministic, focused unit tests for geometry and action resolution. Add integration coverage for full match flows before switching defaults.
+
+## Migration phases
+
+### Phase 0 — Baseline and contracts
+
+- Map every caller of the match engine and every consumer of spatial snapshots.
+- Identify the current authoritative state, recursive state hand-offs, and any duplicated simulation paths.
+- Capture baseline tests for normal matches, skipped matches, AI matches, substitutions, and match statistics.
+- Define a stable spatial-state contract and compatibility adapter.
+
+### Phase 1 — Spatial state becomes authoritative
+
+- Represent all 22 active players with persistent coordinates, velocity/movement intent, role, team, and fatigue context.
+- Keep player coordinates continuous between match events rather than rebuilding positions from role anchors.
+- Move the ball independently while in flight; attach it to the carrier only when possession is controlled.
+- Model pitch boundaries, goals, penalty areas, touchlines, and restart locations explicitly.
+- Ensure substitutions and formation changes add/remove/reposition the correct player state.
+
+### Phase 2 — Spatial player decisions
+
+- Generate eligible actions from the current state: pass, through ball, carry/dribble, cross, shoot, clear, shield, tackle, press, intercept, and goalkeeper distribution.
+- Score each candidate using visible space, pressure, support options, risk, tactical instructions, player attributes, and match context.
+- Select the actor and target from actual player coordinates, not only a positional bucket.
+- Make off-ball movement create and close passing lanes, overloads, cover, and defensive gaps.
+
+### Phase 3 — Ball and duel simulation
+
+- Simulate ball travel along a real path with travel time and interception opportunities.
+- Resolve receiving quality using pass accuracy, receiver movement, pressure, and first touch.
+- Resolve tackles and dribbles using approach angle, distance, momentum, cover, and timing.
+- Resolve aerial duels and crosses using delivery path, target movement, defender position, and physical attributes.
+- Resolve goalkeeper actions using shot trajectory, reaction, positioning, reach, and defensive traffic.
+
+### Phase 4 — Spatial shooting and defending
+
+- Calculate shot quality from distance and angle to goal, goalkeeper position, pressure, and blocking lanes.
+- Distinguish shot choice from shot execution.
+- Model defensive line coordination, compactness, marking, pressing triggers, cover shadows, and offside decisions from player positions.
+- Make defensive actions emerge from the nearest and best-positioned eligible players rather than a fixed opponent role.
+
+### Phase 5 — Match integration and performance
+
+- Integrate the same spatial simulation into normal, AI, and fast/skip match paths.
+- Keep commentary and statistics tied to the actual actor, target, and outcome.
+- Profile full-match runtime and optimize snapshot/state updates without removing meaningful spatial interactions.
+- Run regression tests across formations, tactics, player roles, substitutions, and match scenarios.
+- Roll out behind a controlled compatibility switch until parity and performance are established.
+
+## First implementation target
+
+Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver in one change. First establish the state contract and prove that player and ball positions persist correctly across consecutive match events. Then migrate action selection and resolution one family at a time.
