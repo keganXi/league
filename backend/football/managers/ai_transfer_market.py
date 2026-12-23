@@ -142,7 +142,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         AIClubTransferListing.objects.filter(
             status="active", season_start=season_start,
             seller_club__league=active_league, listed_gameweek__lte=gameweek,
-        ).select_related("player", "seller_club").order_by(
+        ).select_related("player", "seller_club").prefetch_related("player__alt_position").order_by(
             "listed_gameweek", "asking_price"
         )
     )
