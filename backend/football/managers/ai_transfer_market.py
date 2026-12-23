@@ -79,7 +79,7 @@ def _recruitment_needs(players, ratings, season_start):
         )
         current = [ratings.get(player.pk, 0.0) for player in ranked]
         if len(ranked) < 2:
-            needs.append((3 - len(ranked), position, 0.0, 0.0, "depth"))
+            needs.append((2 - len(ranked), position, 0.0, 0.0, "depth"))
             continue
         starter, backup = current[0], current[1]
         # A clear upgrade on the current starter, or a younger player who is
