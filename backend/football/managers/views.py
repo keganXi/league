@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -783,6 +783,15 @@ class CareerScoutingAPI(APIView):
 class CareerRecruitmentAPI(APIView):
     """Persistent manager shortlist and incoming permanent transfer negotiations."""
 
+
+    @staticmethod
+    def _send_mail(career, event_key, subject, body, sender="Transfer Desk", category="transfer"):
+        return CareerInboxMessage.objects.get_or_create(
+            career=career,
+            event_key=event_key,
+            defaults={"subject": subject, "body": body, "sender": sender, "category": category},
+        )[0]
+
     @staticmethod
     def _career(career_id):
         try:
@@ -906,6 +915,19 @@ class CareerRecruitmentAPI(APIView):
                     status="agreed" if amount >= seller_threshold else "buyer_countered",
                     counter_amount=None if amount >= seller_threshold else seller_threshold,
                 )
+
+            self._send_mail(
+                career, f"transfer-offer-{offer.id}-club-response",
+                f"{player.full_name}: transfer bid {'accepted in principle' if offer.status == 'agreed' else 'countered'}",
+                (
+                    f"{player.club.name} has accepted your £{amount:,} offer for {player.full_name}. "
+                    "The transfer fee is agreed in principle. Open Recruitment to complete the signing."
+                    if offer.status == "agreed" else
+                    f"{player.club.name} has rejected your opening £{amount:,} bid for {player.full_name} "
+                    f"and returned a counteroffer of £{seller_threshold:,}. You can revise your bid or walk away."
+                ),
+            )
+
             message = (
                 f"{player.full_name}'s club has accepted your £{amount:,} bid in principle. Confirm the transfer to complete the signing."
                 if offer.status == "agreed"
@@ -931,7 +953,13 @@ class CareerRecruitmentAPI(APIView):
                 offer.status = "rejected"
                 offer.resolved_at = timezone.now()
                 offer.save(update_fields=("status", "resolved_at"))
-                return Response({"message": "Negotiations ended.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+                self._send_mail(
+                    career, f"transfer-offer-{offer.id}-manager-walkaway",
+                    f"Negotiations ended: {offer.player.full_name}",
+                    f"You rejected {offer.seller_club.name}'s latest counteroffer for {offer.player.full_name}. "
+                    f"Your bid of £{offer.offer_amount:,} was withdrawn and negotiations are now closed.",
+                )
+                return Response({"message": "Negotiations ended. A copy has been sent to your inbox.", "data": self._payload(career)}, status=status.HTTP_200_OK)
             if action == "counter":
                 try:
                     amount = int(request.data.get("offer_amount"))
@@ -959,6 +987,17 @@ class CareerRecruitmentAPI(APIView):
                     offer.counter_amount = seller_minimum
                     message = f"The club has lowered its asking price to £{seller_minimum:,}. You can revise your bid or walk away."
                 offer.save(update_fields=("negotiation_rounds", "offer_amount", "asking_price", "counter_amount", "status"))
+                self._send_mail(
+                    career, f"transfer-offer-{offer.id}-round-{offer.negotiation_rounds}",
+                    f"{offer.player.full_name}: {'fee agreed' if offer.status == 'agreed' else 'club responds to revised bid'}",
+                    (
+                        f"{offer.seller_club.name} has accepted your revised £{amount:,} bid for {offer.player.full_name}. "
+                        "The fee is agreed in principle; confirm the signing in Recruitment."
+                        if offer.status == "agreed" else
+                        f"{offer.seller_club.name} has not accepted your revised £{amount:,} bid for {offer.player.full_name}. "
+                        f"Their revised asking price is £{seller_minimum:,}. You can negotiate again or walk away."
+                    ),
+                )
                 return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
             if action != "accept":
                 return Response({"message": "Choose accept, counter or reject."}, status=status.HTTP_400_BAD_REQUEST)
@@ -983,10 +1022,85 @@ class CareerRecruitmentAPI(APIView):
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
+            self._send_mail(
+                career, f"transfer-offer-{offer.id}-completed",
+                f"Welcome to {buyer.name}: {player.full_name} signed",
+                f"The transfer of {player.full_name} from {seller.name} has been completed for £{fee:,}. "
+                "The player is now part of your first-team squad.",
+            )
         return Response({
             "message": f"{player.full_name} has signed for {buyer.name}.",
             "data": self._payload(career),
         }, status=status.HTTP_200_OK)
+
+
+class CareerInboxAPI(APIView):
+    """Manager career inbox for transfer responses and shortlisted-player alerts."""
+
+    def get(self, request):
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=request.query_params.get("career_id"))
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        shortlist = Shortlist.objects.filter(club=career.club).first()
+        if shortlist:
+            shortlisted_ids = list(shortlist.players.values_list("id", flat=True))
+            moved_transfers = Transfer.objects.filter(
+                player_id__in=shortlisted_ids,
+                start=season_year()["start"],
+            ).select_related("player", "club_out", "club_in").order_by("player_id", "-real_date", "-id")
+            seen_players = set()
+            for transfer in moved_transfers:
+                if transfer.player_id in seen_players:
+                    continue
+                seen_players.add(transfer.player_id)
+                if transfer.club_in_id == career.club_id:
+                    subject = f"Shortlist update: {transfer.player.full_name joined your club"
+                    body = f"{transfer.player.full_name}, who was on your shortlist, has joined {career.club.name} from {transfer.club_out.name}."
+                else:
+                    subject = f"Shortlist alert: {transfer.player.full_name has moved"
+                    body = (
+                        f"{transfer.player.full_name}, who was on your shortlist, has completed a move "
+                        f"from {transfer.club_out.name} to {transfer.club_in.name} for £{int(transfer.cost or 0):,}. "
+                        "The player may no longer be available for your recruitment plans."
+                    )
+                CareerInboxMessage.objects.get_or_create(
+                    career=career,
+                    event_key=f"shortlisted-player-transfer-{transfer.id}",
+                    defaults={"category": "scouting", "sender": "Scouting Network", "subject": subject, "body": body},
+                )
+
+        messages = CareerInboxMessage.objects.filter(career=career).order_by("-created_at", "-id")
+        return Response({
+            "messages": [{
+                "id": item.id, "category": item.category, "sender": item.sender,
+                "subject": item.subject, "body": item.body,
+                "is_read": item.is_read, "created_at": item.created_at,
+            } for item in messages[:100]],
+            "unread_count": messages.filter(is_read=False).count(),
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        try:
+            career = ManagerCareer.objects.get(pk=request.data.get("career_id"))
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        action = request.data.get("action")
+        if action == "mark_all_read":
+            CareerInboxMessage.objects.filter(career=career, is_read=False).update(is_read=True)
+        elif action == "mark_read":
+            try:
+                message_id = int(request.data.get("message_id"))
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid email."}, status=status.HTTP_400_BAD_REQUEST)
+            updated = CareerInboxMessage.objects.filter(career=career, pk=message_id).update(is_read=True)
+            if not updated:
+                return Response({"message": "Email not found."}, status=status.HTTP_404_NOT_FOUND)
+        else:
+            return Response({"message": "Choose mark_read or mark_all_read."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"message": "Inbox updated."}, status=status.HTTP_200_OK)
+
 
 
 class CareerNextFixtureAPI(APIView):
