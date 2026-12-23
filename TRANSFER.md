@@ -774,3 +774,22 @@ The one-off loan-fee system is now implemented on `feature/career-player-loans`.
 - Migration: `0019_manager_loan_approaches`.
 
 Manual testing still required: send an offer from a listed AI player, confirm the calculated fee and inbox message, confirm the offer in Squad Management, verify both club budgets and player registration, then test rejection and loan return.
+
+
+## Cross-league market and loan ownership safeguards (23 December 2026)
+
+- AI permanent-transfer buyers search active AI transfer listings across all leagues, not only their own league. Seller squads and player ratings are loaded for the listing's parent league; completed deals update the correct buyer/seller budgets, player registration and Transfer history.
+- AI-to-AI loans also use a cross-league listing pool. Borrower decisions are processed on the borrowing club's completed league gameweek; loan expiry/return is processed against the relevant parent-club league round.
+- A player registered at a borrowing club remains owned by the parent club. While any active Career Mode or AI-to-AI loan agreement exists, the borrower cannot list that player for permanent sale, generate or receive permanent-transfer approaches/offers for them, or complete a permanent transfer involving them.
+- The active-loan restriction is enforced in manager bid submission, manager sale listing and final acceptance, AI permanent-transfer interest generation, AI permanent listing selection and AI permanent purchase registration. It is based on active loan agreements rather than transfer-status flags, since a registered loanee is otherwise marked available at the borrowing club.
+- On completion or recall, the player returns to the parent club and the active-loan restriction ends. The parent club can then manage the player normally, subject to the usual transfer-window and squad rules.
+- Permanent and loan markets share squad availability: players already committed to either market do not count as available depth when another player is selected for listing. Formation-specific two-deep cover and exact-primary-position top-two loan protection remain in force.
+
+## Current transfer-system boundaries and verification
+
+- Core manager and AI permanent-transfer workflows, cross-league AI buying, AI loan listings/registrations, manager loan approaches, negotiations, one-off loan fees, loan returns and recall are implemented on this branch.
+- Loan performance tracking (appearances, starts, minutes, form and development feedback) remains a future enhancement, not a prerequisite for the current transfer workflows.
+- Manager-initiated permanent purchases from the shortlist are not yet a complete dedicated purchase workflow; the existing manager permanent-sale and AI-offer workflows remain distinct.
+- Wage contributions on loans are stored as agreed terms only. There is no payroll ledger, so no recurring wage payments are currently applied.
+- Managers can approach AI loan listings from Transfer Hub. Direct loan offers from the shortlist/player profile remain unimplemented.
+- Cross-league AI transfer and loan changes, and the borrowed-player sale restriction, require manual Career Mode testing. Apply all migrations on the branch before testing. Backend tests and frontend builds have not been run from this environment; do not treat this README as a claim of automated verification.
