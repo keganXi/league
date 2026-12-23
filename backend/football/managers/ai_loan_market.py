@@ -40,7 +40,7 @@ def _complete_due_loans(season_start, league, gameweek):
         status="active",
         season_start=season_start,
         end_gameweek__lte=gameweek,
-        parent_club__league=league,
+        borrower_club__league=league,
     ).select_related("player", "parent_club", "borrower_club")
     returned = 0
     for listing in due:
@@ -129,9 +129,17 @@ def _register_loans(clubs, season_start, gameweek):
     if not listings:
         return 0
 
-    players_by_club, ratings = load_market_snapshot(clubs)
+    # Loan listings are global. Load each parent club as well as this
+    # league's borrowers so cross-league players have ratings and their
+    # parent squad cache can be updated safely after registration.
+    parent_ids = {listing.parent_club_id for listing in listings}
+    parent_clubs = list(Club.objects.filter(pk__in=parent_ids))
+    snapshot_clubs_by_id = {club.pk: club for club in clubs}
+    snapshot_clubs_by_id.update({club.pk: club for club in parent_clubs})
+    snapshot_clubs = list(snapshot_clubs_by_id.values())
+    players_by_club, ratings = load_market_snapshot(snapshot_clubs)
     profiles = {}
-    for club in clubs:
+    for club in snapshot_clubs:
         squad = players_by_club.get(club.pk, [])
         grouped = {}
         for player in squad:
