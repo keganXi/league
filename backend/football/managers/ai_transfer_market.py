@@ -84,7 +84,7 @@ def _recruitment_needs(players, ratings, season_start):
         starter, backup = current[0], current[1]
         # A clear upgrade on the current starter, or a younger player who is
         # already better than the backup and has a projected starter ceiling.
-        needs.append((0, position, starter + 1.25, backup, "upgrade"))
+        needs.append((0, position, starter + 0.2, backup, "upgrade"))
     return needs
 
 
