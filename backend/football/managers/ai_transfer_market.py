@@ -84,18 +84,20 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         if not remaining_slots:
             continue
         players = players_by_club.get(club.pk, [])
-        grouped = {}
+        players_by_position = {}
         for player in players:
-            grouped.setdefault(_group_for(player.position), []).append(player)
+            players_by_position.setdefault(player.position, []).append(player)
         candidates = []
-        for members in grouped.values():
+        for members in players_by_position.values():
             if len(members) < 3:
                 continue
-            ranked = sorted(members, key=lambda p: overall.get(p.pk, 0), reverse=True)
+            ranked = sorted(
+                members, key=lambda p: overall.get(p.pk, 0), reverse=True
+            )
+            # Position rank is based on the whole squad, not age or market status.
             for player in ranked[2:]:
                 if (
                     player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
-                    and _age(player, season_start) >= 22
                     and player.pk not in already_listed_ids
                 ):
                     candidates.append(player)
