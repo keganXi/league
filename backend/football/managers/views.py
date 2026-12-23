@@ -1931,10 +1931,9 @@ class CareerLoanMarketAPI(APIView):
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
             parent_club = Club.objects.select_for_update().get(pk=listing.parent_club_id)
             agreed_fee = max(0, int(offer.loan_fee or 0))
-            available_budget = career.available_transfer_budget
-            if agreed_fee > available_budget or agreed_fee > max(0, int(borrower.transfer_budget or 0)):
+            if agreed_fee > max(0, int(borrower.transfer_budget or 0)):
                 return Response({
-                    "message": "The borrowing club can no longer afford the agreed loan fee within its available transfer budget."
+                    "message": "The borrowing club can no longer afford the agreed loan fee."
                 }, status=status.HTTP_409_CONFLICT)
             _, parent_positions = career_loan_position_group(player.position)
             if listing.parent_club.player_club.filter(position__in=parent_positions).count() <= 2:
