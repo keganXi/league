@@ -1676,7 +1676,6 @@ class PlayMatchAPI(APIView):
                 process_completed_loan_returns(
                     fixture_qs.start, completed_league, completed_gameweek
                 )
-                from managers.ai_transfer_market import process_ai_transfer_market
                 try:
                     process_ai_transfer_market(
                         fixture_qs.start, completed_league, completed_gameweek
