@@ -1820,6 +1820,37 @@ class SpatialGeometryTests(unittest.TestCase):
         spatial_receiver_role(squad, passer, "ST", timeline)
         self.assertEqual(consume_spatial_receiver_id(timeline), "13")
 
+    def test_carry_destination_selects_open_diagonal_lane(self):
+        from game.match_engine.spatial import _best_carry_destination
+        snapshot = {
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "1", "x": 40.0, "y": 50.0},
+                    {"id": "2", "x": 42.0, "y": 75.0},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "3", "x": 47.0, "y": 50.0},
+                    {"id": "4", "x": 50.0, "y": 53.0},
+                ]},
+            ]
+        }
+        target = _best_carry_destination(snapshot, (40.0, 50.0), "Home FC", 1.0)
+        self.assertGreater(target[0], 40.0)
+        self.assertGreater(target[1], 50.0)
+        self.assertLessEqual(target[1], 100.0)
+
+    def test_carry_destination_respects_opposite_attacking_direction(self):
+        from game.match_engine.spatial import _best_carry_destination
+        snapshot = {
+            "teams": [
+                {"club": "Away FC", "players": []},
+                {"club": "Home FC", "players": []},
+            ]
+        }
+        target = _best_carry_destination(snapshot, (60.0, 40.0), "Home FC", -1.0)
+        self.assertLess(target[0], 60.0)
+
 
 if __name__ == "__main__":
     unittest.main()
+
