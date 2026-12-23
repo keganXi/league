@@ -481,7 +481,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               </div>
             </div>
           ) : activeTab === "shortlist" ? (
-            <ManagerShortlist careerId={career.career_id} />
+            <ManagerShortlist careerId={career.career_id} clubId={career.club_id} />
           ) : (
             <ManagerScouting careerId={career.career_id} />
           )}
