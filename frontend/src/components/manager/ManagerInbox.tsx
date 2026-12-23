@@ -8,7 +8,7 @@ const formatMailDate = (value: string) => {
   });
 };
 
-const ManagerInbox: React.FC<{ careerId: number }> = ({ careerId }) => {
+const ManagerInbox: React.FC<{ careerId: number; onUnreadChange?: (count: number) => void }> = ({ careerId, onUnreadChange }) => {
   const [inbox, setInbox] = useState<CareerInboxData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -16,7 +16,7 @@ const ManagerInbox: React.FC<{ careerId: number }> = ({ careerId }) => {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try { setInbox(await fetchCareerInbox(careerId)); }
+    try { const data = await fetchCareerInbox(careerId); setInbox(data); onUnreadChange?.(data.unread_count); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load your inbox."); }
     finally { setLoading(false); }
   }, [careerId]);
