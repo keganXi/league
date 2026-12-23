@@ -396,7 +396,7 @@ class CareerTransferMarketRun(models.Model):
 
 
 class CareerLoanListing(models.Model):
-    """A career manager's terms for offering one of their players out on loan."""
+    """A career manager's loan-market listing or approach to another club."""
     PLAYING_TIME_CHOICES = [
         ("prospect", "Develop as a prospect"),
         ("squad", "Squad player"),
@@ -446,7 +446,7 @@ class CareerLoanListing(models.Model):
 
 
 class CareerLoanOffer(models.Model):
-    """An AI club's response to a career manager's outgoing loan listing."""
+    """A loan offer made by an AI club or a career manager."""
     STATUS_CHOICES = [
         ("pending", "Pending"),
         ("buyer_countered", "AI countered"),
@@ -510,7 +510,7 @@ class CareerLoanAgreement(models.Model):
 
 
 class AIClubLoanListing(models.Model):
-    """AI-to-AI loan listing and registration for Career Mode."""
+    """AI loan-market listing, reservation and registration for Career Mode."""
     STATUS_CHOICES = [
         ("listed", "Available"),
         ("negotiating", "Negotiation in progress"),
