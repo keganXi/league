@@ -104,7 +104,10 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
         )
         # A player listed for a loan is already committed to leaving, so cannot
         # be counted as cover when assessing permanent-transfer candidates.
-        remaining_players = available_squad_players(players)
+        remaining_players = [
+            player for player in available_squad_players(players)
+            if player.pk not in loaned_ids
+        ]
         selected = []
         for candidate in candidates:
             if len(selected) >= remaining_slots:
