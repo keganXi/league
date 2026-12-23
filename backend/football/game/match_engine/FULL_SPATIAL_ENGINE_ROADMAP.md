@@ -65,7 +65,7 @@ The existing normalized 0–100 pitch model and spatial snapshots are the founda
 - Run regression tests across formations, tactics, player roles, substitutions, and match scenarios.
 - Roll out behind a controlled compatibility switch until parity and performance are established.
 
-## First implementation target
+### Phase 2 — first spatial passing scan\n\n- Replaced role-bucket receiver eligibility with a scan of every active teammate, including defenders and the goalkeeper.\n- Receiver ranking now uses actual coordinates, forward progress, receiver pressure, pass-corridor clearance, distance, movement intent, vision, manager awareness, passing directness, and tempo.\n- Forward options are preferred, but safe sideways/backward outlets remain available when progressive lanes are blocked. Position labels are retained only as a compatibility value for the existing recursive match-engine interface; they no longer decide who may receive the pass.\n- Added focused tests for coordinate-based forward selection and recycling under blocked forward lanes. Tests have been added but not executed.\n\n## First implementation target
 
 Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver in one change. First establish the state contract and prove that player and ball positions persist correctly across consecutive match events. Then migrate action selection and resolution one family at a time.
 
