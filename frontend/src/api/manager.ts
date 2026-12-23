@@ -318,11 +318,12 @@ export interface CareerLoanOffer {
   player_id: number;
   player_name: string;
   borrower_club: string;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
   duration_gameweeks: number;
   playing_time: string;
   wage_contribution_percent: number;
   recall_terms: string;
+  negotiation_rounds: number;
   approach_type: "listed" | "unsolicited";
   created_at: string;
 }
@@ -370,7 +371,7 @@ export const fetchCareerLoans = async (careerId: number): Promise<CareerLoanMark
 
 export const manageCareerLoan = async (
   careerId: number,
-  action: "offer" | "withdraw" | "accept" | "reject" | "recall",
+  action: "offer" | "withdraw" | "accept" | "reject" | "counter" | "recall",
   details: {
     player_id?: number;
     listing_id?: number;
