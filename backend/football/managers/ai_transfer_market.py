@@ -136,7 +136,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         while True:
             buyer.refresh_from_db(fields=("transfer_budget",))
             buyer_players, buyer_overall = _club_players(buyer)
-            if len(buyer_players) >= 30:
+            if len(buyer_players) >= 40:
                 break
 
             grouped = {}
@@ -209,7 +209,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 fee = int(locked_listing.asking_price)
                 if (
                     player.club_id == seller.id
-                    and locked_buyer.player_club.count() < 30
+                    and locked_buyer.player_club.count() < 40
                     and locked_buyer.transfer_budget >= fee
                 ):
                     locked_buyer.transfer_budget -= fee
