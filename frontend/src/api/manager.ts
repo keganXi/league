@@ -373,9 +373,10 @@ export const fetchCareerLoans = async (careerId: number): Promise<CareerLoanMark
 
 export const manageCareerLoan = async (
   careerId: number,
-  action: "offer" | "withdraw" | "accept" | "reject" | "counter" | "recall",
+  action: "offer" | "approach" | "withdraw" | "accept" | "reject" | "counter" | "recall",
   details: {
     player_id?: number;
+    ai_listing_id?: number;
     listing_id?: number;
     offer_id?: number;
     duration_gameweeks?: number;
@@ -696,6 +697,9 @@ export interface CareerTransferHubData {
     status: "listed" | "active" | "completed";
     playing_time: string;
     loan_fee: number;
+    duration_gameweeks: number;
+    wage_contribution_percent: number;
+    recall_terms: string;
     listed_gameweek: number;
     start_gameweek: number | null;
     end_gameweek: number | null;
