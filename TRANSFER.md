@@ -618,7 +618,7 @@ Migration: `managers.0014_career_loan_unsolicited_approaches`.
 
 ### Current boundary
 
-This first slice implements unsolicited enquiries and manager accept/reject. Negotiating revised duration, playing-time, wage contribution and recall terms is still outstanding; do not describe loan term negotiation as implemented yet.
+This first slice implemented unsolicited enquiries and manager accept/reject. The subsequent Phase 5F negotiation slice below adds revised duration, playing-time, wage contribution and recall terms.
 
 ### Manual testing checklist
 
