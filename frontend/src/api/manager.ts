@@ -730,3 +730,15 @@ export const fetchCareerTransferHub = async (
   if (!res.ok) throw new Error(data.message || "Unable to load league transfer activity.");
   return data as CareerTransferHubData;
 };
+
+export interface CareerRecruitmentTarget { player_id: number; name: string; image: string; position: string; club: string; club_id: number; age: number; overall: number; market_value: number; }
+export interface CareerRecruitmentOffer { id: number; player_id: number; player: string; image: string; position: string; seller_club: string; offer_amount: number; seller_counter: number | null; status: string; negotiation_rounds: number; created_at: string; }
+export interface CareerRecruitmentData { shortlist: CareerRecruitmentTarget[]; offers: CareerRecruitmentOffer[]; available_transfer_budget: number; club_transfer_budget: number; }
+export const fetchCareerRecruitment = async (careerId: number): Promise<CareerRecruitmentData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/recruitment/?career_id=${careerId}`));
+  const data = await res.json(); if (!res.ok) throw new Error(data.message || "Unable to load recruitment data."); return data as CareerRecruitmentData;
+};
+export const careerRecruitmentAction = async (careerId: number, action: "shortlist" | "unshortlist" | "offer" | "counter" | "accept" | "reject", details: { player_id?: number; offer_id?: number; offer_amount?: number } = {}): Promise<{ message: string; data: CareerRecruitmentData }> => {
+  const res = await fetch(apiUrl.concat("managers/career/recruitment/"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ career_id: careerId, action, ...details }) });
+  const data = await res.json(); if (!res.ok) throw new Error(data.message || "Unable to complete recruitment action."); return data as { message: string; data: CareerRecruitmentData };
+};
