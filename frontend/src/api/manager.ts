@@ -318,6 +318,7 @@ export interface CareerLoanOffer {
   player_id: number;
   player_name: string;
   borrower_club: string;
+  parent_club?: string;
   status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
   duration_gameweeks: number;
   playing_time: string;
