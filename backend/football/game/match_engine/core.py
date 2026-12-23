@@ -623,6 +623,58 @@ def _match_engine_step(
         TIMELINE.spatial_snapshots.append(spatial_tick)
         TIMELINE.__dict__["_spatial_last_tick_events"] = spatial_events
 
+        # A tick can change possession before the next action decision. Keep
+        # the compatibility adapter's team orientation and carrier in sync.
+        for event in spatial_events:
+            if event.get("type") not in (
+                "tackle_won", "ball_recovery", "ball_interception"
+            ):
+                continue
+            winner = _find_match_player(TIMELINE, event.get("player_id"))
+            if winner is None:
+                continue
+            winning_squad = (
+                TIMELINE.stats.home.squad
+                if winner.club == TIMELINE.stats.home.name
+                else TIMELINE.stats.away.squad
+            )
+            other_squad = (
+                TIMELINE.stats.away.squad
+                if winning_squad is TIMELINE.stats.home.squad
+                else TIMELINE.stats.home.squad
+            )
+            team_a, team_b = winning_squad, other_squad
+            att_a, att_b = team_a.attack, team_b.attack
+            mid_a, mid_b = team_a.midfield, team_b.midfield
+            def_a, def_b = team_a.defence, team_b.defence
+            gk_a, gk_b = team_a.goalkeeper[0], team_b.goalkeeper[0]
+            TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(winner.id)
+            TARGET_PLAYER_ID = str(winner.id)
+            BALL_TO = getattr(
+                PositionChoices,
+                str(getattr(winner.match_position, "value", winner.match_position)),
+                PositionChoices.CB,
+            )
+            if event["type"] == "tackle_won":
+                winner.__dict__["tackles_stat"] = (
+                    int(getattr(winner, "tackles_stat", 0) or 0) + 1
+                )
+            elif event["type"] == "ball_interception":
+                winner.__dict__["interceptions_stat"] = (
+                    int(getattr(winner, "interceptions_stat", 0) or 0) + 1
+                )
+            TIMELINE.timeline.append(Timeline(
+                min=MINUTE,
+                commentary=(
+                    f"{winner.full_name} wins the ball."
+                    if event["type"] == "ball_recovery"
+                    else f"{winner.full_name} intercepts the ball."
+                    if event["type"] == "ball_interception"
+                    else f"{winner.full_name} wins the tackle."
+                ),
+                player=winner,
+            ))
+
     MINUTE += 0.1
 
     if MINUTE == 45:  # half time.
