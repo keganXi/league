@@ -94,3 +94,11 @@ Start with Phase 0 and Phase 1. Do not attempt to replace every action resolver 
 - A player whose role or squad group changes during an in-match formation adjustment moves toward the new tactical anchor over multiple updates instead of being snapped instantly into place.
 - Added tests for substitution entry, outgoing-player removal, carrier handover, and formation-role movement.
 - Automated tests have not yet been run.
+
+
+### Phase 2 — compactness and active off-ball support
+
+- Defensive shape now compresses the team's horizontal spread and pulls the defensive, midfield, and forward lines modestly towards the live ball coordinate. The configured narrow/standard/wide compactness still controls how tightly the team contracts.
+- In possession, off-ball players evaluate nearby coordinates around the ball, favouring reachable passing angles with space from opponents and enough separation from teammates. They move towards those support positions instead of only advancing towards a fixed role anchor.
+- Support movement is more decisive, while existing specialised runs, drop-deeper support, and player instructions remain part of the movement decision.
+- Added focused tests for open-coordinate support movement and defensive compactness. Tests have been added but not executed.
