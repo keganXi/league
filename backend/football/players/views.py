@@ -158,10 +158,13 @@ class ShortlistAPI(APIView):
     def get(self, request, format=None):
         queryset = Shortlist.objects.select_related("club").prefetch_related("players")
         league = request.query_params.get("league")
+        club_id = request.query_params.get("club_id")
         window = request.query_params.get("window")
         season_start = request.query_params.get("season_start", season_year()["start"])
         if league:
             queryset = queryset.filter(club__league=league)
+        if club_id:
+            queryset = queryset.filter(club_id=club_id)
         recommendations = ShortlistRecommendation.objects.select_related(
             "player", "player__club", "player__gk", "player__passing",
             "player__control", "player__vision", "player__positioning",

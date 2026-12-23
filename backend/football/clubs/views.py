@@ -13,6 +13,10 @@ from clubs.trophies import award_league_title_if_complete
 from players.monthly_awards import record_monthly_fixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
 from managers.job_security import process_completed_fixture
+from managers.ai_transfer_market import process_ai_transfer_market
+from managers.ai_loan_market import process_ai_loan_market
+from managers.loan_management import process_career_loan_market_interest
+from managers.career_transfer_market import process_career_transfer_market_interest
 
 # serializers
 from clubs.serializers import (
@@ -47,6 +51,60 @@ from utilities.utils import season_year, start_season_year, watch_token
 # Create your views here.
 
 logger = logging.getLogger(__name__)
+
+def _process_completed_market_round(season_start, league, gameweek):
+    """Run every gameweek-driven transfer and loan market after a league round."""
+    processors = (
+        ("AI transfer market", process_ai_transfer_market),
+        ("AI loan market", process_ai_loan_market),
+        ("Career loan-market interest", process_career_loan_market_interest),
+        ("Career transfer-market interest", process_career_transfer_market_interest),
+    )
+    for label, processor in processors:
+        try:
+            processor(season_start, league, gameweek)
+        except Exception:
+            logger.exception(
+                "%s failed for %s season %s GW%s",
+                label, league, season_start, gameweek,
+            )
+
+
+
+def _match_squad_players(stats):
+    """Return every player record captured in a match snapshot."""
+    squad_stats = stats.squad
+    return [
+        *squad_stats.attack,
+        *squad_stats.midfield,
+        *squad_stats.defence,
+        *squad_stats.goalkeeper,
+        *squad_stats.subs,
+    ]
+
+
+def _match_player_by_name(stats, full_name):
+    """Resolve substitution names through match IDs, not a mutable club/name query."""
+    match_player = next(
+        (item for item in _match_squad_players(stats) if item.full_name == full_name),
+        None,
+    )
+    if match_player is None:
+        raise Player.DoesNotExist(
+            "Player %r was not present in the saved match snapshot." % full_name
+        )
+    return Player.objects.get(pk=match_player.id)
+
+
+def _update_match_career_events(stats, stat_field, update_method):
+    """Apply goals/assists using the player IDs and event totals in match data."""
+    for match_player in _match_squad_players(stats):
+        event_count = int(getattr(match_player, stat_field, 0) or 0)
+        if not event_count:
+            continue
+        player = Player.objects.get(pk=match_player.id)
+        for _ in range(event_count):
+            getattr(player, update_method)()
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5):
@@ -838,7 +896,6 @@ class PlayMatchAPI(APIView):
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
                     record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
-                    process_completed_fixture(fixture_qs)
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
                         LeagueChoices.LA_LIGA: 38,
@@ -848,179 +905,131 @@ class PlayMatchAPI(APIView):
                             fixture_qs.league, fixture_qs.start, fixture_qs.end
                         )
 
-                    # home scorers
-                    [
-                        Player.objects.get(
-                            full_name=item, club__name=fixture_qs.home.name
-                        ).update_career_goals()
-                        for item in post_match_stats.stats.home.scorers
-                    ]
+                    # home career goals
+                    _update_match_career_events(
+                        post_match_stats.stats.home, "goals_stat", "update_career_goals"
+                    )
 
-                    # away scorers
-                    [
-                        Player.objects.get(
-                            full_name=item, club__name=fixture_qs.away.name
-                        ).update_career_goals()
-                        for item in post_match_stats.stats.away.scorers
-                    ]
+                    # away career goals
+                    _update_match_career_events(
+                        post_match_stats.stats.away, "goals_stat", "update_career_goals"
+                    )
 
-                    # home assists
-                    [
-                        Player.objects.get(
-                            full_name=item, club__name=fixture_qs.home.name
-                        ).update_career_assists()
-                        for item in post_match_stats.stats.home.assists
-                    ]
+                    # home career assists
+                    _update_match_career_events(
+                        post_match_stats.stats.home, "assists_stat", "update_career_assists"
+                    )
 
-                    # away assists
-                    [
-                        Player.objects.get(
-                            full_name=item, club__name=fixture_qs.away.name
-                        ).update_career_assists()
-                        for item in post_match_stats.stats.away.assists
-                    ]
+                    # away career assists
+                    _update_match_career_events(
+                        post_match_stats.stats.away, "assists_stat", "update_career_assists"
+                    )
 
                     # home attackers shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.home.squad.attack
                     ]
 
                     # home attackers dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.home.squad.attack
                     ]
 
                     # home attackers dribbles complete
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.home.squad.attack
                     ]
 
                     # home midfields shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.home.squad.midfield
                     ]
 
                     # home midfields dribbles complete
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.home.squad.midfield
                     ]
 
                     # home midfields dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.home.squad.midfield
                     ]
 
                     # home defence shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.home.squad.defence
                     ]
 
                     # home defence dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.home.squad.defence
                     ]
 
                     # home defence dribbles complete
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.home.squad.defence
                     ]
 
                     # away attackers shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.away.squad.attack
                     ]
 
                     # away attackers dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.away.squad.attack
                     ]
 
                     # away attackers dribbles comeplete
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.away.squad.attack
                     ]
 
                     # away midfields shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.away.squad.midfield
                     ]
 
                     # away midfields dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.away.squad.midfield
                     ]
 
                     # away midfields dribbles complete
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.away.squad.midfield
                     ]
 
                     # away defence shots
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_shots(item.shots_stat)
+                        Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                         for item in post_match_stats.stats.away.squad.defence
                     ]
 
                     # away defence dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles(item.dribbles_stat)
+                        Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                         for item in post_match_stats.stats.away.squad.defence
                     ]
 
                     # away defence dribbles
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_dribbles_complete(item.dribble_completion)
+                        Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                         for item in post_match_stats.stats.away.squad.defence
                     ]
 
@@ -1031,30 +1040,22 @@ class PlayMatchAPI(APIView):
                         *post_match_stats.stats.home.squad.goalkeeper,
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_career_apps()
+                        Player.objects.get(pk=item.id).update_career_apps()
                         for item in home_squad_apps
                     ]  # update players (home) career appearances
 
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_stamina(item.stamina)
+                        Player.objects.get(pk=item.id).update_stamina(item.stamina)
                         for item in home_squad_apps
                     ]  # update players (home) stamina
 
                     [
-                        Player.objects.get(
-                            full_name=item.off, club__name=fixture_qs.home.name
-                        ).update_career_apps()
+                        _match_player_by_name(post_match_stats.stats.home, item.off).update_career_apps()
                         for item in post_match_stats.stats.home.squad.sub_changes
                     ]  # update subbed players (home) career appearances
 
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).update_stamina(item.stamina)
+                        Player.objects.get(pk=item.id).update_stamina(item.stamina)
                         for item in post_match_stats.stats.home.squad.subs
                     ]  # update subbed players (home) stamina
 
@@ -1065,30 +1066,22 @@ class PlayMatchAPI(APIView):
                         *post_match_stats.stats.away.squad.goalkeeper,
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_career_apps()
+                        Player.objects.get(pk=item.id).update_career_apps()
                         for item in away_squad_apps
                     ]  # update players (away) career appearances
 
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_stamina(item.stamina)
+                        Player.objects.get(pk=item.id).update_stamina(item.stamina)
                         for item in away_squad_apps
                     ]  # update players (away) stamina
 
                     [
-                        Player.objects.get(
-                            full_name=item.off, club__name=fixture_qs.away.name
-                        ).update_career_apps()
+                        _match_player_by_name(post_match_stats.stats.away, item.off).update_career_apps()
                         for item in post_match_stats.stats.away.squad.sub_changes
                     ]  # update subbed players (away) career appearances
 
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).update_stamina(item.stamina)
+                        Player.objects.get(pk=item.id).update_stamina(item.stamina)
                         for item in post_match_stats.stats.away.squad.subs
                     ]  # update subbed players (away) stamina
 
@@ -1108,33 +1101,23 @@ class PlayMatchAPI(APIView):
                     home_sub = post_match_stats.stats.home.squad.subs
                     home_goalkeeper = post_match_stats.stats.home.squad.goalkeeper
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in home_attack
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in home_midfield
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in home_defence
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in home_goalkeeper
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.home.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in home_sub
                     ]
 
@@ -1145,35 +1128,30 @@ class PlayMatchAPI(APIView):
                     away_sub = post_match_stats.stats.away.squad.subs
                     away_goalkeeper = post_match_stats.stats.away.squad.goalkeeper
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_attack
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_midfield
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_defence
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_sub
                     ]
                     [
-                        Player.objects.get(
-                            full_name=item.full_name, club__name=fixture_qs.away.name
-                        ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                         for item in away_goalkeeper
                     ]
+
+                    # Process manager/job-security consequences only after every participant's
+                    # post-match statistics have been attributed to their matchday club.
+                    process_completed_fixture(fixture_qs)
+
 
         live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         if live_session:
@@ -1271,6 +1249,19 @@ class PlayMatchAPI(APIView):
                 fixture_qs.home.manager_club.first(),
                 fixture_qs.away.manager_club.first(),
             )
+            if fixture_qs.league != LeagueChoices.FRIENDLY:
+                completed_rounds = SeasonFixture.objects.filter(
+                    start=fixture_qs.start,
+                    end=fixture_qs.end,
+                    gw=fixture_qs.gw,
+                    played=True,
+                ).exclude(league=LeagueChoices.FRIENDLY).values_list(
+                    "league", "start", "gw"
+                ).distinct()
+                for completed_league, season_start, completed_gameweek in completed_rounds:
+                    _process_completed_market_round(
+                        season_start, completed_league, completed_gameweek
+                    )
             if fixture_qs.gw == {
                 LeagueChoices.PREMIER_LEAGUE: 38,
                 LeagueChoices.LA_LIGA: 38,
@@ -1280,179 +1271,131 @@ class PlayMatchAPI(APIView):
                     fixture_qs.league, fixture_qs.start, fixture_qs.end
                 )
 
-            # home scorers
-            [
-                Player.objects.get(
-                    full_name=item, club__name=fixture_qs.home.name
-                ).update_career_goals()
-                for item in post_match_stats.stats.home.scorers
-            ]
+            # home career goals
+            _update_match_career_events(
+                post_match_stats.stats.home, "goals_stat", "update_career_goals"
+            )
 
-            # away scorers
-            [
-                Player.objects.get(
-                    full_name=item, club__name=fixture_qs.away.name
-                ).update_career_goals()
-                for item in post_match_stats.stats.away.scorers
-            ]
+            # away career goals
+            _update_match_career_events(
+                post_match_stats.stats.away, "goals_stat", "update_career_goals"
+            )
 
-            # home assists
-            [
-                Player.objects.get(
-                    full_name=item, club__name=fixture_qs.home.name
-                ).update_career_assists()
-                for item in post_match_stats.stats.home.assists
-            ]
+            # home career assists
+            _update_match_career_events(
+                post_match_stats.stats.home, "assists_stat", "update_career_assists"
+            )
 
-            # away assists
-            [
-                Player.objects.get(
-                    full_name=item, club__name=fixture_qs.away.name
-                ).update_career_assists()
-                for item in post_match_stats.stats.away.assists
-            ]
+            # away career assists
+            _update_match_career_events(
+                post_match_stats.stats.away, "assists_stat", "update_career_assists"
+            )
 
             # home attackers shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.home.squad.attack
             ]
 
             # home attackers dribbles
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.home.squad.attack
             ]
 
             # home attackers dribbles complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.home.squad.attack
             ]
 
             # home midfields shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.home.squad.midfield
             ]
 
             # home midfields dribbles
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.home.squad.midfield
             ]
 
             # home midfields dribbles complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.home.squad.midfield
             ]
 
             # home defence shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.home.squad.defence
             ]
 
             # home defence dribbles
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.home.squad.defence
             ]
 
             # home defence dribbles complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.home.squad.defence
             ]
 
             # away attackers shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.away.squad.attack
             ]
 
             # away attackers dribble
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.away.squad.attack
             ]
 
              # away attackers dribble complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.away.squad.attack
             ]
 
             # away midfields shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.away.squad.midfield
             ]
 
             # away midfields dribbles
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.away.squad.midfield
             ]
 
             # away midfields dribbles complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.away.squad.midfield
             ]
 
             # away defence shots
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_shots(item.shots_stat)
+                Player.objects.get(pk=item.id).update_shots(item.shots_stat)
                 for item in post_match_stats.stats.away.squad.defence
             ]
 
             # away defence dribbles
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles(item.dribbles_stat)
+                Player.objects.get(pk=item.id).update_dribbles(item.dribbles_stat)
                 for item in post_match_stats.stats.away.squad.defence
             ]
 
             # away defence dribbles complete
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_dribbles_complete(item.dribble_completion)
+                Player.objects.get(pk=item.id).update_dribbles_complete(item.dribble_completion)
                 for item in post_match_stats.stats.away.squad.defence
             ]
 
@@ -1463,30 +1406,22 @@ class PlayMatchAPI(APIView):
                 *post_match_stats.stats.home.squad.goalkeeper,
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_career_apps()
+                Player.objects.get(pk=item.id).update_career_apps()
                 for item in home_squad_apps
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_stamina(item.stamina)
+                Player.objects.get(pk=item.id).update_stamina(item.stamina)
                 for item in home_squad_apps
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.off, club__name=fixture_qs.home.name
-                ).update_career_apps()
+                _match_player_by_name(post_match_stats.stats.home, item.off).update_career_apps()
                 for item in post_match_stats.stats.home.squad.sub_changes
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).update_stamina(item.stamina)
+                Player.objects.get(pk=item.id).update_stamina(item.stamina)
                 for item in post_match_stats.stats.home.squad.subs
             ]
 
@@ -1497,30 +1432,22 @@ class PlayMatchAPI(APIView):
                 *post_match_stats.stats.away.squad.goalkeeper,
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_career_apps()
+                Player.objects.get(pk=item.id).update_career_apps()
                 for item in away_squad_apps
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_stamina(item.stamina)
+                Player.objects.get(pk=item.id).update_stamina(item.stamina)
                 for item in away_squad_apps
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.off, club__name=fixture_qs.away.name
-                ).update_career_apps()
+                _match_player_by_name(post_match_stats.stats.away, item.off).update_career_apps()
                 for item in post_match_stats.stats.away.squad.sub_changes
             ]
 
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).update_stamina(item.stamina)
+                Player.objects.get(pk=item.id).update_stamina(item.stamina)
                 for item in post_match_stats.stats.away.squad.subs
             ]
 
@@ -1538,33 +1465,23 @@ class PlayMatchAPI(APIView):
             home_sub = post_match_stats.stats.home.squad.subs
             home_goalkeeper = post_match_stats.stats.home.squad.goalkeeper
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in home_attack
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in home_midfield
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in home_defence
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in home_goalkeeper
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.home.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in home_sub
             ]
 
@@ -1575,33 +1492,23 @@ class PlayMatchAPI(APIView):
             away_sub = post_match_stats.stats.away.squad.subs
             away_goalkeeper = post_match_stats.stats.away.squad.goalkeeper
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).form.create(form=item.form_stat)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat)
                 for item in away_attack
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_midfield
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_defence
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_sub
             ]
             [
-                Player.objects.get(
-                    full_name=item.full_name, club__name=fixture_qs.away.name
-                ).form.create(form=item.form_stat, gw=fixture_qs.gw)
+                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
                 for item in away_goalkeeper
             ]
 
@@ -1644,6 +1551,23 @@ class PlayMatchAPI(APIView):
                         "Scouting round failed for %s season %s GW%s",
                         league, fixture_qs.start, gameweek,
                     )
+
+        if fixture_qs != "" and fixture_qs.league != LeagueChoices.FRIENDLY:
+            # Process due loans only after the relevant league gameweek is complete.
+            from managers.loan_management import process_completed_loan_returns
+
+            completed_rounds = self.model_class.objects.filter(
+                start=fixture_qs.start,
+                gw=fixture_qs.gw,
+                played=True,
+            ).values_list("league", "gw").distinct()
+            for completed_league, completed_gameweek in completed_rounds:
+                process_completed_loan_returns(
+                    fixture_qs.start, completed_league, completed_gameweek
+                )
+                _process_completed_market_round(
+                    fixture_qs.start, completed_league, completed_gameweek
+                )
 
         return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 

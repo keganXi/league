@@ -4,7 +4,12 @@ from django.core.management import call_command
 from django.db import transaction
 
 from clubs.models import Club, SeasonExpectancy, SeasonFixture, WatchToken
-from managers.models import Manager
+from managers.models import (
+    AIClubLoanMarketRun,
+    AIClubMarketRun,
+    CareerTransferMarketRun,
+    Manager,
+)
 from news.models import News
 from players.models import (
     AttributeRating,
@@ -42,6 +47,13 @@ def reset_and_regenerate_world():
     SeasonFixture.objects.all().delete()
     WatchToken.objects.all().delete()
     SeasonExpectancy.objects.all().delete()
+
+    # Market-run rows have no foreign keys to the generated world, so they
+    # must be cleared explicitly to avoid stale idempotency records blocking
+    # market processing in the newly generated world.
+    AIClubMarketRun.objects.all().delete()
+    AIClubLoanMarketRun.objects.all().delete()
+    CareerTransferMarketRun.objects.all().delete()
 
     # Delete entities before their shared AttributeRating rows. This also
     # removes free agents, whose club foreign key is nullable.
