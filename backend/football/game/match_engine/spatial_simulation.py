@@ -190,7 +190,30 @@ class SpatialSimulation:
         mode = ball_state.get("mode", ball.get("mode", "controlled"))
         carrier_id = ball_state.get("carrier_id", ball.get("carrier_id"))
 
-        if mode == "controlled" and carrier_id is not None:
+        ball_intent = intents.get("ball", {}) or {}
+        if mode == "controlled" and carrier_id is not None and ball_intent.get("target") is not None:
+            carrier = next(
+                (player for player in self._players(live_state)
+                 if str(player.get("id")) == str(carrier_id)),
+                None,
+            )
+            if carrier is not None:
+                from game.match_engine.spatial_ball import start_ball_flight
+                start_ball_flight(
+                    live_state,
+                    target=ball_intent["target"],
+                    speed=ball_intent.get("speed", 24.0),
+                    flight_type=ball_intent.get("flight_type", "ground"),
+                    action=ball_intent.get("action", "pass"),
+                    passer_id=carrier_id,
+                    intended_receiver_id=ball_intent.get("receiver_id"),
+                    peak_height=ball_intent.get("peak_height", 5.0),
+                )
+                mode = "in_flight"
+                carrier_id = None
+            else:
+                ball_state.update({"mode": "loose", "carrier_id": None})
+        elif mode == "controlled" and carrier_id is not None:
             carrier = next(
                 (player for player in self._players(live_state)
                  if str(player.get("id")) == str(carrier_id)),
@@ -198,8 +221,10 @@ class SpatialSimulation:
             )
             if carrier is not None:
                 ball["x"], ball["y"] = carrier["x"], carrier["y"]
-        else:
-            ball_intent = intents.get("ball", {}) or {}
+        if ball_state.get("mode") == "in_flight":
+            from game.match_engine.spatial_ball import advance_ball_flight
+            advance_ball_flight(live_state, self.tick_seconds)
+        elif ball_state.get("mode") != "controlled":
             velocity = ball_intent.get(
                 "velocity", (ball_state.get("vx", 0.0), ball_state.get("vy", 0.0))
             )
