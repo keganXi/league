@@ -61,6 +61,27 @@ def _buyer_fit(buyer, player, player_overall):
     return positional_need + upgrade_fit
 
 
+def _expire_previous_season_listings(season_start, league):
+    stale = CareerTransferListing.objects.filter(
+        status="active", season_start__lt=season_start, seller_club__league=league,
+    ).select_related("player", "seller_club")
+    for listing in stale:
+        with transaction.atomic():
+            locked = CareerTransferListing.objects.select_for_update().get(pk=listing.pk)
+            if locked.status != "active":
+                continue
+            player = Player.objects.select_for_update().get(pk=locked.player_id)
+            if player.club_id == locked.seller_club_id and player.transfer_status == TransferStatusChoices.TRANSFER_LISTED:
+                player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+                player.save(update_fields=("transfer_status",))
+            CareerTransferOffer.objects.filter(
+                player=player, seller_club=locked.seller_club,
+                status__in=("pending", "buyer_countered", "agreed"),
+            ).update(status="rejected")
+            locked.status = "withdrawn"
+            locked.save(update_fields=("status", "updated_at"))
+
+
 def process_career_transfer_market_interest(season_start, league, gameweek):
     """Generate considered AI bids for listed and unlisted career-managed players.
 
@@ -68,6 +89,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
     windows. Each player can attract up to three distinct AI clubs over time.
     """
     gameweek = int(gameweek)
+    _expire_previous_season_listings(season_start, league)
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return {"offers": 0}
     fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
