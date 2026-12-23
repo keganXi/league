@@ -69,10 +69,20 @@ def resolve_spatial_interactions(state, intents=None):
                 and path_distance <= 1.15
             )
             separation = min(endpoint_distance, path_distance) if is_path_interception else endpoint_distance
-            if endpoint_distance <= 1.25 or is_path_interception:
+            ball_height = float(ball.get("z", 0.0) or 0.0)
+            aerial_reach = (
+                _attribute(player, "jumping") * 0.45
+                + _attribute(player, "heading") * 0.35
+                + _attribute(player, "positioning") * 0.20
+            )
+            in_aerial_reach = ball_height <= 1.0 or (
+                aerial_reach >= ball_height and separation <= 2.0
+            )
+            if (endpoint_distance <= 1.25 or is_path_interception) and in_aerial_reach:
                 control = _attribute(player, "control")
                 technique = _attribute(player, "first_touch", control)
-                score = (control * 0.55) + (technique * 0.25) - separation
+                aerial_bonus = aerial_reach * 0.12 if ball_height > 1.0 else 0.0
+                score = (control * 0.55) + (technique * 0.25) + aerial_bonus - separation
                 eligible.append((score, -separation, team, player, is_path_interception))
         if eligible:
             eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
@@ -221,9 +231,10 @@ class SpatialSimulation:
             )
             if carrier is not None:
                 ball["x"], ball["y"] = carrier["x"], carrier["y"]
+        flight_events = []
         if ball_state.get("mode") == "in_flight":
             from game.match_engine.spatial_ball import advance_ball_flight
-            advance_ball_flight(live_state, self.tick_seconds)
+            flight_events = advance_ball_flight(live_state, self.tick_seconds)
         elif ball_state.get("mode") != "controlled":
             velocity = ball_intent.get(
                 "velocity", (ball_state.get("vx", 0.0), ball_state.get("vy", 0.0))
@@ -242,7 +253,8 @@ class SpatialSimulation:
             })
 
         live_state["tick_seconds"] = self.tick_seconds
-        events = resolve_spatial_interactions(live_state, intents)
+        events = list(flight_events)
+        events.extend(resolve_spatial_interactions(live_state, intents))
         if resolve is not None:
             events.extend(resolve(live_state, intents) or [])
         live_state["simulation_time"] = round(
