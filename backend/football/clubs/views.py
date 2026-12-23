@@ -16,6 +16,7 @@ from managers.job_security import process_completed_fixture
 from managers.ai_transfer_market import process_ai_transfer_market
 from managers.ai_loan_market import process_ai_loan_market
 from managers.loan_management import process_career_loan_market_interest
+from managers.career_transfer_market import process_career_transfer_market_interest
 
 # serializers
 from clubs.serializers import (
@@ -1291,6 +1292,9 @@ class PlayMatchAPI(APIView):
                         season_start, completed_league, completed_gameweek
                     )
                     process_career_loan_market_interest(
+                        season_start, completed_league, completed_gameweek
+                    )
+                    process_career_transfer_market_interest(
                         season_start, completed_league, completed_gameweek
                     )
             if fixture_qs.gw == {
