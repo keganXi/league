@@ -853,7 +853,7 @@ class CareerRecruitmentAPI(APIView):
             player = Player.objects.filter(pk=player_id).select_related("club").first()
             if player is None or player.club_id == career.club_id or player.club_id is None:
                 return Response({"message": "Choose a player currently contracted to another club."}, status=status.HTTP_404_NOT_FOUND)
-            shortlist, _ = Shortlist.objects.get_or_create(club=career.club)
+            shortlist, _ = Shortlist.objects.filter(club=career.club).first() or Shortlist.objects.create(club=career.club)
             if action == "shortlist":
                 shortlist.players.add(player)
                 message = f"{player.full_name} added to your shortlist."
