@@ -7,7 +7,7 @@ action resolution remains a separate compatibility path during migration.
 
 from copy import deepcopy
 
-from game.match_engine.spatial import build_spatial_snapshot, distance
+from game.match_engine.spatial import build_spatial_snapshot, clamp_point, distance
 from game.match_engine.spatial_simulation import SpatialSimulation
 
 
@@ -250,6 +250,70 @@ class SpatialMatchLoop:
                                     "speed": 27.0,
                                     "flight_type": "ground", "action": "pass",
                                 }
+
+                    # If no pass or shot is selected, carry into the best
+                    # available channel. Evaluate candidate routes against
+                    # actual defender positions rather than formation labels.
+                    if not ball_intent:
+                        dribbling = float(carrier.get("dribbling", 5.0) or 0.0)
+                        control = float(carrier.get("control", 5.0) or 0.0)
+                        strength = float(carrier.get("strength", 5.0) or 0.0)
+                        if dribbling > 10.0:
+                            dribbling /= 10.0
+                        if control > 10.0:
+                            control /= 10.0
+                        if strength > 10.0:
+                            strength /= 10.0
+                        # More skilled carriers can commit to a longer carry;
+                        # pressure shortens the safe distance.
+                        carry_distance = max(
+                            2.0, min(6.0, 2.5 + dribbling * 0.25
+                                     + control * 0.12 - max(0.0, 5.0-pressure) * 0.35)
+                        )
+                        directions = (
+                            (1.0, 0.0), (1.0, -0.65), (1.0, 0.65),
+                            (0.45, -1.0), (0.45, 1.0),
+                            (-0.25, -1.0), (-0.25, 1.0),
+                        )
+                        routes = []
+                        for dx, dy in directions:
+                            target = clamp_point((
+                                point[0] + dx * carry_distance * direction,
+                                point[1] + dy * carry_distance,
+                            ))
+                            progress = (target[0] - point[0]) * direction
+                            endpoint_space = min(
+                                (distance(target, (float(op.get("x", 50.0)),
+                                                   float(op.get("y", 50.0))))
+                                 for op in opponents), default=20.0
+                            )
+                            midpoint = ((point[0] + target[0]) / 2.0,
+                                        (point[1] + target[1]) / 2.0)
+                            lane_space = min(
+                                (distance(midpoint, (float(op.get("x", 50.0)),
+                                                     float(op.get("y", 50.0))))
+                                 for op in opponents), default=20.0
+                            )
+                            # Avoid carrying straight into a defender; retain
+                            # forward intent but allow a lateral escape route.
+                            score = (
+                                min(endpoint_space, 14.0) * 0.75
+                                + min(lane_space, 12.0) * 0.45
+                                + progress * 0.55
+                                + dribbling * 0.12 + control * 0.08
+                                - max(0.0, 2.0-endpoint_space) * (1.2-strength*0.04)
+                                - (2.0 if target[1] < 2.0 or target[1] > 98.0 else 0.0)
+                            )
+                            routes.append((score, target))
+                        if routes:
+                            _, carry_target = max(routes, key=lambda item: item[0])
+                            carrier_intent = player_intents.get(str(carrier_id))
+                            if carrier_intent is not None:
+                                carrier_intent["target"] = carry_target
+                                carrier_intent["movement"] = "spatial_dribble"
+                                carrier_intent["max_speed"] = max(
+                                    2.5, carrier_intent["max_speed"] * 0.92
+                                )
 
             return {
                 "players": player_intents,
