@@ -13,7 +13,7 @@ const priorityTone: Record<string, string> = {
   LOW: "border-white/10 bg-white/[0.04] text-white/45",
 };
 
-const ManagerShortlist: React.FC<{ careerId: number }> = ({ careerId }) => {
+const ManagerShortlist: React.FC<{ careerId: number; clubId: number }> = ({ careerId, clubId }) => {
   const [shortlists, setShortlists] = useState<CareerShortlist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,12 +27,12 @@ const ManagerShortlist: React.FC<{ careerId: number }> = ({ careerId }) => {
     let active = true;
     setLoading(true);
     setError("");
-    fetchCareerShortlist(careerId)
+    fetchCareerShortlist(clubId)
       .then((data) => { if (active) setShortlists(data); })
       .catch((reason: Error) => { if (active) setError(reason.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [careerId]);
+  }, [clubId]);
 
 
   useEffect(() => { fetchCareerRecruitment(careerId).then(setRecruitment).catch((error: Error) => setActivityMessage(error.message)); }, [careerId]);
