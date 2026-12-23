@@ -706,16 +706,7 @@ export interface CareerTransferHubData {
     start_gameweek: number | null;
     end_gameweek: number | null;
   }[];
-  unlisted_loan_targets: {
-    player_id: number;
-    player: string;
-    player_image: string;
-    position: string;
-    age: number;
-    club: string;
-    club_id: number;
-    club_image: string;
-  }[];
+
 }
 
 export interface CareerLoanListingBackfillResult {
