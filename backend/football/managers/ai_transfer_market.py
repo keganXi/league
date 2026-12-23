@@ -126,119 +126,120 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
 
 def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     completed = 0
-    window_start, window_end = window_bounds
-    active_listings = AIClubTransferListing.objects.filter(
-        status="active",
-        season_start=season_start,
-        seller_club__league=clubs[0].league if clubs else "",
-        listed_gameweek__lt=gameweek,
-    ).select_related("player", "seller_club").order_by("listed_gameweek", "asking_price")
-    listed_player_ids = list(active_listings.values_list("player_id", flat=True))
-    listing_overall = {
-        row["id"]: float(row.get("overall") or 0)
-        for row in Player.objects.filter(pk__in=listed_player_ids).overall()
-    }
-
+    active_league = clubs[0].league if clubs else ""
+    
     for buyer in clubs:
-        already_bought = AIClubTransferListing.objects.filter(
-            buyer_club=buyer,
-            season_start=season_start,
-            completed_gameweek__range=(window_start, window_end),
-            status="completed",
-        ).exists()
-        if already_bought:
-            continue
-
-        buyer_players, buyer_overall = _club_players(buyer)
-        if len(buyer_players) >= 30:
-            continue
-        grouped = {}
-        for player in buyer_players:
-            grouped.setdefault(_group_for(player.position), []).append(player)
-
-        needs = []
-        for group, limit in GROUP_LIMITS.items():
-            members = grouped.get(group, [])
-            if len(members) < limit:
-                average = (
-                    sum(buyer_overall.get(player.id, 0) for player in members) / len(members)
-                    if members else 0
-                )
-                needs.append((limit - len(members), group, average))
-        if not needs:
-            continue
-        needs.sort(key=lambda item: (-item[0], item[1]))
-        listing = None
-        # Try the buyer's next positional needs if its biggest gap has no
-        # suitable listed player. Previously that first failed check stopped
-        # the club from considering every other position.
-        for need_gap, needed_group, average_quality in needs:
-            candidates = []
-            for candidate_listing in active_listings:
-                if candidate_listing.seller_club_id == buyer.id:
-                    continue
-                if _group_for(candidate_listing.player.position) != needed_group:
-                    continue
-                player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
-                if average_quality and player_overall < average_quality - 1.2:
-                    continue
-                if buyer.transfer_budget < candidate_listing.asking_price:
-                    continue
-                candidates.append((player_overall, candidate_listing))
-            if candidates:
-                candidates.sort(
-                    key=lambda item: (
-                        -item[0], item[1].asking_price, item[1].listed_gameweek
-                    )
-                )
-                listing = candidates[0][1]
+        # Keep recruiting while the club has a genuine squad need, an open
+        # registration slot and enough budget. There is no per-window signing cap.
+        while True:
+            buyer_players, buyer_overall = _club_players(buyer)
+            if len(buyer_players) >= 30:
                 break
 
-        if listing is None:
-            continue
+            grouped = {}
+            for player in buyer_players:
+                grouped.setdefault(_group_for(player.position), []).append(player)
 
-        with transaction.atomic():
-            locked_listing = AIClubTransferListing.objects.select_for_update().select_related(
-                "player", "seller_club"
-            ).get(pk=listing.pk)
-            if locked_listing.status != "active":
-                continue
-            player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
-            seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
-            locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
-            fee = int(locked_listing.asking_price)
-            if (
-                player.club_id != seller.id
-                or locked_buyer.player_club.count() >= 30
-                or locked_buyer.transfer_budget < fee
-            ):
-                continue
+            needs = []
+            for group, limit in GROUP_LIMITS.items():
+                members = grouped.get(group, [])
+                if len(members) < limit:
+                    average = (
+                        sum(buyer_overall.get(player.id, 0) for player in members) / len(members)
+                        if members else 0
+                    )
+                    needs.append((limit - len(members), group, average))
+            if not needs:
+                break
+            needs.sort(key=lambda item: (-item[0], item[1]))
 
-            locked_buyer.transfer_budget -= fee
-            seller.transfer_budget += fee
-            locked_buyer.save(update_fields=("transfer_budget",))
-            seller.save(update_fields=("transfer_budget",))
-            player.club = locked_buyer
-            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
-            player.save(update_fields=("club", "transfer_status"))
-            Transfer.objects.create(
-                player=player,
-                club_in=locked_buyer,
-                club_out=seller,
-                cost=fee,
-                status=TransferStatus.PERMANENT,
-                start=season_start,
-                end=season_year()["end"],
+            active_listings = AIClubTransferListing.objects.filter(
+                status="active",
+                season_start=season_start,
+                seller_club__league=active_league,
+                listed_gameweek__lt=gameweek,
+            ).select_related("player", "seller_club").order_by(
+                "listed_gameweek", "asking_price"
             )
-            locked_listing.status = "completed"
-            locked_listing.buyer_club = locked_buyer
-            locked_listing.completed_gameweek = gameweek
-            locked_listing.save(update_fields=(
-                "status", "buyer_club", "completed_gameweek", "updated_at"
-            ))
-            completed += 1
-    return completed
+            listed_player_ids = list(active_listings.values_list("player_id", flat=True))
+            listing_overall = {
+                row["id"]: float(row.get("overall") or 0)
+                for row in Player.objects.filter(pk__in=listed_player_ids).overall()
+            }
 
+            listing = None
+            for need_gap, needed_group, average_quality in needs:
+                candidates = []
+                for candidate_listing in active_listings:
+                    if candidate_listing.seller_club_id == buyer.id:
+                        continue
+                    if _group_for(candidate_listing.player.position) != needed_group:
+                        continue
+                    player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
+                    if average_quality and player_overall < average_quality - 1.2:
+                        continue
+                    if buyer.transfer_budget < candidate_listing.asking_price:
+                        continue
+                    candidates.append((player_overall, candidate_listing))
+                if candidates:
+                    candidates.sort(
+                        key=lambda item: (
+                            -item[0], item[1].asking_price, item[1].listed_gameweek
+                        )
+                    )
+                    listing = candidates[0][1]
+                    break
+
+            if listing is None:
+                break
+
+            purchase_completed = False
+            with transaction.atomic():
+                locked_listing = AIClubTransferListing.objects.select_for_update().select_related(
+                    "player", "seller_club"
+                ).get(pk=listing.pk)
+                if locked_listing.status != "active":
+                    continue
+                player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
+                seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
+                locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
+                fee = int(locked_listing.asking_price)
+                if (
+                    player.club_id == seller.id
+                    and locked_buyer.player_club.count() < 30
+                    and locked_buyer.transfer_budget >= fee
+                ):
+                    locked_buyer.transfer_budget -= fee
+                    seller.transfer_budget += fee
+                    locked_buyer.save(update_fields=("transfer_budget",))
+                    seller.save(update_fields=("transfer_budget",))
+                    player.club = locked_buyer
+                    player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+                    player.save(update_fields=("club", "transfer_status"))
+                    Transfer.objects.create(
+                        player=player,
+                        club_in=locked_buyer,
+                        club_out=seller,
+                        cost=fee,
+                        status=TransferStatus.PERMANENT,
+                        start=season_start,
+                        end=season_year()["end"],
+                    )
+                    locked_listing.status = "completed"
+                    locked_listing.buyer_club = locked_buyer
+                    locked_listing.completed_gameweek = gameweek
+                    locked_listing.save(update_fields=(
+                        "status", "buyer_club", "completed_gameweek", "updated_at"
+                    ))
+                    purchase_completed = True
+
+            if not purchase_completed:
+                # Avoid repeatedly selecting a listing that failed a transactional
+                # recheck (for example, a stale listing or changed budget).
+                break
+            completed += 1
+
+    return completed
 
 def _expire_previous_season_listings(season_start, league):
     stale_listings = AIClubTransferListing.objects.filter(
