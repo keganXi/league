@@ -309,6 +309,7 @@ def process_career_loan_market_interest(season_start, league, gameweek):
             if len(previous_ids) >= 3:
                 continue
 
+            position_group, depth_limit = _loan_position_group(player.position)
             player_overall = ratings.get(player.pk, 0.0)
             candidates = []
             for club in clubs:
