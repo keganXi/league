@@ -232,17 +232,32 @@ class SpatialMatchLoop:
                                 (distance(midpoint, (float(op.get("x", 50.0)), float(op.get("y", 50.0))))
                                  for op in opponents), default=20.0
                             )
+                            receiver_role = str(teammate.get("position", "")).upper()
+                            # The CAM is the link between midfield and attack.
+                            # Reward a central pocket option slightly ahead of
+                            # the carrier, even when it is not the most forward
+                            # pass available.
+                            central_pocket = (
+                                receiver_role in ("CAM", "LAM", "RAM")
+                                and -2.0 <= forward <= 12.0
+                                and 34.0 <= target[1] <= 66.0
+                                and receiver_pressure >= 3.5
+                                and lane_clearance >= 2.5
+                            )
                             score = (
                                 forward * 0.48 + min(receiver_pressure, 15.0) * 0.42
                                 + min(lane_clearance, 12.0) * 0.30
                                 + passing * 0.10 + vision * 0.08 - separation * 0.12
+                                + (3.0 if central_pocket else 0.0)
                             )
-                            options.append((score, teammate, target))
+                            options.append((score, teammate, target, central_pocket))
                         options.sort(key=lambda item: item[0], reverse=True)
                         if options:
-                            score, receiver, target = options[0]
+                            score, receiver, target, central_pocket = options[0]
                             if (pressure <= 3.2 and score >= 2.0) or (
                                 score >= 8.0 and (target[0] - point[0]) * direction >= 3.0
+                            ) or (
+                                central_pocket and score >= 7.0
                             ):
                                 ball_intent = {
                                     "target": target,
