@@ -323,6 +323,7 @@ export interface Match {
     stats: HomeAndAway,
     tactical_snapshots?: Array<TacticalSnapshot>,
     spatial_snapshots?: Array<SpatialSnapshot>,
+    spatial_state?: SpatialSnapshot,
     manager_impact?: ManagerImpact,
     win_probability?: WinProbability
     engine_state?: {
