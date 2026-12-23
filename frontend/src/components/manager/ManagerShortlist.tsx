@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CareerShortlist, fetchCareerShortlist } from "../../api/manager";
+import { CareerShortlist, fetchCareerShortlist, CareerRecruitmentData, fetchCareerRecruitment, careerRecruitmentAction } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 const money = (value: number) => new Intl.NumberFormat("en-GB", {
@@ -13,11 +13,14 @@ const priorityTone: Record<string, string> = {
   LOW: "border-white/10 bg-white/[0.04] text-white/45",
 };
 
-const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
+const ManagerShortlist: React.FC<{ careerId: number; clubId: number }> = ({ careerId, clubId }) => {
   const [shortlists, setShortlists] = useState<CareerShortlist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [recruitment, setRecruitment] = useState<CareerRecruitmentData | null>(null);
+  const [activityMessage, setActivityMessage] = useState("");
+  const [revisedBids, setRevisedBids] = useState<Record<number, string>>({});
   const pageSize = 5;
 
   useEffect(() => {
@@ -31,6 +34,13 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
     return () => { active = false; };
   }, [clubId]);
 
+
+  useEffect(() => { fetchCareerRecruitment(careerId).then(setRecruitment).catch((error: Error) => setActivityMessage(error.message)); }, [careerId]);
+
+  const act = async (action: "unshortlist" | "counter" | "accept" | "reject", details: { player_id?: number; offer_id?: number; offer_amount?: number }) => {
+    try { const result = await careerRecruitmentAction(careerId, action, details); setRecruitment(result.data); setActivityMessage(result.message); }
+    catch (error) { setActivityMessage(error instanceof Error ? error.message : "Unable to complete action."); }
+  };
 
   // A player can be recommended for multiple positional needs or windows.
   // Render one row per player while preserving all relevant target roles.
@@ -60,7 +70,7 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
   const pageCount = Math.max(1, Math.ceil(recommendations.length / pageSize));
   const visibleRecommendations = recommendations.slice((page - 1) * pageSize, page * pageSize);
 
-  useEffect(() => { setPage(1); }, [clubId, recommendations.length]);
+  useEffect(() => { setPage(1); }, [careerId, recommendations.length]);
 
 
   return (
@@ -74,6 +84,13 @@ const ManagerShortlist: React.FC<{ clubId: number }> = ({ clubId }) => {
         <span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-xs text-emerald-100/80">{recommendations.length} recommendations</span>
       </div>
 
+      <section className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Recruitment activity</p><h3 className="mt-1 text-base font-semibold">Your targets &amp; transfer bids</h3></div><p className="text-xs text-white/40">Available budget {money(recruitment?.available_transfer_budget || 0)}</p></div>
+        {activityMessage && <p className="mt-3 text-xs text-emerald-200/70">{activityMessage}</p>}
+        {(recruitment?.shortlist || []).map((target) => <div key={target.player_id} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3"><div><p className="text-sm font-medium text-white/85">{target.name}</p><p className="text-[10px] text-white/40">{target.club} · {target.position} · {target.age} yrs · OVR {target.overall.toFixed(1)}</p></div><div className="flex items-center gap-3"><span className="text-xs text-white/60">{money(target.market_value)}</span><button type="button" onClick={() => act("unshortlist", { player_id: target.player_id })} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[10px] text-white/55">Remove</button></div></div>)}
+        {(recruitment?.offers || []).map((offer) => <div key={offer.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3"><div><p className="text-sm font-medium text-white/85">{offer.player}</p><p className="text-[10px] text-white/40">{offer.seller_club} · Your bid {money(offer.offer_amount)}{offer.seller_counter ? " · Club counter " + money(offer.seller_counter) : ""}</p><p className="text-[9px] uppercase tracking-wider text-emerald-200/60">{offer.status === "buyer_countered" ? "Club countered" : offer.status === "agreed" ? "Fee agreed" : offer.status}</p></div><div className="flex gap-2">{offer.status === "buyer_countered" && <><input aria-label="Revised transfer bid" type="number" min={offer.offer_amount + 1} value={revisedBids[offer.id] || String(offer.seller_counter || offer.offer_amount)} onChange={(event) => setRevisedBids((current) => ({ ...current, [offer.id]: event.target.value }))} className="w-28 rounded-md border border-white/10 bg-black/25 px-2 py-1.5 text-right text-[10px] text-white" /><button type="button" onClick={() => act("counter", { offer_id: offer.id, offer_amount: Number(revisedBids[offer.id] || offer.seller_counter || offer.offer_amount) })} className="rounded-md border border-emerald-200/20 px-3 py-1.5 text-[10px] text-emerald-100">Revise bid</button></>}{offer.status === "agreed" && <button type="button" onClick={() => act("accept", { offer_id: offer.id })} className="rounded-md bg-emerald-300 px-3 py-1.5 text-[10px] font-semibold text-[#07110d]">Complete signing</button>}{["agreed", "buyer_countered"].includes(offer.status) && <button type="button" onClick={() => act("reject", { offer_id: offer.id })} className="rounded-md border border-rose-300/15 px-3 py-1.5 text-[10px] text-rose-200">Walk away</button>}</div></div>)}
+        {recruitment && recruitment.shortlist.length === 0 && recruitment.offers.length === 0 && <p className="mt-3 text-xs text-white/35">No saved targets or active bids. Add players from Scouting.</p>}
+      </section>
       {loading ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#101917] px-5 py-14 text-center text-sm text-white/40">Loading your shortlist…</div>
       ) : error ? (

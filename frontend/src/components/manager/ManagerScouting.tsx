@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ScoutingPlayer, ScoutingSearchResult, searchScoutingPlayers } from "../../api/manager";
+import { ScoutingPlayer, ScoutingSearchResult, searchScoutingPlayers, careerRecruitmentAction, manageCareerLoan } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import PlayerStyleBadges from "../PlayerStyleBadges";
 
@@ -143,7 +143,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
                 </tr>
               </thead>
               <tbody>
-                {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} />)}
+                {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} careerId={careerId} />)}
               </tbody>
             </table>
             {(results?.players.length || 0) === 0 && <div className="space-y-2 px-5 py-8 text-center">
@@ -159,7 +159,41 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   );
 };
 
-const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => (
+const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer; careerId: number }> = ({ player, careerId }) => {
+  const [bidOpen, setBidOpen] = useState(false);
+  const [loanOpen, setLoanOpen] = useState(false);
+  const [bid, setBid] = useState(String(player.market_value));
+  const [loanDuration, setLoanDuration] = useState("12");
+  const [loanPlayingTime, setLoanPlayingTime] = useState("squad");
+  const [loanWagePercent, setLoanWagePercent] = useState("50");
+  const [loanRecall, setLoanRecall] = useState("window");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const runLoanApproach = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const result = await manageCareerLoan(careerId, "approach", {
+        player_id: player.player_id,
+        duration_gameweeks: Number(loanDuration),
+        playing_time: loanPlayingTime,
+        wage_contribution_percent: Number(loanWagePercent),
+        recall_terms: loanRecall,
+      });
+      setMessage(result.message);
+      setLoanOpen(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to approach this player for a loan.");
+    } finally { setBusy(false); }
+  };
+  const run = async (action: "shortlist" | "offer") => {
+    setBusy(true); setMessage("");
+    try {
+      const result = await careerRecruitmentAction(careerId, action, action === "offer" ? { player_id: player.player_id, offer_amount: Number(bid) } : { player_id: player.player_id });
+      setMessage(result.message); if (action === "offer") setBidOpen(false);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Action failed."); }
+    finally { setBusy(false); }
+  };
+  return (
   <tr className="border-t border-white/[0.05] transition hover:bg-white/[0.025]">
     <td className="px-5 py-3">
       <div className="flex items-center gap-3">
@@ -177,8 +211,27 @@ const ScoutingPlayerRow: React.FC<{ player: ScoutingPlayer }> = ({ player }) => 
     <td className="px-3 py-3 text-center text-xs font-medium text-white/65">{player.position}</td>
     <td className="px-3 py-3 text-center"><span className="rounded-md bg-emerald-300/10 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-200">{player.overall.toFixed(1)}</span></td>
     <td className="px-3 py-3 text-right text-xs tabular-nums text-white/65">{money(player.market_value)}</td>
-    <td className="px-5 py-3 text-right text-[10px] text-white/45">{player.transfer_status}</td>
+    <td className="px-5 py-3 text-right">
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" disabled={busy} onClick={() => run("shortlist")} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[10px] font-medium text-white/65 hover:border-emerald-200/30 hover:text-emerald-100 disabled:opacity-40">Shortlist</button>
+        {player.can_approach_loan && <button type="button" disabled={busy || !player.club_id} onClick={() => { setLoanOpen((open) => !open); setBidOpen(false); }} className="rounded-md border border-sky-200/25 bg-sky-200/10 px-2.5 py-1.5 text-[10px] font-semibold text-sky-100 hover:bg-sky-200/15 disabled:opacity-40">Approach loan</button>}
+        <button type="button" disabled={busy || !player.club_id} onClick={() => { setBidOpen((open) => !open); setLoanOpen(false); }} className="rounded-md bg-emerald-300 px-2.5 py-1.5 text-[10px] font-semibold text-[#07110d] hover:bg-emerald-200 disabled:opacity-40">Make offer</button>
+      </div>
+      {loanOpen && <div className="mt-2 grid min-w-[260px] grid-cols-2 gap-2">
+        <label className="text-left text-[9px] text-white/45">Duration<select value={loanDuration} onChange={(event) => setLoanDuration(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="4">4 gameweeks</option><option value="8">8 gameweeks</option><option value="12">12 gameweeks</option><option value="38">Rest of season</option></select></label>
+        <label className="text-left text-[9px] text-white/45">Playing time<select value={loanPlayingTime} onChange={(event) => setLoanPlayingTime(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="prospect">Prospect</option><option value="squad">Squad player</option><option value="regular">Regular starter</option><option value="important">Important</option></select></label>
+        <label className="text-left text-[9px] text-white/45">Wage contribution (%)<input type="number" min="0" max="100" value={loanWagePercent} onChange={(event) => setLoanWagePercent(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white" /></label>
+        <label className="text-left text-[9px] text-white/45">Recall terms<select value={loanRecall} onChange={(event) => setLoanRecall(event.target.value)} className="mt-1 w-full rounded-md border border-white/10 bg-[#080d0c] px-2 py-1.5 text-[10px] text-white"><option value="immediate">Any time</option><option value="window">Transfer windows only</option><option value="none">No recall</option></select></label>
+        <div className="col-span-2 flex justify-end gap-1"><button type="button" disabled={busy || !/^\d+$/.test(loanWagePercent) || Number(loanWagePercent) > 100} onClick={runLoanApproach} className="rounded-md bg-sky-200 px-2.5 py-1.5 text-[10px] font-semibold text-[#07110d] disabled:opacity-40">{busy ? "Sending…" : "Send loan approach"}</button><button type="button" disabled={busy} onClick={() => setLoanOpen(false)} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[10px] text-white/60">Cancel</button></div>
+      </div>}
+      {bidOpen && <div className="mt-2 flex justify-end gap-1">
+        <input aria-label="Transfer offer" type="number" min="1" value={bid} onChange={(event) => setBid(event.target.value)} className="w-28 rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-right text-[10px] text-white" />
+        <button type="button" disabled={busy || Number(bid) <= 0} onClick={() => run("offer")} className="rounded-md border border-emerald-200/20 px-2 py-1.5 text-[10px] text-emerald-100 disabled:opacity-40">Send</button>
+      </div>}
+      {message && <p className="mt-1 max-w-[240px] text-right text-[9px] leading-4 text-emerald-200/70">{message}</p>}
+    </td>
   </tr>
-);
+  );
+};
 
 export default ManagerScouting;

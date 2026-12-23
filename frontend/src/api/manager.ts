@@ -300,6 +300,104 @@ export const fetchCareerDashboardData = async (careerId: number, league?: string
 };
 
 
+export interface CareerLoanRecommendation {
+  player_id: number;
+  name: string;
+  image: string;
+  position: string;
+  age: number;
+  overall: number;
+  appearances: number;
+  expected_playing_time: string;
+  reason: string;
+}
+
+export interface CareerLoanOffer {
+  id: number;
+  listing_id: number;
+  player_id: number;
+  player_name: string;
+  borrower_club: string;
+  parent_club?: string;
+  status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
+  duration_gameweeks: number;
+  playing_time: string;
+  wage_contribution_percent: number;
+  recall_terms: string;
+  negotiation_rounds: number;
+  loan_fee: number;
+  approach_type: "listed" | "unsolicited" | "manager";
+  created_at: string;
+}
+
+export interface CareerLoanListing {
+  id: number;
+  player_id: number;
+  player_name: string;
+  image: string;
+  position: string;
+  duration_gameweeks: number;
+  playing_time: string;
+  wage_contribution_percent: number;
+  recall_terms: string;
+  status: "listed" | "loaned" | "completed" | "withdrawn";
+  offers: { id: number; borrower_club: string; status: string; created_at: string }[];
+  borrower_club?: string;
+  start_gameweek?: number;
+  end_gameweek?: number;
+  agreement_status?: string;
+  loan_fee?: number;
+  can_recall?: boolean;
+}
+
+export interface CareerLoanMarket {
+  club: string;
+  club_id: number;
+  window: {
+    current_gameweek: number;
+    window: "SUMMER" | "JANUARY" | null;
+    is_open: boolean;
+    label: string;
+  };
+  recommendations: CareerLoanRecommendation[];
+  listings: CareerLoanListing[];
+  incoming_offers: CareerLoanOffer[];
+  active_loans: CareerLoanListing[];
+}
+
+export const fetchCareerLoans = async (careerId: number): Promise<CareerLoanMarket> => {
+  const res = await fetch(apiUrl.concat(`managers/career/loans/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load loan activity.");
+  return data as CareerLoanMarket;
+};
+
+export const manageCareerLoan = async (
+  careerId: number,
+  action: "offer" | "approach" | "withdraw" | "accept" | "reject" | "counter" | "recall",
+  details: {
+    player_id?: number;
+    ai_listing_id?: number;
+    listing_id?: number;
+    offer_id?: number;
+    duration_gameweeks?: number;
+    playing_time?: string;
+    wage_contribution_percent?: number;
+    recall_terms?: string;
+    loan_fee?: number;
+  } = {},
+): Promise<{ message: string; data: CareerLoanMarket }> => {
+  const res = await fetch(apiUrl.concat("managers/career/loans/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, action, ...details }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to complete this loan action.");
+  return data as { message: string; data: CareerLoanMarket };
+};
+
+
 export interface ScoutingPlayer {
   player_id: number;
   name: string;
@@ -317,6 +415,7 @@ export interface ScoutingPlayer {
   value_change_percent: number;
   form_rating: number;
   transfer_status: string;
+  can_approach_loan: boolean;
   style_badges: PlayerStyleBadge[];
   traits: string[];
 }
@@ -392,8 +491,13 @@ export interface CareerSaleOffer {
   buyer_club: string;
   buyer_club_id: number;
   asking_price: number;
+  market_value: number;
+  approach_type: "listed" | "unsolicited";
   offer_amount: number;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
+  counter_amount: number | null;
+  buyer_counter_amount: number | null;
+  negotiation_rounds: number;
   created_at: string;
 }
 
@@ -425,17 +529,18 @@ export const fetchCareerPlayerSales = async (careerId: number): Promise<CareerPl
 
 export const manageCareerPlayerSale = async (
   careerId: number,
-  action: "list" | "delist" | "accept" | "reject",
+  action: "list" | "delist" | "accept" | "reject" | "counter",
   playerId?: number,
   askingPrice?: number,
   offerId?: number,
+  counterAmount?: number,
 ): Promise<{ message: string; data: CareerPlayerSales }> => {
   const res = await fetch(apiUrl.concat("managers/career/player-sales/"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       career_id: careerId, action, player_id: playerId,
-      asking_price: askingPrice, offer_id: offerId,
+      asking_price: askingPrice, offer_id: offerId, counter_amount: counterAmount,
     }),
   });
   const data = await res.json();
@@ -520,4 +625,151 @@ export const fetchManagerMoves = async (league = "All leagues"): Promise<Manager
     events: (data.events || []) as ManagerFeedEvent[],
     leagues: (data.leagues || []) as string[],
   };
+};
+
+
+export interface CareerTransferHubClub {
+  club_id: number;
+  club: string;
+  image: string;
+  incoming_count: number;
+  outgoing_count: number;
+  transfer_spend: number;
+  transfer_income: number;
+  net_spend: number;
+}
+
+export interface CareerTransferHubTransfer {
+  id: number;
+  player: string;
+  player_image: string;
+  position: string;
+  from_club: string;
+  from_club_id: number;
+  from_club_image: string;
+  to_club: string;
+  to_club_id: number;
+  to_club_image: string;
+  fee: number;
+  type: "Permanent" | "Loan";
+  date: string;
+}
+
+export interface CareerTransferHubData {
+  season_start: number;
+  league: string;
+  available_leagues: string[];
+  summary: {
+    total_spend: number;
+    total_income: number;
+    net_spend: number;
+    completed_transfers: number;
+  };
+  clubs: CareerTransferHubClub[];
+  transfers: CareerTransferHubTransfer[];
+  available_players: {
+    id: number;
+    player: string;
+    player_image: string;
+    position: string;
+    age: number;
+    club: string;
+    club_id: number;
+    club_image: string;
+    asking_price: number;
+    listed_gameweek: number;
+  }[];
+  loan_diagnostics: {
+    ai_clubs: number;
+    listed: number;
+    active: number;
+    completed: number;
+    withdrawn: number;
+    processed_gameweeks: number[];
+  };
+  loans: {
+    id: number;
+    player: string;
+    player_image: string;
+    position: string;
+    age: number;
+    parent_club: string;
+    parent_club_id: number;
+    borrower_club: string;
+    status: "listed" | "active" | "completed";
+    playing_time: string;
+    loan_fee: number;
+    duration_gameweeks: number;
+    wage_contribution_percent: number;
+    recall_terms: string;
+    listed_gameweek: number;
+    start_gameweek: number | null;
+    end_gameweek: number | null;
+  }[];
+
+}
+
+export interface CareerLoanListingBackfillResult {
+  listed: number;
+  league: string;
+  season_start: number;
+  source_gameweek: number;
+  message: string;
+}
+
+export const backfillCareerLoanListings = async (
+  careerId: number,
+  league: string,
+): Promise<CareerLoanListingBackfillResult> => {
+  const res = await fetch(apiUrl.concat("managers/career/transfer-hub/backfill-loans/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, league }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to backfill AI loan listings.");
+  return data as CareerLoanListingBackfillResult;
+};
+
+export const fetchCareerTransferHub = async (
+  careerId: number,
+  league?: string,
+): Promise<CareerTransferHubData> => {
+  const leagueParam = league ? `&league=${encodeURIComponent(league)}` : "";
+  const res = await fetch(apiUrl.concat(`managers/career/transfer-hub/?career_id=${careerId}${leagueParam}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load league transfer activity.");
+  return data as CareerTransferHubData;
+};
+
+export interface CareerRecruitmentTarget { player_id: number; name: string; image: string; position: string; club: string; club_id: number; age: number; overall: number; market_value: number; }
+export interface CareerRecruitmentOffer { id: number; player_id: number; player: string; image: string; position: string; seller_club: string; offer_amount: number; seller_counter: number | null; status: string; negotiation_rounds: number; created_at: string; }
+export interface CareerRecruitmentData { shortlist: CareerRecruitmentTarget[]; offers: CareerRecruitmentOffer[]; available_transfer_budget: number; club_transfer_budget: number; }
+export const fetchCareerRecruitment = async (careerId: number): Promise<CareerRecruitmentData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/recruitment/?career_id=${careerId}`));
+  const data = await res.json(); if (!res.ok) throw new Error(data.message || "Unable to load recruitment data."); return data as CareerRecruitmentData;
+};
+export const careerRecruitmentAction = async (careerId: number, action: "shortlist" | "unshortlist" | "offer" | "counter" | "accept" | "reject", details: { player_id?: number; offer_id?: number; offer_amount?: number } = {}): Promise<{ message: string; data: CareerRecruitmentData }> => {
+  const res = await fetch(apiUrl.concat("managers/career/recruitment/"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ career_id: careerId, action, ...details }) });
+  const data = await res.json(); if (!res.ok) throw new Error(data.message || "Unable to complete recruitment action."); return data as { message: string; data: CareerRecruitmentData };
+};
+
+export interface CareerInboxMessage {
+  id: number; category: string; sender: string; subject: string;
+  body: string; is_read: boolean; created_at: string;
+}
+export interface CareerInboxData { messages: CareerInboxMessage[]; unread_count: number; }
+export const fetchCareerInbox = async (careerId: number): Promise<CareerInboxData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/inbox/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load your inbox.");
+  return data as CareerInboxData;
+};
+export const updateCareerInbox = async (careerId: number, action: "mark_read" | "mark_all_read", messageId?: number): Promise<void> => {
+  const res = await fetch(apiUrl.concat("managers/career/inbox/"), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, action, message_id: messageId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to update your inbox.");
 };

@@ -202,7 +202,7 @@ class ManagerCareer(models.Model):
     manager = models.OneToOneField(Manager, on_delete=models.CASCADE, related_name="career")
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="manager_careers")
     board_trust = models.FloatField(default=25.0)
-    budget_access_percentage = models.FloatField(default=25.0)
+    budget_access_percentage = models.FloatField(default=50.0)
     last_reviewed_start = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -321,6 +321,8 @@ class CareerTransferOffer(models.Model):
     """An AI club's permanent bid for a player listed by a career manager."""
     STATUS_CHOICES = [
         ("pending", "Pending"),
+        ("buyer_countered", "Buyer countered"),
+        ("agreed", "Fee agreed"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
@@ -328,8 +330,13 @@ class CareerTransferOffer(models.Model):
     seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_sales")
     buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
     asking_price = models.PositiveBigIntegerField()
+    market_value = models.PositiveBigIntegerField(default=1)
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited")], default="listed")
     offer_amount = models.PositiveBigIntegerField()
-    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
+    buyer_counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
+    negotiation_rounds = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
@@ -345,3 +352,287 @@ class CareerTransferOffer(models.Model):
 
     def __str__(self):
         return f"{self.buyer_club.name} bid for {self.player.full_name}"
+
+
+
+class CareerTransferListing(models.Model):
+    """A manager's active permanent-transfer listing and its gameweek timing."""
+    career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="transfer_listings")
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_transfer_listings")
+    seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_outgoing_transfer_listings")
+    asking_price = models.PositiveBigIntegerField()
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField(default=1)
+    last_interest_gameweek = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=[("active", "Active"), ("completed", "Completed"), ("withdrawn", "Withdrawn")], default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("career", "player"),
+                condition=models.Q(status="active"),
+                name="uniq_active_career_transfer_listing",
+            )
+        ]
+
+
+class CareerTransferMarketRun(models.Model):
+    """Idempotency record for manager-club interest during a completed league round."""
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start", "gameweek"),
+                name="uniq_career_transfer_market_round",
+            )
+        ]
+
+
+class CareerLoanListing(models.Model):
+    """A career manager's loan-market listing or approach to another club."""
+    PLAYING_TIME_CHOICES = [
+        ("prospect", "Develop as a prospect"),
+        ("squad", "Squad player"),
+        ("regular", "Regular starter"),
+        ("important", "Important first-team player"),
+    ]
+    RECALL_CHOICES = [
+        ("immediate", "Recall at any time"),
+        ("window", "Recall during transfer windows only"),
+        ("none", "No recall clause"),
+    ]
+    STATUS_CHOICES = [
+        ("listed", "Listed for loan"),
+        ("approached", "Unsolicited loan approach"),
+        ("loaned", "Currently out on loan"),
+        ("completed", "Loan completed"),
+        ("withdrawn", "Withdrawn"),
+    ]
+
+    career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="loan_listings")
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField(default=1)
+    last_interest_gameweek = models.PositiveSmallIntegerField(default=0)
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_loan_listings")
+    parent_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_outgoing_loan_listings")
+    duration_gameweeks = models.PositiveSmallIntegerField(default=12)
+    playing_time = models.CharField(max_length=12, choices=PLAYING_TIME_CHOICES, default="regular")
+    wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
+    recall_terms = models.CharField(max_length=12, choices=RECALL_CHOICES, default="immediate")
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited"), ("manager", "Manager-initiated")], default="listed")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="listed")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("career", "player"),
+                condition=models.Q(status__in=("listed", "loaned")),
+                name="uniq_active_career_loan_listing",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.full_name} loan listing ({self.parent_club.name})"
+
+
+class CareerLoanOffer(models.Model):
+    """A loan offer made by an AI club or a career manager."""
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("buyer_countered", "AI countered"),
+        ("agreed", "Terms agreed"),
+        ("accepted", "Accepted"),
+        ("rejected", "Rejected"),
+    ]
+    listing = models.ForeignKey(CareerLoanListing, on_delete=models.CASCADE, related_name="offers")
+    borrower_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_incoming_loan_offers")
+    duration_gameweeks = models.PositiveSmallIntegerField(default=12)
+    playing_time = models.CharField(max_length=12, choices=CareerLoanListing.PLAYING_TIME_CHOICES, default="regular")
+    wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
+    recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES, default="window")
+    negotiation_rounds = models.PositiveSmallIntegerField(default=0)
+    loan_fee = models.PositiveBigIntegerField(default=0)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("listing", "borrower_club", "status"),
+                condition=models.Q(status="pending"),
+                name="uniq_pending_career_loan_offer",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.borrower_club.name} loan offer for {self.listing.player.full_name}"
+
+
+class CareerLoanAgreement(models.Model):
+    """An accepted loan registration, retaining the parent club and agreed terms."""
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("completed", "Completed"),
+        ("recalled", "Recalled"),
+    ]
+    listing = models.OneToOneField(CareerLoanListing, on_delete=models.CASCADE, related_name="agreement")
+    offer = models.OneToOneField(CareerLoanOffer, on_delete=models.CASCADE, related_name="agreement")
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_loan_agreements")
+    parent_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_parent_loan_agreements")
+    borrower_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_borrowed_loan_agreements")
+    season_start = models.IntegerField()
+    start_gameweek = models.PositiveSmallIntegerField()
+    end_gameweek = models.PositiveSmallIntegerField()
+    playing_time = models.CharField(max_length=12, choices=CareerLoanListing.PLAYING_TIME_CHOICES)
+    wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
+    recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES)
+    loan_fee = models.PositiveBigIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.player.full_name} loaned to {self.borrower_club.name}"
+
+
+class AIClubLoanListing(models.Model):
+    """AI loan-market listing, reservation and registration for Career Mode."""
+    STATUS_CHOICES = [
+        ("listed", "Available"),
+        ("negotiating", "Negotiation in progress"),
+        ("active", "Currently loaned"),
+        ("completed", "Completed"),
+        ("withdrawn", "Withdrawn"),
+    ]
+    PLAYING_TIME_CHOICES = [
+        ("prospect", "Develop as a prospect"),
+        ("squad", "Squad player"),
+        ("regular", "Regular starter"),
+    ]
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="ai_loan_listings")
+    parent_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="ai_outgoing_loan_listings")
+    borrower_club = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="ai_incoming_loan_listings")
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField()
+    start_gameweek = models.PositiveSmallIntegerField(null=True, blank=True)
+    end_gameweek = models.PositiveSmallIntegerField(null=True, blank=True)
+    duration_gameweeks = models.PositiveSmallIntegerField(default=12)
+    playing_time = models.CharField(max_length=12, choices=PLAYING_TIME_CHOICES, default="prospect")
+    wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
+    recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES, default="window")
+    loan_fee = models.PositiveBigIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="listed")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("player",),
+                condition=models.Q(status__in=("listed", "active")),
+                name="uniq_active_ai_loan_listing",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.full_name} loan listed by {self.parent_club.name}"
+
+
+class AIClubLoanMarketRun(models.Model):
+    """Idempotency record for AI loan activity in one completed league round."""
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start", "gameweek"),
+                name="uniq_ai_club_loan_market_round",
+            )
+        ]
+
+
+class AIClubTransferListing(models.Model):
+    """A non-user club's player listed for a permanent transfer in Career Mode."""
+    STATUS_CHOICES = [
+        ("active", "Available"),
+        ("completed", "Transferred"),
+        ("withdrawn", "Withdrawn"),
+    ]
+    player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="ai_transfer_listings")
+    seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="ai_outgoing_transfer_listings")
+    buyer_club = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="ai_incoming_transfer_listings")
+    asking_price = models.PositiveBigIntegerField()
+    season_start = models.IntegerField()
+    listed_gameweek = models.PositiveSmallIntegerField()
+    completed_gameweek = models.PositiveSmallIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("player",),
+                condition=models.Q(status="active"),
+                name="uniq_active_ai_transfer_listing",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.full_name} listed by {self.seller_club.name}"
+
+
+class AIClubMarketRun(models.Model):
+    """Idempotency record for one AI transfer-market simulation per league round."""
+    league = models.CharField(max_length=50)
+    season_start = models.IntegerField()
+    gameweek = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("league", "season_start", "gameweek"),
+                name="uniq_ai_club_market_round",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.league} {self.season_start} GW{self.gameweek} transfer market"
+
+
+class CareerInboxMessage(models.Model):
+    """Persistent transfer and scouting correspondence for a manager career."""
+    career = models.ForeignKey(ManagerCareer, on_delete=models.CASCADE, related_name="inbox_messages")
+    event_key = models.CharField(max_length=180)
+    category = models.CharField(max_length=24, default="transfer")
+    sender = models.CharField(max_length=100, default="Transfer Desk")
+    subject = models.CharField(max_length=180)
+    body = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.UniqueConstraint(fields=("career", "event_key"), name="uniq_career_inbox_event")
+        ]
