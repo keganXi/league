@@ -890,6 +890,8 @@ class CareerRecruitmentAPI(APIView):
                 player = Player.objects.select_for_update().select_related("club").filter(pk=player_id).first()
                 if player is None or player.club_id is None or player.club_id == buyer.id:
                     return Response({"message": "That player is not available to sign."}, status=status.HTTP_404_NOT_FOUND)
+                if player_is_on_loan(player.pk):
+                    return Response({"message": "A player currently on loan cannot be bought from their borrowing club."}, status=status.HTTP_409_CONFLICT)
                 if ManagerCareer.objects.filter(club_id=player.club_id).exclude(pk=career.pk).exists():
                     return Response({"message": "That club is managed by another career save; direct negotiations are not available."}, status=status.HTTP_400_BAD_REQUEST)
                 if buyer.player_club.count() >= 40:
@@ -1005,7 +1007,7 @@ class CareerRecruitmentAPI(APIView):
                 return Response({"message": "The fee must be agreed and the transfer window open before completing this signing."}, status=status.HTTP_409_CONFLICT)
             fee = offer.offer_amount
             available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-            if fee > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id:
+            if fee > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
                 return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
             buyer.transfer_budget -= fee
             seller.transfer_budget += fee
@@ -1250,6 +1252,8 @@ class CareerPlayerSalesAPI(APIView):
                 ).update(status="rejected", resolved_at=timezone.now())
                 return Response({"message": f"{player.full_name} has been removed from the transfer list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
+            if player_is_on_loan(player.pk):
+                return Response({"message": "A player currently on loan cannot be listed for permanent sale by their borrowing club."}, status=status.HTTP_409_CONFLICT)
             if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
                 return Response({"message": "Remove the player from the loan list before listing them for a permanent sale."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1384,7 +1388,7 @@ class CareerPlayerSalesAPI(APIView):
             player = Player.objects.select_for_update().get(pk=offer.player_id)
             buyer = Club.objects.select_for_update().get(pk=offer.buyer_club_id)
             seller = Club.objects.select_for_update().get(pk=offer.seller_club_id)
-            if offer.status not in {"pending", "buyer_countered", "agreed"} or player.club_id != seller.id:
+            if offer.status not in {"pending", "buyer_countered", "agreed"} or player.club_id != seller.id or player_is_on_loan(player.pk):
                 return Response({"message": "This offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             final_fee = (
                 offer.buyer_counter_amount
@@ -1760,6 +1764,7 @@ class CareerLoanMarketAPI(APIView):
                 return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
 
             from managers.loan_finance import calculate_loan_fee
+from managers.loan_rules import player_is_on_loan
 
             with transaction.atomic():
                 # The Transfer Hub allows the manager to browse other leagues.
