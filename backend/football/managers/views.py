@@ -1010,7 +1010,7 @@ class CareerPlayerSalesAPI(APIView):
                     # AI clubs become progressively more flexible, but will not
                     # counter above their budget or beyond the manager's demand.
                     target = int(offer.asking_price * (0.82 + 0.04 * round_number))
-                    ai_counter = min(counter_amount - 1, max(current_amount + 1, target))
+                    ai_counter = min(counter_amount - 1, target)
                     if ai_counter > current_amount and ai_counter <= buyer.transfer_budget:
                         offer.buyer_counter_amount = ai_counter
                         offer.status = "buyer_countered"
