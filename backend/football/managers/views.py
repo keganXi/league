@@ -719,6 +719,8 @@ class CareerScoutingAPI(APIView):
             "traits",
             Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),
         ).order_by("full_name")
+        managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
+        active_loan_ids = active_loan_player_ids(players.values_list("id", flat=True))
         rows = []
         for player in players:
             overall = self.player_overall(player)
@@ -756,6 +758,11 @@ class CareerScoutingAPI(APIView):
                 "value_change_percent": valuation["value_change_percent"],
                 "form_rating": form_rating,
                 "transfer_status": player.transfer_status,
+                "can_approach_loan": (
+                    player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
+                    and player.club_id not in managed_club_ids
+                    and player.pk not in active_loan_ids
+                ),
                 "style_badges": build_style_badges(
                     speed=player.speed.overall(),
                     dribbling=player.dribbling.overall(),
