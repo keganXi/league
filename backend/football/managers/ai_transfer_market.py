@@ -138,17 +138,26 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     completed = 0
     if not clubs:
         return completed
-    active_league = clubs[0].league
-    club_by_id = {club.pk: club for club in clubs}
-    players_by_club, overall = load_market_snapshot(clubs)
+    # Buyers are processed for the current league, but their market is global:
+    # AI clubs can purchase any active AI listing from another league.
     listings = list(
         AIClubTransferListing.objects.filter(
             status="active", season_start=season_start,
-            seller_club__league=active_league, listed_gameweek__lte=gameweek,
+            listed_gameweek__lte=gameweek,
         ).select_related("player", "seller_club").prefetch_related("player__alt_position").order_by(
             "listed_gameweek", "asking_price"
         )
     )
+    seller_clubs = list(
+        Club.objects.filter(pk__in={listing.seller_club_id for listing in listings})
+    )
+    market_clubs_by_id = {club.pk: club for club in clubs}
+    market_clubs_by_id.update({club.pk: club for club in seller_clubs})
+    market_clubs = list(market_clubs_by_id.values())
+    club_by_id = market_clubs_by_id
+    # Include seller squads from every league so external listing ratings and
+    # seller-side cached squad updates are available during this run.
+    players_by_club, overall = load_market_snapshot(market_clubs)
     listing_overall = {
         listing.player_id: overall.get(listing.player_id, 0.0)
         for listing in listings
