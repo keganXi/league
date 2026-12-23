@@ -22,7 +22,7 @@ from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_engine.simulation import _EngineTransition, _run_engine_steps
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
-    resolve_spatial_interception, spatial_carry_opportunity,
+    spatial_carry_opportunity,
     select_spatial_defender,
 )
 
@@ -390,8 +390,10 @@ def _match_engine_step(
         return TIMELINE
 
     if PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
-        PASS_INTERCEPTION = resolve_spatial_interception(
-            TIMELINE, PASS_FROM_PLAYER_ID, TARGET_PLAYER_ID
+        from game.match_engine.spatial_ball import resolve_spatial_pass_flight
+        PASS_INTERCEPTION = resolve_spatial_pass_flight(
+            TIMELINE, PASS_FROM_PLAYER_ID, TARGET_PLAYER_ID,
+            pass_type=PASS_TYPE or "pass",
         )
         if PASS_INTERCEPTION:
             team_a, team_b = team_b, team_a
