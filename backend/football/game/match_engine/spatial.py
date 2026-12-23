@@ -451,7 +451,7 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
 
 
 
-def _off_ball_support_target(entry, ball_point, direction, teammates, opponents, attacking_profile):
+def _off_ball_support_target(entry, ball_point, direction, teammates, opponents, attacking_profile, reserved_targets=None):
     """Find a useful nearby coordinate for an off-ball player to support possession."""
     anchor = entry["anchor"]
     previous = entry["previous"]
@@ -476,9 +476,15 @@ def _off_ball_support_target(entry, ball_point, direction, teammates, opponents,
                 for teammate in teammates if teammate["id"] != entry["id"]
             ]
             nearest_teammate = min(teammate_gaps, default=16.0)
-            # Prefer a reachable passing angle with room around the receiver.
+            planned_gaps = [
+                distance(target, planned)
+                for planned in (reserved_targets or [])
+            ]
+            nearest_planned = min(planned_gaps, default=16.0)
+            # Avoid assigning several teammates the same passing lane or pocket.
             score = min(opponent_gap, 18.0) * 0.34
-            score += min(nearest_teammate, 14.0) * 0.24
+            score += min(nearest_teammate, 14.0) * 0.18
+            score += min(nearest_planned, 18.0) * 0.42
             score += max(0.0, 12.0 - abs(forward_offset)) * 0.12
             score -= anchor_gap * 0.16
             score -= distance(previous, target) * 0.08
@@ -951,6 +957,9 @@ def build_spatial_snapshot(
             if marking_targets else None
         )
 
+        # Reserve each chosen support pocket as we go so teammates spread
+        # across distinct passing lanes instead of converging on one coordinate.
+        reserved_support_targets = []
         for entry in player_entries:
             anchor = entry["anchor"]
             previous_point = entry["previous"]
@@ -1008,6 +1017,7 @@ def build_spatial_snapshot(
                 target = _off_ball_support_target(
                     entry, ball_point, direction, player_entries,
                     opponent_players, attacking_profile,
+                    reserved_targets=reserved_support_targets,
                 )
                 dropping_deeper = bool(drop_support_entry and entry["id"] == drop_support_entry["id"])
                 if dropping_deeper:
@@ -1039,6 +1049,8 @@ def build_spatial_snapshot(
                 elif dropping_deeper:
                     movement_step = 2.2 * tempo_scale
                 current_point = move_towards(previous_point, target, movement_step)
+                if not dropping_deeper and not run_target and not possession_just_won:
+                    reserved_support_targets.append(target)
                 movement = ("drop_deeper_support" if dropping_deeper else "run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
                 current_point = move_towards(previous_point, anchor, 2.2)
