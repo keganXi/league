@@ -1437,11 +1437,15 @@ class CareerLoanMarketAPI(APIView):
             if player.transfer_status == TransferStatusChoices.TRANSFER_LISTED:
                 return Response({"message": "Remove the player from the permanent transfer list first."}, status=status.HTTP_400_BAD_REQUEST)
 
-            group_name, position_group = career_loan_position_group(player.position)
-            position_count = career.club.player_club.filter(position__in=position_group).count()
-            if position_count < 2:
+            available_squad = list(
+                career.club.player_club.filter(
+                    transfer_status=TransferStatusChoices.NOT_FOR_SALE
+                ).prefetch_related("alt_position")
+            )
+            requirements = formation_requirements(career_formation(career))
+            if not can_release_player(available_squad, player, requirements):
                 return Response({
-                    "message": f"You need at least 2 players in the {group_name} group to loan this player."
+                    "message": "Your squad would fall below the two-player cover required for your current formation in one or more positions."
                 }, status=status.HTTP_400_BAD_REQUEST)
 
             if CareerLoanListing.objects.filter(career=career, player=player, status__in=("listed", "loaned")).exists():
