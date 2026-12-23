@@ -1274,6 +1274,11 @@ class CareerLoanMarketAPI(APIView):
                     "id": offer.id,
                     "borrower_club": offer.borrower_club.name,
                     "status": offer.status,
+                    "duration_gameweeks": offer.duration_gameweeks,
+                    "playing_time": offer.playing_time,
+                    "wage_contribution_percent": offer.wage_contribution_percent,
+                    "recall_terms": offer.recall_terms,
+                    "negotiation_rounds": offer.negotiation_rounds,
                     "approach_type": listing.approach_type,
                     "created_at": offer.created_at,
                 }
@@ -1284,10 +1289,11 @@ class CareerLoanMarketAPI(APIView):
                         "listing_id": listing.id,
                         "player_id": listing.player_id,
                         "player_name": listing.player.full_name,
-                        "duration_gameweeks": listing.duration_gameweeks,
-                        "playing_time": listing.playing_time,
-                        "wage_contribution_percent": listing.wage_contribution_percent,
-                        "recall_terms": listing.recall_terms,
+                        "duration_gameweeks": offer.duration_gameweeks,
+                        "playing_time": offer.playing_time,
+                        "wage_contribution_percent": offer.wage_contribution_percent,
+                        "recall_terms": offer.recall_terms,
+                        "negotiation_rounds": offer.negotiation_rounds,
                         "approach_type": listing.approach_type,
                     })
             row = {
@@ -1451,7 +1457,10 @@ class CareerLoanMarketAPI(APIView):
             return Response({"message": "Choose a valid loan offer."}, status=status.HTTP_400_BAD_REQUEST)
         offer = CareerLoanOffer.objects.select_related(
             "listing__player", "listing__career", "listing__parent_club", "borrower_club"
-        ).filter(pk=offer_id, listing__career=career, status="pending").first()
+        ).filter(
+            pk=offer_id, listing__career=career,
+            status__in=("pending", "buyer_countered", "agreed"),
+        ).first()
         if offer is None:
             return Response({"message": "That loan offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1460,6 +1469,84 @@ class CareerLoanMarketAPI(APIView):
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
             return Response({"message": "Loan offer rejected.", "data": self._payload(career)}, status=status.HTTP_200_OK)
+
+        if action == "counter":
+            try:
+                duration = int(request.data.get("duration_gameweeks"))
+                wage_percent = int(request.data.get("wage_contribution_percent"))
+            except (TypeError, ValueError):
+                return Response({"message": "Enter valid loan duration and wage contribution terms."}, status=status.HTTP_400_BAD_REQUEST)
+            playing_time = request.data.get("playing_time")
+            recall_terms = request.data.get("recall_terms")
+            if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100:
+                return Response({"message": "Choose a supported duration and wage contribution between 0% and 100%."}, status=status.HTTP_400_BAD_REQUEST)
+            if playing_time not in dict(CareerLoanListing.PLAYING_TIME_CHOICES):
+                return Response({"message": "Choose a valid playing-time expectation."}, status=status.HTTP_400_BAD_REQUEST)
+            if recall_terms not in dict(CareerLoanListing.RECALL_CHOICES):
+                return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
+
+            with transaction.atomic():
+                offer = CareerLoanOffer.objects.select_for_update().select_related(
+                    "listing__player", "borrower_club"
+                ).get(pk=offer.pk)
+                if offer.status not in {"pending", "buyer_countered"}:
+                    return Response({"message": "This loan offer can no longer be negotiated."}, status=status.HTTP_409_CONFLICT)
+                if offer.negotiation_rounds >= 3:
+                    return Response({"message": "You have reached the maximum of three loan negotiation rounds."}, status=status.HTTP_409_CONFLICT)
+
+                player = offer.listing.player
+                borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
+                position_group = career_loan_position_group(player.position)[1]
+                borrower_players = borrower.player_club.filter(position__in=position_group)
+                borrower_ratings = [
+                    float(row.get("overall") or 0) for row in borrower_players.overall()
+                ]
+                average_quality = sum(borrower_ratings) / len(borrower_ratings) if borrower_ratings else 0.0
+                player_overall = next(
+                    (float(row.get("overall") or 0) for row in Player.objects.filter(pk=player.pk).overall()),
+                    0.0,
+                )
+                preferred_role = 3 if player_overall >= average_quality + 0.8 else 2 if player_overall >= average_quality else 1
+                role_rank = {"prospect": 0, "squad": 1, "regular": 2, "important": 3}
+                requested_role_rank = role_rank[playing_time]
+                role_acceptable = requested_role_rank <= preferred_role
+                duration_acceptable = duration in {8, 12}
+                wage_acceptable = wage_percent <= 50
+                recall_acceptable = recall_terms != "immediate"
+                offer.negotiation_rounds += 1
+
+                if role_acceptable and sum((duration_acceptable, wage_acceptable, recall_acceptable)) >= 2:
+                    offer.duration_gameweeks = duration
+                    offer.playing_time = playing_time
+                    offer.wage_contribution_percent = wage_percent
+                    offer.recall_terms = recall_terms
+                    offer.status = "agreed"
+                    message = "The club has agreed to your loan terms. Confirm the agreement to register the loan."
+                else:
+                    counter_duration = duration if duration in {8, 12} else 12
+                    counter_role = playing_time if role_acceptable else (
+                        "important" if preferred_role >= 3 else "regular" if preferred_role >= 2 else "squad"
+                    )
+                    counter_wage = min(wage_percent, 50)
+                    counter_recall = "window" if recall_terms == "immediate" else recall_terms
+                    counter_terms = (counter_duration, counter_role, counter_wage, counter_recall)
+                    requested_terms = (duration, playing_time, wage_percent, recall_terms)
+                    if counter_terms == requested_terms:
+                        offer.status = "rejected"
+                        offer.resolved_at = timezone.now()
+                        message = f"{borrower.name} has withdrawn from the loan negotiations."
+                    else:
+                        offer.duration_gameweeks = counter_duration
+                        offer.playing_time = counter_role
+                        offer.wage_contribution_percent = counter_wage
+                        offer.recall_terms = counter_recall
+                        offer.status = "buyer_countered"
+                        message = f"{borrower.name} has countered your loan terms."
+                offer.save(update_fields=(
+                    "duration_gameweeks", "playing_time", "wage_contribution_percent",
+                    "recall_terms", "negotiation_rounds", "status", "resolved_at",
+                ))
+            return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         if action != "accept":
             return Response({"message": "Choose a valid loan action."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1470,7 +1557,7 @@ class CareerLoanMarketAPI(APIView):
             ).get(pk=offer.pk)
             listing = CareerLoanListing.objects.select_for_update().select_related("player", "parent_club").get(pk=offer.listing_id)
             player = Player.objects.select_for_update().get(pk=listing.player_id)
-            if offer.status != "pending" or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
+            if offer.status not in {"pending", "buyer_countered", "agreed"} or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
             _, parent_positions = career_loan_position_group(player.position)
@@ -1496,9 +1583,9 @@ class CareerLoanMarketAPI(APIView):
                 season_start=season_year()["start"],
                 start_gameweek=current_gw,
                 end_gameweek=end_gw,
-                playing_time=listing.playing_time,
-                wage_contribution_percent=listing.wage_contribution_percent,
-                recall_terms=listing.recall_terms,
+                playing_time=offer.playing_time,
+                wage_contribution_percent=offer.wage_contribution_percent,
+                recall_terms=offer.recall_terms,
             )
             from managers.loan_management import _remove_player_from_parent_tactics
             _remove_player_from_parent_tactics(career, player.id)
