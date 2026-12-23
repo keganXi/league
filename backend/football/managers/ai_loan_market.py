@@ -7,6 +7,7 @@ from managers.models import AIClubLoanListing, AIClubLoanMarketRun, ManagerCaree
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
+from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
     player_roles, role_depths,
@@ -179,12 +180,24 @@ def _register_loans(clubs, season_start, gameweek):
                 continue
             player = Player.objects.select_for_update().get(pk=locked.player_id)
             locked_borrower = Club.objects.select_for_update().get(pk=borrower.pk)
+            locked_parent = Club.objects.select_for_update().get(pk=locked.parent_club_id)
             if (
                 player.club_id != locked.parent_club_id
                 or player.transfer_status != TransferStatusChoices.LOAN_LISTED
                 or locked_borrower.player_club.count() >= 40
             ):
                 continue
+            loan_fee = calculate_loan_fee(
+                player, locked.duration_gameweeks, locked.playing_time,
+                overall=ratings.get(player.pk, 0.0),
+            )
+            if loan_fee > max(0, int(locked_borrower.transfer_budget or 0)):
+                continue
+            locked_borrower.transfer_budget -= loan_fee
+            locked_parent.transfer_budget += loan_fee
+            locked_borrower.save(update_fields=("transfer_budget",))
+            locked_parent.save(update_fields=("transfer_budget",))
+            locked.loan_fee = loan_fee
             max_gw = 46 if borrower.league == "Championship" else 38
             end_gw = min(gameweek + locked.duration_gameweeks - 1, max_gw)
             player.club = locked_borrower
@@ -195,7 +208,7 @@ def _register_loans(clubs, season_start, gameweek):
             locked.end_gameweek = end_gw
             locked.status = "active"
             locked.save(update_fields=(
-                "borrower_club", "start_gameweek", "end_gameweek", "status", "updated_at"
+                "borrower_club", "start_gameweek", "end_gameweek", "loan_fee", "status", "updated_at"
             ))
             listing.status = "active"
             # Update cached squads so the next buyer sees the new registration.
