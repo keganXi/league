@@ -111,7 +111,7 @@ def _register_loans(clubs, season_start, gameweek):
     registered = 0
     listings = list(AIClubLoanListing.objects.filter(
         status="listed", season_start=season_start, listed_gameweek__lte=gameweek,
-    ).select_related("player", "parent_club").order_by("listed_gameweek", "created_at"))
+    ).select_related("player", "parent_club").prefetch_related("player__alt_position").order_by("listed_gameweek", "created_at"))
     if not listings:
         return 0
 
