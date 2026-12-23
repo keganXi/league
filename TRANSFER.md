@@ -681,15 +681,14 @@ No backend tests, local migrations or frontend build have been run from this env
 
 ### AI surplus-listing criteria adjustment (latest)
 
-- AI permanent-transfer and loan listings no longer require clubs to exceed the old fixed positional-group thresholds (6 defenders, 7 midfielders, 5 attackers).
-- Permanent-transfer candidates are still assessed as surplus players outside the two strongest in a broad positional group and must be at least 22.
-- AI loan listings may consider U21 players for development loans, but **the two highest-overall players in each exact position are protected at every age**. Positions are evaluated separately (for example, CBs are ranked against CBs, not against all defenders). Being young alone does not make a club's first- or second-choice player at that position available.
-- Multiple players can be loan-listed by the same AI club in one window. Eligible players are processed in priority order and available depth is rechecked after each listing. The top-two quality safeguard is applied before the formation-aware two-deep depth check.
-- Older AI loan candidates must be outside the two strongest players in their exact position, and that exact position must have at least four available players. U21 candidates can be considered from third choice onward in their exact position, including in smaller groups, provided the formation-aware two-deep safeguard still passes.
-- AI loan listings use the "prospect" playing-time expectation for U21 players and "squad" for older surplus players. Existing limits remain: loans/transfers only in Summer GW1–4 or January GW20–22, and the 40-player registration cap.
-- Transfer Hub diagnostics now expose AI club count, listing/active/completed loan counts and processed market gameweeks.
-- Added an explicit **Backfill AI loan listings** action in the Transfer Hub debug section. It rechecks the latest fully completed transfer-window round for the selected league and creates any missing eligible AI listings, while preserving both the top-two quality safeguard and the formation-aware two-player positional-depth safeguard. This repairs saves where the relevant gameweeks were already marked processed before the prospect rules were widened.
-- Backfill does not register loans or bypass transfer-window rules; it only creates available AI loan listings.
+- AI permanent-transfer listings continue to use their own surplus-player criteria.
+- AI loan eligibility is protected by the club's **formation-specific positional-role depth**, not by ranking players in broad groups or exact database positions.
+- The loan market uses the club's saved formation and the shared role mapping (for example, centre-back, full-back, defensive midfield, central midfield, attacking midfield, wide and striker roles).
+- Before listing any player, the market simulates removing that player and verifies that every role in the club's formation still has its required two-deep cover. Versatile players are assigned to at most one role, so they cannot be double-counted to fake squad depth.
+- This depth check applies to players of every age. U21 players can be listed as development prospects and older players as squad players, but neither can be listed if doing so breaks formation-role cover.
+- Candidate selection prefers younger prospects and lower-rated players, but quality ranking never overrides the formation-depth safeguard.
+- Multiple players can be loan-listed by the same AI club in one window; role depth is recalculated after each listing.
+- Transfer Hub diagnostics and the explicit **Backfill AI loan listings** action remain available. Backfill uses the same formation-role depth safeguard and does not register loans or bypass transfer-window rules.
 
 ## Loan finances — original design captured 23 December 2026
 
