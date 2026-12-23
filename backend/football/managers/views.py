@@ -896,7 +896,7 @@ class CareerRecruitmentAPI(APIView):
                 available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
                 if amount > available_budget:
                     return Response({"message": "That bid exceeds the transfer budget currently made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
-                player = Player.objects.select_for_update().select_related("club").filter(pk=player_id).first()
+                player = Player.objects.select_for_update(of=("self",)).select_related("club").filter(pk=player_id).first()
                 if player is None or player.club_id is None or player.club_id == buyer.id:
                     return Response({"message": "That player is not available to sign."}, status=status.HTTP_404_NOT_FOUND)
                 if player_is_on_loan(player.pk):
