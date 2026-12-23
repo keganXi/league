@@ -90,16 +90,21 @@ def resolve_spatial_interactions(state, intents=None):
         if eligible:
             eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
             _, _, team, player, path_contact = eligible[0]
+            flight_action = ball_state.get("action")
             intercepted = (
                 state.get("possession_club") is not None
                 and team.get("club") != state.get("possession_club")
                 and (
                     path_contact
-                    or ball_state.get("action") in ("pass", "through", "cross")
+                    or flight_action in ("pass", "through", "cross")
                 )
             )
             carrier_id = str(player.get("id"))
-            ball_state.update({"mode": "controlled", "carrier_id": carrier_id, "vx": 0.0, "vy": 0.0})
+            ball_state.update({
+                "mode": "controlled", "carrier_id": carrier_id,
+                "vx": 0.0, "vy": 0.0, "action": None,
+                "passer_id": None, "intended_receiver_id": None,
+            })
             ball.update({"mode": "controlled", "carrier_id": carrier_id, "x": player["x"], "y": player["y"]})
             state["possession_club"] = team.get("club")
             events.append({
