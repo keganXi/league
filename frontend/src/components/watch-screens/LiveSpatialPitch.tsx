@@ -14,7 +14,11 @@ const snapshotAtMinute = (match: Match | undefined, minute: number): SpatialSnap
     const latest = match.spatial_state && Array.isArray(match.spatial_state.teams)
         ? match.spatial_state
         : null;
-    const snapshots = history.length ? history : latest ? [latest] : [];
+    const snapshots = [...history];
+    if (latest && (!snapshots.length || Number(latest.minute || 0) > Number(snapshots[snapshots.length - 1].minute || 0))) {
+        snapshots.push(latest);
+    }
+    if (!snapshots.length && latest) snapshots.push(latest);
     if (!snapshots.length) return null;
 
     let before = snapshots[0];
@@ -47,7 +51,10 @@ const snapshotAtMinute = (match: Match | undefined, minute: number): SpatialSnap
     const ball = before.ball && after.ball
         ? { x: lerp(before.ball.x, after.ball.x, progress), y: lerp(before.ball.y, after.ball.y, progress) }
         : before.ball || after.ball;
-    return { ...before, teams, ball };
+    const ballState = before.ball_state && after.ball_state
+        ? { ...before.ball_state, x: lerp(before.ball_state.x, after.ball_state.x, progress), y: lerp(before.ball_state.y, after.ball_state.y, progress) }
+        : before.ball_state || after.ball_state;
+    return { ...before, teams, ball, ball_state: ballState };
 };
 
 const LiveSpatialPitch: React.FC<Props> = ({ match, minute }) => {
