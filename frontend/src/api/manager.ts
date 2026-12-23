@@ -415,6 +415,7 @@ export interface ScoutingPlayer {
   value_change_percent: number;
   form_rating: number;
   transfer_status: string;
+  can_approach_loan: boolean;
   style_badges: PlayerStyleBadge[];
   traits: string[];
 }
