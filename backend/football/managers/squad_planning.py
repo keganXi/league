@@ -80,7 +80,7 @@ def available_squad_players(players):
     """Players not committed to either market; only these count as squad cover."""
     return [
         player for player in players
-        if player.transfer_status == "not_for_sale"
+        if player.transfer_status == "Not For Sale"
     ]
 
 
