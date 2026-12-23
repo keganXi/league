@@ -242,6 +242,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     ))
                     purchase_completed = True
                     buyer.transfer_budget = locked_buyer.transfer_budget
+                    seller.transfer_budget += agreed_fee
 
             if not purchase_completed:
                 break
