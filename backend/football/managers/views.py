@@ -916,7 +916,7 @@ class CareerPlayerSalesAPI(APIView):
                 return Response({"message": "Remove the player from the loan list before listing them for a permanent sale."}, status=status.HTTP_400_BAD_REQUEST)
 
             _, position_group = career_loan_position_group(player.position)
-            position_count = career.club.player_club.filter(position__in=position_group).count()
+            position_count = career.club.player_club.filter(position__in=position_group, transfer_status=TransferStatusChoices.NOT_FOR_SALE).count()
             if position_count < 2:
                 return Response({
                     "message": f"You need at least 2 players in the {career_loan_position_group(player.position)[0]} group to sell this player."
@@ -1370,9 +1370,10 @@ class CareerLoanMarketAPI(APIView):
             player = Player.objects.select_for_update().get(pk=listing.player_id)
             if offer.status != "pending" or listing.status != "listed" or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
-            if offer.borrower_club.player_club.count() >= 30:
+            borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
+            if borrower.player_club.count() >= 30:
                 return Response({
-                    "message": f"{offer.borrower_club.name} already has 30 players and cannot take another loanee."
+                    "message": f"{borrower.name} already has 30 players and cannot take another loanee."
                 }, status=status.HTTP_409_CONFLICT)
             current_gw = window["current_gameweek"]
             max_gameweek = SeasonFixture.objects.filter(
@@ -1384,7 +1385,7 @@ class CareerLoanMarketAPI(APIView):
                 offer=offer,
                 player=player,
                 parent_club=listing.parent_club,
-                borrower_club=offer.borrower_club,
+                borrower_club=borrower,
                 season_start=season_year()["start"],
                 start_gameweek=current_gw,
                 end_gameweek=end_gw,
@@ -1395,12 +1396,12 @@ class CareerLoanMarketAPI(APIView):
             from managers.loan_management import _remove_player_from_parent_tactics
             _remove_player_from_parent_tactics(career, player.id)
 
-            player.club = offer.borrower_club
+            player.club = borrower
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
             Transfer.objects.create(
                 player=player,
-                club_in=offer.borrower_club,
+                club_in=borrower,
                 club_out=listing.parent_club,
                 cost=0,
                 status=TransferStatus.LOAN,
