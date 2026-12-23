@@ -389,7 +389,10 @@ def _match_engine_step(
         TIMELINE.simulation_minute = MINUTE
         return TIMELINE
 
-    if PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID:
+    spatial_pass_was_resolved = bool(PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID)
+    if spatial_pass_was_resolved:
+        intercepted_pass_from_id = PASS_FROM_PLAYER_ID
+        intercepted_pass_type = PASS_TYPE
         from game.match_engine.spatial_ball import resolve_spatial_pass_flight
         PASS_INTERCEPTION = resolve_spatial_pass_flight(
             TIMELINE, PASS_FROM_PLAYER_ID, TARGET_PLAYER_ID,
@@ -421,9 +424,9 @@ def _match_engine_step(
                 interceptor.__dict__["interceptions_stat"] = (
                     int(getattr(interceptor, "interceptions_stat", 0) or 0) + 1
                 )
-                passer = _find_match_player(TIMELINE, PASS_FROM_PLAYER_ID)
+                passer = _find_match_player(TIMELINE, intercepted_pass_from_id)
                 if passer is not None:
-                    if PASS_TYPE == "cross":
+                    if intercepted_pass_type == "cross":
                         passer.__dict__["cross_completion"] = max(
                             0, int(getattr(passer, "cross_completion", 0) or 0) - 1
                         )
@@ -453,7 +456,7 @@ def _match_engine_step(
                         passing_stats.passes.__dict__["completion"] = max(
                             0, int(passing_stats.passes.completion or 0) - 1
                         )
-                        if PASS_TYPE == "through":
+                        if intercepted_pass_type == "through":
                             passer.__dict__["chance_creation_completion"] = max(
                                 0, int(getattr(passer, "chance_creation_completion", 0) or 0) - 1
                             )
@@ -467,6 +470,61 @@ def _match_engine_step(
                             f"{interceptor.full_name} reads the pass and intercepts it."
                         ),
                         player=interceptor,
+                    )
+                )
+
+    # Resolve one live carrier duel between compatibility-engine actions.
+    # Pass flights already run their own interception/reception phase.
+    if not spatial_pass_was_resolved:
+        from game.match_engine.spatial_simulation import resolve_spatial_carrier_duel
+        duel_events = resolve_spatial_carrier_duel(TIMELINE)
+        tackle_event = next(
+            (event for event in duel_events if event.get("type") == "tackle_won"),
+            None,
+        )
+        if tackle_event:
+            tackler = _find_match_player(TIMELINE, tackle_event.get("player_id"))
+            if tackler is not None:
+                team_a_player_ids = {
+                    str(getattr(player, "id", ""))
+                    for group in ("goalkeeper", "defence", "midfield", "attack")
+                    for player in getattr(team_a, group, [])
+                }
+                if str(tackler.id) not in team_a_player_ids:
+                    team_a, team_b = team_b, team_a
+                    att_a, att_b = team_a.attack, team_b.attack
+                    mid_a, mid_b = team_a.midfield, team_b.midfield
+                    def_a, def_b = team_a.defence, team_b.defence
+                    gk_a, gk_b = team_a.goalkeeper[0], team_b.goalkeeper[0]
+                BALL_TO = getattr(
+                    PositionChoices,
+                    str(getattr(tackler, "match_position", "CB")),
+                    PositionChoices.CB,
+                )
+                TARGET_PLAYER_ID = str(tackler.id)
+                PASS_FROM_PLAYER_ID = None
+                PASS_TYPE = None
+                THROUGH_BALL = False
+                TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(tackler.id)
+                TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+                tackler.__dict__["tackles_stat"] = (
+                    int(getattr(tackler, "tackles_stat", 0) or 0) + 1
+                )
+                dispossessed = _find_match_player(
+                    TIMELINE, tackle_event.get("dispossessed_player_id")
+                )
+                dispossessed_name = (
+                    dispossessed.full_name if dispossessed is not None
+                    else "the opponent"
+                )
+                TIMELINE.timeline.append(
+                    Timeline(
+                        min=MINUTE,
+                        commentary=(
+                            f"{tackler.full_name} wins the tackle against "
+                            f"{dispossessed_name}."
+                        ),
+                        player=tackler,
                     )
                 )
 
