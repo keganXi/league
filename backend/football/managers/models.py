@@ -331,7 +331,7 @@ class CareerTransferOffer(models.Model):
     buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
     asking_price = models.PositiveBigIntegerField()
     market_value = models.PositiveBigIntegerField(default=1)
-    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited")], default="listed")
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited"), ("manager", "Manager-initiated")], default="listed")
     offer_amount = models.PositiveBigIntegerField()
     counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
     buyer_counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
