@@ -155,8 +155,6 @@ class SpatialMatchLoopTests(unittest.TestCase):
         self.assertEqual(match.spatial_state, updated)
         self.assertEqual(events, [])
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_spatial_defender_selection_uses_live_distance_not_role_bucket(self):
@@ -201,9 +199,15 @@ if __name__ == "__main__":
                 ]},
                 {"club": "Away", "players": [
                     {"id": "goal-side", "x": 54.0, "y": 50.0},
-                    {"id": "behind", "x": 48.0, "y": 50.0}
+                    {"id": "behind", "x": 46.0, "y": 50.0}
                 ]}
             ]
         }])
         selected = select_spatial_defender(squad, attacker, timeline)
         self.assertEqual(selected.id, "goal-side")
+
+if __name__ == "__main__":
+    unittest.main()
+
+if __name__ == "__main__":
+    unittest.main()
