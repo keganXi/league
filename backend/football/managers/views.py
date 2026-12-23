@@ -1297,6 +1297,8 @@ class CareerLoanMarketAPI(APIView):
                 career=career,
                 player=player,
                 parent_club=career.club,
+                season_start=season_year()["start"],
+                listed_gameweek=window["current_gameweek"],
                 duration_gameweeks=duration,
                 playing_time=playing_time,
                 wage_contribution_percent=wage_percent,
@@ -1304,20 +1306,8 @@ class CareerLoanMarketAPI(APIView):
             )
             player.transfer_status = TransferStatusChoices.LOAN_LISTED
             player.save(update_fields=("transfer_status",))
-            overall = next(
-                (float(row.get("overall") or 0) for row in career.club.player_club.all().overall() if row["id"] == player.id),
-                0.0,
-            )
-            buyers = self._interest_for_player(career, player, overall, playing_time)
-            for buyer in buyers:
-                CareerLoanOffer.objects.get_or_create(
-                    listing=listing, borrower_club=buyer, status="pending"
-                )
             return Response({
-                "message": f"{player.full_name} has been offered out on loan. " + (
-                    f"{len(buyers)} club(s) have expressed interest." if buyers else
-                    "No clubs have expressed interest yet."
-                ),
+                "message": f"{player.full_name} has been listed for loan. Clubs will assess the opportunity as gameweeks progress; interest is not guaranteed.",
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
