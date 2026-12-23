@@ -18,7 +18,7 @@ class _AlternatePositions:
 
 
 class _Player:
-    def __init__(self, pk, position, alternatives=(), transfer_status="not_for_sale"):
+    def __init__(self, pk, position, alternatives=(), transfer_status="Not For Sale"):
         self.pk = pk
         self.position = position
         self.alt_position = _AlternatePositions(alternatives)
@@ -40,8 +40,8 @@ class FormationSquadPlanningTests(SimpleTestCase):
     def test_players_listed_in_either_market_are_excluded_from_available_depth(self):
         players = [
             _Player(1, "CM"),
-            _Player(2, "CM", transfer_status="transfer_listed"),
-            _Player(3, "CM", transfer_status="loan_listed"),
+            _Player(2, "CM", transfer_status="Transfer Listed"),
+            _Player(3, "CM", transfer_status="Loan Listed"),
         ]
         self.assertEqual(
             [player.pk for player in available_squad_players(players)],
