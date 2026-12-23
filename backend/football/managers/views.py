@@ -1474,7 +1474,7 @@ def career_loan_position_group(position):
 
 
 class CareerLoanMarketAPI(APIView):
-    """Assistant coach loan recommendations, outgoing listings and AI club responses."""
+    """Assistant-coach recommendations, outgoing listings and manager/AI loan approaches."""
 
     @staticmethod
     def _career(career_id):
