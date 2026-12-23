@@ -32,19 +32,40 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [debugError, setDebugError] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
+    setDebugError("");
+    const requestDetails = { careerId: career.career_id, league: league || "default league" };
+    console.groupCollapsed("[Transfer Hub] Loading transfer activity", requestDetails);
+    console.log("Request", requestDetails);
+    console.groupEnd();
     fetchCareerTransferHub(career.career_id, league || undefined)
       .then((result) => {
+        console.groupCollapsed("[Transfer Hub] API response", requestDetails);
+        console.log("Raw API response", result);
+        console.log("Response counts", {
+          clubs: result.clubs?.length ?? 0,
+          completedTransfers: result.transfers?.length ?? 0,
+          availableTransferListings: result.available_players?.length ?? 0,
+          loanListingsAndActiveLoans: result.loans?.length ?? 0,
+          summary: result.summary,
+        });
+        console.groupEnd();
         if (!active) return;
         setData(result);
         if (!league) setLeague(result.league);
       })
       .catch((reason: Error) => {
-        if (active) setError(reason.message || "Unable to load transfer activity.");
+        console.error("[Transfer Hub] API request failed", requestDetails, reason);
+        if (active) {
+          const message = reason.message || "Unable to load transfer activity.";
+          setError(message);
+          setDebugError(message);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -94,6 +115,29 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
             </select>
           </label>
         </header>
+
+        <details open className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.035]">
+          <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-amber-100/85">
+            <span className="mr-2">▸</span> Debug · Transfer Hub API
+            <span className="ml-2 font-normal text-white/35">Console logs + response inspection</span>
+          </summary>
+          <div className="border-t border-amber-300/10 px-4 py-4">
+            <div className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
+              <div><p className="text-[10px] uppercase tracking-wider text-white/35">Career ID</p><p className="mt-1 font-mono text-white/80">{career.career_id}</p></div>
+              <div><p className="text-[10px] uppercase tracking-wider text-white/35">Selected league</p><p className="mt-1 text-white/80">{league || data?.league || "Loading…"}</p></div>
+              <div><p className="text-[10px] uppercase tracking-wider text-white/35">Request status</p><p className="mt-1 text-white/80">{loading ? "Loading" : debugError ? "Failed" : data ? "Loaded" : "No response"}</p></div>
+              <div><p className="text-[10px] uppercase tracking-wider text-white/35">Returned records</p><p className="mt-1 text-white/80">{data ? `${clubs.length} clubs · ${transfers.length} transfers · ${data.available_players.length} transfer listings · ${data.loans.length} loan records` : "—"}</p></div>
+            </div>
+            {debugError && <p className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.05] p-3 text-xs text-rose-200">API error: {debugError}</p>}
+            {data && <div className="mt-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Raw API response</p>
+                <button type="button" onClick={() => console.log("[Transfer Hub] Current API response", data)} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 hover:bg-white/[0.05]">Log response again</button>
+              </div>
+              <pre className="max-h-[420px] overflow-auto rounded-lg border border-white/[0.07] bg-black/35 p-3 text-[10px] leading-relaxed text-emerald-100/75">{JSON.stringify(data, null, 2)}</pre>
+            </div>}
+          </div>
+        </details>
 
         <nav className="mt-6 flex flex-wrap gap-2 border-b border-white/[0.07] pb-3">
           {tabs.map((item) => (
