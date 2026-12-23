@@ -2277,7 +2277,7 @@ class CareerTransferHubAPI(APIView):
             season_start=season_start,
             parent_club__league=selected_league,
         ).filter(
-            Q(status="listed") | Q(status="active")
+            Q(status__in=("listed", "active", "completed"))
         ).select_related("player", "parent_club", "borrower_club").order_by("-listed_gameweek", "parent_club__name")
         for listing in loan_listings:
             loan_rows.append({
