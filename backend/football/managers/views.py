@@ -912,7 +912,10 @@ class CareerPlayerSalesAPI(APIView):
             if action == "delist":
                 player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
                 player.save(update_fields=("transfer_status",))
-                CareerTransferOffer.objects.filter(player=player, seller_club=career.club, status="pending").update(status="rejected", resolved_at=timezone.now())
+                CareerTransferOffer.objects.filter(
+                    player=player, seller_club=career.club,
+                    status__in=("pending", "buyer_countered", "agreed"),
+                ).update(status="rejected", resolved_at=timezone.now())
                 return Response({"message": f"{player.full_name} has been removed from the transfer list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
             if player.transfer_status == TransferStatusChoices.LOAN_LISTED:
@@ -1029,6 +1032,11 @@ class CareerPlayerSalesAPI(APIView):
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
+        if action == "accept" and not career_transfer_window_state(career.club)["is_open"]:
+            return Response({
+                "message": "The transfer window is closed. You can negotiate now, but the deal can only be completed during the summer (GW1–4) or January (GW20–22) window."
+            }, status=status.HTTP_409_CONFLICT)
+
         with transaction.atomic():
             offer = CareerTransferOffer.objects.select_for_update().select_related("player", "buyer_club", "seller_club").get(pk=offer.pk)
             player = Player.objects.select_for_update().get(pk=offer.player_id)
@@ -1078,7 +1086,10 @@ class CareerPlayerSalesAPI(APIView):
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "resolved_at"))
-            CareerTransferOffer.objects.filter(player=player, seller_club=seller, status="pending").exclude(pk=offer.pk).update(status="rejected", resolved_at=timezone.now())
+            CareerTransferOffer.objects.filter(
+                player=player, seller_club=seller,
+                status__in=("pending", "buyer_countered", "agreed"),
+            ).exclude(pk=offer.pk).update(status="rejected", resolved_at=timezone.now())
 
         return Response({"message": f"{player.full_name} has been sold to {buyer.name}.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
