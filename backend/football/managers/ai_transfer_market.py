@@ -65,7 +65,14 @@ def _protected_position_ranks(players, ratings):
 
 def _recruitment_needs(players, ratings, season_start):
     needs = []
+    active_positions = {
+        position
+        for position, accepted in POSITION_FAMILIES.items()
+        if any(player.position in accepted for player in players)
+    }
     for position in POSITION_FAMILIES:
+        if position not in active_positions:
+            continue
         members = _position_members(players, position)
         ranked = sorted(
             members, key=lambda player: ratings.get(player.pk, 0.0), reverse=True
