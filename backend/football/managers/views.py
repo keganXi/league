@@ -1063,8 +1063,8 @@ class CareerPlayerSalesAPI(APIView):
             )
             if buyer.transfer_budget < final_fee:
                 return Response({"message": f"{buyer.name} no longer has enough transfer budget for this offer."}, status=status.HTTP_409_CONFLICT)
-            if buyer.player_club.count() >= 30:
-                return Response({"message": f"{buyer.name} already has 30 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
+            if buyer.player_club.count() >= 40:
+                return Response({"message": f"{buyer.name} already has 40 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
 
             buyer.transfer_budget -= final_fee
             seller.transfer_budget += final_fee
@@ -1565,9 +1565,9 @@ class CareerLoanMarketAPI(APIView):
                 return Response({
                     "message": "Your squad must retain at least two players in this positional group before approving the loan."
                 }, status=status.HTTP_409_CONFLICT)
-            if borrower.player_club.count() >= 30:
+            if borrower.player_club.count() >= 40:
                 return Response({
-                    "message": f"{borrower.name} already has 30 players and cannot take another loanee."
+                    "message": f"{borrower.name} already has 40 players and cannot take another loanee."
                 }, status=status.HTTP_409_CONFLICT)
             current_gw = window["current_gameweek"]
             max_gameweek = SeasonFixture.objects.filter(
