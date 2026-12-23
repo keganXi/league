@@ -131,6 +131,8 @@ def _register_loans(clubs, season_start, gameweek):
         for row in Player.objects.filter(pk__in=[item.player_id for item in listings]).overall()
     }
     for borrower in clubs:
+        if borrower.player_club.count() >= 30:
+            continue
         candidates = [
             item for item in listings
             if item.parent_club_id != borrower.id
