@@ -19,6 +19,7 @@ from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_ove
 from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
+from managers.loan_finance import calculate_loan_fee
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths,
@@ -1633,6 +1634,7 @@ class CareerLoanMarketAPI(APIView):
                     "wage_contribution_percent": offer.wage_contribution_percent,
                     "recall_terms": offer.recall_terms,
                     "negotiation_rounds": offer.negotiation_rounds,
+                    "loan_fee": offer.loan_fee,
                     "approach_type": listing.approach_type,
                     "created_at": offer.created_at,
                 }
@@ -1648,6 +1650,7 @@ class CareerLoanMarketAPI(APIView):
                         "wage_contribution_percent": offer.wage_contribution_percent,
                         "recall_terms": offer.recall_terms,
                         "negotiation_rounds": offer.negotiation_rounds,
+                        "loan_fee": offer.loan_fee,
                         "approach_type": listing.approach_type,
                     })
             row = {
@@ -1674,6 +1677,7 @@ class CareerLoanMarketAPI(APIView):
                         "start_gameweek": agreement.start_gameweek,
                         "end_gameweek": agreement.end_gameweek,
                         "agreement_status": agreement.status,
+                        "loan_fee": agreement.loan_fee,
                         "can_recall": (
                             agreement.recall_terms == "immediate"
                             or (agreement.recall_terms == "window" and window_state["is_open"])
@@ -1744,6 +1748,7 @@ class CareerLoanMarketAPI(APIView):
                 player_id = int(request.data.get("player_id"))
                 duration = int(request.data.get("duration_gameweeks"))
                 wage_percent = int(request.data.get("wage_contribution_percent"))
+                loan_fee = int(request.data.get("loan_fee", offer.loan_fee))
             except (TypeError, ValueError):
                 return Response({"message": "Choose a valid player, loan duration and wage contribution."}, status=status.HTTP_400_BAD_REQUEST)
             playing_time = request.data.get("playing_time")
@@ -1836,8 +1841,8 @@ class CareerLoanMarketAPI(APIView):
                 return Response({"message": "Enter valid loan duration and wage contribution terms."}, status=status.HTTP_400_BAD_REQUEST)
             playing_time = request.data.get("playing_time")
             recall_terms = request.data.get("recall_terms")
-            if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100:
-                return Response({"message": "Choose a supported duration and wage contribution between 0% and 100%."}, status=status.HTTP_400_BAD_REQUEST)
+            if duration not in {4, 8, 12, 38} or not 0 <= wage_percent <= 100 or loan_fee < 0:
+                return Response({"message": "Choose a supported duration, valid wage contribution and non-negative loan fee."}, status=status.HTTP_400_BAD_REQUEST)
             if playing_time not in dict(CareerLoanListing.PLAYING_TIME_CHOICES):
                 return Response({"message": "Choose a valid playing-time expectation."}, status=status.HTTP_400_BAD_REQUEST)
             if recall_terms not in dict(CareerLoanListing.RECALL_CHOICES):
@@ -1871,13 +1876,16 @@ class CareerLoanMarketAPI(APIView):
                 duration_acceptable = duration in {8, 12}
                 wage_acceptable = wage_percent <= 50
                 recall_acceptable = recall_terms != "immediate"
+                buyer_budget = max(0, int(borrower.transfer_budget or 0))
+                fee_acceptable = loan_fee <= buyer_budget and loan_fee <= max(offer.loan_fee, int(offer.loan_fee * 1.25))
                 offer.negotiation_rounds += 1
 
-                if role_acceptable and sum((duration_acceptable, wage_acceptable, recall_acceptable)) >= 2:
+                if role_acceptable and fee_acceptable and sum((duration_acceptable, wage_acceptable, recall_acceptable)) >= 2:
                     offer.duration_gameweeks = duration
                     offer.playing_time = playing_time
                     offer.wage_contribution_percent = wage_percent
                     offer.recall_terms = recall_terms
+                    offer.loan_fee = loan_fee
                     offer.status = "agreed"
                     message = "The club has agreed to your loan terms. Confirm the agreement to register the loan."
                 else:
@@ -1887,8 +1895,9 @@ class CareerLoanMarketAPI(APIView):
                     )
                     counter_wage = min(wage_percent, 50)
                     counter_recall = "window" if recall_terms == "immediate" else recall_terms
-                    counter_terms = (counter_duration, counter_role, counter_wage, counter_recall)
-                    requested_terms = (duration, playing_time, wage_percent, recall_terms)
+                    counter_fee = min(buyer_budget, max(offer.loan_fee, int(offer.loan_fee * 1.10)))
+                    counter_terms = (counter_duration, counter_role, counter_wage, counter_recall, counter_fee)
+                    requested_terms = (duration, playing_time, wage_percent, recall_terms, loan_fee)
                     if counter_terms == requested_terms or offer.negotiation_rounds >= 3:
                         offer.status = "rejected"
                         offer.resolved_at = timezone.now()
@@ -1898,11 +1907,12 @@ class CareerLoanMarketAPI(APIView):
                         offer.playing_time = counter_role
                         offer.wage_contribution_percent = counter_wage
                         offer.recall_terms = counter_recall
+                        offer.loan_fee = counter_fee
                         offer.status = "buyer_countered"
                         message = f"{borrower.name} has countered your loan terms."
                 offer.save(update_fields=(
                     "duration_gameweeks", "playing_time", "wage_contribution_percent",
-                    "recall_terms", "negotiation_rounds", "status", "resolved_at",
+                    "recall_terms", "loan_fee", "negotiation_rounds", "status", "resolved_at",
                 ))
             return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
 
@@ -1918,6 +1928,13 @@ class CareerLoanMarketAPI(APIView):
             if offer.status not in {"pending", "buyer_countered", "agreed"} or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
+            parent_club = Club.objects.select_for_update().get(pk=listing.parent_club_id)
+            agreed_fee = max(0, int(offer.loan_fee or 0))
+            available_budget = career.available_transfer_budget
+            if agreed_fee > available_budget or agreed_fee > max(0, int(borrower.transfer_budget or 0)):
+                return Response({
+                    "message": "The borrowing club can no longer afford the agreed loan fee within its available transfer budget."
+                }, status=status.HTTP_409_CONFLICT)
             _, parent_positions = career_loan_position_group(player.position)
             if listing.parent_club.player_club.filter(position__in=parent_positions).count() <= 2:
                 return Response({
@@ -1944,6 +1961,7 @@ class CareerLoanMarketAPI(APIView):
                 playing_time=offer.playing_time,
                 wage_contribution_percent=offer.wage_contribution_percent,
                 recall_terms=offer.recall_terms,
+                loan_fee=agreed_fee,
             )
             from managers.loan_management import _remove_player_from_parent_tactics
             _remove_player_from_parent_tactics(career, player.id)
@@ -1951,11 +1969,15 @@ class CareerLoanMarketAPI(APIView):
             player.club = borrower
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
+            borrower.transfer_budget -= agreed_fee
+            parent_club.transfer_budget += agreed_fee
+            borrower.save(update_fields=("transfer_budget",))
+            parent_club.save(update_fields=("transfer_budget",))
             Transfer.objects.create(
                 player=player,
                 club_in=borrower,
                 club_out=listing.parent_club,
-                cost=0,
+                cost=agreed_fee,
                 status=TransferStatus.LOAN,
                 start=season_year()["start"],
                 end=season_year()["end"],
