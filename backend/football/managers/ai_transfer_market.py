@@ -158,7 +158,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         while True:
             if len(buyer_players) >= 40:
                 break
-            depths = role_depths(buyer_players)
+            depths = role_depths(buyer_players, requirements)
             role_members = {
                 role: [p for p in buyer_players if role in player_roles(p)]
                 for role in requirements
