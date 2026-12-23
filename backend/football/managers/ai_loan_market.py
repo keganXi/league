@@ -192,15 +192,35 @@ def _register_loans(clubs, season_start, gameweek):
             ))
             listing.status = "active"
             # Update cached squads so the next buyer sees the new registration.
-            players_by_club.get(locked.parent_club_id, []).remove(player) if player in players_by_club.get(locked.parent_club_id, []) else None
+            parent_squad = players_by_club.get(locked.parent_club_id, [])
+            if player in parent_squad:
+                parent_squad.remove(player)
             players_by_club.setdefault(borrower.pk, []).append(player)
-            profile["count"] += 1
             group = _group(player.position)
+            player_rating = ratings.get(player.pk, 0.0)
+
+            # The player left the parent squad: keep its cached headcount and
+            # positional average accurate if that club is evaluated later.
+            parent_profile = profiles[locked.parent_club_id]
+            parent_profile["count"] -= 1
+            parent_group = parent_profile["groups"].get(group)
+            if parent_group:
+                old_depth = parent_group["depth"]
+                parent_group["depth"] = max(0, old_depth - 1)
+                if parent_group["depth"]:
+                    parent_group["average"] = (
+                        (parent_group["average"] * old_depth - player_rating)
+                        / parent_group["depth"]
+                    )
+                else:
+                    parent_group["average"] = 0.0
+
+            profile["count"] += 1
             group_profile = profile["groups"].setdefault(group, {"depth": 0, "average": 0.0})
             old_depth = group_profile["depth"]
             group_profile["depth"] += 1
             group_profile["average"] = (
-                (group_profile["average"] * old_depth + ratings.get(player.pk, 0.0))
+                (group_profile["average"] * old_depth + player_rating)
                 / group_profile["depth"]
             )
             registered += 1
