@@ -691,9 +691,9 @@ No backend tests, local migrations or frontend build have been run from this env
 - Added an explicit **Backfill AI loan listings** action in the Transfer Hub debug section. It rechecks the latest fully completed transfer-window round for the selected league and creates any missing eligible AI listings, while preserving the two-player positional-depth safeguard. This repairs saves where the relevant gameweeks were already marked processed before the prospect rules were widened.
 - Backfill does not register loans or bypass transfer-window rules; it only creates available AI loan listings.
 
-## Loan finances — design captured 23 December 2026 (not yet implemented)
+## Loan finances — original design captured 23 December 2026
 
-The manager has asked for loans to have a real financial consequence, including a **loan fee** paid by the borrowing club. The current loan implementation does not yet apply loan fees or wage contributions to club finances: wage contribution percentages are stored on offers/agreements only, and there is no complete player-wage ledger. Do not describe these financial terms as active until the accounting work is implemented.
+The following section records the original requirements that guided the loan-fee implementation. The one-off loan-fee accounting is now implemented; the final implementation status and exact calculation are recorded at the end of this document. Wage contributions remain non-financial legacy terms because there is no complete player-wage ledger.
 
 ### Recommended loan-fee behaviour
 
@@ -730,7 +730,7 @@ The manager has asked for loans to have a real financial consequence, including 
 - The manager can shortlist targets and submit permanent transfer bids, negotiate counteroffers (up to three manager counter rounds), confirm an agreed deal or walk away. The permanent-transfer shortlist bidding workflow is implemented; a manager-initiated loan bid from the shortlist is not yet implemented.
 - The career inbox is a persistent email-style workspace. It should include recruitment outcomes such as opening-bid responses, revised-bid responses, rejected/declined counteroffers, completed signings, and alerts when a shortlisted player moves clubs or joins the manager's club. Notifications must be deduplicated per career/event.
 - Permanent transfer and loan negotiations are separate workflows. Do not imply that shortlist transfer bids already support loans.
-- Current loan financial limitation: loan fees are not yet charged/credited, and wage contribution is stored only. Implement the fee transaction first as part of loan financial integration; recurring wage contributions depend on a real payroll/wage ledger.
+- Current loan financial limitation: recurring wage contributions are stored only and have no financial effect. One-off loan fees are implemented; recurring wage contributions remain out of scope until a real payroll/wage ledger exists.
 
 ## Loan-fee implementation status (2026-12-23)
 
