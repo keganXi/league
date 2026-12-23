@@ -943,16 +943,18 @@ class CareerPlayerSalesAPI(APIView):
                 return Response({"message": "Players can only be listed during the summer (GW1–4) or January (GW20–22) transfer windows."}, status=status.HTTP_400_BAD_REQUEST)
             player.transfer_status = TransferStatusChoices.TRANSFER_LISTED
             player.save(update_fields=("transfer_status",))
-            CareerTransferListing.objects.update_or_create(
-                career=career, player=player,
-                defaults={
-                    "seller_club": career.club,
-                    "asking_price": asking_price,
-                    "season_start": season_year()["start"],
-                    "listed_gameweek": window_state["current_gameweek"],
-                    "last_interest_gameweek": 0,
-                    "status": "active",
-                },
+            CareerTransferListing.objects.filter(
+                career=career, player=player, status="active"
+            ).update(status="withdrawn", updated_at=timezone.now())
+            CareerTransferListing.objects.create(
+                career=career,
+                player=player,
+                seller_club=career.club,
+                asking_price=asking_price,
+                season_start=season_year()["start"],
+                listed_gameweek=window_state["current_gameweek"],
+                last_interest_gameweek=0,
+                status="active",
             )
             return Response({"message": f"{player.full_name} has been listed for transfer.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
