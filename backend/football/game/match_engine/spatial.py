@@ -466,10 +466,13 @@ def build_spatial_snapshot(
     # available for replays and analytics, while older saved matches fall back
     # to their most recent historical snapshot.
     stored_state = getattr(match, "spatial_state", None)
-    if isinstance(stored_state, dict) and stored_state:
+    if previous_snapshot is not None:
+        # Explicit history is useful for replay/tests and takes precedence.
+        previous_snapshot = previous_snapshot or {}
+    elif isinstance(stored_state, dict) and stored_state:
         previous_snapshot = stored_state
     else:
-        previous_snapshot = previous_snapshot or {}
+        previous_snapshot = {}
     home_club = str(match.stats.home.name)
     away_club = str(match.stats.away.name)
     previous_teams = {
