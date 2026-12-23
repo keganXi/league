@@ -2066,7 +2066,7 @@ class CareerLoanMarketAPI(APIView):
             if listing.approach_type == "manager":
                 AIClubLoanListing.objects.filter(
                     player=player, parent_club=listing.parent_club,
-                    season_start=season_year()["start"], status="listed",
+                    season_start=season_year()["start"], status="negotiating",
                 ).update(
                     borrower_club=borrower, start_gameweek=current_gw, end_gameweek=end_gw,
                     duration_gameweeks=offer.duration_gameweeks, playing_time=offer.playing_time,
