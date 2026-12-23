@@ -522,3 +522,34 @@ Branch: `feature/career-player-loans`.
 - A manager cannot list a player for permanent sale or loan if removing that player would leave fewer than two players in the player's positional group (goalkeeper, defence, midfield or attack).
 - Clubs are capped at 30 registered players. AI permanent-transfer purchases and AI loan registrations skip clubs already at the cap; accepting an incoming loan offer is also blocked when the borrowing club has 30 players.
 - The 30-player cap must also be applied to any future user-initiated permanent purchase flow. The current Career Mode API in this branch does not yet expose a user purchase/signing action, so that purchase-side check will be added when that workflow is implemented.
+
+## Phase 5D — Permanent transfer negotiations (implemented; awaiting manual testing)
+
+Branch: `feature/career-player-loans`.
+
+- Added iterative fee negotiations to the manager's permanent-sale offer panel.
+- The manager can accept or reject an AI bid, or submit a higher counteroffer.
+- AI clubs can respond by accepting the manager's requested fee, making a counteroffer, or withdrawing when the requested amount is outside their budget/negotiation range.
+- The manager can accept the AI counter or submit another counter. Negotiations are limited to three manager counter rounds per offer.
+- A fee agreed by both sides is not completed automatically: the manager must explicitly accept/confirm it.
+- The final completed transfer uses the currently agreed offer amount, including an AI counteroffer where applicable.
+- Competing open offers are closed when a player is sold or delisted.
+- Negotiations may continue while the transfer window is closed, but final acceptance/registration is blocked until the Summer GW1–4 or January GW20–22 window is open.
+- Existing squad registration rules remain in force: buyer must have fewer than 30 players and enough transfer budget at completion.
+- The existing immediate test-offer generation on permanent listings remains unchanged in this slice. Replacing it with delayed, gameweek-based AI interest is still outstanding.
+- Loan offer negotiation is not included; outgoing-loan terms remain the current listing terms and AI offers.
+
+Migration: `managers.0012_career_transfer_negotiations`.
+
+### Manual testing checklist
+
+1. Apply migrations through `managers.0012_career_transfer_negotiations`.
+2. List a player and confirm the existing AI bids still appear.
+3. Counter a bid below or near the asking price; confirm the AI either agrees to the fee or returns a counter.
+4. Counter an AI counter and confirm the negotiation round increments, stopping after three rounds.
+5. Accept an initial bid, an AI counter, and an agreed manager counter in separate tests; confirm the correct fee reaches the seller budget, leaves the buyer budget and appears in the Transfer Hub.
+6. Reject an offer and delist a player; confirm open negotiations are closed.
+7. Attempt to complete a deal outside the transfer windows and confirm it is blocked, while countering remains possible.
+8. Confirm a buyer with 30 players or insufficient budget cannot complete the transfer.
+
+No backend tests or frontend build have been run from this environment.
