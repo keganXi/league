@@ -160,7 +160,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 status="active",
                 season_start=season_start,
                 seller_club__league=active_league,
-                listed_gameweek__lt=gameweek,
+                listed_gameweek__lte=gameweek,
             ).select_related("player", "seller_club").order_by(
                 "listed_gameweek", "asking_price"
             )
@@ -206,14 +206,42 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
                 seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
                 locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
-                fee = int(locked_listing.asking_price)
+                asking_price = int(locked_listing.asking_price)
+
+                # Resolve the AI-to-AI negotiation in this market run. The buyer
+                # opens below asking, the seller counters, and the buyer gets one
+                # final counter. Both sides have a bounded, deterministic range:
+                # the seller will accept 94% of asking and the buyer will not go
+                # above 102% (or the available budget).
+                opening_offer = max(1, int(asking_price * 0.90))
+                seller_counter = max(opening_offer + 1, int(asking_price * 0.98))
+                buyer_ceiling = min(
+                    int(locked_buyer.transfer_budget),
+                    int(asking_price * 1.02),
+                )
+                buyer_counter = min(
+                    seller_counter - 1,
+                    max(opening_offer, int(asking_price * 0.94)),
+                )
+                seller_minimum = int(asking_price * 0.94)
+
+                if opening_offer >= seller_minimum:
+                    agreed_fee = opening_offer
+                elif buyer_counter >= seller_minimum and buyer_counter <= buyer_ceiling:
+                    agreed_fee = buyer_counter
+                elif seller_counter <= buyer_ceiling:
+                    agreed_fee = seller_counter
+                else:
+                    agreed_fee = None
+
                 if (
-                    player.club_id == seller.id
+                    agreed_fee is not None
+                    and player.club_id == seller.id
                     and locked_buyer.player_club.count() < 40
-                    and locked_buyer.transfer_budget >= fee
+                    and locked_buyer.transfer_budget >= agreed_fee
                 ):
-                    locked_buyer.transfer_budget -= fee
-                    seller.transfer_budget += fee
+                    locked_buyer.transfer_budget -= agreed_fee
+                    seller.transfer_budget += agreed_fee
                     locked_buyer.save(update_fields=("transfer_budget",))
                     seller.save(update_fields=("transfer_budget",))
                     player.club = locked_buyer
@@ -223,7 +251,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                         player=player,
                         club_in=locked_buyer,
                         club_out=seller,
-                        cost=fee,
+                        cost=agreed_fee,
                         status=TransferStatus.PERMANENT,
                         start=season_start,
                         end=season_year()["end"],
@@ -237,8 +265,8 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     purchase_completed = True
 
             if not purchase_completed:
-                # Avoid repeatedly selecting a listing that failed a transactional
-                # recheck (for example, a stale listing or changed budget).
+                # Keep a listing available for a later market round if the buyer
+                # cannot meet the seller's minimum or a transactional check fails.
                 break
             completed += 1
 
