@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Match, SpatialPlayerSnapshot, SpatialSnapshot, SpatialTeamSnapshot } from "../../store/match";
+import { Match, SpatialPlayerSnapshot, SpatialSnapshot } from "../../store/match";
 
 type Props = { match?: Match; minute: number };
 
