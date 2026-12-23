@@ -450,6 +450,54 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
     return (target, score) if score >= 5.0 else None
 
 
+
+def _off_ball_support_target(entry, ball_point, direction, teammates, opponents, attacking_profile):
+    """Find a useful nearby coordinate for an off-ball player to support possession."""
+    anchor = entry["anchor"]
+    previous = entry["previous"]
+    width = attacking_profile.get("attacking_width", "balanced")
+    width_bias = 1.15 if width == "wide" else (0.78 if width == "narrow" else 1.0)
+    best_target, best_score = anchor, float("-inf")
+    for forward_offset in (-7.0, -2.0, 4.0, 9.0):
+        for lateral_offset in (-13.0, -6.0, 0.0, 6.0, 13.0):
+            target = clamp_point((
+                ball_point[0] + direction * forward_offset,
+                ball_point[1] + lateral_offset * width_bias,
+            ))
+            anchor_gap = distance(target, anchor)
+            if anchor_gap > 23.0:
+                continue
+            opponent_gap = min(
+                (distance(target, (p["x"], p["y"])) for p in opponents),
+                default=18.0,
+            )
+            teammate_gaps = [
+                distance(target, teammate["previous"])
+                for teammate in teammates if teammate["id"] != entry["id"]
+            ]
+            nearest_teammate = min(teammate_gaps, default=16.0)
+            # Prefer a reachable passing angle with room around the receiver.
+            score = min(opponent_gap, 18.0) * 0.34
+            score += min(nearest_teammate, 14.0) * 0.24
+            score += max(0.0, 12.0 - abs(forward_offset)) * 0.12
+            score -= anchor_gap * 0.16
+            score -= distance(previous, target) * 0.08
+            if score > best_score:
+                best_target, best_score = target, score
+    return best_target
+
+
+def _compact_defensive_anchor(anchor, ball_point, group, compactness):
+    """Pull defensive lines towards the ball and compress their horizontal spread."""
+    line_pull = {"defence": 0.16, "midfield": 0.24, "attack": 0.30}.get(group, 0.0)
+    width_scale = {"narrow": 0.62, "standard": 0.82, "wide": 1.0}.get(compactness, 0.82)
+    return (
+        clamp(anchor[0] + ((ball_point[0] - anchor[0]) * line_pull)),
+        clamp(50.0 + ((anchor[1] - 50.0) * width_scale)
+              + ((ball_point[1] - 50.0) * 0.14)),
+    )
+
+
 def build_spatial_snapshot(
     match, team_a, team_b, ball_to, minute, through_ball=False,
     previous_snapshot=None, pass_from_player_id=None, target_player_id=None,
@@ -706,6 +754,9 @@ def build_spatial_snapshot(
                     compactness_scale = {"narrow": 0.68, "standard": 1.0, "wide": 1.25}.get(compactness, 1.0)
                     width_scale = {"narrow": 0.82, "balanced": 1.0, "wide": 1.18}.get(profile.get("defensive_width", "balanced"), 1.0)
                     anchor = (anchor[0], clamp(50.0 + ((anchor[1] - 50.0) * compactness_scale * width_scale)))
+                    anchor = _compact_defensive_anchor(
+                        anchor, ball_point, group, compactness
+                    )
                     if group == "defence" and offside_trap_active:
                         ball_in_opponent_half = (
                             ball_point[0] > 50.0 if attacks_right else ball_point[0] < 50.0
@@ -954,7 +1005,10 @@ def build_spatial_snapshot(
                 elif possession_just_won and transition == "hold_shape":
                     tempo_scale = min(tempo_scale, 0.75)
                     forward_push *= 0.5
-                target = (clamp(anchor[0] + direction * forward_push), anchor[1])
+                target = _off_ball_support_target(
+                    entry, ball_point, direction, player_entries,
+                    opponent_players, attacking_profile,
+                )
                 dropping_deeper = bool(drop_support_entry and entry["id"] == drop_support_entry["id"])
                 if dropping_deeper:
                     target = drop_support_target
@@ -976,7 +1030,7 @@ def build_spatial_snapshot(
                     run_target = target
                 elif run_target and not possession_just_won and not dropping_deeper:
                     target = run_target
-                movement_step = 1.8 * tempo_scale
+                movement_step = 2.35 * tempo_scale
                 if possession_just_won and transition == "explosive_counter":
                     movement_step = min(5.0, movement_step + 1.2) * runner_quality
                 elif run_target and not possession_just_won and not dropping_deeper:
