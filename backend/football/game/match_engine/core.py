@@ -418,6 +418,48 @@ def _match_engine_step(
                 None,
             )
             if interceptor:
+                interceptor.__dict__["interceptions_stat"] = (
+                    int(getattr(interceptor, "interceptions_stat", 0) or 0) + 1
+                )
+                passer = _find_match_player(TIMELINE, PASS_FROM_PLAYER_ID)
+                if passer is not None:
+                    if PASS_TYPE == "cross":
+                        passer.__dict__["cross_completion"] = max(
+                            0, int(getattr(passer, "cross_completion", 0) or 0) - 1
+                        )
+                        passer.__dict__["chance_creation_completion"] = max(
+                            0, int(getattr(passer, "chance_creation_completion", 0) or 0) - 1
+                        )
+                        passing_stats = (
+                            TIMELINE.stats.home
+                            if passer.club == TIMELINE.stats.home.name
+                            else TIMELINE.stats.away
+                        )
+                        passing_stats.crosses.__dict__["completion"] = max(
+                            0, int(passing_stats.crosses.completion or 0) - 1
+                        )
+                        passing_stats.chance_creation.__dict__["completion"] = max(
+                            0, int(passing_stats.chance_creation.completion or 0) - 1
+                        )
+                    else:
+                        passer.__dict__["pass_completion"] = max(
+                            0, int(getattr(passer, "pass_completion", 0) or 0) - 1
+                        )
+                        passing_stats = (
+                            TIMELINE.stats.home
+                            if passer.club == TIMELINE.stats.home.name
+                            else TIMELINE.stats.away
+                        )
+                        passing_stats.passes.__dict__["completion"] = max(
+                            0, int(passing_stats.passes.completion or 0) - 1
+                        )
+                        if PASS_TYPE == "through":
+                            passer.__dict__["chance_creation_completion"] = max(
+                                0, int(getattr(passer, "chance_creation_completion", 0) or 0) - 1
+                            )
+                            passing_stats.chance_creation.__dict__["completion"] = max(
+                                0, int(passing_stats.chance_creation.completion or 0) - 1
+                            )
                 TIMELINE.timeline.append(
                     Timeline(
                         min=MINUTE,
