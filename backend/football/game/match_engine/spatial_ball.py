@@ -219,7 +219,10 @@ def resolve_spatial_pass_flight(match, passer_id, receiver_id, pass_type="pass")
     target = receiver_origin
     if pass_type == "through":
         direction = 1.0 if receiver[0].get("attacks_right", True) else -1.0
-        run_distance = min(7.0, max(3.0, distance(origin, receiver_origin) * 0.18))
+        receiver_speed = _rating(receiver[1], "speed")
+        travel_time = max(0.1, distance(origin, receiver_origin) / 30.0)
+        reachable_run = (4.0 + receiver_speed * 0.6) * travel_time * 0.8
+        run_distance = min(7.0, max(1.0, reachable_run))
         target = (
             max(0.0, min(100.0, receiver_origin[0] + direction * run_distance)),
             receiver_origin[1],
