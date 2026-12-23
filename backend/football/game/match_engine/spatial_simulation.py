@@ -240,7 +240,7 @@ class SpatialSimulation:
         if ball_state.get("mode") == "in_flight":
             from game.match_engine.spatial_ball import advance_ball_flight
             flight_events = advance_ball_flight(live_state, self.tick_seconds)
-        elif ball_state.get("mode") != "controlled":
+        elif ball_state.get("mode") not in ("controlled", "dead", "out_of_play"):
             velocity = ball_intent.get(
                 "velocity", (ball_state.get("vx", 0.0), ball_state.get("vy", 0.0))
             )
