@@ -695,6 +695,7 @@ export interface CareerTransferHubData {
     borrower_club: string;
     status: "listed" | "active";
     playing_time: string;
+    loan_fee: number;
     listed_gameweek: number;
     start_gameweek: number | null;
     end_gameweek: number | null;
