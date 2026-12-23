@@ -504,10 +504,10 @@ def _match_engine_step(
                     mid_a, mid_b = team_a.midfield, team_b.midfield
                     def_a, def_b = team_a.defence, team_b.defence
                     gk_a, gk_b = team_a.goalkeeper[0], team_b.goalkeeper[0]
+                tackler_role = getattr(tackler, "match_position", "CB")
+                tackler_role = str(getattr(tackler_role, "value", tackler_role))
                 BALL_TO = getattr(
-                    PositionChoices,
-                    str(getattr(tackler, "match_position", "CB")),
-                    PositionChoices.CB,
+                    PositionChoices, tackler_role, PositionChoices.CB
                 )
                 TARGET_PLAYER_ID = str(tackler.id)
                 PASS_FROM_PLAYER_ID = None
