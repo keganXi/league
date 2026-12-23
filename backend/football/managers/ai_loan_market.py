@@ -71,41 +71,15 @@ def _list_surplus_players(clubs, season_start, gameweek):
         remaining_players = list(players)
         candidates = []
 
-        # Protect the two strongest players in each exact position (for example,
-        # the top two CBs are protected independently of the top two RBs).
-        # Young players can still be loaned for development, but being U21 alone
-        # must not make a club's best or second-best option at that position available.
-        players_by_position = {}
+        # Eligibility is governed by the club's actual formation-role depth,
+        # not arbitrary broad-group or exact-position rankings. The two-deep
+        # check below protects every role required by this formation, assigning
+        # versatile players to at most one role each.
         for player in players:
-            players_by_position.setdefault(player.position, []).append(player)
-
-        protected_player_ids = set()
-        for position_players in players_by_position.values():
-            ranked = sorted(
-                position_players,
-                key=lambda player: (
-                    -ratings.get(player.pk, 0),
-                    player.full_name,
-                    player.pk,
-                ),
-            )
-            protected_player_ids.update(player.pk for player in ranked[:2])
-
-        for player in players:
-            if (
-                player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
-                or player.pk in protected_player_ids
-            ):
+            if player.transfer_status != TransferStatusChoices.NOT_FOR_SALE:
                 continue
 
             age = _age(player, season_start)
-            group_depth = len(players_by_group.get(_group(player.position), ()))
-            # Established players are only surplus when that positional group
-            # has at least four available players. U21s may go on development
-            # loans from third choice onward.
-            if age > 21 and group_depth < 4:
-                continue
-
             playing_time = "prospect" if age <= 21 else "squad"
             candidates.append((
                 0 if playing_time == "prospect" else 1,
