@@ -31,6 +31,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const [tab, setTab] = useState<HubTab>("overview");
   const [selectedClub, setSelectedClub] = useState<number | "">("");
   const [transferListPage, setTransferListPage] = useState(1);
+  const [loanListPage, setLoanListPage] = useState(1);
   const [transferFilter, setTransferFilter] = useState<TransferFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -102,6 +103,18 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   const transfers = data?.transfers ?? [];
   const selectedClubData = clubs.find((club) => club.club_id === selectedClub);
   const transferListPageSize = 10;
+  const loanListPageSize = 10;
+  const loanListPageCount = Math.max(
+    1,
+    Math.ceil((data?.loans.length ?? 0) / loanListPageSize),
+  );
+  const paginatedLoans = useMemo(
+    () => (data?.loans ?? []).slice(
+      (loanListPage - 1) * loanListPageSize,
+      loanListPage * loanListPageSize,
+    ),
+    [data?.loans, loanListPage],
+  );
   const transferListPageCount = Math.max(
     1,
     Math.ceil((data?.available_players.length ?? 0) / transferListPageSize),
@@ -116,6 +129,9 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
   useEffect(() => {
     setTransferListPage((page) => Math.min(page, transferListPageCount));
   }, [transferListPageCount]);
+  useEffect(() => {
+    setLoanListPage((page) => Math.min(page, loanListPageCount));
+  }, [loanListPageCount]);
   const clubTransfers = useMemo(
     () => transfers.filter((transfer) =>
       selectedClub === "" ||
@@ -156,7 +172,7 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
           </label>
         </header>
 
-        <details open className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.035]">
+        <details open className="hidden">
           <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-amber-100/85">
             <span className="mr-2">▸</span> Debug · Transfer Hub API
             <span className="ml-2 font-normal text-white/35">Console logs + response inspection</span>
@@ -321,12 +337,34 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                     <span className="text-xs tabular-nums text-white/40">{data.loans.length} loan listings</span>
                   </div>
                   {data.loans.length ? <div className="mt-4 divide-y divide-white/[0.06]">
-                    {data.loans.map((loan) => <div key={loan.id} className="flex flex-wrap items-center gap-3 py-3">
+                    {paginatedLoans.map((loan) => <div key={loan.id} className="flex flex-wrap items-center gap-3 py-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(loan.player_image) ? <img src={imageUrl(loan.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{loan.player.slice(0, 1)}</span>}</div>
                       <div className="min-w-[170px] flex-1"><p className="text-sm font-semibold">{loan.player}</p><p className="mt-1 text-[10px] text-white/40">{loan.position} · Age {loan.age} · {loan.parent_club}{loan.borrower_club ? ` → ${loan.borrower_club}` : ""}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{loan.status === "active" ? `Loaned GW${loan.start_gameweek}–${loan.end_gameweek}` : `Listed in GW${loan.listed_gameweek}`} · {loan.playing_time} minutes</p></div>
                       <span className={`rounded-full px-3 py-1 text-[9px] font-semibold uppercase tracking-wider ${loan.status === "active" ? "bg-sky-300/10 text-sky-200" : "bg-emerald-300/10 text-emerald-200"}`}>{loan.status === "active" ? "Loan active" : "Available"}</span>
                     </div>)}
                   </div> : <p className="mt-5 text-sm text-white/40">No club loan activity yet. Loan listings are generated as gameweeks are completed during transfer windows.</p>}
+                  {data.loans.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+                    <p className="text-[10px] tabular-nums text-white/40">
+                      Showing {(loanListPage - 1) * loanListPageSize + 1}–{Math.min(loanListPage * loanListPageSize, data.loans.length)} of {data.loans.length}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setLoanListPage((page) => Math.max(1, page - 1))}
+                        disabled={loanListPage === 1}
+                        className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-medium text-white/70 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30"
+                      >Previous</button>
+                      <span className="min-w-[64px] text-center text-[10px] tabular-nums text-white/50">
+                        {loanListPage} / {loanListPageCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLoanListPage((page) => Math.min(loanListPageCount, page + 1))}
+                        disabled={loanListPage >= loanListPageCount}
+                        className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-medium text-white/70 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30"
+                      >Next</button>
+                    </div>
+                  </div>}
                 </section>
               </div>
             </>}
