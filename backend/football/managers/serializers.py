@@ -3,6 +3,7 @@ from rest_framework import serializers
 # models
 from managers.models import Manager, ManagerMonthlyAward
 from clubs.serializers import LeagueTrophySerializer
+from clubs.models import PreSeasonCupHonour
 from players.models import AttributeRating
 
 
@@ -24,9 +25,19 @@ class AttributeRatingSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class PreSeasonCupHonourSerializer(serializers.ModelSerializer):
+    cup_name = serializers.CharField(source="cup.name", read_only=True)
+    club_name = serializers.CharField(source="club.name", read_only=True)
+
+    class Meta:
+        model = PreSeasonCupHonour
+        fields = ("id", "cup_name", "club_name", "placement", "season_start", "season_end", "medal_awarded")
+
+
 class ManagersSerializer(serializers.ModelSerializer):
     league_trophies = LeagueTrophySerializer(many=True, read_only=True)
     monthly_awards = ManagerMonthlyAwardSerializer(many=True, read_only=True)
+    pre_season_cup_honours = PreSeasonCupHonourSerializer(many=True, read_only=True)
     game_management = AttributeRatingSerializer()
     man_management = AttributeRatingSerializer()
     player_development = AttributeRatingSerializer()
