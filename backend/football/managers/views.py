@@ -707,7 +707,7 @@ class CareerScoutingAPI(APIView):
             # Django 4.0 does not support sliced per-parent prefetch querysets.
             Prefetch(
                 "form",
-                queryset=PlayerForm.objects.only("id", "player_id", "form", "gw").order_by("-gw"),
+                queryset=PlayerForm.objects.only("id", "player", "form", "gw").order_by("-gw"),
             ),
         ).order_by("full_name")
         managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
