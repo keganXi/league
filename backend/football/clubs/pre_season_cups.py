@@ -1,6 +1,7 @@
 import random
 
 from django.db import transaction
+from django.db.models import F
 
 from clubs.models import (
     Club,
@@ -43,7 +44,7 @@ def _credit_prize(cup, club, stage):
     )
     if created:
         Club.objects.filter(pk=club.pk).update(
-            transfer_budget=club.transfer_budget + amount
+            transfer_budget=F("transfer_budget") + amount
         )
         club.transfer_budget += amount
     return prize
