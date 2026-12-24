@@ -198,6 +198,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={!cup.selected_club_entered}
                           onChange={(event) => setSelectedCupIds((current) => event.target.checked ? [...current, cup.id] : current.filter((id) => id !== cup.id))}
                           className="mt-1 h-4 w-4 accent-emerald-300"
                         />
