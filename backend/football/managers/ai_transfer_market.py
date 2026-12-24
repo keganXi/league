@@ -7,11 +7,12 @@ from managers.squad_planning import (
 )
 
 from clubs.models import Club, SeasonFixture
-from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
+from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer, AcademyProspect
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
 from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
+from managers.academy import ensure_club_academy, promote_academy_prospect
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
 
 
@@ -316,6 +317,29 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     listing = candidates[0][1]
                     break
             if listing is None:
+                # If the club has lost depth in a position, promote a suitable
+                # same-position academy player before abandoning the need.
+                promoted = False
+                for need in needs:
+                    missing_count, position, _upgrade_floor, backup_rating, need_type = need
+                    if need_type != "depth" or missing_count <= 0:
+                        continue
+                    ensure_club_academy(buyer)
+                    prospect = AcademyProspect.objects.filter(
+                        club=buyer, position=position, age__gte=16
+                    ).order_by("-overall", "age").first()
+                    if not prospect or prospect.overall < max(5.5, backup_rating):
+                        continue
+                    prospect_overall = float(prospect.overall)
+                    academy_player = promote_academy_prospect(buyer, prospect.pk)
+                    buyer_players.append(academy_player)
+                    overall[academy_player.pk] = prospect_overall
+                    promoted = True
+                    break
+                if promoted:
+                    continue
+                # No suitable academy player: retain the unmet need so a later
+                # market round can try again when a suitable listing appears.
                 break
 
             purchase_completed = False
