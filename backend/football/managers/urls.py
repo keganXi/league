@@ -22,7 +22,7 @@ import managers.views as managers_view
 urlpatterns = [
     path("", view=managers_view.managers, name="managers"),
     path("create/", view=managers_view.CreateManagerAPI.as_view(), name="create-manager"),
-    path("career/clubs/", view=managers_view.CareerClubOptionsAPI.as_view(), name="career-club-options"),
+    path("career/clubs/", view=managers_view.CareerClubOptionsAPI.as_view(), name="career-club-options"),\n    path("career/cups/", view=managers_view.CareerCupOptionsAPI.as_view(), name="career-cup-options"),
     path("career/start/", view=managers_view.StartCareerAPI.as_view(), name="start-manager-career"),
     path("career/manager-moves/", view=managers_view.ManagerMovesAPI.as_view(), name="manager-career-moves"),
     path("career/saves/", view=managers_view.CareerSavesAPI.as_view(), name="manager-career-saves"),
