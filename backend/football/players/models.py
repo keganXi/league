@@ -339,7 +339,7 @@ class Player(models.Model):
             "full_name": self.full_name,
             "id": self.id,
             "player_id": self.id,
-            "image": self.image.url,
+            "image": self.image.url if self.image else "",
             "age": self.dob(),
             "player_age": self.age,
             "height": self.height,
