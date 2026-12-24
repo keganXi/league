@@ -275,11 +275,12 @@ def _register_loans(clubs, season_start, gameweek):
             listings = [item for item in listings if item.pk != locked.pk]
     return registered
 
-def process_ai_loan_market(season_start, league, gameweek):
-    """Run AI loan decisions once after the complete league round has finished."""
-    fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
-    if not fixtures.exists() or fixtures.filter(played=False).exists():
-        return {"listed": 0, "registered": 0, "returned": 0}
+def process_ai_loan_market(season_start, league, gameweek, allow_preseason=False):
+    """Run AI loan decisions after a league round or completed pre-season cup round."""
+    if not allow_preseason:
+        fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
+        if not fixtures.exists() or fixtures.filter(played=False).exists():
+            return {"listed": 0, "registered": 0, "returned": 0}
     try:
         with transaction.atomic():
             _, created = AIClubLoanMarketRun.objects.get_or_create(
