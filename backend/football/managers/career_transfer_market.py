@@ -12,6 +12,7 @@ from players.models import Player, TransferStatusChoices
 from players.scouting import _age, _market_valuation
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.loan_rules import active_loan_player_ids
+from managers.transfer_installments import upfront_transfer_payment
 
 
 POSITION_GROUPS = {
@@ -174,7 +175,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek):
                         fit = max(0, limit - depth) * 2.0
                         fit += max(0.0, min(4.0, player_overall - average + 1.5))
                         bid = max(1, int(asking_price * 0.84))
-                        if buyer.transfer_budget < bid:
+                        if upfront_transfer_payment(bid) > buyer.transfer_budget:
                             continue
                         candidates.append((fit, float(buyer.influence or 0), buyer, bid))
 
