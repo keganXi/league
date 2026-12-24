@@ -282,6 +282,7 @@ class Player(models.Model):
     transfer_status = models.CharField(
         max_length=50, choices=TransferStatusChoices.choices
     )
+    suspended_matches = models.PositiveSmallIntegerField(default=0)
 
     objects = PlayerQuerySet.as_manager()
 
