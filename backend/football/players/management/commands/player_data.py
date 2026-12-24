@@ -198,6 +198,7 @@ class Command(BaseCommand):
             for players in all_players:
                 for item in players:
                     copy_dict = {**item}
+                    copy_dict.setdefault("suspended_matches", 0)
 
                     fitness = AttributeRating.objects.create(
                         rating=item["fitness"] if "fitness" in item else 6.5
