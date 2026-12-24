@@ -53,7 +53,9 @@ def ensure_pre_season_cup_draws(selected_club=None):
     """Create this season's five 16-team draws once, with the career club included."""
     season = season_year()
     start, end = season["start"], season["end"]
-    available = list(Club.objects.exclude(league__in=[\n        LeagueChoices.FRIENDLY, LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL\n    ]).exclude(pk=getattr(selected_club, "pk", None)))
+    available = list(Club.objects.exclude(league__in=[
+        LeagueChoices.FRIENDLY, LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL
+    ]).exclude(pk=getattr(selected_club, "pk", None)))
     if selected_club is not None:
         available = [club for club in available if club.pk != selected_club.pk]
     if len(available) < 15:
@@ -74,7 +76,9 @@ def ensure_pre_season_cup_draws(selected_club=None):
             if selected_club is not None:
                 draw.append(selected_club)
             else:
-                draw = random.sample(list(Club.objects.exclude(league__in=[\n                    LeagueChoices.FRIENDLY, LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL\n                ])), 16)
+                draw = random.sample(list(Club.objects.exclude(league__in=[
+                    LeagueChoices.FRIENDLY, LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL
+                ])), 16)
             random.shuffle(draw)
             cup.participants.set(draw)
         elif selected_club is not None and selected_club not in participants and not cup.fixtures.exists():
