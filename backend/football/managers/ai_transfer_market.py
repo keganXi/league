@@ -12,6 +12,7 @@ from players.models import Player, Transfer, TransferStatus, TransferStatusChoic
 from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
+from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
 
 
 POSITION_GROUPS = {
@@ -284,7 +285,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     ):
                         continue
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
-                    if buyer.transfer_budget < minimum_fee:
+                    if upfront_transfer_payment(minimum_fee) > buyer.transfer_budget:
                         continue
                     candidates.append((player_overall, candidate_listing))
                 if candidates:
@@ -310,7 +311,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 asking_price = int(locked_listing.asking_price)
                 opening_offer = max(1, int(asking_price * 0.90))
                 seller_counter = max(opening_offer + 1, int(asking_price * 0.98))
-                buyer_ceiling = min(int(locked_buyer.transfer_budget), int(asking_price * 1.02))
+                buyer_ceiling = min(int(locked_buyer.transfer_budget * 100 / 65), int(asking_price * 1.02))
                 buyer_counter = min(
                     seller_counter - 1, max(opening_offer, int(asking_price * 0.94))
                 )
@@ -328,19 +329,19 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     agreed_fee is not None and player.club_id == seller.pk
                     and not player_is_on_loan(player.pk)
                     and locked_buyer.player_club.count() < 40
-                    and locked_buyer.transfer_budget >= agreed_fee
+                    and upfront_transfer_payment(agreed_fee) <= locked_buyer.transfer_budget
                 ):
-                    locked_buyer.transfer_budget -= agreed_fee
-                    seller.transfer_budget += agreed_fee
+                    upfront = upfront_transfer_payment(agreed_fee)
+                    locked_buyer.transfer_budget -= upfront
+                    seller.transfer_budget += upfront
                     locked_buyer.save(update_fields=("transfer_budget",))
                     seller.save(update_fields=("transfer_budget",))
                     player.club = locked_buyer
                     player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
                     player.save(update_fields=("club", "transfer_status"))
-                    Transfer.objects.create(
-                        player=player, club_in=locked_buyer, club_out=seller,
-                        cost=agreed_fee, status=TransferStatus.PERMANENT,
-                        start=season_start, end=season_year()["end"],
+                    create_permanent_transfer(
+                        player, locked_buyer, seller, agreed_fee,
+                        season_start, season_year()["end"],
                     )
                     locked_listing.status = "completed"
                     locked_listing.buyer_club = locked_buyer
