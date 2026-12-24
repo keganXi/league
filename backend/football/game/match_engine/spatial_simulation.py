@@ -250,11 +250,7 @@ class SpatialSimulation:
             else:
                 ball_state.update({"mode": "loose", "carrier_id": None})
         elif mode == "controlled" and carrier_id is not None:
-            carrier = next(
-                (player for player in self._players(live_state)
-                 if str(player.get("id")) == str(carrier_id)),
-                None,
-            )
+            carrier = players_by_id.get(str(carrier_id))
             if carrier is not None:
                 ball["x"], ball["y"] = carrier["x"], carrier["y"]
         flight_events = []
