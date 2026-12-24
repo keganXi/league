@@ -141,11 +141,12 @@ def _loan_position_group(position):
     return {"ST", "LS", "RS", "LW", "RW", "LM", "RM"}, 5
 
 
-def process_career_loan_market_interest(season_start, league, gameweek):
-    """Evaluate career loan targets from cached club squad and rating snapshots."""
-    fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
-    if not fixtures.exists() or fixtures.filter(played=False).exists():
-        return 0
+def process_career_loan_market_interest(season_start, league, gameweek, allow_preseason=False):
+    """Evaluate career loan targets after league or completed pre-season cup rounds."""
+    if not allow_preseason:
+        fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
+        if not fixtures.exists() or fixtures.filter(played=False).exists():
+            return 0
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return 0
 
