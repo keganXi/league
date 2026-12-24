@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
-from clubs.trophies import award_league_title_if_complete
+from clubs.trophies import award_league_title_if_complete\nfrom clubs.pre_season_cups import advance_pre_season_cup
 from clubs.live_match_cache import get_live_match, set_live_match, clear_live_match
 from players.monthly_awards import record_monthly_fixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
@@ -110,7 +110,7 @@ def _update_match_career_events(stats, stat_field, update_method):
             getattr(player, update_method)()
 
 
-def manager_match_profile(manager, club_name, match_importance=0.5):
+def manager_match_profile(manager, club_name, match_importance=0.5, fixture=None):
     if manager is None:
         return {}
 
@@ -768,7 +768,7 @@ class FixtureLineupAPI(APIView):
                 "team": squad(
                     home_roster,
                     str(home_manager.formation),
-                    manager=manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
+                    manager=manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture), season_fixture),
                     match_importance=fixture_importance(season_fixture),
                     opponent_strength=season_fixture.away.influence,
                     team_strength=season_fixture.home.influence,
@@ -780,7 +780,7 @@ class FixtureLineupAPI(APIView):
                 "team": squad(
                     away_roster,
                     str(away_manager.formation),
-                    manager=manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
+                    manager=manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture), season_fixture),
                     match_importance=fixture_importance(season_fixture),
                     opponent_strength=season_fixture.home.influence,
                     team_strength=season_fixture.away.influence,
@@ -859,7 +859,14 @@ class PlayMatchAPI(APIView):
                     watch_token__token=wt
                 ).filter(
                     played=False, gw=fixture_qs.gw, end=ts["end"]
-                )  # get gameweek fixtures
+                )
+                if fixture_qs.cup_id:
+                    gw_fixtures_qs = gw_fixtures_qs.filter(
+                        cup_id=fixture_qs.cup_id, cup_round=fixture_qs.cup_round
+                    )
+                else:
+                    gw_fixtures_qs = gw_fixtures_qs.filter(cup__isnull=True)
+                # Settle only fixtures in the same competition round.
                 for item in gw_fixtures_qs:  # iterate over gameweek fixtures
                     # 1st fixture of gameweek.
                     home_players = item.home.player_club.all()
@@ -875,7 +882,7 @@ class PlayMatchAPI(APIView):
                                 for x_item in home_players
                             ],
                             str(home_manager.formation),
-                            manager=manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
+                            manager=manager_match_profile(home_manager, item.home.name, fixture_importance(item), item),
                             match_importance=fixture_importance(item),
                             opponent_strength=item.away.influence,
                             team_strength=item.home.influence,
@@ -891,7 +898,7 @@ class PlayMatchAPI(APIView):
                                 for x_item in away_players
                             ],
                             str(away_manager.formation),
-                            manager=manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
+                            manager=manager_match_profile(away_manager, item.away.name, fixture_importance(item), item),
                             match_importance=fixture_importance(item),
                             opponent_strength=item.home.influence,
                             team_strength=item.away.influence,
