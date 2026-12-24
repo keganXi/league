@@ -1,5 +1,7 @@
 import json
 import logging
+import os
+import time
 
 from django.db.models import Avg, Case, F, IntegerField, Q, Value, When, Count
 from django.db.models.functions import Round
@@ -810,6 +812,19 @@ class FixtureLineupAPI(APIView):
 
 
 fixture_lineup_api = FixtureLineupAPI.as_view()
+
+
+class ProcessCpuUsageAPI(APIView):
+    """Expose cumulative CPU time for lightweight client-side usage sampling."""
+
+    def get(self, request, format=None):
+        return Response({
+            "process_cpu_seconds": time.process_time(),
+            "logical_cpu_count": os.cpu_count() or 1,
+        }, status=status.HTTP_200_OK)
+
+
+process_cpu_usage_api = ProcessCpuUsageAPI.as_view()
 
 
 class PlayMatchAPI(APIView):
