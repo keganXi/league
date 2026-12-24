@@ -18,6 +18,8 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   const [minOverall, setMinOverall] = useState("0");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [appliedFilters, setAppliedFilters] = useState({
     league: "All leagues", position: "", clubId: "", search: "",
     minAge: "16", maxAge: "100", minOverall: "0",
@@ -47,6 +49,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   }, [careerId, appliedFilters]);
 
   const applyFilters = () => {
+    setPage(1);
     setAppliedFilters({
       league, position, clubId, search: search.trim(),
       minAge, maxAge, minOverall,
@@ -54,6 +57,7 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
   };
 
   const reset = () => {
+    setPage(1);
     setLeague("All leagues");
     setPosition("");
     setClubId("");
@@ -62,6 +66,14 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
     setMaxAge("100");
     setMinOverall("0");
   };
+
+  const playerCount = results?.players.length || 0;
+  const pageCount = Math.max(1, Math.ceil(playerCount / pageSize));
+  const visiblePlayers = (results?.players || []).slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
 
   return (
     <div className="mt-8 space-y-6">
@@ -143,13 +155,20 @@ const ManagerScouting: React.FC<{ careerId: number }> = ({ careerId }) => {
                 </tr>
               </thead>
               <tbody>
-                {(results?.players || []).map((player) => <ScoutingPlayerRow key={player.player_id} player={player} careerId={careerId} />)}
+                {visiblePlayers.map((player) => <ScoutingPlayerRow key={player.player_id} player={player} careerId={careerId} />)}
               </tbody>
             </table>
-            {(results?.players.length || 0) === 0 && <div className="space-y-2 px-5 py-8 text-center">
+            {playerCount === 0 && <div className="space-y-2 px-5 py-8 text-center">
               <p className="text-sm text-white/60">No players match these filters.</p>
             </div>}
           </div>
+          {playerCount > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3">
+            <p className="text-[10px] text-white/40">Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, playerCount)} of {playerCount} players · Page {page} of {pageCount}</p>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Previous</button>
+              <button type="button" disabled={page === pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/65 transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-30">Next</button>
+            </div>
+          </div>}
         ) : <div className="flex min-h-[320px] items-center justify-center text-sm text-white/40">Searching players…</div>}
         {error && results && <div className="border-t border-rose-300/10 px-5 py-2 text-[11px] text-rose-300">{error}</div>}
         {loading && results && <div className="border-t border-white/[0.05] px-5 py-2 text-[11px] text-emerald-200/60">Updating results…</div>}
