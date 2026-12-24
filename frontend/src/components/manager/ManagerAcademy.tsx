@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { fetchCareerAcademy, promoteCareerAcademyProspect } from "../../api/manager";
 import type { CareerAcademyData, CareerAcademyProspect } from "../../api/manager";
 
-interface Props { careerId: number; }
+interface Props { careerId: number; onBack: () => void; }
 
-const ManagerAcademy: React.FC<Props> = ({ careerId }) => {
+const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   const [academy, setAcademy] = useState<CareerAcademyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -37,18 +37,22 @@ const ManagerAcademy: React.FC<Props> = ({ careerId }) => {
 
   const prospects = academy?.prospects || [];
   return (
-    <div className="mt-8 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Player development</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight">Youth academy</h2>
-          <p className="mt-2 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/11 prospects</p>
+    <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
+      <div className="mx-auto w-full max-w-[1400px] space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-6">
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={onBack} className="rounded-xl border border-white/[0.09] px-3 py-2 text-xs text-white/65 transition hover:bg-white/[0.05] hover:text-white">← Workspace</button>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Player development</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Youth academy</h1>
+            <p className="mt-1 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/11 prospects</p>
+          </div>
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
           <p className="text-[10px] text-white/40">Promotion policy</p>
           <p className="mt-1 text-xs font-medium text-white/80">Players become eligible at age 16</p>
         </div>
-      </div>
+      </header>
       {message && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-xs text-emerald-100">{message}</p>}
       {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[0.06] px-4 py-3 text-xs text-rose-200">{error}</p>}
       {loading ? <p className="py-12 text-center text-sm text-white/40">Loading academy prospects…</p> : (
@@ -89,7 +93,8 @@ const ManagerAcademy: React.FC<Props> = ({ careerId }) => {
         </div>
       )}
       <p className="text-[10px] leading-5 text-white/30">Academy prospects are separate from the senior squad and do not count toward the 40-player limit. Promoting one creates a senior player and immediately fills the vacated academy position with a newly generated prospect in the same position.</p>
-    </div>
+      </div>
+    </main>
   );
 };
 
