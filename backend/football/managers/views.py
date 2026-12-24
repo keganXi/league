@@ -1171,6 +1171,7 @@ class CareerNextFixtureAPI(APIView):
                 start=current_season["start"],
                 played=False,
             )
+            .filter(Q(home=career.club) | Q(away=career.club))
             .select_related("home", "away", "watch_token", "cup")
             .order_by("cup__name", "gw", "id")
             .first()
