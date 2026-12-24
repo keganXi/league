@@ -775,7 +775,7 @@ class FixtureLineupAPI(APIView):
                     opponent_strength=season_fixture.away.influence,
                     team_strength=season_fixture.home.influence,
                 ),
-                "manager": manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture)),
+                "manager": manager_match_profile(home_manager, season_fixture.home.name, fixture_importance(season_fixture), season_fixture)),
             }
 
             away_squad = {
@@ -787,7 +787,7 @@ class FixtureLineupAPI(APIView):
                     opponent_strength=season_fixture.home.influence,
                     team_strength=season_fixture.away.influence,
                 ),
-                "manager": manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture)),
+                "manager": manager_match_profile(away_manager, season_fixture.away.name, fixture_importance(season_fixture), season_fixture)),
             }
 
             career_id = request.query_params.get("career_id")
@@ -890,7 +890,7 @@ class PlayMatchAPI(APIView):
                             team_strength=item.home.influence,
                         ),
                         "formation": str(home_manager.formation),
-                        "manager": manager_match_profile(home_manager, item.home.name, fixture_importance(item)),
+                        "manager": manager_match_profile(home_manager, item.home.name, fixture_importance(item), item)),
                     }
 
                     away_squad = {
@@ -906,7 +906,7 @@ class PlayMatchAPI(APIView):
                             team_strength=item.away.influence,
                         ),
                         "formation": str(away_manager.formation),
-                        "manager": manager_match_profile(away_manager, item.away.name, fixture_importance(item)),
+                        "manager": manager_match_profile(away_manager, item.away.name, fixture_importance(item), item)),
                     }
 
                     pre_match_stats = pre_match(
