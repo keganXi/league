@@ -1177,10 +1177,9 @@ class PlayMatchAPI(APIView):
                 return Response({"completed": True}, status=status.HTTP_200_OK)
 
         if live_session:
-            # The gameweek pre-simulation above reuses fixture_qs for other
-            # fixtures; restore the requested fixture before loading its session.
-            fixture_qs = self.model_class.objects.get_fixture(wt) if wt else None
-            if fixture_qs is None:
+            # Normal live-session requests skip gameweek pre-simulation, so the
+            # requested fixture loaded at the start of this method is still active.
+            if fixture_qs == "" or fixture_qs is None:
                 return Response({"message": "A fixture token is required for live match sessions."}, status=status.HTTP_400_BAD_REQUEST)
             if fixture_qs.played:
                 return Response({"message": "This fixture has already been completed."}, status=status.HTTP_400_BAD_REQUEST)
