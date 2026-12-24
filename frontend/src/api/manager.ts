@@ -775,7 +775,7 @@ export const fetchCareerTransferHub = async (
 };
 
 export interface CareerRecruitmentTarget { player_id: number; name: string; image: string; position: string; club: string; club_id: number; age: number; overall: number; market_value: number; }
-export interface CareerRecruitmentOffer { id: number; player_id: number; player: string; image: string; position: string; seller_club: string; offer_amount: number; seller_counter: number | null; status: string; negotiation_rounds: number; created_at: string; }
+export interface CareerRecruitmentOffer { id: number; player_id: number; player: string; image: string; position: string; seller_club: string; offer_amount: number; upfront_amount: number; instalment_amount: number; instalment_due_season: number; seller_counter: number | null; status: string; negotiation_rounds: number; created_at: string; }
 export interface CareerRecruitmentData { shortlist: CareerRecruitmentTarget[]; offers: CareerRecruitmentOffer[]; available_transfer_budget: number; club_transfer_budget: number; }
 export const fetchCareerRecruitment = async (careerId: number): Promise<CareerRecruitmentData> => {
   const res = await fetch(apiUrl.concat(`managers/career/recruitment/?career_id=${careerId}`));
