@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from players.models import Transfer, TransferStatus
+from clubs.models import Club
 
 
 UPFRONT_PERCENTAGE = 65
@@ -54,8 +55,7 @@ def process_due_transfer_instalments(season_start):
             club_ids = sorted((transfer.club_in_id, transfer.club_out_id))
             clubs = {
                 club.pk: club
-                for club in __import__("clubs.models", fromlist=["Club"]).Club.objects.select_for_update()
-                .filter(pk__in=club_ids).order_by("pk")
+                for club in Club.objects.select_for_update().filter(pk__in=club_ids).order_by("pk")
             }
             buyer = clubs.get(transfer.club_in_id)
             seller = clubs.get(transfer.club_out_id)
