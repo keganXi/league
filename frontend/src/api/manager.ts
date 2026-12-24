@@ -146,6 +146,16 @@ export interface CareerPlayer {
   attributes: Record<string, number>;
   traits: string[];
   alternate_positions: string[];
+  season_stats: {
+    appearances: number;
+    goals: number;
+    assists: number;
+    shots: number;
+    tackles: number;
+    interceptions: number;
+    passes_complete: number;
+    chance_creation: number;
+  };
 }
 
 export const fetchCareerSaves = async (): Promise<CareerSave[]> => {
