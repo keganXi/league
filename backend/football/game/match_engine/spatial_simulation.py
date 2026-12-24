@@ -193,9 +193,14 @@ class SpatialSimulation:
         live_state.update(deepcopy(intents.get("state_updates", {}) or {}))
         player_intents = intents.get("players", {}) or {}
 
+        # Materialize the players once for this tick. The same ordered list
+        # drives movement, and the lookup avoids rescanning both teams to find
+        # the carrier later in the ball phase.
+        players = list(self._players(live_state))
+
         # Decisions are collected from one pre-movement snapshot; all targets
         # are then applied in the same movement phase.
-        for player in self._players(live_state):
+        for player in players:
             intent = player_intents.get(str(player.get("id")), {})
             target = intent.get("target")
             if target is None:
@@ -217,14 +222,14 @@ class SpatialSimulation:
         carrier_id = ball_state.get("carrier_id", ball.get("carrier_id"))
 
         ball_intent = intents.get("ball", {}) or {}
+        players_by_id = {}
+        for player in players:
+            players_by_id.setdefault(str(player.get("id")), player)
+
         if ball_state.get("mode") == "in_flight":
             pass
         elif mode == "controlled" and carrier_id is not None and ball_intent.get("target") is not None:
-            carrier = next(
-                (player for player in self._players(live_state)
-                 if str(player.get("id")) == str(carrier_id)),
-                None,
-            )
+            carrier = players_by_id.get(str(carrier_id))
             if carrier is not None:
                 # Release from the carrier's post-movement coordinates for
                 # this tick, not from the previous tick's ball position.
