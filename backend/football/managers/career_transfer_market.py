@@ -13,6 +13,7 @@ from players.scouting import _age, _market_valuation
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.loan_rules import active_loan_player_ids
 from managers.transfer_installments import upfront_transfer_payment
+from managers.club_attraction import build_club_stature_profiles
 
 
 POSITION_GROUPS = {
@@ -82,10 +83,15 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
             managed_careers = list(
                 ManagerCareer.objects.filter(club__league=league).select_related("club")
             )
-            managed_ids = {career.club_id for career in managed_careers}
-            clubs = list(Club.objects.filter(league=league).order_by("name"))
+            # Sellers are the managed clubs in this league, but buyers are
+            # global: elite clubs in other leagues must be able to approach them.
+            managed_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
+            clubs = list(Club.objects.all().order_by("name"))
             buyers = [club for club in clubs if club.pk not in managed_ids]
             players_by_club, ratings = load_market_snapshot(clubs)
+            stature_profiles = build_club_stature_profiles(
+                clubs, season_start, players_by_club, ratings
+            )
             all_players = [player for squad in players_by_club.values() for player in squad]
             loaned_ids = active_loan_player_ids(player.pk for player in all_players)
             forms = recent_form_averages(all_players)
@@ -178,7 +184,13 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
                         bid = max(1, int(asking_price * 0.84))
                         if upfront_transfer_payment(bid) > buyer.transfer_budget:
                             continue
-                        candidates.append((fit, float(buyer.influence or 0), buyer, bid))
+                        profile = stature_profiles.get(buyer.pk, {})
+                        stature = float(profile.get("score", 50.0))
+                        ambition = float(profile.get("ambition", 50.0))
+                        # Recruitment fit remains primary; stature and ambition
+                        # break close contests and give elite clubs more pull.
+                        attraction = stature * 0.70 + ambition * 0.20 + float(buyer.influence or 0) * 2.0
+                        candidates.append((fit, attraction, buyer, bid))
 
                     if not candidates:
                         continue
