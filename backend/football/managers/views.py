@@ -642,42 +642,28 @@ class CareerScoutingAPI(APIView):
         if selected_league != "All leagues" and selected_league not in available_leagues:
             return Response({"message": "Choose a valid league to scout."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Execute the player/club join as raw SQL, keeping the league and club
-        # filters dynamic so the same query supports every scouting selection.
-        raw_sql = """
-            SELECT players_player.*
-            FROM players_player
-            INNER JOIN clubs_club
-                ON players_player.club_id = clubs_club.id
-            WHERE players_player.club_id IS NOT NULL
-        """
-        raw_params = []
-        if selected_league != "All leagues":
-            raw_sql += " AND clubs_club.league = %s"
-            raw_params.append(selected_league)
-
+        # Keep the player/club filtering in one composable queryset. The former
+        # raw-SQL -> Python ID list -> id__in ORM round-trip loaded the same player
+        # population twice and built a potentially large IN clause.
         club_id = request.query_params.get("club_id", "").strip()
         if club_id:
             try:
                 club_id = int(club_id)
             except (TypeError, ValueError):
                 return Response({"message": "Choose a valid club."}, status=status.HTTP_400_BAD_REQUEST)
-            raw_sql += " AND players_player.club_id = %s"
-            raw_params.append(club_id)
 
-        raw_sql += " ORDER BY players_player.full_name"
-        raw_player_ids = [
-            player.id for player in Player.objects.raw(raw_sql, raw_params)
-        ]
-        base_players = Player.objects.filter(id__in=raw_player_ids).select_related("club")
+        base_players = Player.objects.filter(club__isnull=False)
+        if selected_league != "All leagues":
+            base_players = base_players.filter(club__league=selected_league)
+        if club_id:
+            base_players = base_players.filter(club_id=club_id)
 
         available_clubs = list(
-            Player.objects.filter(id__in=raw_player_ids)
-            .order_by("club__name")
+            base_players.order_by("club__name")
             .values("club_id", "club__name").distinct()
         )
         clubs = [{"id": item["club_id"], "name": item["club__name"]} for item in available_clubs]
-        if club_id and not any(item["id"] == club_id for item in clubs):
+        if club_id and not clubs:
             return Response({"message": "That club is not in the selected league."}, status=status.HTTP_400_BAD_REQUEST)
 
         available_positions = list(
@@ -717,7 +703,9 @@ class CareerScoutingAPI(APIView):
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related(
             "traits",
-            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")),
+            # Only the five most recent form entries are used below. Loading a
+            # player's entire season history for every scouting search is wasteful.
+            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]),
         ).order_by("full_name")
         managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
         active_loan_ids = active_loan_player_ids(players.values_list("id", flat=True))
