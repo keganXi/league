@@ -270,7 +270,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Matchday</p>
                     <h3 className="mt-1 text-sm font-semibold">Your next fixture</h3>
                   </div>
-                  {nextFixture && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/55">{nextFixture.league} · GW {nextFixture.gw}</span>}
+                  {nextFixture && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/55">{nextFixture.cup_name ? `${nextFixture.cup_name} · ${nextFixture.cup_round}` : `${nextFixture.league} · GW ${nextFixture.gw}`}</span>}
                 </div>
                 {fixtureLoading ? (
                   <p className="px-5 py-6 text-xs text-white/40">Checking the fixture list…</p>
