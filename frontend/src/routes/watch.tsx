@@ -5,7 +5,6 @@ import { useParams } from "react-router-dom";
 import useStore from "../store/store";
 import { Fixture } from "../store/fixture";
 import { GoalHighlight, Match as MatchType, Timeline as TimelineType } from "../store/match";
-import LiveSpatialPitch from "../components/watch-screens/LiveSpatialPitch";
 
 // components
 import StadiumBackground from "../components/StadiumBackground";
@@ -213,9 +212,6 @@ const ManagerMatchPreview: React.FC<{
                     {canManage ? "Manage team" : "Matchday details"} <span className="ml-1 text-emerald-200/60">· {starters.length}/11</span>
                 </button>
                 {isLive && !isPaused && <span className="text-[11px] text-white/45">Pause the match to make changes</span>}
-            </div>
-            <div className="mx-auto w-full max-w-5xl px-2">
-                <LiveSpatialPitch match={match} minute={minute} />
             </div>
             {isOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsOpen(false); }}>
