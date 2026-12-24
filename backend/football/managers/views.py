@@ -2579,6 +2579,10 @@ class CareerTransferHubAPI(APIView):
                 "to_club_id": transfer.club_in_id,
                 "to_club_image": transfer.club_in.image.url if transfer.club_in.image else "",
                 "fee": int(transfer.cost or 0),
+                "upfront_paid": int(transfer.upfront_paid or 0),
+                "outstanding_amount": int(transfer.outstanding_amount or 0),
+                "instalment_due_season": transfer.instalment_due_season,
+                "instalment_paid_at": transfer.instalment_paid_at,
                 "type": transfer.status,
                 "date": transfer.real_date,
             })
