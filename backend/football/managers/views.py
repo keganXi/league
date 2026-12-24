@@ -11,7 +11,7 @@ from django.db.models import Avg, Count, Max
 from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup
 from news.models import News
 import re
-from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun
+from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun, AcademyProspect
 from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
@@ -33,6 +33,7 @@ from django.db.models.functions import Round
 
 # models
 from managers.models import Manager
+from managers.academy import ensure_world_academies, ensure_club_academy, promote_academy_prospect
 
 # serializers
 from managers.serializers import ManagersSerializer
@@ -231,6 +232,7 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            ensure_world_academies()
             for cup in selected_cups:
                 activate_pre_season_cup(cup)
             previous_text = (
@@ -255,6 +257,53 @@ class StartCareerAPI(APIView):
             "available_transfer_budget": career.available_transfer_budget,
             "objective": club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
             "entered_cups": [cup.name for cup in selected_cups],
+        }, status=status.HTTP_201_CREATED)
+
+
+class CareerAcademyAPI(APIView):
+    """View and promote the club's eleven academy prospects."""
+
+    def get(self, request):
+        career_id = request.query_params.get("career_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
+        prospects = ensure_club_academy(career.club)
+        return Response({
+            "club": career.club.name,
+            "club_id": career.club_id,
+            "prospects": [{
+                "id": prospect.id,
+                "name": prospect.full_name,
+                "age": prospect.age,
+                "position": prospect.position,
+                "overall": prospect.overall,
+                "potential": prospect.potential,
+                "attributes": prospect.attributes,
+                "strong_foot": prospect.strong_foot,
+                "height": prospect.height,
+                "can_promote": prospect.age >= 16,
+            } for prospect in prospects],
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        career_id = request.data.get("career_id")
+        prospect_id = request.data.get("prospect_id")
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+            player = promote_academy_prospect(career.club, prospect_id)
+        except ManagerCareer.DoesNotExist:
+            return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
+        except AcademyProspect.DoesNotExist:
+            return Response({"message": "Academy prospect not found."}, status=status.HTTP_404_NOT_FOUND)
+        except (TypeError, ValueError) as error:
+            return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            "message": f"{player.full_name} has been promoted. A new {player.position} prospect has joined the academy.",
+            "player_id": player.id,
+            "player_name": player.full_name,
+            "position": player.position,
         }, status=status.HTTP_201_CREATED)
 
 
