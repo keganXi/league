@@ -351,6 +351,19 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
                 </div>}
               </div>;
             })()}
+            <div className="mt-6 rounded-xl border border-white/[0.08] bg-black/15 p-4">
+              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Season statistics</h3><span className="text-[9px] uppercase tracking-wider text-white/35">Current season</span></div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <ProfileMetric label="Appearances" value={String(selected.season_stats.appearances)} />
+                <ProfileMetric label="Goals" value={String(selected.season_stats.goals)} />
+                <ProfileMetric label="Assists" value={String(selected.season_stats.assists)} />
+                <ProfileMetric label="Shots" value={String(selected.season_stats.shots)} />
+                <ProfileMetric label="Tackles" value={String(selected.season_stats.tackles)} />
+                <ProfileMetric label="Interceptions" value={String(selected.season_stats.interceptions)} />
+                <ProfileMetric label="Passes completed" value={String(selected.season_stats.passes_complete)} />
+                <ProfileMetric label="Chances created" value={String(selected.season_stats.chance_creation)} />
+              </div>
+            </div>
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"><ProfileMetric label="Overall" value={selected.overall.toFixed(1)} /><ProfileMetric label="Fitness" value={selected.fitness.toFixed(1)} /><ProfileMetric label="Height" value={`${selected.height} cm`} /><ProfileMetric label="Market value" value={formatMoney(salePlayer(selected.id)?.market_value ?? selected.market_value ?? 0)} /></div>
             <div className="mt-7"><h3 className="text-sm font-semibold">Player attributes</h3><div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">{Object.entries(selected.attributes).map(([key, value]) => <div key={key}><div className="mb-1.5 flex justify-between text-[11px]"><span className="text-white/55">{attrLabel(key)}</span><strong className="text-white/85">{value.toFixed(1)}</strong></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0,Math.min(100,value*10))}%` }} /></div></div>)}</div></div>
             <div className="mt-6 flex flex-wrap gap-2">{selected.traits.map((trait) => <span key={trait} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] text-emerald-100">{trait}</span>)}{selected.alternate_positions.map((position) => <span key={position} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/55">{position}</span>)}</div>
