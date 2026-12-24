@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CareerAcademyData, CareerAcademyProspect, fetchCareerAcademy, promoteCareerAcademyProspect } from "../../api/manager";
+import { fetchCareerAcademy, promoteCareerAcademyProspect } from "../../api/manager";
+import type { CareerAcademyData, CareerAcademyProspect } from "../../api/manager";
 
 interface Props { careerId: number; }
 
