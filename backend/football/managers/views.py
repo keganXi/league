@@ -1089,6 +1089,7 @@ class CareerRecruitmentAPI(APIView):
                 career, f"transfer-offer-{offer.id}-completed",
                 f"Welcome to {buyer.name}: {player.full_name} signed",
                 f"The transfer of {player.full_name} from {seller.name} has been completed for £{fee:,}. "
+                f"£{upfront:,} has been paid upfront, with £{fee - upfront:,} due in the summer {season_year()['start'] + 1} transfer window. "
                 "The player is now part of your first-team squad.",
             )
         return Response({
