@@ -679,6 +679,10 @@ export interface CareerTransferHubTransfer {
   to_club_id: number;
   to_club_image: string;
   fee: number;
+  upfront_paid: number;
+  outstanding_amount: number;
+  instalment_due_season: number | null;
+  instalment_paid_at: string | null;
   type: "Permanent" | "Loan";
   date: string;
 }
