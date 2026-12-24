@@ -488,16 +488,6 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                             >
                                 {player.position || "•"}
                             </div>
-                            <span
-                                className="pointer-events-none absolute z-10 max-w-[88px] truncate rounded bg-black/65 px-1 py-0.5 text-[9px] font-semibold leading-none text-white shadow"
-                                style={{
-                                    left: x > 78 ? `calc(${x}% - 104px)` : `calc(${x}% + 13px)`,
-                                    top: `calc(${player.y}% - 7px)`,
-                                    textAlign: x > 78 ? "right" : "left"
-                                }}
-                            >
-                                {player.name.split(" ").slice(-1)[0] || player.name}
-                            </span>
                         </React.Fragment>
                     );
                 }))}
