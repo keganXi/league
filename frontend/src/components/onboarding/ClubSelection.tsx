@@ -26,7 +26,7 @@ const imageUrl = (value: string) =>
 
 const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComplete }) => {
   const [clubs, setClubs] = useState<CareerClub[]>([]);
-  const [selectedClub, setSelectedClub] = useState<number | null>(null);
+  const [selectedClub, setSelectedClub] = useState<number | null>(null);\n  const [cupOptions, setCupOptions] = useState<CareerCupOption[]>([]);\n  const [selectedCupIds, setSelectedCupIds] = useState<number[]>([]);\n  const [cupsLoading, setCupsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +54,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
     setStarting(true);
     setError("");
     try {
-      const career = await startCareer(manager.id, selectedClub);
+      const career = await startCareer(manager.id, selectedClub, selectedCupIds);
       onComplete(career);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to start your career.");
@@ -155,11 +155,66 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
           </div>
         )}
 
+        {selectedClub !== null && (
+          <section className="mt-9 border-t border-white/10 pt-7">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/70">Optional competitions</p>
+                <h2 className="mt-2 text-xl font-semibold">Choose your pre-season cups</h2>
+                <p className="mt-1 text-xs text-white/40">Each cup has its own £35m prize pool. Your selected club is included in every draw.</p>
+              </div>
+              <span className="text-xs text-white/45">{selectedCupIds.length} entered</span>
+            </div>
+            {cupsLoading ? (
+              <p className="mt-5 text-sm text-white/45">Preparing the cup draws…</p>
+            ) : (
+              <div className="mt-5 grid gap-3 lg:grid-cols-2">
+                {cupOptions.map((cup) => {
+                  const checked = selectedCupIds.includes(cup.id);
+                  return (
+                    <article key={cup.id} className={`rounded-2xl border p-5 transition ${checked ? "border-emerald-300/50 bg-emerald-300/[0.07]" : "border-white/10 bg-white/[0.035]"}`}>
+                      <label className="flex cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(event) => setSelectedCupIds((current) => event.target.checked ? [...current, cup.id] : current.filter((id) => id !== cup.id))}
+                          className="mt-1 h-4 w-4 accent-emerald-300"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold">{cup.name}</span>
+                          <span className="mt-1 block text-xs text-white/40">{cup.format}</span>
+                        </span>
+                        <strong className="text-sm text-emerald-200">{money(cup.prize_pool)}</strong>
+                      </label>
+                      <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+                        {cup.prize_breakdown.map((prize) => (
+                          <div key={prize.stage} className="flex justify-between gap-2 rounded-lg bg-black/20 px-3 py-2">
+                            <span className="text-white/45">{prize.stage}</span>
+                            <strong className="shrink-0 text-white/80">{money(prize.amount)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                      <details className="mt-4">
+                        <summary className="cursor-pointer text-xs text-emerald-200/75">View all 16 entrants</summary>
+                        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                          {cup.entrants.map((entrant) => (
+                            <p key={entrant.id} className="truncate text-[10px] text-white/45" title={entrant.league}>{entrant.name}</p>
+                          ))}
+                        </div>
+                      </details>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         {error && <p role="alert" className="mt-5 text-sm text-rose-300">{error}</p>}
         <div className="mt-8 flex flex-col-reverse gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-lg text-xs leading-5 text-white/35">Meet or exceed the board's season objective to improve trust and unlock a larger share of the club's transfer budget.</p>
           <button type="button" disabled={selectedClub === null || starting || loading} onClick={chooseClub} className="flex h-12 items-center justify-center rounded-xl bg-emerald-300 px-7 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-35">
-            {starting ? "Setting up career…" : "Accept job & start career →"}
+            {starting ? "Setting up career…" : selectedCupIds.length ? `Accept job · enter ${selectedCupIds.length} cup(s) →` : "Accept job & start career →"}
           </button>
         </div>
       </div>
