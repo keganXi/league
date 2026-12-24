@@ -426,20 +426,31 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                         && replayMinute - latestSubstitution.min <= 0.5
                         && latestSubstitution.manager_event?.player_on === player.name;
                     return (
-                        <div
-                            key={team.club + player.id}
-                            title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
-                            className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-amber-400" : "bg-violet-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
-                            style={{
-                                left: `calc(${x}% - 10px)`,
-                                top: `calc(${player.y}% - 10px)`,
-                                width: "20px",
-                                height: "20px",
-                                transition: isHalftimeSwap ? "none" : "left 1100ms cubic-bezier(0.22, 1, 0.36, 1), top 1100ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
-                            }}
-                        >
-                            {player.position || "•"}
-                        </div>
+                        <React.Fragment key={team.club + player.id}>
+                            <div
+                                title={player.name + " · " + player.position + (player.role && player.role !== "none" ? " · " + player.role.replaceAll("_", " ") : "")}
+                                className={`absolute z-10 flex items-center justify-center rounded-full border-2 border-white shadow-lg text-[8px] font-bold text-slate-950 ${team.isHome ? "bg-amber-400" : "bg-violet-400"} ${substitutionJustHappened ? "ring-4 ring-white scale-125" : ""}`}
+                                style={{
+                                    left: `calc(${x}% - 10px)`,
+                                    top: `calc(${player.y}% - 10px)`,
+                                    width: "20px",
+                                    height: "20px",
+                                    transition: isHalftimeSwap ? "none" : "left 1100ms cubic-bezier(0.22, 1, 0.36, 1), top 1100ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms ease"
+                                }}
+                            >
+                                {player.position || "•"}
+                            </div>
+                            <span
+                                className="pointer-events-none absolute z-10 max-w-[88px] truncate rounded bg-black/65 px-1 py-0.5 text-[9px] font-semibold leading-none text-white shadow"
+                                style={{
+                                    left: x > 78 ? `calc(${x}% - 104px)` : `calc(${x}% + 13px)`,
+                                    top: `calc(${player.y}% - 7px)`,
+                                    textAlign: x > 78 ? "right" : "left"
+                                }}
+                            >
+                                {player.name.split(" ").slice(-1)[0] || player.name}
+                            </span>
+                        </React.Fragment>
                     );
                 }))}
             </div>
