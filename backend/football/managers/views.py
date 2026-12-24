@@ -20,7 +20,8 @@ from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
 from managers.loan_rules import player_is_on_loan, active_loan_player_ids
-from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup\nfrom managers.squad_planning import (
+from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup
+from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths, available_squad_players,
     top_two_by_position_ids,
@@ -202,6 +203,9 @@ class StartCareerAPI(APIView):
     def post(self, request):
         manager_id = request.data.get("manager_id")
         club_id = request.data.get("club_id")
+        cup_ids = request.data.get("cup_ids", [])
+        if not isinstance(cup_ids, list):
+            return Response({"message": "Cup selections must be a list."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             manager = Manager.objects.get(pk=manager_id)
             club = Club.objects.get(pk=club_id)
@@ -210,6 +214,11 @@ class StartCareerAPI(APIView):
 
         if club not in eligible_clubs_for(manager):
             return Response({"message": "This club is not currently available to your manager."}, status=status.HTTP_403_FORBIDDEN)
+        selected_cups = list(PreSeasonCup.objects.filter(
+            pk__in=cup_ids, season_start=season_year()["start"], participants=club
+        ).distinct())
+        if len(selected_cups) != len(set(cup_ids)):
+            return Response({"message": "One or more selected cups are unavailable for this club."}, status=status.HTTP_400_BAD_REQUEST)
         if ManagerCareer.objects.filter(manager=manager).exists():
             return Response({"message": "A career has already been started for this manager."}, status=status.HTTP_409_CONFLICT)
 
@@ -221,6 +230,8 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            for cup in selected_cups:
+                activate_pre_season_cup(cup)
             previous_text = (
                 f"parted company with {previous_manager.full_name} and appointed {manager.full_name}"
                 if previous_manager else f"appointed {manager.full_name} as the new manager"
@@ -242,6 +253,7 @@ class StartCareerAPI(APIView):
             "club_transfer_budget": club.transfer_budget,
             "available_transfer_budget": career.available_transfer_budget,
             "objective": club.objective.filter(start=season_year()["start"]).order_by("-real_date").values_list("expectancy", flat=True).first(),
+            "entered_cups": [cup.name for cup in selected_cups],
         }, status=status.HTTP_201_CREATED)
 
 
