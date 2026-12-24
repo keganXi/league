@@ -8,7 +8,7 @@ from collections import defaultdict
 
 from django.db.models import Q, prefetch_related_objects
 
-from clubs.models import Club, LeagueChoices, SeasonExpectancy, SeasonFixture
+from clubs.models import Club, LeagueChoices, SeasonFixture
 from managers.market_performance import load_market_snapshot
 
 
