@@ -564,8 +564,8 @@ class Club(models.Model):
 
     def table(self):
         ts = SeasonFixture.objects.all().order_by("-end")[0]
-        home = SeasonFixture.objects.filter(home=self, played=True, end=ts.end)
-        away = SeasonFixture.objects.filter(away=self, played=True, end=ts.end)
+        home = SeasonFixture.objects.filter(home=self, played=True, end=ts.end, cup__isnull=True)
+        away = SeasonFixture.objects.filter(away=self, played=True, end=ts.end, cup__isnull=True)
 
         # Calculate points for home games
         home_pts = (
