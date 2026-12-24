@@ -713,8 +713,19 @@ def _valid_goal_assist(scorer: PlayerMatchStats, candidate: PlayerMatchStats = N
 
 
 def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
-    """Resolve the last completed pass creator, if they are a teammate other than the scorer."""
-    passer_id = timeline.__dict__.get("_pending_assist_player_id")
+    """Credit the passer only when the scorer was the intended receiver of that completed pass."""
+    history = timeline.__dict__.get("_pass_history") or []
+    if history:
+        latest_pass = history[-1]
+        if (
+            str(latest_pass.get("receiver_id", "")) != str(getattr(scorer, "id", ""))
+            or str(latest_pass.get("club", "")) != str(getattr(scorer, "club", ""))
+        ):
+            return None
+        passer_id = latest_pass.get("passer_id")
+    else:
+        # Compatibility for matches created before pass history was introduced.
+        passer_id = timeline.__dict__.get("_pending_assist_player_id")
     if not passer_id:
         return None
 
@@ -1032,6 +1043,7 @@ def shoot(
     # A shot consumes the pending pass, whether or not it scores.
     pending_assist = _pending_goal_assist(timeline, player_a) if scored else None
     timeline.__dict__.pop("_pending_assist_player_id", None)
+    timeline.__dict__.pop("_pass_history", None)
 
     if scored:
         match_form.scored()
