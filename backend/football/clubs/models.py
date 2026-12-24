@@ -438,6 +438,7 @@ class CountryChoices(models.TextChoices):
 
 class LeagueChoices(models.TextChoices):
     FRIENDLY = "Friendly"
+    PRE_SEASON_CUP = "Pre-Season Cup"
     UCL = "UEFA Champions League"
     PREMIER_LEAGUE = "Premier League"
     LA_LIGA = "La Liga"
@@ -659,6 +660,8 @@ class SeasonFixture(SeasonTimeStamp):
     live_match_status = models.CharField(max_length=16, default="ready")
     live_match_minute = models.FloatField(default=0.0)
     live_match_career_id = models.PositiveIntegerField(null=True, blank=True)
+    cup = models.ForeignKey("PreSeasonCup", on_delete=models.CASCADE, null=True, blank=True, related_name="fixtures")
+    cup_round = models.CharField(max_length=24, blank=True, default="")
 
     def __str__(self):
         return f"{self.league} {self.gw} | {self.home} v {self.away} | {self.start}/{self.end}"
@@ -707,3 +710,48 @@ class LeagueTrophy(models.Model):
 
     def __str__(self):
         return f"{self.league} - {self.club.name} ({self.season_start}/{self.season_end})"
+
+
+class PreSeasonCup(models.Model):
+    """A short, annual 16-team pre-season knockout competition."""
+    name = models.CharField(max_length=80)
+    season_start = models.IntegerField()
+    season_end = models.IntegerField()
+    prize_pool = models.PositiveBigIntegerField(default=35000000)
+    participants = models.ManyToManyField(Club, related_name="pre_season_cups", blank=True)
+    winner = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="pre_season_cup_wins")
+    runner_up = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="pre_season_cup_runner_ups")
+    is_complete = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("name", "season_start"), name="uniq_preseason_cup_name_season")
+        ]
+        ordering = ("season_start", "name")
+
+    def __str__(self):
+        return f"{self.name} ({self.season_start}/{self.season_end})"
+
+
+class PreSeasonCupHonour(models.Model):
+    """Permanent club and manager record for a pre-season cup finish."""
+    PLACEMENT_CHOICES = [("winner", "Winner"), ("runner_up", "Runner-up")]
+    cup = models.ForeignKey(PreSeasonCup, on_delete=models.CASCADE, related_name="honours")
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="pre_season_cup_honours")
+    manager = models.ForeignKey("managers.Manager", on_delete=models.SET_NULL, null=True, blank=True, related_name="pre_season_cup_honours")
+    placement = models.CharField(max_length=12, choices=PLACEMENT_CHOICES)
+    season_start = models.IntegerField()
+    season_end = models.IntegerField()
+    medal_awarded = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("cup", "placement"), name="uniq_preseason_cup_placement"),
+            models.UniqueConstraint(fields=("cup", "club"), name="uniq_preseason_cup_club_honour"),
+        ]
+        ordering = ("-season_start", "cup__name")
+
+    def __str__(self):
+        return f"{self.club.name} - {self.get_placement_display()} ({self.cup.name})"
