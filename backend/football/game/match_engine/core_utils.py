@@ -713,16 +713,22 @@ def _valid_goal_assist(scorer: PlayerMatchStats, candidate: PlayerMatchStats = N
 
 
 def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
-    """Credit the passer only when the scorer was the intended receiver of that completed pass."""
+    """Credit the latest teammate pass received by the scorer, even after they dribble."""
     history = timeline.__dict__.get("_pass_history") or []
+    scorer_id = str(getattr(scorer, "id", ""))
+    scorer_club = str(getattr(scorer, "club", ""))
     if history:
-        latest_pass = history[-1]
-        if (
-            str(latest_pass.get("receiver_id", "")) != str(getattr(scorer, "id", ""))
-            or str(latest_pass.get("club", "")) != str(getattr(scorer, "club", ""))
-        ):
-            return None
-        passer_id = latest_pass.get("passer_id")
+        # Dribbles do not create pass events, so the receiving pass remains
+        # available until the shot or a change of possession consumes it.
+        received_pass = next(
+            (
+                item for item in reversed(history)
+                if str(item.get("receiver_id", "")) == scorer_id
+                and str(item.get("club", "")) == scorer_club
+            ),
+            None,
+        )
+        passer_id = received_pass.get("passer_id") if received_pass else None
     else:
         # Compatibility for matches created before pass history was introduced.
         passer_id = timeline.__dict__.get("_pending_assist_player_id")
