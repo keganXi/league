@@ -109,7 +109,7 @@ const App: React.FC = () => {
       {entryMode === "simulator" && (
         <div className={baseScreenStyle}>
           <div className="w-g-full">
-            <div className="mt-8 h-[580px] overflow-y-auto rounded-sm bg-g-black bg-opacity-60 p-6 backdrop-blur-sm">
+            <div className="mt-8 h-[580px] overflow-y-auto rounded-sm bg-[#191919] p-6">
               {screen()}
             </div>
             <Navbar onScreenChange={onScreenChange} />
