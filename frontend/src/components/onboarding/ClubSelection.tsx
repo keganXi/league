@@ -54,6 +54,22 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
     return () => { active = false; };
   }, [manager.id]);
 
+  useEffect(() => {
+    if (selectedClub === null) {
+      setCupOptions([]);
+      setSelectedCupIds([]);
+      return;
+    }
+    let active = true;
+    setCupsLoading(true);
+    setSelectedCupIds([]);
+    fetchCareerCupOptions(selectedClub)
+      .then((data) => { if (active) setCupOptions(data.cups); })
+      .catch((reason: Error) => { if (active) setError(reason.message || "Unable to load pre-season cups."); })
+      .finally(() => { if (active) setCupsLoading(false); });
+    return () => { active = false; };
+  }, [selectedClub]);
+
   const chooseClub = async () => {
     if (selectedClub === null) return;
     setStarting(true);
