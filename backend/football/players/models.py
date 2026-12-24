@@ -481,7 +481,36 @@ class Player(models.Model):
     def dob(self):
         return season_year()["start"] - self.age
 
+    def development_overall(self):
+        """Return the position-weighted rating used to enforce a player's potential."""
+        position_attributes = {
+            "GK": ("positioning", "gk"),
+            "CB": ("positioning", "tackling", "interceptions", "physicality"),
+            "RCB": ("positioning", "tackling", "interceptions", "physicality"),
+            "LCB": ("positioning", "tackling", "interceptions", "physicality"),
+            "RB": ("positioning", "tackling", "interceptions", "crossing", "passing", "speed"),
+            "LB": ("positioning", "tackling", "interceptions", "crossing", "passing", "speed"),
+            "CDM": ("positioning", "interceptions", "physicality", "passing"),
+            "CM": ("positioning", "vision", "passing"),
+            "CAM": ("positioning", "vision", "passing"),
+            "LW": ("positioning", "shooting", "dribbling", "crossing", "passing", "speed"),
+            "RW": ("positioning", "shooting", "dribbling", "crossing", "passing", "speed"),
+            "ST": ("positioning", "finishing", "shooting"),
+        }
+        ratings = [
+            getattr(self, name).overall()
+            for name in position_attributes.get(self.position, ())
+            if getattr(self, name, None) is not None
+        ]
+        return statistics.mean(ratings) if ratings else 0.0
+
     def update_attributes(self, rating):
+        # Academy graduates retain their generated ceiling throughout development.
+        if self.potential > 0:
+            remaining_growth = max(0.0, self.potential - self.development_overall())
+            rating = min(float(rating), remaining_growth)
+        if rating <= 0:
+            return
         if self.position in [PositionChoices.LW, PositionChoices.RW]:
             self.passing.improved = self.passing.improved + rating
             self.passing.save()
