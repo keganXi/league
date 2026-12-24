@@ -662,6 +662,7 @@ class SeasonFixture(SeasonTimeStamp):
     live_match_career_id = models.PositiveIntegerField(null=True, blank=True)
     cup = models.ForeignKey("PreSeasonCup", on_delete=models.CASCADE, null=True, blank=True, related_name="fixtures")
     cup_round = models.CharField(max_length=24, blank=True, default="")
+    cup_winner = models.ForeignKey("Club", on_delete=models.SET_NULL, null=True, blank=True, related_name="decided_cup_fixtures")
 
     def __str__(self):
         return f"{self.league} {self.gw} | {self.home} v {self.away} | {self.start}/{self.end}"
@@ -755,3 +756,19 @@ class PreSeasonCupHonour(models.Model):
 
     def __str__(self):
         return f"{self.club.name} - {self.get_placement_display()} ({self.cup.name})"
+
+
+class PreSeasonCupPrize(models.Model):
+    """Idempotent record of a club's payment at each cup stage."""
+    cup = models.ForeignKey(PreSeasonCup, on_delete=models.CASCADE, related_name="prizes")
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="pre_season_cup_prizes")
+    stage = models.CharField(max_length=24)
+    amount = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("cup", "club", "stage"), name="uniq_preseason_cup_prize_stage")
+        ]
+        ordering = ("created_at",)
+
