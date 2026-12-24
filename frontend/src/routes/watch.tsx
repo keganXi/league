@@ -582,6 +582,17 @@ const Watch: React.FC = () => {
                 !!careerId && !simulateImmediately, careerId
             );
             store.loadMatch([data]);
+
+            // Other gameweek fixtures are no longer simulated on the live
+            // kickoff request. Settle them independently so they cannot delay
+            // the first live passage or block the match UI.
+            if (careerId && !simulateImmediately && data.simulation_status !== "completed") {
+                void playMatch(undefined, params.watchToken, false, careerId, true)
+                    .then(() => fetchGameweekResults(params.watchToken || ""))
+                    .then(results => setOtherMatchResults(results))
+                    .catch(error => console.warn("Unable to simulate other gameweek fixtures:", error));
+            }
+
             if (simulateImmediately) {
                 setMinuteState(fullTime);
                 setScoreboardState({
