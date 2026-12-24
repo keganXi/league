@@ -36,8 +36,6 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   };
 
   const prospects = academy?.prospects || [];
-  const faceUrl = (name: string) => `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9`;
-  const [failedFaces, setFailedFaces] = useState<number[]>([]);
   return (
     <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
       <div className="mx-auto w-full max-w-[1400px] space-y-6">
@@ -62,8 +60,11 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
           {prospects.map((prospect) => (
             <article key={prospect.id} className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
               <div className="flex items-start gap-3">
-                <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.05]">
-                  {!failedFaces.includes(prospect.id) ? <img src={faceUrl(prospect.name)} alt={`${prospect.name} portrait`} loading="lazy" onError={() => setFailedFaces((current) => current.includes(prospect.id) ? current : [...current, prospect.id])} className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xl font-semibold text-emerald-100/70">{prospect.name.split(/\\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</div>}
+                <div className="flex h-[76px] w-[76px] shrink-0 items-end justify-center overflow-hidden rounded-xl border border-emerald-200/[0.10] bg-gradient-to-b from-[#1b3029] to-[#101917]">
+                  <svg viewBox="0 0 76 76" aria-hidden="true" className="h-full w-full">
+                    <circle cx="38" cy="26" r="14" fill="#78958a" opacity="0.72" />
+                    <path d="M12 76c1-17 11-27 26-27s25 10 26 27" fill="#78958a" opacity="0.58" />
+                  </svg>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">{prospect.position} · {prospect.age} years</p>
