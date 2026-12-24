@@ -529,7 +529,7 @@ class Club(models.Model):
     def form(self):
         ts = SeasonFixture.objects.all().order_by("-end")[0]
         home_qs = (
-            SeasonFixture.objects.filter(home=self, played=True, end=ts.end)
+            SeasonFixture.objects.filter(home=self, played=True, end=ts.end, cup__isnull=True)
             .annotate(
                 form=Case(
                     When(home_score__gt=F("away_score"), then=Value("W")),
@@ -540,7 +540,7 @@ class Club(models.Model):
             .order_by("-gw")
         )
         away_qs = (
-            SeasonFixture.objects.filter(away=self, played=True, end=ts.end)
+            SeasonFixture.objects.filter(away=self, played=True, end=ts.end, cup__isnull=True)
             .annotate(
                 form=Case(
                     When(away_score__gt=F("home_score"), then=Value("W")),
