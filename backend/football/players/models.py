@@ -658,6 +658,10 @@ class Transfer(SeasonTimeStamp):
         to=Club, on_delete=models.CASCADE, related_name="transfer_club_out", default=""
     )
     cost = models.IntegerField()
+    upfront_paid = models.PositiveBigIntegerField(default=0)
+    outstanding_amount = models.PositiveBigIntegerField(default=0)
+    instalment_due_season = models.IntegerField(null=True, blank=True)
+    instalment_paid_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(
         max_length=100, choices=TransferStatus.choices, default=TransferStatus.PERMANENT
     )
