@@ -5,7 +5,7 @@ from django.db import transaction
 from clubs.models import Club
 from managers.models import AcademyProspect
 from players.models import (
-    AttributeRating, Player, PositionChoices, MoraleChoices,
+    AttributeRating, Player, MoraleChoices,
     SquadStatusChoices, TransferStatusChoices,
 )
 
