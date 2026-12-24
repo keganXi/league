@@ -42,40 +42,52 @@ const stageLabel: Record<VisualStage, string> = {
  * phase, then advances when play enters a new phase instead of interpolating
  * every intermediate coordinate update.
  */
-const snapshotAtMinute = (match: Match | undefined, minute: number): {
-    snapshot: SpatialSnapshot | null;
-    stage: VisualStage;
-} => {
-    if (!match) return { snapshot: null, stage: "formation" };
+const buildStageCheckpoints = (match: Match | undefined): Array<{ snapshot: SpatialSnapshot; stage: VisualStage }> => {
+    if (!match) return [];
     const history = (match.spatial_snapshots || [])
         .filter((snapshot): snapshot is SpatialSnapshot => !!snapshot && Array.isArray(snapshot.teams))
         .sort((a, b) => Number(a.minute || 0) - Number(b.minute || 0));
     const latest = match.spatial_state && Array.isArray(match.spatial_state.teams)
         ? match.spatial_state
         : null;
-    const snapshots = [...history];
-    if (latest && (!snapshots.length || Number(latest.minute || 0) > Number(snapshots[snapshots.length - 1].minute || 0))) {
-        snapshots.push(latest);
+    if (latest && (!history.length || Number(latest.minute || 0) > Number(history[history.length - 1].minute || 0))) {
+        history.push(latest);
     }
-    if (!snapshots.length) return { snapshot: null, stage: "formation" };
 
-    let currentIndex = snapshots.findIndex(snapshot => Number(snapshot.minute || 0) > minute);
-    currentIndex = currentIndex < 0 ? snapshots.length - 1 : Math.max(0, currentIndex - 1);
-    const currentStage = stageForSnapshot(snapshots[currentIndex]);
-
-    // Keep the first meaningful frame in the current phase. This gives the
-    // spectator a readable tactical beat rather than a stream of tiny updates.
-    let stageStart = currentIndex;
-    while (stageStart > 0 && stageForSnapshot(snapshots[stageStart - 1]) === currentStage) {
-        stageStart -= 1;
+    const checkpoints: Array<{ snapshot: SpatialSnapshot; stage: VisualStage }> = [];
+    let previousStage: VisualStage | null = null;
+    for (const snapshot of history) {
+        const stage = stageForSnapshot(snapshot);
+        // Keep only the first snapshot of each consecutive phase. The complete
+        // backend history remains untouched; this is a presentation-only index.
+        if (stage !== previousStage) {
+            checkpoints.push({ snapshot, stage });
+            previousStage = stage;
+        }
     }
-    return { snapshot: snapshots[stageStart], stage: currentStage };
+    return checkpoints;
+};
+
+const checkpointAtMinute = (
+    checkpoints: Array<{ snapshot: SpatialSnapshot; stage: VisualStage }>,
+    minute: number
+): { snapshot: SpatialSnapshot | null; stage: VisualStage } => {
+    if (!checkpoints.length) return { snapshot: null, stage: "formation" };
+    let selected = checkpoints[0];
+    for (const checkpoint of checkpoints) {
+        if (Number(checkpoint.snapshot.minute || 0) > minute) break;
+        selected = checkpoint;
+    }
+    return selected;
 };
 
 const LiveSpatialPitch: React.FC<Props> = ({ match, minute }) => {
+    // Sorting and phase detection happen once per match payload, not on every
+    // 0.1-minute clock update. The render loop only selects a small checkpoint.
+    const stageCheckpoints = useMemo(() => buildStageCheckpoints(match), [match]);
     const { snapshot, stage } = useMemo(
-        () => snapshotAtMinute(match, minute),
-        [match, minute]
+        () => checkpointAtMinute(stageCheckpoints, minute),
+        [stageCheckpoints, minute]
     );
     if (!snapshot?.teams?.length) return null;
 
