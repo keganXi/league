@@ -60,15 +60,16 @@ def _expire_previous_season_listings(season_start, league):
             locked.save(update_fields=("status", "updated_at"))
 
 
-def process_career_transfer_market_interest(season_start, league, gameweek):
-    """Generate AI bids using one shared squad/ratings snapshot per market round."""
+def process_career_transfer_market_interest(season_start, league, gameweek, allow_preseason=False):
+    """Generate AI bids after a league round or completed pre-season cup round."""
     gameweek = int(gameweek)
     _expire_previous_season_listings(season_start, league)
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return {"offers": 0}
-    fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
-    if not fixtures.exists() or fixtures.filter(played=False).exists():
-        return {"offers": 0}
+    if not allow_preseason:
+        fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
+        if not fixtures.exists() or fixtures.filter(played=False).exists():
+            return {"offers": 0}
 
     try:
         with transaction.atomic():
