@@ -13,7 +13,7 @@ from players.scouting import _age, _market_valuation
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.loan_rules import active_loan_player_ids
 from managers.transfer_installments import upfront_transfer_payment
-from managers.club_attraction import build_club_stature_profiles
+from managers.club_attraction import build_club_stature_profiles, transfer_attraction_score
 
 
 POSITION_GROUPS = {
@@ -185,12 +185,14 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
                         if upfront_transfer_payment(bid) > buyer.transfer_budget:
                             continue
                         profile = stature_profiles.get(buyer.pk, {})
-                        stature = float(profile.get("score", 50.0))
-                        ambition = float(profile.get("ambition", 50.0))
-                        # Recruitment fit remains primary; stature and ambition
-                        # break close contests and give elite clubs more pull.
-                        attraction = stature * 0.70 + ambition * 0.20 + float(buyer.influence or 0) * 2.0
-                        candidates.append((fit, attraction, buyer, bid))
+                        playing_time_score = max(20.0, 100.0 - depth * 15.0)
+                        attraction = transfer_attraction_score(
+                            profile, player_overall, playing_time_score
+                        )
+                        # Squad need remains important, but stature, ambition and
+                        # likely playing time can tip close recruitment decisions.
+                        recruitment_priority = fit + (attraction - 50.0) * 0.04
+                        candidates.append((recruitment_priority, fit, buyer, bid))
 
                     if not candidates:
                         continue
