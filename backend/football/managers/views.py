@@ -293,7 +293,7 @@ class CareerAcademyAPI(APIView):
         try:
             career = ManagerCareer.objects.select_related("club").get(pk=career_id)
             player = promote_academy_prospect(career.club, prospect_id)
-        except ManagerCareer.DoesNotExist:
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
         except AcademyProspect.DoesNotExist:
             return Response({"message": "Academy prospect not found."}, status=status.HTTP_404_NOT_FOUND)
