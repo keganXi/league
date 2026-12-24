@@ -13,6 +13,7 @@ from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
+from managers.club_attraction import build_club_stature_profiles
 
 
 POSITION_GROUPS = {
@@ -259,6 +260,9 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
         listing.player_id: overall.get(listing.player_id, 0.0)
         for listing in listings
     }
+    stature_profiles = build_club_stature_profiles(
+        market_clubs, season_start, players_by_club, overall
+    )
 
     formations = manager_formations(clubs)
     for buyer in clubs:
@@ -294,7 +298,12 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
                     if upfront_transfer_payment(minimum_fee) > buyer.transfer_budget:
                         continue
-                    candidates.append((player_overall, candidate_listing))
+                    profile = stature_profiles.get(buyer.pk, {})
+                    # Higher-stature and more ambitious clubs prioritise stronger
+                    # targets when several players satisfy the same squad need.
+                    priority = player_overall + (float(profile.get("score", 50.0)) - 50.0) * 0.025
+                    priority += (float(profile.get("ambition", 50.0)) - 50.0) * 0.01
+                    candidates.append((priority, candidate_listing))
                 if candidates:
                     candidates.sort(
                         key=lambda item: (-item[0], item[1].asking_price, item[1].listed_gameweek)
