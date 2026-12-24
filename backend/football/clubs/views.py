@@ -21,6 +21,7 @@ from managers.ai_transfer_market import process_ai_transfer_market
 from managers.ai_loan_market import process_ai_loan_market
 from managers.loan_management import process_career_loan_market_interest
 from managers.career_transfer_market import process_career_transfer_market_interest
+from managers.transfer_installments import process_due_transfer_instalments
 
 # serializers
 from clubs.serializers import (
@@ -59,6 +60,7 @@ logger = logging.getLogger(__name__)
 def _process_completed_market_round(season_start, league, gameweek):
     """Run every gameweek-driven transfer and loan market after a league round."""
     processors = (
+        ("Transfer instalments", lambda _season, _league, gameweek: process_due_transfer_instalments(season_start) if int(gameweek) == 1 else 0),
         ("AI transfer market", process_ai_transfer_market),
         ("AI loan market", process_ai_loan_market),
         ("Career loan-market interest", process_career_loan_market_interest),
