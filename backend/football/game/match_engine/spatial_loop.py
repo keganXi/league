@@ -47,7 +47,7 @@ class SpatialMatchLoop:
         self, match, team_a, team_b, ball_to, minute, through_ball=False,
         ball_carrier_id=None, pass_from_player_id=None, target_player_id=None,
         pass_type=None, interception=None, resolve=None, record=None,
-        snapshot_builder=None,
+        snapshot_builder=None, proposed_snapshot=None,
     ):
         """Advance one match tick using the established tactical positioning.
 
@@ -82,7 +82,10 @@ class SpatialMatchLoop:
                         player_objects[str(identity)] = player
 
         def decide(previous_state):
-            proposed = builder(
+            # The legacy action adapter may already have built this exact
+            # tactical snapshot from the same pre-tick state for replay history.
+            # Reuse it rather than running the full 22-player positioning pass twice.
+            proposed = proposed_snapshot if proposed_snapshot is not None else builder(
                 match, team_a, team_b, ball_to, minute,
                 through_ball=through_ball,
                 previous_snapshot=previous_state,
