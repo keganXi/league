@@ -238,6 +238,10 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
 
 
 def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
+    # Backfill existing saves once; subsequent market rounds pay only one EXISTS query.
+    if not AcademyProspect.objects.exists():
+        from managers.academy import ensure_world_academies
+        ensure_world_academies()
     completed = 0
     if not clubs:
         return completed
