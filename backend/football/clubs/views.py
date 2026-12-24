@@ -825,6 +825,8 @@ class PlayMatchAPI(APIView):
         payload = request.data if request.method == "POST" else request.GET
         pre_match_data = payload.get("pre_match")
         wt = payload.get("watch_token", None)
+        live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
+        gameweek_only = payload.get("gameweek_only") in (True, 1, "1", "true", "True")
 
         ts = season_year()  # timestamp (current season)
 
@@ -834,7 +836,8 @@ class PlayMatchAPI(APIView):
 
             if (
                 fixture_qs.league != LeagueChoices.FRIENDLY
-            ):  # check if match is just a friendly.
+                and (not live_session or gameweek_only)
+            ):  # Keep live kickoff fast; settle the rest of the gameweek separately.
                 gw_fixtures_qs = self.model_class.objects.exclude(
                     watch_token__token=wt
                 ).filter(
@@ -1152,8 +1155,12 @@ class PlayMatchAPI(APIView):
                     # post-match statistics have been attributed to their matchday club.
                     process_completed_fixture(fixture_qs)
 
+            # This mode is used by a separate, non-blocking request after live
+            # kickoff. It settles only the other fixtures and must not start
+            # or overwrite the manager-controlled match.
+            if gameweek_only:
+                return Response({"completed": True}, status=status.HTTP_200_OK)
 
-        live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         if live_session:
             # The gameweek pre-simulation above reuses fixture_qs for other
             # fixtures; restore the requested fixture before loading its session.
