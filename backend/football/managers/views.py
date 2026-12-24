@@ -269,6 +269,7 @@ class CareerAcademyAPI(APIView):
             career = ManagerCareer.objects.select_related("club").get(pk=career_id)
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
+        ensure_world_academies()
         prospects = ensure_club_academy(career.club)
         return Response({
             "club": career.club.name,
