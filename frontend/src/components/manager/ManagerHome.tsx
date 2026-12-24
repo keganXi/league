@@ -5,6 +5,7 @@ import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
 import ManagerInbox from "./ManagerInbox";
 import ManagerTrophyCabinet from "./ManagerTrophyCabinet";
+import ManagerAcademy from "./ManagerAcademy";
 
 interface ManagerHomeProps {
   manager: CreatedManager;
@@ -34,7 +35,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox" | "trophies">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox" | "trophies" | "academy">("overview");
   const [inboxUnread, setInboxUnread] = useState(0);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetPhrase, setResetPhrase] = useState("");
@@ -180,6 +181,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <button type="button" onClick={() => setActiveTab("league")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "league" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>League &amp; fixtures</button>
             <button type="button" onClick={() => setActiveTab("scouting")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "scouting" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Scouting</button>
             <button type="button" onClick={() => setActiveTab("shortlist")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "shortlist" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Shortlist</button>
+            <button type="button" onClick={() => setActiveTab("academy")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "academy" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Academy</button>
             <button type="button" onClick={() => setActiveTab("inbox")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "inbox" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Inbox{inboxUnread > 0 ? ` (${inboxUnread})` : ""}</button>
             <button type="button" onClick={() => setActiveTab("trophies")} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${activeTab === "trophies" ? "bg-emerald-300/10 text-emerald-100" : "text-white/45 hover:bg-white/[0.04] hover:text-white/75"}`}>Trophy cabinet</button>
           </div>
@@ -522,6 +524,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <ManagerInbox careerId={career.career_id} onUnreadChange={setInboxUnread} />
           ) : activeTab === "trophies" ? (
             <ManagerTrophyCabinet managerId={manager.id} managerName={manager.name} />
+          ) : activeTab === "academy" ? (
+            <ManagerAcademy careerId={career.career_id} />
           ) : (
             <ManagerScouting careerId={career.career_id} />
           )}
