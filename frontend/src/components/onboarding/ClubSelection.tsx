@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import {
   CareerClub,
+  CareerCupOption,
   CareerStart,
   CreatedManager,
   fetchCareerClubOptions,
+  fetchCareerCupOptions,
   startCareer,
 } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
@@ -26,7 +28,10 @@ const imageUrl = (value: string) =>
 
 const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComplete }) => {
   const [clubs, setClubs] = useState<CareerClub[]>([]);
-  const [selectedClub, setSelectedClub] = useState<number | null>(null);\n  const [cupOptions, setCupOptions] = useState<CareerCupOption[]>([]);\n  const [selectedCupIds, setSelectedCupIds] = useState<number[]>([]);\n  const [cupsLoading, setCupsLoading] = useState(false);
+  const [selectedClub, setSelectedClub] = useState<number | null>(null);
+  const [cupOptions, setCupOptions] = useState<CareerCupOption[]>([]);
+  const [selectedCupIds, setSelectedCupIds] = useState<number[]>([]);
+  const [cupsLoading, setCupsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
