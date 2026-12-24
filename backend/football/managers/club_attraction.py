@@ -6,9 +6,9 @@ squad strength, finances, competition level and recent league results.
 import math
 from collections import defaultdict
 
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 
-from clubs.models import Club, LeagueChoices, SeasonFixture
+from clubs.models import Club, LeagueChoices, SeasonExpectancy, SeasonFixture
 from managers.market_performance import load_market_snapshot
 
 
@@ -43,11 +43,11 @@ def _influence_score(influence):
 
 
 def _objective_score(club, season_start):
-    objective = (
-        club.objective.filter(start=season_start)
-        .order_by("-real_date")
-        .first()
-    )
+    objectives = [
+        item for item in club.objective.all()
+        if item.start == season_start
+    ]
+    objective = max(objectives, key=lambda item: item.real_date, default=None)
     if objective is None:
         return 50.0
     league_size = 24 if club.league == LeagueChoices.CHAMPIONSHIP else 20
@@ -93,6 +93,7 @@ def build_club_stature_profiles(clubs, season_start, players_by_club=None, ratin
         return {}
     if players_by_club is None or ratings is None:
         players_by_club, ratings = load_market_snapshot(clubs)
+    prefetch_related_objects(clubs, "objective")
     performance = _recent_performance_scores(clubs, season_start)
     profiles = {}
     for club in clubs:
