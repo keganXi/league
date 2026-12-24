@@ -248,7 +248,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <button
                     type="button"
                     onClick={() => setIsPitchExpanded(true)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-[11px] font-medium text-gray-200 transition hover:border-emerald-300/50 hover:bg-emerald-300/10 hover:text-white"
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-[11px] font-semibold text-emerald-100 shadow-sm transition hover:border-emerald-300/40 hover:bg-emerald-300/[0.12] hover:text-white"
                     aria-label="Expand tactics board"
                 >
                     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
@@ -259,30 +259,34 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             </div>
             {isPitchExpanded && (
                 <div
-                    className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm"
+                    className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-md"
                     onClick={() => setIsPitchExpanded(false)}
                     aria-label="Close expanded tactics board"
                 />
             )}
             <div
                 className={isPitchExpanded
-                    ? "fixed left-4 right-4 top-1/2 z-[120] mx-auto w-[calc(100%-2rem)] max-w-6xl -translate-y-1/2 overflow-hidden rounded-xl border border-white/20 shadow-2xl"
+                    ? "fixed left-1/2 top-1/2 z-[120] w-[min(92vw,900px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-emerald-300/25 bg-slate-950 shadow-[0_24px_90px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
                     : "relative w-full overflow-hidden rounded-lg border border-white/20"}
                 style={{
-                    height: isPitchExpanded ? "min(68vh, 620px)" : "265px",
+                    height: isPitchExpanded ? "min(56vh, 500px)" : "265px",
                     background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)"
                 }}
             >
                 {isPitchExpanded && (
-                    <div className="absolute inset-x-0 top-0 z-40 flex items-center justify-between border-b border-white/15 bg-black/55 px-4 py-3">
+                    <div className="absolute inset-x-0 top-0 z-40 flex items-center justify-between border-b border-emerald-200/15 bg-gradient-to-r from-slate-950/95 via-slate-900/90 to-slate-950/95 px-4 py-2.5 shadow-lg backdrop-blur-md">
                         <div>
-                            <p className="text-sm font-semibold text-white">Tactics board</p>
-                            <p className="text-[10px] text-white/60">{teams[0]?.club} vs {teams[1]?.club} · {replayMinute.toFixed(0)}'</p>
+                            <div className="flex items-center gap-2">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                                <p className="text-xs font-bold tracking-wide text-white">TACTICS BOARD</p>
+                                <span className="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-emerald-200">{replayMinute.toFixed(0)}'</span>
+                            </div>
+                            <p className="mt-0.5 max-w-[70vw] truncate text-[10px] text-slate-300">{teams[0]?.club} <span className="text-slate-500">vs</span> {teams[1]?.club}</p>
                         </div>
                         <button
                             type="button"
                             onClick={() => setIsPitchExpanded(false)}
-                            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white transition hover:bg-white/20"
+                            className="rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-emerald-300/40 hover:bg-emerald-300/10 hover:text-white"
                             aria-label="Close expanded tactics board"
                         >
                             Close ✕
@@ -292,7 +296,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 <div className="absolute inset-2 border border-white/60 rounded-sm pointer-events-none" />
                 <div className="absolute top-2 bottom-2 left-1/2 border-l border-white/60 pointer-events-none" />
                 <div className="absolute rounded-full border border-white/60 pointer-events-none"
-                    style={{ width: "72px", height: "72px", left: "calc(50% - 36px)", top: "calc(50% - 36px)" }} />
+                    style={{ width: "clamp(44px, 7vw, 68px)", height: "clamp(44px, 7vw, 68px)", left: "calc(50% - clamp(22px, 3.5vw, 34px))", top: "calc(50% - clamp(22px, 3.5vw, 34px))" }} />
                 <div className="absolute border border-white/60 pointer-events-none"
                     style={{ left: "2%", top: "27%", width: "13%", height: "46%" }} />
                 <div className="absolute border border-white/60 pointer-events-none"
