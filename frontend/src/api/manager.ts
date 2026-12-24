@@ -808,3 +808,41 @@ export const updateCareerInbox = async (careerId: number, action: "mark_read" | 
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to update your inbox.");
 };
+
+
+export interface CareerAcademyProspect {
+  id: number;
+  name: string;
+  age: number;
+  position: string;
+  overall: number;
+  potential: number;
+  attributes: Record<string, number>;
+  strong_foot: string;
+  height: number;
+  can_promote: boolean;
+}
+
+export interface CareerAcademyData {
+  club: string;
+  club_id: number;
+  prospects: CareerAcademyProspect[];
+}
+
+export const fetchCareerAcademy = async (careerId: number): Promise<CareerAcademyData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/academy/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load the academy.");
+  return data as CareerAcademyData;
+};
+
+export const promoteCareerAcademyProspect = async (careerId: number, prospectId: number): Promise<{ message: string; player_id: number; player_name: string; position: string }> => {
+  const res = await fetch(apiUrl.concat("managers/career/academy/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, prospect_id: prospectId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to promote this prospect.");
+  return data;
+};
