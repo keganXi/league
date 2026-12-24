@@ -57,6 +57,38 @@ from utilities.utils import season_year, start_season_year, watch_token
 
 logger = logging.getLogger(__name__)
 
+def _process_completed_preseason_market_round(season_start, gameweek):
+    """Run every playable league's market after all active cup fixtures in a GW finish."""
+    cup_fixtures = SeasonFixture.objects.filter(
+        start=season_start, gw=gameweek, cup__isnull=False
+    )
+    if not cup_fixtures.exists() or cup_fixtures.filter(played=False).exists():
+        return
+
+    leagues = Club.objects.exclude(
+        league__in=(
+            LeagueChoices.FRIENDLY,
+            LeagueChoices.PRE_SEASON_CUP,
+            LeagueChoices.UCL,
+        )
+    ).values_list("league", flat=True).distinct()
+    processors = (
+        ("AI transfer market", process_ai_transfer_market),
+        ("AI loan market", process_ai_loan_market),
+        ("Career loan-market interest", process_career_loan_market_interest),
+        ("Career transfer-market interest", process_career_transfer_market_interest),
+    )
+    for league in leagues:
+        for label, processor in processors:
+            try:
+                processor(season_start, league, gameweek, allow_preseason=True)
+            except Exception:
+                logger.exception(
+                    "%s failed during pre-season for %s season %s GW%s",
+                    label, league, season_start, gameweek,
+                )
+
+
 def _process_completed_market_round(season_start, league, gameweek):
     """Run every gameweek-driven transfer and loan market after a league round."""
     processors = (
@@ -928,6 +960,9 @@ class PlayMatchAPI(APIView):
                     fixture_qs.save()
                     if fixture_qs.cup_id:
                         advance_pre_season_cup(fixture_qs.cup_id)
+                        _process_completed_preseason_market_round(
+                            fixture_qs.start, fixture_qs.gw
+                        )
                     record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
@@ -1289,6 +1324,9 @@ class PlayMatchAPI(APIView):
             fixture_qs.save()
             if fixture_qs.cup_id:
                 advance_pre_season_cup(fixture_qs.cup_id)
+                _process_completed_preseason_market_round(
+                    fixture_qs.start, fixture_qs.gw
+                )
             record_monthly_fixture(
                 fixture_qs,
                 post_match_stats,
