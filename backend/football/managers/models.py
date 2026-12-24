@@ -636,3 +636,31 @@ class CareerInboxMessage(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("career", "event_key"), name="uniq_career_inbox_event")
         ]
+
+
+class AcademyProspect(models.Model):
+    """A generated youth player, kept separate from the senior Player squad."""
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="academy_prospects")
+    slot = models.PositiveSmallIntegerField()
+    full_name = models.CharField(max_length=100)
+    age = models.PositiveSmallIntegerField(default=15)
+    position = models.CharField(max_length=5)
+    overall = models.FloatField(default=5.5)
+    potential = models.FloatField(default=7.0)
+    attributes = models.JSONField(default=dict, blank=True)
+    strong_foot = models.CharField(max_length=10, default="Right")
+    height = models.PositiveSmallIntegerField(default=175)
+    promoted_player = models.ForeignKey(
+        "players.Player", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="academy_origin",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("slot",)
+        constraints = [
+            models.UniqueConstraint(fields=("club", "slot"), name="uniq_academy_club_slot")
+        ]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.position}) - {self.club.name}"
