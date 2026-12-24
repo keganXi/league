@@ -283,6 +283,7 @@ class Player(models.Model):
         max_length=50, choices=TransferStatusChoices.choices
     )
     suspended_matches = models.PositiveSmallIntegerField(default=0)
+    potential = models.FloatField(default=0.0)
 
     objects = PlayerQuerySet.as_manager()
 
