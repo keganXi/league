@@ -36,6 +36,8 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   };
 
   const prospects = academy?.prospects || [];
+  const faceUrl = (name: string) => `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9`;
+  const [failedFaces, setFailedFaces] = useState<number[]>([]);
   return (
     <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
       <div className="mx-auto w-full max-w-[1400px] space-y-6">
