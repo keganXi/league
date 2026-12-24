@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.db.models import Avg, Count, Max
 
-from clubs.models import Club, LeagueChoices, SeasonFixture
+from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup
 from news.models import News
 import re
 from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun
@@ -20,7 +20,7 @@ from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
 from managers.loan_rules import player_is_on_loan, active_loan_player_ids
-from managers.squad_planning import (
+from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup\nfrom managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths, available_squad_players,
     top_two_by_position_ids,
@@ -158,6 +158,43 @@ class CareerClubOptionsAPI(APIView):
             "manager": {"id": manager.id, "name": manager.full_name, "overall": manager.manager_overall(), "influence": manager.influence.overall()},
             "clubs": results,
             "message": "No clubs currently meet your manager's influence level." if not results else "",
+        }, status=status.HTTP_200_OK)
+
+
+
+class CareerCupOptionsAPI(APIView):
+    """Return each pre-season cup draw and its independently funded prize package."""
+
+    def get(self, request):
+        club_id = request.query_params.get("club_id")
+        try:
+            club = Club.objects.get(pk=club_id)
+        except (Club.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Choose a valid club first."}, status=status.HTTP_400_BAD_REQUEST)
+
+        cups = ensure_pre_season_cup_draws(selected_club=club)
+        prize_breakdown = [
+            {"stage": "Participation", "amount": 500_000},
+            {"stage": "Reach quarter-finals", "amount": 1_000_000},
+            {"stage": "Reach semi-finals", "amount": 2_000_000},
+            {"stage": "Reach final", "amount": 3_000_000},
+            {"stage": "Win final", "amount": 5_000_000},
+        ]
+        return Response({
+            "cups": [{
+                "id": cup.id,
+                "name": cup.name,
+                "prize_pool": cup.prize_pool,
+                "format": "16 teams · straight knockout · four matches maximum",
+                "entrants": [{
+                    "id": entrant.id,
+                    "name": entrant.name,
+                    "league": entrant.league,
+                    "image": entrant.image.url if entrant.image else "",
+                } for entrant in cup.participants.all().order_by("name")],
+                "prize_breakdown": prize_breakdown,
+                "selected_club_entered": cup.participants.filter(pk=club.pk).exists(),
+            } for cup in cups],
         }, status=status.HTTP_200_OK)
 
 
