@@ -618,6 +618,13 @@ def _match_engine_step(
         target_player_id=TARGET_PLAYER_ID,
         pass_type=PASS_TYPE,
         interception=PASS_INTERCEPTION,
+        # After kickoff, the snapshot just recorded above was built from the
+        # same previous spatial state that tick_match will read. Reuse it.
+        proposed_snapshot=(
+            TIMELINE.spatial_snapshots[-1]
+            if previous_spatial_snapshot is not None
+            else None
+        ),
     )
     if spatial_tick:
         TIMELINE.spatial_snapshots.append(spatial_tick)
