@@ -11,6 +11,16 @@ interface TrophyRecord {
   season_end: number;
 }
 
+interface PreSeasonCupHonourRecord {
+  id: number;
+  cup_name: string;
+  club_name: string;
+  placement: "winner" | "runner_up";
+  season_start: number;
+  season_end: number;
+  medal_awarded: boolean;
+}
+
 interface MonthlyAwardRecord {
   id: number;
   club_name: string | null;
@@ -29,6 +39,7 @@ interface ManagerHonours {
   id: number;
   league_trophies?: TrophyRecord[];
   monthly_awards?: MonthlyAwardRecord[];
+  pre_season_cup_honours?: PreSeasonCupHonourRecord[];
 }
 
 interface Props {
@@ -55,7 +66,8 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
 
   const trophies = manager?.league_trophies || [];
   const awards = manager?.monthly_awards || [];
-  const totalHonours = trophies.length + awards.length;
+  const cupHonours = manager?.pre_season_cup_honours || [];
+  const totalHonours = trophies.length + awards.length + cupHonours.length;
   const timeline = useMemo(() => [
     ...trophies.map((item) => ({
       id: `trophy-${item.id}`,
@@ -63,6 +75,14 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
       title: item.trophy_name || item.league,
       detail: item.club_name || "Club",
       season: `${item.season_start}/${String(item.season_end).slice(-2)}`,
+      sort: item.season_start,
+    })),
+    ...cupHonours.map((item) => ({
+      id: "cup-" + item.id,
+      type: "cup" as const,
+      title: item.cup_name,
+      detail: item.club_name + " · " + (item.placement === "winner" ? "Winner" : "Runner-up"),
+      season: item.season_start + "/" + String(item.season_end).slice(-2),
       sort: item.season_start,
     })),
     ...awards.map((item) => ({
@@ -115,6 +135,19 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
         </div>
       </div>
 
+      {cupHonours.length > 0 && (
+        <div className="rounded-xl border border-amber-200/10 bg-amber-200/[0.035] p-4">
+          <h3 className="text-sm font-semibold text-amber-100/85">Pre-season cup honours</h3>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {cupHonours.map((item) => (
+              <span key={item.id} className="rounded-lg border border-amber-200/15 bg-black/20 px-3 py-2 text-xs text-amber-100/75">
+                {item.placement === "winner" ? "🏆" : "🥈"} {item.cup_name} · {item.placement === "winner" ? "Winner" : "Runner-up"}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Honours history</h3>
@@ -131,8 +164,8 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
         <div className="overflow-hidden rounded-xl border border-white/[0.08] divide-y divide-white/[0.06]">
           {timeline.map((item) => (
             <div key={item.id} className="flex items-center gap-4 bg-white/[0.02] px-4 py-4 sm:px-5">
-              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-xl ${item.type === "title" ? "border-amber-200/20 bg-amber-200/[0.07]" : "border-sky-200/15 bg-sky-200/[0.06]"}`}>
-                {item.type === "title" ? "🏆" : "★"}
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-xl ${item.type === "title" || item.type === "cup" ? "border-amber-200/20 bg-amber-200/[0.07]" : "border-sky-200/15 bg-sky-200/[0.06]"}`}>
+                {item.type === "title" || item.type === "cup" ? "🏆" : "★"}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-white/90">{item.title}</p>
@@ -140,7 +173,7 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-xs font-medium text-white/65">{item.season}</p>
-                <p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{item.type === "title" ? "League champion" : "Monthly honour"}</p>
+                <p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{item.type === "title" ? "League champion" : item.type === "cup" ? "Pre-season cup" : "Monthly honour"}</p>
               </div>
             </div>
           ))}
