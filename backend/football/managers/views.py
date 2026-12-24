@@ -20,6 +20,7 @@ from utilities.utils import season_year
 from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
 from managers.loan_rules import player_is_on_loan, active_loan_player_ids
+from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
 from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
@@ -934,8 +935,8 @@ class CareerRecruitmentAPI(APIView):
             with transaction.atomic():
                 buyer = Club.objects.select_for_update().get(pk=career.club_id)
                 available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-                if amount > available_budget:
-                    return Response({"message": "That bid exceeds the transfer budget currently made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
+                if upfront_transfer_payment(amount) > available_budget:
+                    return Response({"message": "The 65% upfront payment exceeds the transfer budget currently made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
                 player = Player.objects.select_for_update(of=("self",)).select_related("club").filter(pk=player_id).first()
                 if player is None or player.club_id is None or player.club_id == buyer.id:
                     return Response({"message": "That player is not available to sign."}, status=status.HTTP_404_NOT_FOUND)
@@ -1019,8 +1020,8 @@ class CareerRecruitmentAPI(APIView):
                 if amount <= 0 or amount <= offer.offer_amount:
                     return Response({"message": "Your revised bid must be higher than your previous offer."}, status=status.HTTP_400_BAD_REQUEST)
                 available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-                if amount > available_budget:
-                    return Response({"message": "That bid exceeds your available transfer budget."}, status=status.HTTP_400_BAD_REQUEST)
+                if upfront_transfer_payment(amount) > available_budget:
+                    return Response({"message": "The 65% upfront payment exceeds your available transfer budget."}, status=status.HTTP_400_BAD_REQUEST)
                 if offer.negotiation_rounds >= 3:
                     return Response({"message": "You have reached the maximum of three negotiation rounds."}, status=status.HTTP_409_CONFLICT)
                 offer.negotiation_rounds += 1
@@ -1056,19 +1057,19 @@ class CareerRecruitmentAPI(APIView):
                 return Response({"message": "The fee must be agreed and the transfer window open before completing this signing."}, status=status.HTTP_409_CONFLICT)
             fee = offer.offer_amount
             available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-            if fee > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
+            if upfront_transfer_payment(fee) > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
                 return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
-            buyer.transfer_budget -= fee
-            seller.transfer_budget += fee
+            upfront = upfront_transfer_payment(fee)
+            buyer.transfer_budget -= upfront
+            seller.transfer_budget += upfront
             buyer.save(update_fields=("transfer_budget",))
             seller.save(update_fields=("transfer_budget",))
             player.club = buyer
             player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             player.save(update_fields=("club", "transfer_status"))
-            Transfer.objects.create(
-                player=player, club_in=buyer, club_out=seller, cost=fee,
-                status=TransferStatus.PERMANENT,
-                start=season_year()["start"], end=season_year()["end"],
+            create_permanent_transfer(
+                player, buyer, seller, fee,
+                season_year()["start"], season_year()["end"],
             )
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
@@ -1414,7 +1415,7 @@ class CareerPlayerSalesAPI(APIView):
                     )
                     premium = 1.25 if player_overall >= 8.0 else 1.15 if player_overall >= 7.0 else 1.05
                 seller_ceiling = int(offer.market_value * premium)
-                if counter_amount <= seller_ceiling and counter_amount <= buyer.transfer_budget:
+                if counter_amount <= seller_ceiling and upfront_transfer_payment(counter_amount) <= buyer.transfer_budget:
                     offer.offer_amount = counter_amount
                     offer.status = "agreed"
                 else:
@@ -1422,7 +1423,7 @@ class CareerPlayerSalesAPI(APIView):
                     # the player's market value as the reference point.
                     target = min(int(offer.market_value * (0.95 + 0.10 * round_number)), seller_ceiling)
                     ai_counter = min(counter_amount - 1, target)
-                    if ai_counter > current_amount and ai_counter <= buyer.transfer_budget:
+                    if ai_counter > current_amount and upfront_transfer_payment(ai_counter) <= buyer.transfer_budget:
                         offer.buyer_counter_amount = ai_counter
                         offer.status = "buyer_countered"
                     else:
@@ -1460,13 +1461,14 @@ class CareerPlayerSalesAPI(APIView):
                 if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
                 else offer.offer_amount
             )
-            if buyer.transfer_budget < final_fee:
-                return Response({"message": f"{buyer.name} no longer has enough transfer budget for this offer."}, status=status.HTTP_409_CONFLICT)
+            if upfront_transfer_payment(final_fee) > buyer.transfer_budget:
+                return Response({"message": f"{buyer.name} no longer has enough budget for the 65% upfront payment."}, status=status.HTTP_409_CONFLICT)
             if buyer.player_club.count() >= 40:
                 return Response({"message": f"{buyer.name} already has 40 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
 
-            buyer.transfer_budget -= final_fee
-            seller.transfer_budget += final_fee
+            upfront = upfront_transfer_payment(final_fee)
+            buyer.transfer_budget -= upfront
+            seller.transfer_budget += upfront
             buyer.save(update_fields=("transfer_budget",))
             seller.save(update_fields=("transfer_budget",))
             player.club = buyer
@@ -1488,11 +1490,9 @@ class CareerPlayerSalesAPI(APIView):
                         if player_id != player.id
                     ]
                 draft.save(update_fields=("starting_xi", "substitutes", "slots", "updated_at"))
-            Transfer.objects.create(
-                player=player, club_in=buyer, club_out=seller,
-                cost=final_fee, status=TransferStatus.PERMANENT,
-                start=season_year()["start"],
-                end=season_year()["end"],
+            create_permanent_transfer(
+                player, buyer, seller, final_fee,
+                season_year()["start"], season_year()["end"],
             )
             offer.status = "accepted"
             offer.resolved_at = timezone.now()
