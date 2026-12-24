@@ -227,48 +227,16 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
                 locked.transfer_status = TransferStatusChoices.TRANSFER_LISTED
                 locked.save(update_fields=("transfer_status",))
                 candidate.transfer_status = TransferStatusChoices.TRANSFER_LISTED
+                existing_by_club.setdefault(club.pk, set()).add(candidate.pk)
+                counts[club.pk] = counts.get(club.pk, 0) + 1
                 listed += 1
-    return listed
 
-
-
-def _list_approachable_star_players(clubs, season_start, gameweek, window_bounds):
-    """Create a small number of premium-priced approach targets at AI clubs.
-
-    These are not transfer-listed players: the selling club is simply willing
-    to consider an exceptional offer. Human-managed clubs are handled by the
-    career transfer market and are deliberately excluded here.
-    """
-    window_start, window_end = window_bounds
-    managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
-    ai_clubs = [club for club in clubs if club.pk not in managed_club_ids]
-    if not ai_clubs:
-        return 0
-
-    players_by_club, overall = load_market_snapshot(ai_clubs)
-    forms = recent_form_averages(
-        [player for squad in players_by_club.values() for player in squad]
+    # Keep one additional premium-priced approach target available at AI clubs.
+    # This reuses the squad snapshot above rather than loading every squad twice.
+    stature_profiles = build_club_stature_profiles(
+        clubs, season_start, players_by_club, overall
     )
-    existing = list(
-        AIClubTransferListing.objects.filter(
-            seller_club__in=ai_clubs,
-            season_start=season_start,
-            listed_gameweek__range=(window_start, window_end),
-            status__in=("active", "completed"),
-        ).values_list("seller_club_id", "player_id")
-    )
-    listed_by_club = {}
-    counts = {}
-    for club_id, player_id in existing:
-        listed_by_club.setdefault(club_id, set()).add(player_id)
-        counts[club_id] = counts.get(club_id, 0) + 1
-
-    stature = build_club_stature_profiles(
-        ai_clubs, season_start, players_by_club, overall
-    )
-    created = 0
-    for club in ai_clubs:
-        # Keep the existing three-player seasonal listing limit.
+    for club in clubs:
         if counts.get(club.pk, 0) >= 3:
             continue
         loaned_ids = active_loan_player_ids(
@@ -279,7 +247,7 @@ def _list_approachable_star_players(clubs, season_start, gameweek, window_bounds
             if (
                 player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
                 or player.pk in loaned_ids
-                or player.pk in listed_by_club.get(club.pk, set())
+                or player.pk in existing_by_club.get(club.pk, set())
             ):
                 continue
             rating = overall.get(player.pk, 0.0)
@@ -298,25 +266,22 @@ def _list_approachable_star_players(clubs, season_start, gameweek, window_bounds
             target, overall.get(target.pk, 0.0), season_start,
             forms.get(target.pk, 6.5),
         )
-        # Important players are only considered for a substantial premium.
-        seller_stature = float(stature.get(club.pk, {}).get("score", 50.0))
-        premium = 1.30 + seller_stature * 0.0015
-        asking_price = max(1, int(market_value * premium))
+        seller_stature = float(stature_profiles.get(club.pk, {}).get("score", 50.0))
+        asking_price = max(1, int(market_value * (1.30 + seller_stature * 0.0015)))
         try:
             with transaction.atomic():
                 AIClubTransferListing.objects.create(
-                    player=target,
-                    seller_club=club,
-                    asking_price=asking_price,
-                    season_start=season_start,
-                    listed_gameweek=gameweek,
+                    player=target, seller_club=club, asking_price=asking_price,
+                    season_start=season_start, listed_gameweek=gameweek,
                 )
         except IntegrityError:
             continue
-        listed_by_club.setdefault(club.pk, set()).add(target.pk)
+        existing_by_club.setdefault(club.pk, set()).add(target.pk)
         counts[club.pk] = counts.get(club.pk, 0) + 1
-        created += 1
-    return created
+        listed += 1
+    return listed
+
+
 
 def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     completed = 0
@@ -525,11 +490,6 @@ def process_ai_transfer_market(season_start, league, gameweek, allow_preseason=F
                 return {"listed": 0, "completed": 0}
 
             listed = _list_surplus_players(
-                clubs, season_start, gameweek, window_bounds
-            )
-            # Also let other AI clubs make premium approaches for exceptional
-            # players who are not formally transfer-listed.
-            listed += _list_approachable_star_players(
                 clubs, season_start, gameweek, window_bounds
             )
             completed = _buy_for_ai_clubs(
