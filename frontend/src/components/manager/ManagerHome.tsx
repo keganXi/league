@@ -5,7 +5,6 @@ import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
 import ManagerInbox from "./ManagerInbox";
 import ManagerTrophyCabinet from "./ManagerTrophyCabinet";
-import ManagerAcademy from "./ManagerAcademy";
 
 interface ManagerHomeProps {
   manager: CreatedManager;
@@ -13,6 +12,7 @@ interface ManagerHomeProps {
   onExit: () => void;
   onOpenSquad: () => void;
   onOpenTransferHub: () => void;
+  onOpenAcademy: () => void;
   onOpenTactics: () => void;
   onOpenMoves: () => void;
   onOpenPlayerAwards: () => void;
@@ -27,7 +27,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenAcademy, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
@@ -35,7 +35,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox" | "trophies" | "academy">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox" | "trophies">("overview");
   const [inboxUnread, setInboxUnread] = useState(0);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetPhrase, setResetPhrase] = useState("");
@@ -125,6 +125,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             </div>
             <button type="button" onClick={onOpenSquad} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Squad</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenTransferHub} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⇄</span> Transfer Hub</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
+            <button type="button" onClick={onOpenAcademy} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>♙</span> Youth Academy</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenTactics} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⚑</span> Tactics</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <div className="mt-1 space-y-1"><button type="button" onClick={onOpenMoves} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>↔</span> Manager moves</button><button type="button" onClick={onOpenPlayerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>★</span> Player of the Month</button><button type="button" onClick={onOpenManagerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>◆</span> Manager of the Month</button></div>
             <button type="button" disabled={!nextFixture} onClick={() => nextFixture && onOpenFixture(nextFixture.watch_token)} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:text-white/30">
@@ -524,8 +525,6 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <ManagerInbox careerId={career.career_id} onUnreadChange={setInboxUnread} />
           ) : activeTab === "trophies" ? (
             <ManagerTrophyCabinet managerId={manager.id} managerName={manager.name} />
-          ) : activeTab === "academy" ? (
-            <ManagerAcademy careerId={career.career_id} />
           ) : (
             <ManagerScouting careerId={career.career_id} />
           )}
