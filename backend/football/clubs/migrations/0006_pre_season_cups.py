@@ -56,11 +56,11 @@ class Migration(migrations.Migration):
             options={"ordering": ("-season_start", "cup__name")},
         ),
         migrations.AddConstraint(
-            model_name="preseasoncuphounour",
+            model_name="preseasoncuphonour",
             constraint=models.UniqueConstraint(fields=("cup", "placement"), name="uniq_preseason_cup_placement"),
         ),
         migrations.AddConstraint(
-            model_name="preseasoncuphounour",
+            model_name="preseasoncuphonour",
             constraint=models.UniqueConstraint(fields=("cup", "club"), name="uniq_preseason_cup_club_honour"),
         ),
     ]
