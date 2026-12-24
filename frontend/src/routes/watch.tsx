@@ -15,7 +15,7 @@ import MatchReport from "../components/watch-screens/MatchReport";
 import { GoalHighlightModal } from "../components/watch-screens/GoalHighlights";
 
 // api
-import { fetchFixture, fetchGameweekResults, manageLiveMatch, playMatch, preMatch } from "../api/clubs";
+import { fetchFixture, fetchGameweekResults, fetchProcessCpuUsage, manageLiveMatch, playMatch, preMatch } from "../api/clubs";
 import { potmAward } from "../api/player";
 
 // utils
@@ -395,6 +395,8 @@ const Watch: React.FC = () => {
     const [ managerActionNotice, setManagerActionNotice ] = useState<string>("");
     const [ isManagerActionLoading, setIsManagerActionLoading ] = useState<boolean>(false);
     const liveChunkRequestRef = useRef<boolean>(false);
+    const lastCpuSampleRef = useRef<{ cpu: number; wall: number } | null>(null);
+    const [serverCpuUsage, setServerCpuUsage] = useState<number | null>(null);
     const [ matchSetupError, setMatchSetupError ] = useState<string>("");
     const [ otherMatchResults, setOtherMatchResults ] = useState<Fixture[]>([]);
     const [ showAroundGrounds, setShowAroundGrounds ] = useState<boolean>(true);
@@ -464,6 +466,47 @@ const Watch: React.FC = () => {
     }, []);
 
 
+
+    useEffect(() => {
+        if (!careerId || (!playState && !isGeneratingMatch) || minuteState >= fullTime) {
+            lastCpuSampleRef.current = null;
+            setServerCpuUsage(null);
+            return;
+        }
+
+        let active = true;
+        let inFlight = false;
+        const sampleCpu = async () => {
+            if (inFlight) return;
+            inFlight = true;
+            try {
+                const sample = await fetchProcessCpuUsage();
+                if (!active) return;
+                const wall = performance.now();
+                const previous = lastCpuSampleRef.current;
+                if (previous) {
+                    const elapsed = (wall - previous.wall) / 1000;
+                    const cpuElapsed = Math.max(0, sample.process_cpu_seconds - previous.cpu);
+                    const usage = elapsed > 0
+                        ? (cpuElapsed / elapsed / Math.max(1, sample.logical_cpu_count)) * 100
+                        : 0;
+                    setServerCpuUsage(Math.max(0, Math.min(100, usage)));
+                }
+                lastCpuSampleRef.current = { cpu: sample.process_cpu_seconds, wall };
+            } catch (error) {
+                console.warn("Unable to sample server CPU usage:", error);
+            } finally {
+                inFlight = false;
+            }
+        };
+
+        sampleCpu();
+        const interval = window.setInterval(sampleCpu, 1000);
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+        };
+    }, [careerId, playState, isGeneratingMatch, minuteState]);
 
     useEffect(() => {
         if (!playState || minuteState >= fullTime) return;
@@ -679,6 +722,14 @@ const Watch: React.FC = () => {
                                 {playState ? "Pause match" : "Resume match"}
                             </button>
                             {isGeneratingMatch && <span className="text-[11px] text-white/45">Resolving next passage…</span>}
+                            {careerId && (playState || isGeneratingMatch) && serverCpuUsage !== null && (
+                                <span
+                                    className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] font-medium tabular-nums text-white/65"
+                                    title="Backend process CPU usage, averaged across logical CPU cores"
+                                >
+                                    Server CPU · {serverCpuUsage.toFixed(1)}%
+                                </span>
+                            )}
                             {new URLSearchParams(window.location.search).has("career_id") && (
                                 <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-xs font-medium text-emerald-100/80">
                                     {playState ? "Live match" : "Match paused"} · {Math.floor(minuteState)}′
