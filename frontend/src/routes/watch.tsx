@@ -576,7 +576,8 @@ const Watch: React.FC = () => {
     const advanceLiveChunk = async (): Promise<void> => {
         if (!careerId || isGeneratingMatch || liveChunkRequestRef.current || !params.watchToken) return;
         liveChunkRequestRef.current = true;
-        setPlayState(false);
+        // Fetch the next simulation checkpoint in the background. The spectator
+        // clock and pitch should keep playing while the backend prepares it.
         setIsGeneratingMatch(true);
         setPlayError("");
         try {
@@ -585,8 +586,8 @@ const Watch: React.FC = () => {
             if (data.simulation_status === "completed") {
                 potmAward(store.fixture.at(0)?.gw.toString() || "");
             }
-            setPlayState(true);
         } catch (error) {
+            setPlayState(false);
             setPlayError(error instanceof Error ? error.message : "Unable to continue the live match.");
         } finally {
             liveChunkRequestRef.current = false;
@@ -598,7 +599,9 @@ const Watch: React.FC = () => {
         const match = store.match.at(0);
         if (!careerId || !playState || isGeneratingMatch || !match ||
             match.simulation_status !== "paused" ||
-            minuteState < Number(match.simulation_minute || 0)) return;
+            // Start preparing the next one-minute engine checkpoint half a
+            // minute before the spectator clock reaches the current boundary.
+            minuteState < Math.max(0, Number(match.simulation_minute || 0) - 0.5)) return;
         advanceLiveChunk();
     }, [careerId, minuteState, playState, isGeneratingMatch, store.match, advanceLiveChunk]);
 
@@ -691,7 +694,7 @@ const Watch: React.FC = () => {
                     {new URLSearchParams(window.location.search).has("career_id") && store.match.at(0) && (
                         <ManagerMatchPreview
                             match={store.match.at(0)!}
-                            isLive={minuteState > 0 && minuteState < fullTime && !!careerId && !isGeneratingMatch}
+                            isLive={minuteState > 0 && minuteState < fullTime && !!careerId}
                             isPaused={!playState && !isGeneratingMatch}
                             minute={minuteState}
                             onAction={onManagerAction}
@@ -712,7 +715,7 @@ const Watch: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setPlayState(current => !current)}
-                                disabled={isGeneratingMatch || isManagerActionLoading}
+                                disabled={isManagerActionLoading}
                                 aria-label={playState ? "Pause match" : "Resume match"}
                                 className={playState
                                     ? "inline-flex min-w-36 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/10"
@@ -721,7 +724,7 @@ const Watch: React.FC = () => {
                                 <span aria-hidden="true">{playState ? "Ⅱ" : "▶"}</span>
                                 {playState ? "Pause match" : "Resume match"}
                             </button>
-                            {isGeneratingMatch && <span className="text-[11px] text-white/45">Resolving next passage…</span>}
+
                             {careerId && (playState || isGeneratingMatch) && serverCpuUsage !== null && (
                                 <span
                                     className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] font-medium tabular-nums text-white/65"
