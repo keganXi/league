@@ -622,7 +622,7 @@ def _match_engine_step(
         # same previous spatial state that tick_match will read. Reuse it.
         proposed_snapshot=(
             TIMELINE.spatial_snapshots[-1]
-            if previous_spatial_snapshot is not None
+            if previous_spatial_snapshot is not None and pass_type == PASS_TYPE
             else None
         ),
     )
