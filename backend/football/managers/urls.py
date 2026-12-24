@@ -29,6 +29,7 @@ urlpatterns = [
     path("career/saves/", view=managers_view.CareerSavesAPI.as_view(), name="manager-career-saves"),
     path("career/saves/<int:career_id>/", view=managers_view.CareerSavesAPI.as_view(), name="delete-manager-career-save"),
     path("career/squad/", view=managers_view.CareerSquadAPI.as_view(), name="manager-career-squad"),
+    path("career/academy/", view=managers_view.CareerAcademyAPI.as_view(), name="manager-career-academy"),
     path("career/player-sales/", view=managers_view.career_player_sales_api, name="manager-career-player-sales"),
     path("career/loans/", view=managers_view.career_loan_market_api, name="manager-career-loans"),
     path("career/dashboard-data/", view=managers_view.CareerDashboardDataAPI.as_view(), name="manager-career-dashboard-data"),
