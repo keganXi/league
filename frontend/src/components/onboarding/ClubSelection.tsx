@@ -203,7 +203,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block font-semibold">{cup.name}</span>
-                          <span className="mt-1 block text-xs text-white/40">{cup.format}</span>
+                          <span className="mt-1 block text-xs text-white/40">{cup.format}</span>\n                          {!cup.selected_club_entered && <span className="mt-1 block text-[10px] text-amber-200/70">This draw is already underway and cannot be joined.</span>}
                         </span>
                         <strong className="text-sm text-emerald-200">{money(cup.prize_pool)}</strong>
                       </label>
