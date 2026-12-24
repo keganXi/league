@@ -378,7 +378,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                             const isChampionsLeaguePlace = isPremierLeague && position === 5;
                             const isAutomaticPromotion = isChampionship && position <= 2;
                             const isPlayoffPlace = isChampionship && position >= 3 && position <= 8;
-                            const isRelegationPlace = (isPremierLeague || isChampionship || isLaLiga) && position >= leagueData.table.length - 2;
+                            const isRelegationPlace = (isPremierLeague || isChampionship || isLaLiga) && position >= (leagueData?.table.length ?? 0) - 2;
                             const rowTone = isRelegationPlace
                               ? "bg-rose-400/[0.075]"
                               : isChampionsLeaguePlace
