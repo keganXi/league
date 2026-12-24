@@ -703,9 +703,12 @@ class CareerScoutingAPI(APIView):
             "fitness", "stamina", "crossing", "physicality",
         ).prefetch_related(
             "traits",
-            # Only the five most recent form entries are used below. Loading a
-            # player's entire season history for every scouting search is wasteful.
-            Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")[:5]),
+            # Keep the prefetch narrow; the serializer only reads these fields.
+            # Django 4.0 does not support sliced per-parent prefetch querysets.
+            Prefetch(
+                "form",
+                queryset=PlayerForm.objects.only("id", "player_id", "form", "gw").order_by("-gw"),
+            ),
         ).order_by("full_name")
         managed_club_ids = set(ManagerCareer.objects.values_list("club_id", flat=True))
         active_loan_ids = active_loan_player_ids(players.values_list("id", flat=True))
