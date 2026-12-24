@@ -32,8 +32,8 @@ LAST_NAMES = (
 
 
 def _new_prospect(club, slot, position):
-    # Most intakes sit between 5.5 and 6.9; exceptional intakes are deliberately rare.
-    overall = round(random.uniform(7.0, 7.5), 1) if random.random() < 0.08 else round(random.uniform(5.5, 6.9), 1)
+    # Most intakes sit between 5.5 and 6.9; 7.0+ prospects have a 1-in-20 chance.
+    overall = round(random.uniform(7.0, 7.5), 1) if random.random() < 0.05 else round(random.uniform(5.5, 6.9), 1)
     attributes = {
         name: round(max(1.0, min(10.0, overall + random.uniform(-1.1, 1.1))), 1)
         for name in ATTRIBUTE_NAMES
