@@ -3,6 +3,7 @@ import logging
 import os
 import time
 
+from django.core.cache import cache
 from django.db.models import Avg, Case, F, IntegerField, Q, Value, When, Count
 from django.db.models.functions import Round
 from rest_framework import generics, status
@@ -745,14 +746,15 @@ class FixtureLineupAPI(APIView):
         season_fixture = self.model_class.objects.get_fixture(wt)
         if season_fixture != None:
             career_id = request.query_params.get("career_id")
-            if season_fixture.live_match_data and career_id:
+            live_state = cache.get(f"live-match:{season_fixture.pk}")
+            if live_state and career_id:
                 active_career = ManagerCareer.objects.filter(pk=career_id).first()
                 if (
                     active_career
                     and active_career.club_id in (season_fixture.home_id, season_fixture.away_id)
-                    and active_career.pk == season_fixture.live_match_career_id
+                    and active_career.pk == live_state.get("career_id")
                 ):
-                    return Response(season_fixture.live_match_data, status=status.HTTP_200_OK)
+                    return Response(live_state["match"], status=status.HTTP_200_OK)
 
             home_players = season_fixture.home.player_club.all()
             away_players = season_fixture.away.player_club.all()
@@ -1188,12 +1190,12 @@ class PlayMatchAPI(APIView):
             career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
             if career is None or career.club_id not in (fixture_qs.home_id, fixture_qs.away_id):
                 return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
-            if fixture_qs.live_match_career_id and fixture_qs.live_match_career_id != career.pk:
+            live_state = cache.get(f"live-match:{fixture_qs.pk}")
+            if live_state and live_state.get("career_id") != career.pk:
                 return Response({"message": "This live match is already associated with another career save."}, status=status.HTTP_403_FORBIDDEN)
-            fixture_qs.live_match_career_id = career.pk
 
-            if fixture_qs.live_match_data:
-                match = Match(**fixture_qs.live_match_data)
+            if live_state:
+                match = Match(**live_state["match"])
             else:
                 convert_to_obj = (
                     json.loads(pre_match_data)
@@ -1218,21 +1220,22 @@ class PlayMatchAPI(APIView):
                 float(match.simulation_minute or 0.0) + 1.0, 92.0
             )
             post_match_stats = advance_match_engine(match, next_checkpoint)
-            fixture_qs.live_match_data = post_match_stats.dict()
-            fixture_qs.live_match_status = post_match_stats.simulation_status
-            fixture_qs.live_match_minute = float(post_match_stats.simulation_minute or 0.0)
-            fixture_qs.save(update_fields=(
-                "live_match_data", "live_match_status", "live_match_minute", "live_match_career_id"
-            ))
             if post_match_stats.simulation_status != "completed":
+                cache.set(
+                    f"live-match:{fixture_qs.pk}",
+                    {
+                        "career_id": career.pk,
+                        "match": post_match_stats.dict(),
+                        "status": post_match_stats.simulation_status,
+                        "minute": float(post_match_stats.simulation_minute or 0.0),
+                    },
+                    timeout=None,
+                )
                 return Response(post_match_stats.dict(), status=status.HTTP_200_OK)
 
-            # The existing post-match accounting below runs once, after the
-            # final live chunk has completed.
-            fixture_qs.live_match_data = {}
-            fixture_qs.live_match_status = "completed"
-            fixture_qs.live_match_career_id = None
-            fixture_qs.save(update_fields=("live_match_data", "live_match_status", "live_match_career_id"))
+            # Keep the final state in the request's data structures only while
+            # the existing post-match accounting persists the completed result.
+            cache.delete(f"live-match:{fixture_qs.pk}")
         else:
             convert_to_obj = (
                 json.loads(pre_match_data)
@@ -1630,14 +1633,15 @@ class LiveMatchManagementAPI(APIView):
         career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
         if career is None or career.club_id not in (fixture.home_id, fixture.away_id):
             return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
-        if fixture.live_match_career_id != career.pk:
-            return Response({"message": "This live match belongs to a different career save."}, status=status.HTTP_403_FORBIDDEN)
-        if fixture.played or fixture.live_match_status == "completed":
+        live_state = cache.get(f"live-match:{fixture.pk}")
+        if not live_state or live_state.get("career_id") != career.pk:
+            return Response({"message": "This live match belongs to a different career save or is no longer active."}, status=status.HTTP_403_FORBIDDEN)
+        if fixture.played or live_state.get("status") == "completed":
             return Response({"message": "This match has already finished."}, status=status.HTTP_400_BAD_REQUEST)
-        if fixture.live_match_status != "paused" or not fixture.live_match_data:
+        if live_state.get("status") != "paused" or not live_state.get("match"):
             return Response({"message": "Wait for the next safe match checkpoint before making changes."}, status=status.HTTP_409_CONFLICT)
 
-        match = Match(**fixture.live_match_data)
+        match = Match(**live_state["match"])
         team = match.stats.home if career.club_id == fixture.home_id else match.stats.away
         squad = team.squad
         manager = getattr(squad, "manager", {}) or {}
@@ -1911,8 +1915,10 @@ class LiveMatchManagementAPI(APIView):
         draft.tactics = tactics.model_dump()
         draft.save(update_fields=("formation", "starting_xi", "substitutes", "tactics", "updated_at"))
 
-        fixture.live_match_data = match.dict()
-        fixture.save(update_fields=("live_match_data",))
+        live_state["match"] = match.dict()
+        live_state["status"] = match.simulation_status
+        live_state["minute"] = float(match.simulation_minute or 0.0)
+        cache.set(f"live-match:{fixture.pk}", live_state, timeout=None)
         return Response({
             "match": match.dict(),
             "applies_from_minute": match.engine_state.get("minute", minute) if match.engine_state else minute,
