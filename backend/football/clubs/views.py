@@ -11,7 +11,8 @@ from rest_framework.views import APIView
 
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
-from clubs.trophies import award_league_title_if_complete\nfrom clubs.pre_season_cups import advance_pre_season_cup
+from clubs.trophies import award_league_title_if_complete
+from clubs.pre_season_cups import advance_pre_season_cup
 from clubs.live_match_cache import get_live_match, set_live_match, clear_live_match
 from players.monthly_awards import record_monthly_fixture
 from managers.models import ManagerCareer, ManagerTacticsDraft
@@ -129,6 +130,7 @@ def manager_match_profile(manager, club_name, match_importance=0.5, fixture=None
         "influence": rating("influence"),
         "player_development": rating("player_development"),
         "fixture_importance": match_importance,
+        "unlimited_substitutions": bool(fixture and fixture.cup_id),
     }
 
 
@@ -922,6 +924,8 @@ class PlayMatchAPI(APIView):
                     fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
                     fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
                     fixture_qs.save()
+                    if fixture_qs.cup_id:
+                        advance_pre_season_cup(fixture_qs.cup_id)
                     record_monthly_fixture(fixture_qs, post_match_stats, home_manager, away_manager)
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
@@ -1281,13 +1285,15 @@ class PlayMatchAPI(APIView):
             fixture_qs.home_score = int(post_match_stats.scoreboard.home_score)
             fixture_qs.away_score = int(post_match_stats.scoreboard.away_score)
             fixture_qs.save()
+            if fixture_qs.cup_id:
+                advance_pre_season_cup(fixture_qs.cup_id)
             record_monthly_fixture(
                 fixture_qs,
                 post_match_stats,
                 fixture_qs.home.manager_club.first(),
                 fixture_qs.away.manager_club.first(),
             )
-            if fixture_qs.league != LeagueChoices.FRIENDLY:
+            if fixture_qs.league != LeagueChoices.FRIENDLY and not fixture_qs.cup_id:
                 completed_rounds = SeasonFixture.objects.filter(
                     start=fixture_qs.start,
                     end=fixture_qs.end,
