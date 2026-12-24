@@ -468,7 +468,7 @@ const Watch: React.FC = () => {
 
 
     useEffect(() => {
-        if (!careerId || (!playState && !isGeneratingMatch) || minuteState >= fullTime) {
+        if (!careerId || (!playState && !isGeneratingMatch) || store.match.at(0)?.simulation_status === "completed") {
             lastCpuSampleRef.current = null;
             setServerCpuUsage(null);
             return;
@@ -506,7 +506,7 @@ const Watch: React.FC = () => {
             active = false;
             window.clearInterval(interval);
         };
-    }, [careerId, playState, isGeneratingMatch, minuteState]);
+    }, [careerId, playState, isGeneratingMatch, store.match]);
 
     useEffect(() => {
         if (!playState || minuteState >= fullTime) return;
