@@ -368,8 +368,32 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                           <tr><th className="px-2 py-3 text-xs font-semibold">#</th><th className="px-2 py-3 text-xs font-semibold">Club</th><th className="px-1.5 py-3 text-center text-xs font-semibold">P</th><th className="px-1.5 py-3 text-center text-xs font-semibold">GF</th><th className="px-1.5 py-3 text-center text-xs font-semibold">GA</th><th className="px-1.5 py-3 text-center text-xs font-semibold">GD</th><th className="px-1.5 py-3 text-center text-xs font-semibold">W</th><th className="px-1.5 py-3 text-center text-xs font-semibold">L</th><th className="px-1.5 py-3 text-center text-xs font-semibold">D</th><th className="px-3 py-3 text-right text-xs font-semibold text-white/65">Pts</th></tr>
                         </thead>
                         <tbody>
-                          {leagueData?.table.map((row) => (
-                            <tr key={row.club_id} className={row.club_id === career.club_id ? "border-t border-emerald-300/15 bg-emerald-300/[0.07]" : "border-t border-white/[0.045]"}>
+                          {leagueData?.table.map((row) => {
+                            const leagueKey = (leagueData?.league || "").toLowerCase().replace(/[_-]+/g, " ");
+                            const isPremierLeague = leagueKey.includes("premier");
+                            const isChampionship = leagueKey.includes("championship");
+                            const isLaLiga = leagueKey.includes("la liga") || leagueKey.includes("laliga");
+                            const position = Number(row.position);
+                            const isWinner = position === 1;
+                            const isChampionsLeaguePlace = isPremierLeague && position === 5;
+                            const isAutomaticPromotion = isChampionship && position <= 2;
+                            const isPlayoffPlace = isChampionship && position >= 3 && position <= 8;
+                            const isRelegationPlace = (isPremierLeague || isChampionship || isLaLiga) && position >= leagueData.table.length - 2;
+                            const rowTone = isRelegationPlace
+                              ? "bg-rose-400/[0.075]"
+                              : isChampionsLeaguePlace
+                                ? "bg-blue-400/[0.14]"
+                                : isAutomaticPromotion
+                                  ? "bg-emerald-400/[0.09]"
+                                  : isPlayoffPlace
+                                    ? "bg-amber-300/[0.055]"
+                                    : "";
+                            const boundary = isWinner || (isChampionship && position === 8)
+                              ? "border-b-2 border-dotted border-white/35"
+                              : "";
+                            const currentClub = row.club_id === career.club_id;
+                            return (
+                            <tr key={row.club_id} className={`border-t border-white/[0.045] ${rowTone} ${boundary} ${currentClub ? "bg-emerald-300/[0.07] ring-1 ring-inset ring-emerald-300/10" : ""}`}>
                               <td className="px-2 py-3 tabular-nums text-white/55">{row.position}</td>
                               <td className="px-2 py-3">
                                 <div className="flex min-w-0 items-center gap-2">
@@ -386,7 +410,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                               <td className="px-1.5 py-3 text-center tabular-nums text-white/65">{row.draws}</td>
                               <td className="px-3 py-3 text-right font-semibold tabular-nums text-white">{row.pts}</td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
