@@ -522,6 +522,9 @@ export interface CareerSaleOffer {
   market_value: number;
   approach_type: "listed" | "unsolicited";
   offer_amount: number;
+  upfront_amount: number;
+  instalment_amount: number;
+  instalment_due_season: number;
   status: "pending" | "buyer_countered" | "agreed" | "accepted" | "rejected";
   counter_amount: number | null;
   buyer_counter_amount: number | null;
