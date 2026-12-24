@@ -457,6 +457,15 @@ def _off_ball_support_target(entry, ball_point, direction, teammates, opponents,
     previous = entry["previous"]
     width = attacking_profile.get("attacking_width", "balanced")
     width_bias = 1.15 if width == "wide" else (0.78 if width == "narrow" else 1.0)
+    # These reference points stay constant throughout the 20 candidate checks.
+    # Extract them once instead of rebuilding coordinate tuples and temporary
+    # distance lists for every candidate.
+    opponent_points = tuple((p["x"], p["y"]) for p in opponents)
+    teammate_points = tuple(
+        teammate["previous"] for teammate in teammates
+        if teammate["id"] != entry["id"]
+    )
+    planned_points = tuple(reserved_targets or ())
     best_target, best_score = anchor, float("-inf")
     for forward_offset in (-7.0, -2.0, 4.0, 9.0):
         for lateral_offset in (-13.0, -6.0, 0.0, 6.0, 13.0):
@@ -468,19 +477,17 @@ def _off_ball_support_target(entry, ball_point, direction, teammates, opponents,
             if anchor_gap > 23.0:
                 continue
             opponent_gap = min(
-                (distance(target, (p["x"], p["y"])) for p in opponents),
+                (distance(target, point) for point in opponent_points),
                 default=18.0,
             )
-            teammate_gaps = [
-                distance(target, teammate["previous"])
-                for teammate in teammates if teammate["id"] != entry["id"]
-            ]
-            nearest_teammate = min(teammate_gaps, default=16.0)
-            planned_gaps = [
-                distance(target, planned)
-                for planned in (reserved_targets or [])
-            ]
-            nearest_planned = min(planned_gaps, default=16.0)
+            nearest_teammate = min(
+                (distance(target, point) for point in teammate_points),
+                default=16.0,
+            )
+            nearest_planned = min(
+                (distance(target, point) for point in planned_points),
+                default=16.0,
+            )
             # Avoid assigning several teammates the same passing lane or pocket.
             score = min(opponent_gap, 18.0) * 0.34
             score += min(nearest_teammate, 14.0) * 0.18
