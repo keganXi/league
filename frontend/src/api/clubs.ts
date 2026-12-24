@@ -54,6 +54,13 @@ export const preMatch = async (watchToken: string, careerId?: number | null) => 
   return data;
 };
 
+export const fetchProcessCpuUsage = async (): Promise<{ process_cpu_seconds: number; logical_cpu_count: number }> => {
+  const res = await fetch(apiUrl.concat("clubs/fixtures/cpu-usage/"));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to read server CPU usage.");
+  return data as { process_cpu_seconds: number; logical_cpu_count: number };
+};
+
 export const playMatch = async (
   preMatchData: Match | undefined,
   watchToken: string | undefined = undefined,
