@@ -58,7 +58,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId }) => {
                 <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">{prospect.position} · {prospect.age} years</p>
                   <h3 className="mt-2 truncate text-base font-semibold text-white/90">{prospect.name}</h3>
-                  <p className="mt-1 text-[10px] text-white/35">{prospect.height} cm · {prospect.strong_foot foot}</p>
+                  <p className="mt-1 text-[10px] text-white/35">{prospect.height} cm · {prospect.strong_foot} foot</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-2xl font-semibold tabular-nums text-emerald-200">{prospect.overall.toFixed(1)}</p>
