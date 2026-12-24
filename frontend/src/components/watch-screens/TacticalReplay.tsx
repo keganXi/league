@@ -266,7 +266,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
             )}
             <div
                 className={isPitchExpanded
-                    ? "fixed left-1/2 top-1/2 z-[120] w-[min(92vw,900px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-emerald-300/25 bg-slate-950 shadow-[0_24px_90px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
+                    ? "fixed left-1/2 top-1/2 z-[120] w-[min(86vw,760px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-emerald-300/25 bg-slate-950 shadow-[0_24px_90px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
                     : "relative w-full overflow-hidden rounded-lg border border-white/20"}
                 style={{
                     height: isPitchExpanded ? "min(56vh, 500px)" : "265px",
