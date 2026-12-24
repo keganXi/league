@@ -95,10 +95,11 @@ const ManagerMatchPreview: React.FC<{
     isPaused?: boolean;
     onAction?: (action: Record<string, unknown>) => Promise<void>;
     isActionLoading?: boolean;
+    minute: number;
     actionNotice?: string;
     actionError?: string;
-}> = ({ match, isLive = false, isPaused = false, onAction, isActionLoading = false, actionNotice = "", actionError = "" }) => {
-    const [activeTab, setActiveTab] = useState<"tactics" | "manager" | "starting-xi">("starting-xi");
+}> = ({ match, isLive = false, isPaused = false, onAction, isActionLoading = false, minute, actionNotice = "", actionError = "" }) => {
+    const [activeTab, setActiveTab] = useState<"tactics" | "spatial" | "manager" | "starting-xi">("starting-xi");
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [formation, setFormation] = useState("433");
     const [mentality, setMentality] = useState("balanced");
@@ -226,11 +227,14 @@ const ManagerMatchPreview: React.FC<{
                         <div className="overflow-y-auto p-4 sm:p-5">
                             <div className="mb-4 flex items-center gap-1 rounded-lg bg-black/25 p-1" role="tablist" aria-label="Matchday information">
                                 <button type="button" role="tab" aria-selected={activeTab === "tactics"} onClick={() => setActiveTab("tactics")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "tactics" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Tactics</button>
+                                <button type="button" role="tab" aria-selected={activeTab === "spatial"} onClick={() => setActiveTab("spatial")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "spatial" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Spatial view</button>
                                 <button type="button" role="tab" aria-selected={activeTab === "manager"} onClick={() => setActiveTab("manager")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "manager" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Manager</button>
                                 <button type="button" role="tab" aria-selected={activeTab === "starting-xi"} onClick={() => setActiveTab("starting-xi")} className={"flex-1 rounded-md px-3 py-2 text-xs font-medium transition " + (activeTab === "starting-xi" ? "bg-emerald-300/15 text-emerald-100" : "text-white/45 hover:text-white/75")}>Squad</button>
                             </div>
 
-                            {activeTab === "tactics" ? (
+                            {activeTab === "spatial" ? (
+                                <LiveSpatialPitch match={match} minute={minute} />
+                            ) : activeTab === "tactics" ? (
                                 <div className="space-y-4">
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <label className="block text-xs text-white/55">Formation
@@ -639,6 +643,7 @@ const Watch: React.FC = () => {
                             match={store.match.at(0)!}
                             isLive={minuteState > 0 && minuteState < fullTime && !!careerId && !isGeneratingMatch}
                             isPaused={!playState && !isGeneratingMatch}
+                            minute={minuteState}
                             onAction={onManagerAction}
                             isActionLoading={isManagerActionLoading}
                             actionNotice={managerActionNotice}
