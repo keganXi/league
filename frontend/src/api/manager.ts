@@ -77,11 +77,29 @@ export const fetchCareerClubOptions = async (managerId: number): Promise<{
   return data;
 };
 
-export const startCareer = async (managerId: number, clubId: number): Promise<CareerStart> => {
+
+export interface CareerCupOption {
+  id: number;
+  name: string;
+  prize_pool: number;
+  format: string;
+  entrants: { id: number; name: string; league: string; image: string }[];
+  prize_breakdown: { stage: string; amount: number }[];
+  selected_club_entered: boolean;
+}
+
+export const fetchCareerCupOptions = async (clubId: number): Promise<{ cups: CareerCupOption[] }> => {
+  const res = await fetch(apiUrl.concat(`managers/career/cups/?club_id=${clubId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load pre-season cups.");
+  return data as { cups: CareerCupOption[] };
+};
+
+export const startCareer = async (managerId: number, clubId: number, cupIds: number[] = []): Promise<CareerStart> => {
   const res = await fetch(apiUrl.concat("managers/career/start/"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ manager_id: managerId, club_id: clubId }),
+    body: JSON.stringify({ manager_id: managerId, club_id: clubId, cup_ids: cupIds }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to start this career.");
