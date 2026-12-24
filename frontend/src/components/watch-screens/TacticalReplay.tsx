@@ -27,6 +27,7 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
     const [ replayMinute, setReplayMinute ] = useState(minute);
     const [ isPlaying, setIsPlaying ] = useState(false);
     const [ showTacticalOverlays, setShowTacticalOverlays ] = useState(true);
+    const [ isPitchExpanded, setIsPitchExpanded ] = useState(false);
     const [ overlayVisibility, setOverlayVisibility ] = useState({
         defensiveShape: true,
         pressing: true,
@@ -243,8 +244,51 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 </div>
             </details>
 
-            <div className="relative w-full overflow-hidden rounded-lg border border-white/20"
-                style={{ height: "265px", background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)" }}>
+            <div className="flex justify-end">
+                <button
+                    type="button"
+                    onClick={() => setIsPitchExpanded(true)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-[11px] font-medium text-gray-200 transition hover:border-emerald-300/50 hover:bg-emerald-300/10 hover:text-white"
+                    aria-label="Expand tactics board"
+                >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+                        <path d="M7 3H3v4M13 3h4v4M17 13v4h-4M3 13v4h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    Expand pitch
+                </button>
+            </div>
+            {isPitchExpanded && (
+                <div
+                    className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm"
+                    onClick={() => setIsPitchExpanded(false)}
+                    aria-label="Close expanded tactics board"
+                />
+            )}
+            <div
+                className={isPitchExpanded
+                    ? "fixed left-4 right-4 top-1/2 z-[120] mx-auto w-[calc(100%-2rem)] max-w-6xl -translate-y-1/2 overflow-hidden rounded-xl border border-white/20 shadow-2xl"
+                    : "relative w-full overflow-hidden rounded-lg border border-white/20"}
+                style={{
+                    height: isPitchExpanded ? "min(68vh, 620px)" : "265px",
+                    background: "repeating-linear-gradient(90deg, #17643d 0%, #17643d 10%, #1d7548 10%, #1d7548 20%)"
+                }}
+            >
+                {isPitchExpanded && (
+                    <div className="absolute inset-x-0 top-0 z-40 flex items-center justify-between border-b border-white/15 bg-black/55 px-4 py-3">
+                        <div>
+                            <p className="text-sm font-semibold text-white">Tactics board</p>
+                            <p className="text-[10px] text-white/60">{teams[0]?.club} vs {teams[1]?.club} · {replayMinute.toFixed(0)}'</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setIsPitchExpanded(false)}
+                            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white transition hover:bg-white/20"
+                            aria-label="Close expanded tactics board"
+                        >
+                            Close ✕
+                        </button>
+                    </div>
+                )}
                 <div className="absolute inset-2 border border-white/60 rounded-sm pointer-events-none" />
                 <div className="absolute top-2 bottom-2 left-1/2 border-l border-white/60 pointer-events-none" />
                 <div className="absolute rounded-full border border-white/60 pointer-events-none"
