@@ -93,7 +93,7 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
       season: `${item.month} ${item.end}`,
       sort: item.end,
     })),
-  ].sort((a, b) => b.sort - a.sort), [trophies, awards]);
+  ].sort((a, b) => b.sort - a.sort), [trophies, awards, cupHonours]);
 
   return (
     <section className="mt-8 space-y-6">
