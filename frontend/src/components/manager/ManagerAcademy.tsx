@@ -61,8 +61,11 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {prospects.map((prospect) => (
             <article key={prospect.id} className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex items-start gap-3">
+                <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.05]">
+                  {!failedFaces.includes(prospect.id) ? <img src={faceUrl(prospect.name)} alt={`${prospect.name} portrait`} loading="lazy" onError={() => setFailedFaces((current) => current.includes(prospect.id) ? current : [...current, prospect.id])} className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xl font-semibold text-emerald-100/70">{prospect.name.split(/\\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</div>}
+                </div>
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">{prospect.position} · {prospect.age} years</p>
                   <h3 className="mt-2 truncate text-base font-semibold text-white/90">{prospect.name}</h3>
                   <p className="mt-1 text-[10px] text-white/35">{prospect.height} cm · {prospect.strong_foot} foot</p>
