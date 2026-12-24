@@ -59,6 +59,7 @@ export const playMatch = async (
   watchToken: string | undefined = undefined,
   liveSession = false,
   careerId?: string | null,
+  gameweekOnly = false,
 ) => {
   const res = await fetch(apiUrl.concat("clubs/fixtures/play/"), {
     method: "POST",
@@ -71,6 +72,7 @@ export const playMatch = async (
         : preMatchData,
       watch_token: watchToken,
       live_session: liveSession,
+      gameweek_only: gameweekOnly,
       career_id: careerId,
     }),
   });
