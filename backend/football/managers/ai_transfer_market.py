@@ -9,7 +9,7 @@ from managers.squad_planning import (
 from clubs.models import Club, SeasonFixture
 from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
-from players.scouting import _age, _market_valuation
+from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
