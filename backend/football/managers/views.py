@@ -1245,6 +1245,12 @@ class CareerPlayerSalesAPI(APIView):
         offers = CareerTransferOffer.objects.filter(seller_club=career.club).select_related("player", "buyer_club").order_by("-created_at")
         offers_by_player = {}
         for offer in offers:
+            current_fee = (
+                offer.buyer_counter_amount
+                if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
+                else offer.offer_amount
+            )
+            upfront_amount = upfront_transfer_payment(current_fee)
             offers_by_player.setdefault(offer.player_id, []).append({
                 "id": offer.id,
                 "buyer_club": offer.buyer_club.name,
@@ -1253,6 +1259,9 @@ class CareerPlayerSalesAPI(APIView):
                 "market_value": offer.market_value,
                 "approach_type": offer.approach_type,
                 "offer_amount": offer.offer_amount,
+                "upfront_amount": upfront_amount,
+                "instalment_amount": current_fee - upfront_amount,
+                "instalment_due_season": current_year + 1,
                 "counter_amount": offer.counter_amount,
                 "buyer_counter_amount": offer.buyer_counter_amount,
                 "negotiation_rounds": offer.negotiation_rounds,
