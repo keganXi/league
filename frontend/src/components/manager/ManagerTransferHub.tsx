@@ -289,8 +289,16 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                 {visibleTransfers.length ? <div className="divide-y divide-white/[0.06]">
                   {visibleTransfers.map((transfer) => <div key={transfer.id} className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.05]">{imageUrl(transfer.player_image) ? <img src={imageUrl(transfer.player_image)} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-white/35">{transfer.player.slice(0, 1)}</span>}</div>
-                    <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{transfer.player}</p><p className="mt-1 text-[10px] text-white/40">{transfer.position} · {transfer.from_club} → {transfer.to_club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{transfer.type} · {transfer.date ? new Date(transfer.date).toLocaleDateString("en-GB") : "Date unavailable"}</p></div>
-                    <div className="text-right"><p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.type === "Loan" ? "Loan" : transfer.fee ? money(transfer.fee) : "Free transfer"}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Transfer fee</p></div>
+                    <div className="min-w-[150px] flex-1"><p className="text-sm font-semibold">{transfer.player}</p><p className="mt-1 text-[10px] text-white/40">{transfer.position} · {transfer.from_club} → {transfer.to_club}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">{transfer.type} · {transfer.date ? new Date(transfer.date).toLocaleDateString("en-GB") : "Date unavailable"}</p>
+                      {transfer.type === "Permanent" && transfer.fee > 0 && <p className="mt-1 text-[10px] text-white/45">Paid upfront: {money(transfer.upfront_paid)}</p>}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold tabular-nums text-emerald-200">{transfer.type === "Loan" ? "Loan" : transfer.fee ? money(transfer.fee) : "Free transfer"}</p>
+                      <p className="mt-1 text-[9px] uppercase tracking-wider text-white/30">Full transfer fee</p>
+                      {transfer.type === "Permanent" && transfer.outstanding_amount > 0 && <p className="mt-2 text-[10px] font-semibold tabular-nums text-amber-200">Outstanding: {money(transfer.outstanding_amount)}</p>}
+                      {transfer.type === "Permanent" && transfer.outstanding_amount > 0 && transfer.instalment_due_season && <p className="mt-1 text-[9px] text-white/40">Due summer {transfer.instalment_due_season}</p>}
+                      {transfer.type === "Permanent" && transfer.instalment_paid_at && <p className="mt-2 text-[9px] text-emerald-200/70">Summer instalment paid</p>}
+                    </div>
                   </div>)}
                 </div> : <p className="p-8 text-center text-sm text-white/40">No completed transfers match these filters.</p>}
               </section>
