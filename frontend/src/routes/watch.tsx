@@ -654,7 +654,6 @@ const Watch: React.FC = () => {
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
 
-                    <LiveSpatialPitch match={store.match.at(0)} minute={minuteState} />
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
