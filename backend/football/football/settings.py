@@ -105,6 +105,17 @@ DATABASES = {
     }
 }
 
+# Live match checkpoints are temporary, process-local state. They remain in
+# memory between requests and are intentionally discarded when Django exits.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "football-live-match-cache",
+        "TIMEOUT": None,
+        "OPTIONS": {"MAX_ENTRIES": 1000},
+    }
+}
+
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
