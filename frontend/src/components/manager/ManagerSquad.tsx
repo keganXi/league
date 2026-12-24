@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan } from "../../api/manager";
+import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerSaleOffer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface Props { career: CareerStart; onBack: () => void; initialPanel?: "squad" | "transfers"; }
