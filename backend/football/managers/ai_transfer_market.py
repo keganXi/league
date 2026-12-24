@@ -9,11 +9,10 @@ from managers.squad_planning import (
 from clubs.models import Club, SeasonFixture
 from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
-from players.scouting import _age, _market_valuation, estimated_potential
+from players.scouting import _age, _market_valuation
 from utilities.utils import season_year
 from managers.loan_rules import active_loan_player_ids, player_is_on_loan
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
-from managers.club_attraction import build_club_stature_profiles
 
 
 POSITION_GROUPS = {
@@ -183,6 +182,8 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
             if player.transfer_status == TransferStatusChoices.NOT_FOR_SALE
             and player.pk not in loaned_ids
             and player.pk not in already_listed_ids
+            # Never automatically list the club's best player in an exact primary position.
+            and protected_ranks.get(player.pk) != 1
             and _age(player, season_start) > 21
         ]
         candidates.sort(
@@ -231,54 +232,6 @@ def _list_surplus_players(clubs, season_start, gameweek, window_bounds):
                 counts[club.pk] = counts.get(club.pk, 0) + 1
                 listed += 1
 
-    # Keep one additional premium-priced approach target available at AI clubs.
-    # This reuses the squad snapshot above rather than loading every squad twice.
-    stature_profiles = build_club_stature_profiles(
-        clubs, season_start, players_by_club, overall
-    )
-    for club in clubs:
-        if counts.get(club.pk, 0) >= 3:
-            continue
-        loaned_ids = active_loan_player_ids(
-            player.pk for player in players_by_club.get(club.pk, [])
-        )
-        candidates = []
-        for player in players_by_club.get(club.pk, []):
-            if (
-                player.transfer_status != TransferStatusChoices.NOT_FOR_SALE
-                or player.pk in loaned_ids
-                or player.pk in existing_by_club.get(club.pk, set())
-            ):
-                continue
-            rating = overall.get(player.pk, 0.0)
-            age = _age(player, season_start)
-            potential = estimated_potential(rating, age)
-            if rating < 7.8 and not (age <= 23 and potential >= 8.6):
-                continue
-            candidates.append((rating, potential, player))
-        if not candidates:
-            continue
-        candidates.sort(
-            key=lambda item: (-item[0], -item[1], _age(item[2], season_start))
-        )
-        _, _, target = candidates[0]
-        market_value = _market_price(
-            target, overall.get(target.pk, 0.0), season_start,
-            forms.get(target.pk, 6.5),
-        )
-        seller_stature = float(stature_profiles.get(club.pk, {}).get("score", 50.0))
-        asking_price = max(1, int(market_value * (1.30 + seller_stature * 0.0015)))
-        try:
-            with transaction.atomic():
-                AIClubTransferListing.objects.create(
-                    player=target, seller_club=club, asking_price=asking_price,
-                    season_start=season_start, listed_gameweek=gameweek,
-                )
-        except IntegrityError:
-            continue
-        existing_by_club.setdefault(club.pk, set()).add(target.pk)
-        counts[club.pk] = counts.get(club.pk, 0) + 1
-        listed += 1
     return listed
 
 
