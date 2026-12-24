@@ -388,7 +388,7 @@ def _match_engine_step(
         TIMELINE.engine_context = {
             key: value
             for key, value in TIMELINE.__dict__.items()
-            if key.startswith("_spatial_") or key == "_pending_assist_player_id"
+            if key.startswith("_spatial_") or key in ("_pending_assist_player_id", "_pass_history")
         }
         TIMELINE.simulation_minute = MINUTE
         return TIMELINE
@@ -580,9 +580,22 @@ def _match_engine_step(
     # A change of possession invalidates it; a successful pass refreshes it.
     if POSSESSION_JUST_WON:
         TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+        TIMELINE.__dict__.pop("_pass_history", None)
         TIMELINE.__dict__.pop("_spatial_ball_carrier_id", None)
-    elif PASS_FROM_PLAYER_ID:
-        TIMELINE.__dict__["_pending_assist_player_id"] = str(PASS_FROM_PLAYER_ID)
+    elif PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID and not PASS_INTERCEPTION:
+        passer = _find_match_player(TIMELINE, PASS_FROM_PLAYER_ID)
+        receiver = _find_match_player(TIMELINE, TARGET_PLAYER_ID)
+        if passer is not None and receiver is not None and passer.club == receiver.club:
+            history = list(TIMELINE.__dict__.get("_pass_history", []))
+            history.append({
+                "passer_id": str(passer.id),
+                "receiver_id": str(receiver.id),
+                "club": str(passer.club),
+                "minute": round(MINUTE, 1),
+                "pass_type": str(PASS_TYPE or "pass"),
+            })
+            TIMELINE.__dict__["_pass_history"] = history[-8:]
+            TIMELINE.__dict__["_pending_assist_player_id"] = str(passer.id)
 
     # The receiver becomes the carrier after a completed pass. On an
     # interception, possession and the carrier transfer to the interceptor.
@@ -658,6 +671,15 @@ def _match_engine_step(
                     passer.__dict__["pass_completion"] = int(
                         getattr(passer, "pass_completion", 0) or 0
                     ) + 1
+                    history = list(TIMELINE.__dict__.get("_pass_history", []))
+                    history.append({
+                        "passer_id": str(passer.id),
+                        "receiver_id": str(receiver.id),
+                        "club": str(passer.club),
+                        "minute": round(MINUTE, 1),
+                        "pass_type": str(event.get("pass_type") or "pass"),
+                    })
+                    TIMELINE.__dict__["_pass_history"] = history[-8:]
                     TIMELINE.__dict__["_pending_assist_player_id"] = str(passer.id)
             if event.get("type") not in (
                 "tackle_won", "ball_recovery", "ball_interception"
@@ -756,6 +778,7 @@ def _match_engine_step(
                 player=shooter,
             ))
             TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pass_history", None)
         elif event_type == "goal" and shooter is not None:
             assist_by = _pending_goal_assist(TIMELINE, shooter)
             shooter.__dict__["goals_stat"] = int(
@@ -793,6 +816,7 @@ def _match_engine_step(
                 ),
             ))
             TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pass_history", None)
 
     MINUTE += 0.1
 
