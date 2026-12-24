@@ -264,6 +264,9 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     for buyer in clubs:
         buyer_players = players_by_club.get(buyer.pk, [])
         requirements = formation_requirements(formations[buyer.pk])
+        # A failed negotiation should not block another suitable target this
+        # gameweek. Retry the unresolved listing in the next market round.
+        failed_listing_ids = set()
         while True:
             if len(buyer_players) >= 40:
                 break
@@ -277,7 +280,11 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
             for need in needs:
                 candidates = []
                 for candidate_listing in listings:
-                    if candidate_listing.status != "active" or candidate_listing.seller_club_id == buyer.pk:
+                    if (
+                        candidate_listing.pk in failed_listing_ids
+                        or candidate_listing.status != "active"
+                        or candidate_listing.seller_club_id == buyer.pk
+                    ):
                         continue
                     player_overall = listing_overall.get(candidate_listing.player_id, 0.0)
                     if not _candidate_fits_need(
@@ -353,7 +360,8 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     buyer.transfer_budget = locked_buyer.transfer_budget
 
             if not purchase_completed:
-                break
+                failed_listing_ids.add(listing.pk)
+                continue
             # Keep the in-memory snapshot and budget cache coherent for this round.
             club_by_id[seller.pk].transfer_budget = seller.transfer_budget
             if player in players_by_club.get(seller.pk, []):
@@ -387,18 +395,19 @@ def _expire_previous_season_listings(season_start, league):
             locked.save(update_fields=("status", "updated_at"))
 
 
-def process_ai_transfer_market(season_start, league, gameweek):
-    """Run the AI permanent transfer market once after a full in-window league round."""
+def process_ai_transfer_market(season_start, league, gameweek, allow_preseason=False):
+    """Run once after an in-window league round or completed pre-season cup round."""
     _expire_previous_season_listings(season_start, league)
     window_bounds = _window_bounds(int(gameweek))
     if window_bounds is None:
         return {"listed": 0, "completed": 0}
 
-    fixtures = SeasonFixture.objects.filter(
-        start=season_start, league=league, gw=gameweek
-    )
-    if not fixtures.exists() or fixtures.filter(played=False).exists():
-        return {"listed": 0, "completed": 0}
+    if not allow_preseason:
+        fixtures = SeasonFixture.objects.filter(
+            start=season_start, league=league, gw=gameweek
+        )
+        if not fixtures.exists() or fixtures.filter(played=False).exists():
+            return {"listed": 0, "completed": 0}
 
     try:
         with transaction.atomic():
