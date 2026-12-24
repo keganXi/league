@@ -519,6 +519,7 @@ def _match_engine_step(
                 THROUGH_BALL = False
                 TIMELINE.__dict__["_spatial_ball_carrier_id"] = str(tackler.id)
                 TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+                TIMELINE.__dict__.pop("_pass_history", None)
                 tackler.__dict__["tackles_stat"] = (
                     int(getattr(tackler, "tackles_stat", 0) or 0) + 1
                 )
@@ -771,6 +772,8 @@ def _match_engine_step(
                 commentary=f"SAVED! {keeper.full_name if keeper else 'The goalkeeper'} keeps out the spatial shot.",
                 player=keeper or shooter,
             ))
+            TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pass_history", None)
         elif event_type == "shot_wide":
             TIMELINE.timeline.append(Timeline(
                 min=round(MINUTE, 1),
