@@ -2193,7 +2193,7 @@ class CareerSquadAPI(APIView):
         players = (
             career.club.player_club.all()
             .select_related(*attribute_names)
-            .prefetch_related("traits", "alt_position", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
+            .prefetch_related("traits", "alt_position", "career_stats", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
             .order_by("position", "full_name")
         )
         squad = []
@@ -2205,6 +2205,20 @@ class CareerSquadAPI(APIView):
             recent_forms = [item.form for item in player.form.all()]
             form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
             player_age = _age(player, season_year()["start"])
+            current_season_stats = next(
+                (item for item in player.career_stats.all() if item.start == season_year()["start"]),
+                None,
+            )
+            season_stats = {
+                "appearances": current_season_stats.apps if current_season_stats else 0,
+                "goals": current_season_stats.goals if current_season_stats else 0,
+                "assists": current_season_stats.assists if current_season_stats else 0,
+                "shots": current_season_stats.shots if current_season_stats else 0,
+                "tackles": current_season_stats.tackles if current_season_stats else 0,
+                "interceptions": current_season_stats.interceptions if current_season_stats else 0,
+                "passes_complete": current_season_stats.passes_complete if current_season_stats else 0,
+                "chance_creation": current_season_stats.chance_creation if current_season_stats else 0,
+            }
             valuation = _market_valuation(
                 float(player_overalls.get(player.id) or 0), player_age, form_rating
             )
@@ -2225,6 +2239,7 @@ class CareerSquadAPI(APIView):
                 "attributes": attributes,
                 "traits": list(player.traits.values_list("title", flat=True)),
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
+                "season_stats": season_stats,
             })
         return Response({
             "career_id": career.id,
