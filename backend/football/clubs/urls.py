@@ -23,6 +23,7 @@ urlpatterns = [
     path("fixtures/all/", view=club_views.all_fixtures_api, name="all-fixtures-api"),
     path("fixtures/results/", view=club_views.gameweek_results_api, name="gameweek-results-api"),
     path("fixtures/create/all/", view=club_views.create_all_fixtures_api, name="create-all-fixtures-api"),
+    path("fixtures/cpu-usage/", view=club_views.process_cpu_usage_api, name="process-cpu-usage-api"),
     path("fixtures/play/", view=club_views.play_match_api, name="play-match-api"),
     path("fixtures/live/manage/", view=club_views.live_match_management_api, name="live-match-management-api"),
     path("fixtures/skip/", view=skip_simulation_api, name="skip-simulation-api"),
