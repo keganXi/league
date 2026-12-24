@@ -38,18 +38,22 @@ def _new_prospect(club, slot, position):
         name: round(max(1.0, min(10.0, overall + random.uniform(-1.1, 1.1))), 1)
         for name in ATTRIBUTE_NAMES
     }
-    # Give the prospect a meaningful base in their specialist position.
-    specialist = {
-        "GK": ("gk",), "CB": ("heading", "interceptions", "tackling", "physicality"),
-        "LB": ("speed", "crossing", "tackling"), "RB": ("speed", "crossing", "tackling"),
-        "CDM": ("passing", "interceptions", "tackling", "physicality"),
-        "CM": ("passing", "vision", "control", "stamina"),
-        "CAM": ("vision", "control", "dribbling", "passing"),
-        "LW": ("speed", "dribbling", "crossing"), "RW": ("speed", "dribbling", "crossing"),
-        "ST": ("finishing", "shooting", "positioning", "heading"),
+    # Core position attributes are centred on the generated overall, so
+    # the game's position-specific calculation never exceeds the 7.5 cap.
+    core_attributes = {
+        "GK": ("positioning", "gk"),
+        "CB": ("positioning", "tackling", "interceptions", "physicality"),
+        "LB": ("positioning", "tackling", "interceptions", "crossing", "passing", "speed"),
+        "RB": ("positioning", "tackling", "interceptions", "crossing", "passing", "speed"),
+        "CDM": ("positioning", "interceptions", "physicality", "passing"),
+        "CM": ("positioning", "vision", "passing"),
+        "CAM": ("positioning", "vision", "passing"),
+        "LW": ("positioning", "shooting", "dribbling", "crossing", "passing", "speed"),
+        "RW": ("positioning", "shooting", "dribbling", "crossing", "passing", "speed"),
+        "ST": ("positioning", "finishing", "shooting"),
     }.get(position, ())
-    for name in specialist:
-        attributes[name] = round(min(10.0, attributes[name] + 0.5), 1)
+    for name in core_attributes:
+        attributes[name] = overall
 
     return AcademyProspect.objects.create(
         club=club,
@@ -85,6 +89,8 @@ def promote_academy_prospect(club, prospect_id):
         prospect = AcademyProspect.objects.select_for_update().get(pk=prospect_id, club=club)
         if prospect.age < 16:
             raise ValueError("Academy players can only be promoted from age 16.")
+        if club.player_club.count() >= 40:
+            raise ValueError("Your senior squad is already at the 40-player limit.")
         attrs = prospect.attributes or {}
         ratings = {
             name: AttributeRating.objects.create(rating=float(attrs.get(name, prospect.overall)))
