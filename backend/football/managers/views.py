@@ -873,22 +873,30 @@ class CareerRecruitmentAPI(APIView):
         offers = CareerTransferOffer.objects.filter(
             buyer_club=career.club
         ).select_related("player", "seller_club").order_by("-created_at")
-        offer_rows = [{
-            "id": offer.id,
-            "player_id": offer.player_id,
-            "player": offer.player.full_name,
-            "image": offer.player.image.url if offer.player.image else "",
-            "position": offer.player.position,
-            "seller_club": offer.seller_club.name,
-            "offer_amount": offer.offer_amount,
-            "upfront_amount": upfront_transfer_payment(offer.offer_amount),
-            "instalment_amount": offer.offer_amount - upfront_transfer_payment(offer.offer_amount),
-            "instalment_due_season": season_year()["start"] + 1,
-            "seller_counter": offer.counter_amount,
-            "status": offer.status,
-            "negotiation_rounds": offer.negotiation_rounds,
-            "created_at": offer.created_at,
-        } for offer in offers]
+        offer_rows = []
+        for offer in offers:
+            payment_fee = (
+                offer.counter_amount
+                if offer.status == "buyer_countered" and offer.counter_amount is not None
+                else offer.offer_amount
+            )
+            upfront_amount = upfront_transfer_payment(payment_fee)
+            offer_rows.append({
+                "id": offer.id,
+                "player_id": offer.player_id,
+                "player": offer.player.full_name,
+                "image": offer.player.image.url if offer.player.image else "",
+                "position": offer.player.position,
+                "seller_club": offer.seller_club.name,
+                "offer_amount": offer.offer_amount,
+                "upfront_amount": upfront_amount,
+                "instalment_amount": payment_fee - upfront_amount,
+                "instalment_due_season": season_year()["start"] + 1,
+                "seller_counter": offer.counter_amount,
+                "status": offer.status,
+                "negotiation_rounds": offer.negotiation_rounds,
+                "created_at": offer.created_at,
+            })
         return {
             "shortlist": rows,
             "offers": offer_rows,
