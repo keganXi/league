@@ -15,7 +15,10 @@ class Sub:
     min: float
 
     def _limit_check(cls):
-        """Check whether the team has reached the five-substitution limit."""
+        """Apply the five-sub limit except in pre-season cup matches."""
+        manager = getattr(cls.squad, "manager", {}) or {}
+        if manager.get("unlimited_substitutions"):
+            return False
         return len(cls.squad.sub_changes) >= 5
 
     def _available_players(cls, players):
