@@ -717,8 +717,17 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
     substitute_ids = [int(player_id) for player_id in (draft.substitutes or [])]
     if len(substitute_ids) != len(set(substitute_ids)) or set(substitute_ids).intersection(selected_ids):
         raise ValueError("Your substitutes contain duplicate players or players already in the starting XI.")
-    if any(player_id not in players_by_id for player_id in substitute_ids):
-        raise ValueError("Your substitutes contain a player who is no longer at the club.")
+
+    # Transfers and loans can make a previously saved bench stale between
+    # matchdays. Prune those IDs at the lineup boundary and persist the repair
+    # so subsequent requests do not repeatedly encounter the same bad entry.
+    valid_substitute_ids = [
+        player_id for player_id in substitute_ids if player_id in players_by_id
+    ]
+    if valid_substitute_ids != substitute_ids:
+        draft.substitutes = valid_substitute_ids
+        draft.save(update_fields=("substitutes", "updated_at"))
+    substitute_ids = valid_substitute_ids
 
     team_data.clear()
     team_data.update({
