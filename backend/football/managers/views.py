@@ -2440,9 +2440,27 @@ class CareerTacticsDraftAPI(APIView):
         all_ids = starter_ids + bench_ids
         if len(all_ids) != len(set(all_ids)):
             return Response({"message": "A player can only appear once in your team and substitutes."}, status=status.HTTP_400_BAD_REQUEST)
-        valid_ids = set(career.club.player_club.filter(id__in=all_ids).values_list("id", flat=True))
+
+        # A transfer or loan may have invalidated selections in either saved
+        # tactical slot since the workspace was last opened. Repair both slots
+        # against the current club registration before accepting this save.
+        valid_ids = set(
+            career.club.player_club.filter(id__in=all_ids).values_list("id", flat=True)
+        )
         if valid_ids != set(all_ids):
-            return Response({"message": "Select players from your current club squad only."}, status=status.HTTP_400_BAD_REQUEST)
+            starting_xi = [
+                item for item in starting_xi
+                if item.get("player_id") is None or int(item["player_id"]) in valid_ids
+            ]
+            substitutes = [
+                player_id for player_id in substitutes if int(player_id) in valid_ids
+            ]
+            starter_ids = [
+                int(item["player_id"]) for item in starting_xi
+                if item.get("player_id") is not None
+            ]
+            bench_ids = [int(player_id) for player_id in substitutes]
+            all_ids = starter_ids + bench_ids
         if any(key in tactics for key in ("mentality", "build_up", "defensive_line", "pressing")):
             legacy = tactics
             tactics = TacticalSettings().model_dump()
@@ -2457,6 +2475,24 @@ class CareerTacticsDraftAPI(APIView):
             return Response({"message": f"One or more tactical instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
         draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
         slots = draft.slots or {}
+        for saved_key, saved_slot in list(slots.items()):
+            if not isinstance(saved_slot, dict):
+                continue
+            saved_xi = saved_slot.get("starting_xi", [])
+            saved_subs = saved_slot.get("substitutes", [])
+            if isinstance(saved_xi, list):
+                saved_slot["starting_xi"] = [
+                    item for item in saved_xi
+                    if not isinstance(item, dict)
+                    or item.get("player_id") is None
+                    or str(item.get("player_id")).isdigit()
+                    and int(item["player_id"]) in valid_ids
+                ]
+            if isinstance(saved_subs, list):
+                saved_slot["substitutes"] = [
+                    player_id for player_id in saved_subs
+                    if str(player_id).isdigit() and int(player_id) in valid_ids
+                ]
         slots[slot_key] = {"formation": formation, "starting_xi": starting_xi, "substitutes": bench_ids, "tactics": clean_tactics}
         draft.slots = slots
         draft.active_slot = slot_key
