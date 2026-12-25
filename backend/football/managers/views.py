@@ -2445,7 +2445,7 @@ class CareerTacticsDraftAPI(APIView):
         # tactical slot since the workspace was last opened. Repair both slots
         # against the current club registration before accepting this save.
         valid_ids = set(
-            career.club.player_club.filter(id__in=all_ids).values_list("id", flat=True)
+            career.club.player_club.values_list("id", flat=True)
         )
         if valid_ids != set(all_ids):
             starting_xi = [
