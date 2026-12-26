@@ -156,34 +156,53 @@ def _match_player_by_name(stats, full_name):
 
 
 def _record_match_performances(fixture, home_stats, away_stats):
-    """Persist each player's contribution against its actual fixture/competition.
-
-    get_or_create makes the operation safe if a completed fixture is processed
-    again: season totals are incremented only when its performance row is new.
-    """
+    """Persist the complete player match line against its fixture and competition."""
+    stat_fields = {
+        "shots": "shots_stat",
+        "shots_on_target": "shots_on_target_stat",
+        "xg": "xg_stat",
+        "xa": "xa_stat",
+        "dribbles": "dribbles_stat",
+        "dribbles_complete": "dribble_completion",
+        "progressive_carries": "progressive_carries_stat",
+        "progressive_passes": "progressive_passes_stat",
+        "interceptions": "interceptions_stat",
+        "tackles": "tackles_stat",
+        "crosses": "crosses_stat",
+        "crosses_complete": "cross_completion",
+        "passes": "passes_stat",
+        "passes_complete": "pass_completion",
+        "chance_creation": "chance_creation",
+        "chance_creation_complete": "chance_creation_completion",
+        "saves": "saves_stat",
+        "minutes_played": "minutes_played",
+    }
     for stats, club in ((home_stats, fixture.home), (away_stats, fixture.away)):
         for match_player in _match_squad_players(stats):
             goals = int(getattr(match_player, "goals_stat", 0) or 0)
             assists = int(getattr(match_player, "assists_stat", 0) or 0)
-            performance, created = PlayerMatchPerformance.objects.get_or_create(
+            defaults = {
+                "club": club,
+                "start": fixture.start,
+                "end": fixture.end,
+                "gw": fixture.gw,
+                "match_rating": float(getattr(match_player, "form_stat", 0.0) or 0.0),
+                "goals": goals,
+                "assists": assists,
+                "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
+            }
+            for field, source in stat_fields.items():
+                value = getattr(match_player, source, 0) or 0
+                defaults[field] = float(value) if field in ("xg", "xa", "minutes_played") else int(value)
+            _, created = PlayerMatchPerformance.objects.get_or_create(
                 fixture=fixture,
                 player_id=match_player.id,
-                defaults={
-                    "club": club,
-                    "start": fixture.start,
-                    "end": fixture.end,
-                    "gw": fixture.gw,
-                    "match_rating": float(getattr(match_player, "form_stat", 0.0) or 0.0),
-                    "goals": goals,
-                    "assists": assists,
-                    "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
-                },
+                defaults=defaults,
             )
             if not created:
                 continue
 
-            # Keep the existing all-competitions season totals intact, while
-            # the fixture-linked rows provide competition-specific totals.
+            # Preserve legacy all-competition season totals for existing screens.
             player = Player.objects.get(pk=match_player.id)
             for _ in range(goals):
                 player.update_career_goals()
