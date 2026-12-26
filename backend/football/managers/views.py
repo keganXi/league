@@ -2104,7 +2104,7 @@ class CareerLoanMarketAPI(APIView):
                     "created_at": offer.created_at,
                 }
                 offers.append(offer_row)
-                if offer.status in {"pending", "buyer_countered", "agreed"}:
+                if offer.status in {"pending", "buyer_countered", "agreed", "manager_countered"}:
                     incoming_offers.append({
                         **offer_row,
                         "listing_id": listing.id,
@@ -2418,7 +2418,7 @@ class CareerLoanMarketAPI(APIView):
             "listing__player", "listing__career", "listing__parent_club", "borrower_club"
         ).filter(
             pk=offer_id, listing__career=career,
-            status__in=("pending", "buyer_countered", "agreed"),
+            status__in=("pending", "buyer_countered", "agreed", "manager_countered"),
         ).first()
         if offer is None:
             return Response({"message": "That loan offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
@@ -2497,6 +2497,14 @@ class CareerLoanMarketAPI(APIView):
                 "listing__player", "listing__parent_club", "borrower_club"
             ).get(pk=offer.pk)
             listing = CareerLoanListing.objects.select_for_update().select_related("player", "parent_club").get(pk=offer.listing_id)
+            if (
+                listing.approach_type != "manager"
+                and offer.borrower_club_id != career.club_id
+                and offer.status == "manager_countered"
+            ):
+                return Response({
+                    "message": "Your counteroffer is awaiting the borrowing club's calendar response.",
+                }, status=status.HTTP_409_CONFLICT)
             if (
                 listing.approach_type == "manager"
                 and offer.borrower_club_id == career.club_id
