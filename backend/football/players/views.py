@@ -1,4 +1,4 @@
-from django.db.models import Avg, Case, F, When, Q, Prefetch
+from django.db.models import Avg, Case, F, When, Q, Prefetch, Sum
 from django.db.models.functions import Round
 from django.shortcuts import render
 from rest_framework import generics, status
@@ -9,7 +9,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture
 from news.models import News
 
 # models
-from players.models import Player, PlayerAwards, PositionChoices, PremierLeagueAwardChoices, Shortlist, ShortlistRecommendation, Transfer, TransferStatus, PlayerForm
+from players.models import Player, PlayerAwards, PlayerMatchPerformance, PositionChoices, PremierLeagueAwardChoices, Shortlist, ShortlistRecommendation, Transfer, TransferStatus, PlayerForm
 
 # serializers
 from players.serializers import (
@@ -280,20 +280,25 @@ class PlayerTableAPI(generics.ListAPIView):
 
     def get_queryset(self):
         league = self.kwargs["league"]
-        if self.kwargs["option"] == "scorers":
+        if self.kwargs["option"] in ("scorers", "assists"):
+            # League leaderboards must exclude cup contributions. Match-level
+            # performances retain the competition via their fixture relation,
+            # unlike the season aggregate which combines every competition.
+            stat_field = "goals" if self.kwargs["option"] == "scorers" else "assists"
             return (
-                self.queryset.exclude(playerseasonstats__goals=0)
-                .filter(player__club__slug=league)
-                .annotate(goals=F("playerseasonstats__goals"))
-                .order_by("-goals")
-            )
-
-        elif self.kwargs["option"] == "assists":
-            return (
-                self.queryset.exclude(playerseasonstats__assists=0)
-                .filter(player__club__slug=league)
-                .annotate(assists=F("playerseasonstats__assists"))
-                .order_by("-assists")
+                Player.objects.filter(club__slug=league)
+                .annotate(**{
+                    stat_field: Sum(
+                        f"match_performances__{stat_field}",
+                        filter=Q(
+                            match_performances__fixture__start=season_year()["start"],
+                            match_performances__fixture__cup__isnull=True,
+                            match_performances__club__league=league,
+                        ),
+                    )
+                })
+                .exclude(**{f"{stat_field}__lte": 0})
+                .order_by(f"-{stat_field}", "full_name")
             )
 
         elif self.kwargs["option"] == "shot-conversion":
