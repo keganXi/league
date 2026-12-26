@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from clubs.models import Club, SeasonFixture
+from clubs.models import Club, SeasonFixture, FootballWorldCalendar
 from managers.models import CareerLoanListing, CareerLoanOffer, ManagerCareer
 from managers.models import CareerLoanAgreement, ManagerTacticsDraft, AIClubLoanListing
 from managers.loan_finance import calculate_loan_fee
@@ -149,6 +149,7 @@ def process_career_loan_market_interest(season_start, league, gameweek, allow_pr
             return 0
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return 0
+    world_date = FootballWorldCalendar.objects.filter(pk=1).values_list("current_date", flat=True).first()
 
     human_careers = list(
         ManagerCareer.objects.select_related("club").filter(club__league=league)
@@ -279,6 +280,7 @@ def process_career_loan_market_interest(season_start, league, gameweek, allow_pr
                 playing_time=listing.playing_time,
                 wage_contribution_percent=listing.wage_contribution_percent,
                 recall_terms=listing.recall_terms, loan_fee=loan_fee, status="pending",
+                next_action_date=world_date,
             )
         except IntegrityError:
             continue
@@ -368,6 +370,7 @@ def process_career_loan_market_interest(season_start, league, gameweek, allow_pr
                         playing_time=listing.playing_time,
                         wage_contribution_percent=listing.wage_contribution_percent,
                         recall_terms=listing.recall_terms, loan_fee=loan_fee, status="pending",
+                        next_action_date=world_date,
                     )
                 except IntegrityError:
                     continue
