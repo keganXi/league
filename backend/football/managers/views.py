@@ -564,10 +564,13 @@ class CareerCalendarAPI(APIView):
             scheduled_date__isnull=False,
             played=False,
             watch_token__isnull=False,
+            league__in=(
+                LeagueChoices.PREMIER_LEAGUE,
+                LeagueChoices.CHAMPIONSHIP,
+                LeagueChoices.LA_LIGA,
+            ),
         ).exclude(
             Q(home_id=career.club_id) | Q(away_id=career.club_id)
-        ).exclude(
-            league=LeagueChoices.FRIENDLY
         ).select_related("watch_token").order_by("scheduled_date", "id")
 
         missed_dates = list(
@@ -627,6 +630,11 @@ class CareerCalendarAPI(APIView):
             scheduled_date=world.current_date,
             played=False,
             watch_token__isnull=False,
+            league__in=(
+                LeagueChoices.PREMIER_LEAGUE,
+                LeagueChoices.CHAMPIONSHIP,
+                LeagueChoices.LA_LIGA,
+            ),
         ).exclude(
             Q(home_id=career.club_id) | Q(away_id=career.club_id)
         ).select_related("watch_token").order_by("id").first()
