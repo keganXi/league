@@ -358,14 +358,14 @@ class CareerCalendarAPI(APIView):
 
         completed_transfers = AIClubTransferNegotiation.objects.filter(
             status="completed",
-            resolved_at__date__gte=month_start,
-            resolved_at__date__lt=next_month,
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
         ).select_related("listing__player", "listing__seller_club", "buyer_club")
         for deal in completed_transfers:
             events.append({
                 "id": f"ai-transfer-complete-{deal.pk}",
                 "type": "transfer",
-                "date": deal.resolved_at.date().isoformat(),
+                "date": deal.next_action_date.isoformat(),
                 "title": f"{deal.listing.player.full_name} joins {deal.buyer_club.name}",
                 "subtitle": f"Signed from {deal.listing.seller_club.name}",
                 "league": deal.buyer_club.league,
@@ -382,14 +382,14 @@ class CareerCalendarAPI(APIView):
 
         completed_loans = AIClubLoanNegotiation.objects.filter(
             status="completed",
-            resolved_at__date__gte=month_start,
-            resolved_at__date__lt=next_month,
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
         ).select_related("listing__player", "listing__parent_club", "borrower_club")
         for deal in completed_loans:
             events.append({
                 "id": f"ai-loan-complete-{deal.pk}",
                 "type": "transfer",
-                "date": deal.resolved_at.date().isoformat(),
+                "date": deal.next_action_date.isoformat(),
                 "title": f"{deal.listing.player.full_name} joins {deal.borrower_club.name} on loan",
                 "subtitle": f"Loan from {deal.listing.parent_club.name}",
                 "league": deal.borrower_club.league,
