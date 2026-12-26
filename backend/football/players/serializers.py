@@ -129,6 +129,19 @@ class PlayerTableSerializer(serializers.ModelSerializer):
     shots = serializers.IntegerField(required=False, default=0)
     dribbles = serializers.IntegerField(required=False, default=0)
     dribbles_complete = serializers.IntegerField(required=False, default=0)
+    shots_on_target = serializers.IntegerField(required=False, default=0)
+    xg = serializers.FloatField(required=False, default=0.0)
+    xa = serializers.FloatField(required=False, default=0.0)
+    tackles = serializers.IntegerField(required=False, default=0)
+    interceptions = serializers.IntegerField(required=False, default=0)
+    passes = serializers.IntegerField(required=False, default=0)
+    passes_complete = serializers.IntegerField(required=False, default=0)
+    crosses = serializers.IntegerField(required=False, default=0)
+    crosses_complete = serializers.IntegerField(required=False, default=0)
+    chance_creation = serializers.IntegerField(required=False, default=0)
+    saves = serializers.IntegerField(required=False, default=0)
+    progressive_carries = serializers.IntegerField(required=False, default=0)
+    progressive_passes = serializers.IntegerField(required=False, default=0)
 
     class Meta:
         model = Player
@@ -143,5 +156,18 @@ class PlayerTableSerializer(serializers.ModelSerializer):
             "clean_sheets",
             "shot_conversion",
             "dribbles",
-            "dribbles_complete"
+            "dribbles_complete",
+            "shots_on_target",
+            "xg",
+            "xa",
+            "tackles",
+            "interceptions",
+            "passes",
+            "passes_complete",
+            "crosses",
+            "crosses_complete",
+            "chance_creation",
+            "saves",
+            "progressive_carries",
+            "progressive_passes"
         ]
