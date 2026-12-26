@@ -2399,71 +2399,27 @@ class CareerLoanMarketAPI(APIView):
                 return Response({"message": "Choose valid recall conditions."}, status=status.HTTP_400_BAD_REQUEST)
 
             with transaction.atomic():
-                offer = CareerLoanOffer.objects.select_for_update().select_related(
-                    "listing__player", "borrower_club"
-                ).get(pk=offer.pk)
+                offer = CareerLoanOffer.objects.select_for_update().get(pk=offer.pk)
                 if offer.status not in {"pending", "buyer_countered"}:
                     return Response({"message": "This loan offer can no longer be negotiated."}, status=status.HTTP_409_CONFLICT)
                 if offer.negotiation_rounds >= 3:
                     return Response({"message": "You have reached the maximum of three loan negotiation rounds."}, status=status.HTTP_409_CONFLICT)
-
-                player = offer.listing.player
-                borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
-                position_group = career_loan_position_group(player.position)[1]
-                borrower_players = borrower.player_club.filter(position__in=position_group)
-                borrower_ratings = [
-                    float(row.get("overall") or 0) for row in borrower_players.overall()
-                ]
-                average_quality = sum(borrower_ratings) / len(borrower_ratings) if borrower_ratings else 0.0
-                player_overall = next(
-                    (float(row.get("overall") or 0) for row in Player.objects.filter(pk=player.pk).overall()),
-                    0.0,
-                )
-                preferred_role = 3 if player_overall >= average_quality + 0.8 else 2 if player_overall >= average_quality else 1
-                role_rank = {"prospect": 0, "squad": 1, "regular": 2, "important": 3}
-                requested_role_rank = role_rank[playing_time]
-                role_acceptable = requested_role_rank <= preferred_role
-                duration_acceptable = duration in {8, 12}
-                wage_acceptable = wage_percent <= 50
-                recall_acceptable = recall_terms != "immediate"
-                buyer_budget = max(0, int(borrower.transfer_budget or 0))
-                fee_acceptable = loan_fee <= buyer_budget and loan_fee <= max(offer.loan_fee, int(offer.loan_fee * 1.25))
+                world = FootballWorldCalendar.objects.filter(pk=1).first()
+                response_date = (world.current_date if world else date(season_year()["start"], 7, 1)) + timedelta(days=1)
+                offer.duration_gameweeks = duration
+                offer.playing_time = playing_time
+                offer.wage_contribution_percent = wage_percent
+                offer.recall_terms = recall_terms
+                offer.loan_fee = loan_fee
                 offer.negotiation_rounds += 1
-
-                if role_acceptable and fee_acceptable and sum((duration_acceptable, wage_acceptable, recall_acceptable)) >= 2:
-                    offer.duration_gameweeks = duration
-                    offer.playing_time = playing_time
-                    offer.wage_contribution_percent = wage_percent
-                    offer.recall_terms = recall_terms
-                    offer.loan_fee = loan_fee
-                    offer.status = "agreed"
-                    message = "The club has agreed to your loan terms. Confirm the agreement to register the loan."
-                else:
-                    counter_duration = duration if duration in {8, 12} else 12
-                    counter_role = playing_time if role_acceptable else (
-                        "important" if preferred_role >= 3 else "regular" if preferred_role >= 2 else "squad"
-                    )
-                    counter_wage = min(wage_percent, 50)
-                    counter_recall = "window" if recall_terms == "immediate" else recall_terms
-                    counter_fee = min(buyer_budget, max(offer.loan_fee, int(offer.loan_fee * 1.10)))
-                    counter_terms = (counter_duration, counter_role, counter_wage, counter_recall, counter_fee)
-                    requested_terms = (duration, playing_time, wage_percent, recall_terms, loan_fee)
-                    if counter_terms == requested_terms or offer.negotiation_rounds >= 3:
-                        offer.status = "rejected"
-                        offer.resolved_at = timezone.now()
-                        message = f"{borrower.name} has withdrawn from the loan negotiations."
-                    else:
-                        offer.duration_gameweeks = counter_duration
-                        offer.playing_time = counter_role
-                        offer.wage_contribution_percent = counter_wage
-                        offer.recall_terms = counter_recall
-                        offer.loan_fee = counter_fee
-                        offer.status = "buyer_countered"
-                        message = f"{borrower.name} has countered your loan terms."
+                offer.status = "pending"
+                offer.next_action_date = response_date
                 offer.save(update_fields=(
                     "duration_gameweeks", "playing_time", "wage_contribution_percent",
-                    "recall_terms", "loan_fee", "negotiation_rounds", "status", "resolved_at",
+                    "recall_terms", "loan_fee", "negotiation_rounds", "status",
+                    "next_action_date",
                 ))
+            message = f"Your revised loan terms have been sent to {offer.borrower_club.name}. They will respond on {response_date.strftime('%d %b')}."
             return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         if action != "accept":
