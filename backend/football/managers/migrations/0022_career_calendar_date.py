@@ -14,7 +14,7 @@ def initialise_career_dates(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("managers", "0021_merge_20261224_1805"),
-        ("clubs", "0007_fixture_scheduled_date"),
+        ("clubs", "0009_merge_fixture_calendar"),
     ]
 
     operations = [
