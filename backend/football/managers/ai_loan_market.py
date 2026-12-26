@@ -1,9 +1,11 @@
 """AI club-to-club loan activity for Career Mode."""
 
 from django.db import IntegrityError, transaction
+from datetime import date, timedelta
+from django.utils import timezone
 
-from clubs.models import Club, SeasonFixture
-from managers.models import AIClubLoanListing, AIClubLoanMarketRun, ManagerCareer
+from clubs.models import Club, SeasonFixture, FootballWorldCalendar
+from managers.models import AIClubLoanListing, AIClubLoanNegotiation, AIClubLoanMarketRun, ManagerCareer
 from players.models import Player, TransferStatusChoices
 from players.scouting import _age
 from managers.market_performance import load_market_snapshot
@@ -129,6 +131,9 @@ def _list_surplus_players(clubs, season_start, gameweek):
 
 def _register_loans(clubs, season_start, gameweek):
     registered = 0
+    current_date = FootballWorldCalendar.objects.filter(pk=1).values_list("current_date", flat=True).first()
+    if current_date is None:
+        current_date = date(season_start, 7, 1)
     listings = list(AIClubLoanListing.objects.filter(
         status="listed", season_start=season_start, listed_gameweek__lte=gameweek,
     ).select_related("player", "parent_club").prefetch_related("player__alt_position").order_by("listed_gameweek", "created_at"))
@@ -215,63 +220,22 @@ def _register_loans(clubs, season_start, gameweek):
             ):
                 continue
 
-            loan_fee = calculate_loan_fee(
-                player, locked.duration_gameweeks, locked.playing_time,
-                overall=ratings.get(player.pk, 0.0),
-            )
-            if loan_fee > max(0, int(locked_borrower.transfer_budget or 0)):
+            try:
+                AIClubLoanNegotiation.objects.create(
+                    listing=locked,
+                    borrower_club=locked_borrower,
+                    next_action_date=current_date + timedelta(days=2),
+                )
+            except IntegrityError:
                 continue
-            locked_borrower.transfer_budget -= loan_fee
-            locked_parent.transfer_budget += loan_fee
-            locked_borrower.save(update_fields=("transfer_budget",))
-            locked_parent.save(update_fields=("transfer_budget",))
-            locked.loan_fee = loan_fee
-            max_gw = 46 if borrower.league == "Championship" else 38
-            end_gw = min(gameweek + locked.duration_gameweeks - 1, max_gw)
-            player.club = locked_borrower
-            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
-            player.save(update_fields=("club", "transfer_status"))
             locked.borrower_club = locked_borrower
-            locked.start_gameweek = gameweek
-            locked.end_gameweek = end_gw
-            locked.status = "active"
-            locked.save(update_fields=(
-                "borrower_club", "start_gameweek", "end_gameweek", "loan_fee", "status", "updated_at"
-            ))
-            listing.status = "active"
-            # Update cached squads so the next buyer sees the new registration.
-            parent_squad = players_by_club.get(locked.parent_club_id, [])
-            if player in parent_squad:
-                parent_squad.remove(player)
-            players_by_club.setdefault(borrower.pk, []).append(player)
-            group = _group(player.position)
-            player_rating = ratings.get(player.pk, 0.0)
-
-            # The player left the parent squad: keep its cached headcount and
-            # positional average accurate if that club is evaluated later.
-            parent_profile = profiles[locked.parent_club_id]
-            parent_profile["count"] -= 1
-            parent_group = parent_profile["groups"].get(group)
-            if parent_group:
-                old_depth = parent_group["depth"]
-                parent_group["depth"] = max(0, old_depth - 1)
-                if parent_group["depth"]:
-                    parent_group["average"] = (
-                        (parent_group["average"] * old_depth - player_rating)
-                        / parent_group["depth"]
-                    )
-                else:
-                    parent_group["average"] = 0.0
-
-            profile["count"] += 1
-            group_profile = profile["groups"].setdefault(group, {"depth": 0, "average": 0.0})
-            old_depth = group_profile["depth"]
-            group_profile["depth"] += 1
-            group_profile["average"] = (
-                (group_profile["average"] * old_depth + player_rating)
-                / group_profile["depth"]
-            )
+            locked.status = "negotiating"
+            locked.save(update_fields=("borrower_club", "status", "updated_at"))
+            listing.status = "negotiating"
+            listing.borrower_club = locked_borrower
             registered += 1
+            listings = [item for item in listings if item.pk != locked.pk]
+
             listings = [item for item in listings if item.pk != locked.pk]
     return registered
 
@@ -305,3 +269,74 @@ def process_ai_loan_market(season_start, league, gameweek, allow_preseason=False
             return {"listed": listed, "registered": registered, "returned": returned}
     except IntegrityError:
         return {"listed": 0, "registered": 0, "returned": 0}
+
+
+
+def process_ai_loan_negotiations(current_date):
+    """Resolve AI loan approaches after a short multi-day discussion."""
+    due = AIClubLoanNegotiation.objects.filter(
+        status="pending", next_action_date__lte=current_date
+    ).select_related("listing", "borrower_club", "listing__parent_club").order_by(
+        "next_action_date", "created_at"
+    )
+    completed = rejected = 0
+    for item in due:
+        with transaction.atomic():
+            negotiation = AIClubLoanNegotiation.objects.select_for_update().select_related(
+                "listing", "borrower_club"
+            ).get(pk=item.pk)
+            if negotiation.status != "pending":
+                continue
+            listing = AIClubLoanListing.objects.select_for_update().get(pk=negotiation.listing_id)
+            player = Player.objects.select_for_update().get(pk=listing.player_id)
+            borrower = Club.objects.select_for_update().get(pk=negotiation.borrower_club_id)
+            parent = Club.objects.select_for_update().get(pk=listing.parent_club_id)
+            loan_fee = calculate_loan_fee(
+                player, listing.duration_gameweeks, listing.playing_time
+            )
+            if (
+                listing.status != "negotiating"
+                or player.club_id != parent.pk
+                or player.transfer_status != TransferStatusChoices.LOAN_LISTED
+                or borrower.player_club.count() >= 40
+                or loan_fee > max(0, int(borrower.transfer_budget or 0))
+            ):
+                negotiation.status = "rejected"
+                negotiation.resolved_at = timezone.now()
+                negotiation.save(update_fields=("status", "resolved_at"))
+                if listing.status == "negotiating":
+                    listing.status = "listed"
+                    listing.borrower_club = None
+                    listing.save(update_fields=("status", "borrower_club", "updated_at"))
+                rejected += 1
+                continue
+
+            season_start = current_date.year if current_date.month >= 7 else current_date.year - 1
+            start_gameweek = SeasonFixture.objects.filter(
+                start=season_start, league=borrower.league,
+                scheduled_date__gte=current_date,
+            ).order_by("scheduled_date").values_list("gw", flat=True).first()
+            start_gameweek = start_gameweek or listing.listed_gameweek
+            max_gw = 46 if borrower.league == "Championship" else 38
+            end_gameweek = min(start_gameweek + listing.duration_gameweeks - 1, max_gw)
+
+            borrower.transfer_budget -= loan_fee
+            parent.transfer_budget += loan_fee
+            borrower.save(update_fields=("transfer_budget",))
+            parent.save(update_fields=("transfer_budget",))
+            player.club = borrower
+            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            player.save(update_fields=("club", "transfer_status"))
+            listing.start_gameweek = start_gameweek
+            listing.end_gameweek = end_gameweek
+            listing.loan_fee = loan_fee
+            listing.status = "active"
+            listing.save(update_fields=(
+                "start_gameweek", "end_gameweek", "loan_fee", "status", "updated_at"
+            ))
+            negotiation.proposed_fee = loan_fee
+            negotiation.status = "completed"
+            negotiation.resolved_at = timezone.now()
+            negotiation.save(update_fields=("proposed_fee", "status", "resolved_at"))
+            completed += 1
+    return {"completed": completed, "rejected": rejected}
