@@ -455,6 +455,7 @@ class CareerLoanOffer(models.Model):
         ("agreed", "Terms agreed"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
+        ("manager_countered", "Manager countered"),
     ]
     listing = models.ForeignKey(CareerLoanListing, on_delete=models.CASCADE, related_name="offers")
     borrower_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_incoming_loan_offers")
