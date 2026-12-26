@@ -1643,6 +1643,7 @@ class CareerNextFixtureAPI(APIView):
                 "league": fixture.league,
                 "cup_name": fixture.cup.name if fixture.cup_id else "",
                 "cup_round": fixture.cup_round,
+                "date": fixture.scheduled_date.isoformat(),
                 "start": fixture.start,
                 "end": fixture.end,
                 "home": fixture.home.name,
