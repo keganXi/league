@@ -463,19 +463,18 @@ class Player(models.Model):
             )
 
     def update_stamina(self, stamina):
-        self.stamina.rating = float(stamina)
+        # Stamina is current energy, not a permanent attribute upgrade.
+        rating_cap = max(0.0, 10.0 - float(self.stamina.improved or 0.0))
+        self.stamina.rating = min(rating_cap, max(0.0, float(stamina or 0.0)))
         self.stamina.save()
 
     def recover_stamina(self):
-        # Reduce post-match recovery so players carry more fatigue between fixtures.
-        recovery_stamina = float(self.stamina.rating) + 1.5
-
-        if recovery_stamina >= 10:
-            self.stamina.rating = 10
-            self.stamina.save()
-        else:
-            self.stamina.rating = recovery_stamina
-            self.stamina.save()
+        # Post-match recovery is capped against the effective 10.0 maximum.
+        rating_cap = max(0.0, 10.0 - float(self.stamina.improved or 0.0))
+        self.stamina.rating = min(
+            rating_cap, max(0.0, float(self.stamina.rating or 0.0)) + 1.5
+        )
+        self.stamina.save()
 
     def overall(self):
         return self.overall()
