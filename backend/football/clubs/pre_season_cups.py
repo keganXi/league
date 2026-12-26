@@ -137,9 +137,9 @@ def _fixture_winner(fixture):
 
 ENGLISH_CUP_CONFIG = {
     "The FA Cup": {
-        "dates": {"First Round": (11, 1), "Second Round": (1, 10), "Third Round": (2, 7),
-                  "Fourth Round": (3, 7), "Semi-final": (4, 11), "Final": (5, 16)},
-        "rounds": ("First Round", "Second Round", "Third Round", "Fourth Round", "Semi-final", "Final"),
+        "dates": {"First Round": (11, 1), "Second Round": (1, 10), "Round of 16": (2, 7),
+                  "Quarter-final": (3, 7), "Semi-final": (4, 11), "Final": (5, 16)},
+        "rounds": ("First Round", "Second Round", "Round of 16", "Quarter-final", "Semi-final", "Final"),
     },
     "Carabao Cup": {
         "dates": {"First Round": (8, 10), "Second Round": (8, 27), "Third Round": (9, 24),
