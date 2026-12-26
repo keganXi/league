@@ -1549,6 +1549,9 @@ def through_decision(
 
     match_form = MatchForm(player_a, player_b)  # initialize match form
     player_a.__dict__.update({"passes_stat": player_a.passes_stat + 1})
+    player_a.__dict__.update({
+        "progressive_pass_attempts_stat": int(getattr(player_a, "progressive_pass_attempts_stat", 0) or 0) + 1
+    })
 
     if player_a.club == timeline.stats.home.name:  # passes
         chances_created = timeline.stats.home.chance_creation.total + 1
@@ -1631,6 +1634,9 @@ def dribble_decision(
     player_a.__dict__.update(
         {"dribbles_stat": player_a.dribbles_stat+1}
     ) # update dribble stat
+    player_a.__dict__.update({
+        "progressive_carry_attempts_stat": int(getattr(player_a, "progressive_carry_attempts_stat", 0) or 0) + 1
+    })
     dribbling_a = round(random.uniform(effective_attribute(player_a, "dribbling") - 0.4, effective_attribute(player_a, "dribbling")), 1)
     speed_a = round(random.uniform(effective_attribute(player_a, "speed") - 0.4, effective_attribute(player_a, "speed")), 1)
 
