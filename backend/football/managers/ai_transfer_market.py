@@ -409,7 +409,7 @@ def process_ai_transfer_market(season_start, league, gameweek, allow_preseason=F
     _expire_previous_season_listings(season_start, league)
     window_bounds = _window_bounds(int(gameweek))
     if window_bounds is None:
-        return {"listed": 0, "completed": 0}
+        return {"listed": 0, "completed": 0, "negotiations_started": 0}
 
     if not allow_preseason:
         fixtures = SeasonFixture.objects.filter(
@@ -443,7 +443,7 @@ def process_ai_transfer_market(season_start, league, gameweek, allow_preseason=F
             completed = _buy_for_ai_clubs(
                 clubs, season_start, gameweek, window_bounds
             )
-            return {"listed": listed, "completed": completed}
+            return {"listed": listed, "completed": 0, "negotiations_started": completed}
     except IntegrityError:
         return {"listed": 0, "completed": 0}
 
