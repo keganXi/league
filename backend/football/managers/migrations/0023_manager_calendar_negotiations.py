@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
                     ("manager_countered", "Manager countered"),
                 ],
                 default="pending",
-                max_length=16,
+                max_length=20,
             ),
         ),
         migrations.AlterField(
@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
                     ("manager", "Manager-initiated"),
                 ],
                 default="listed",
-                max_length=16,
+                max_length=20,
             ),
         ),
     ]
