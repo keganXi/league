@@ -280,6 +280,7 @@ class ClubFinancialSeason(models.Model):
     """Season-level transfer controls and any sanction deferred to next season."""
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="financial_seasons")
     season_start = models.IntegerField()
+    league = models.CharField(max_length=100, blank=True, default="")
     baseline_budget = models.PositiveBigIntegerField(default=1)
     transfer_spend = models.PositiveBigIntegerField(default=0)
     transfer_income = models.PositiveBigIntegerField(default=0)
