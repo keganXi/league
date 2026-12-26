@@ -202,13 +202,13 @@ class ManagerCareer(models.Model):
     manager = models.OneToOneField(Manager, on_delete=models.CASCADE, related_name="career")
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="manager_careers")
     board_trust = models.FloatField(default=25.0)
-    budget_access_percentage = models.FloatField(default=50.0)
+    budget_access_percentage = models.FloatField(default=100.0)
     last_reviewed_start = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def available_transfer_budget(self):
-        return int(self.club.transfer_budget * self.budget_access_percentage / 100)
+        return max(0, int(self.club.transfer_budget or 0))
 
     def review_season(self, final_position, season_start):
         if self.last_reviewed_start == season_start:
@@ -226,7 +226,7 @@ class ManagerCareer(models.Model):
         else:
             change = -20.0
         self.board_trust = max(5.0, min(100.0, self.board_trust + change))
-        self.budget_access_percentage = self.board_trust
+        self.budget_access_percentage = 100.0
         self.last_reviewed_start = season_start
         self.save(update_fields=("board_trust", "budget_access_percentage", "last_reviewed_start"))
         return True
