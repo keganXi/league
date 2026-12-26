@@ -1312,34 +1312,30 @@ class CareerRecruitmentAPI(APIView):
                 group = next((group for group, accepted in POSITION_GROUPS.items() if player.position in accepted), "ST")
                 market_value = _market_valuation(_role_overall(player, group), age, 6.5)["market_value"]
                 seller_threshold = int(market_value * (1.25 if overall >= 8.0 else 1.15 if overall >= 7.0 else 1.05))
+                world = FootballWorldCalendar.objects.filter(pk=1).first()
+                action_date = (world.current_date if world else date(season_year()["start"], 7, 1)) + timedelta(days=1)
                 offer = CareerTransferOffer.objects.create(
                     player=player,
                     seller_club=player.club,
                     buyer_club=buyer,
                     asking_price=seller_threshold,
                     market_value=market_value,
-                    approach_type="unsolicited",
+                    approach_type="manager",
                     offer_amount=amount,
-                    status="agreed" if amount >= seller_threshold else "buyer_countered",
-                    counter_amount=None if amount >= seller_threshold else seller_threshold,
+                    status="pending",
+                    next_action_date=action_date,
                 )
 
             self._send_mail(
-                career, f"transfer-offer-{offer.id}-club-response",
-                f"{player.full_name}: transfer bid {'accepted in principle' if offer.status == 'agreed' else 'countered'}",
-                (
-                    f"{player.club.name} has accepted your £{amount:,} offer for {player.full_name}. "
-                    "The transfer fee is agreed in principle. Open Recruitment to complete the signing."
-                    if offer.status == "agreed" else
-                    f"{player.club.name} has rejected your opening £{amount:,} bid for {player.full_name} "
-                    f"and returned a counteroffer of £{seller_threshold:,}. You can revise your bid or walk away."
-                ),
+                career, f"transfer-offer-{offer.id}-submitted",
+                f"{player.full_name}: transfer bid submitted",
+                f"Your £{amount:,} offer for {player.full_name} has been sent to {player.club.name}. "
+                f"They are expected to respond on {action_date.isoformat()}.",
             )
 
             message = (
-                f"{player.full_name}'s club has accepted your £{amount:,} bid in principle. Confirm the transfer to complete the signing."
-                if offer.status == "agreed"
-                else f"{player.club.name} has rejected the opening fee and countered at £{seller_threshold:,}."
+                f"Your £{amount:,} bid for {player.full_name} has been sent. "
+                f"{player.club.name} will respond on {action_date.strftime('%d %b')}."
             )
             return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
 
@@ -1380,31 +1376,19 @@ class CareerRecruitmentAPI(APIView):
                     return Response({"message": "The 65% upfront payment exceeds your available transfer budget."}, status=status.HTTP_400_BAD_REQUEST)
                 if offer.negotiation_rounds >= 3:
                     return Response({"message": "You have reached the maximum of three negotiation rounds."}, status=status.HTTP_409_CONFLICT)
+                world = FootballWorldCalendar.objects.filter(pk=1).first()
+                action_date = (world.current_date if world else date(season_year()["start"], 7, 1)) + timedelta(days=1)
                 offer.negotiation_rounds += 1
                 offer.offer_amount = amount
-                # AI clubs become slightly more flexible as talks progress.
-                seller_minimum = int(offer.asking_price * (1 - 0.04 * offer.negotiation_rounds))
-                if amount >= seller_minimum:
-                    offer.asking_price = seller_minimum
-                    offer.status = "agreed"
-                    offer.counter_amount = None
-                    message = "The club has accepted your revised fee. Confirm the transfer to complete the signing."
-                else:
-                    offer.asking_price = seller_minimum
-                    offer.status = "buyer_countered"
-                    offer.counter_amount = seller_minimum
-                    message = f"The club has lowered its asking price to £{seller_minimum:,}. You can revise your bid or walk away."
-                offer.save(update_fields=("negotiation_rounds", "offer_amount", "asking_price", "counter_amount", "status"))
+                offer.counter_amount = amount
+                offer.status = "manager_countered"
+                offer.next_action_date = action_date
+                offer.save(update_fields=("negotiation_rounds", "offer_amount", "counter_amount", "status", "next_action_date"))
+                message = f"Your revised £{amount:,} bid has been sent to {offer.seller_club.name}. They will respond on {action_date.strftime('%d %b')}."
                 self._send_mail(
                     career, f"transfer-offer-{offer.id}-round-{offer.negotiation_rounds}",
-                    f"{offer.player.full_name}: {'fee agreed' if offer.status == 'agreed' else 'club responds to revised bid'}",
-                    (
-                        f"{offer.seller_club.name} has accepted your revised £{amount:,} bid for {offer.player.full_name}. "
-                        "The fee is agreed in principle; confirm the signing in Recruitment."
-                        if offer.status == "agreed" else
-                        f"{offer.seller_club.name} has not accepted your revised £{amount:,} bid for {offer.player.full_name}. "
-                        f"Their revised asking price is £{seller_minimum:,}. You can negotiate again or walk away."
-                    ),
+                    f"{offer.player.full_name}: revised bid submitted",
+                    message,
                 )
                 return Response({"message": message, "data": self._payload(career)}, status=status.HTTP_200_OK)
             if action != "accept":
