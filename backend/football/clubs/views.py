@@ -1002,8 +1002,12 @@ class PlayMatchAPI(APIView):
                         played=False,
                         start=fixture_qs.start,
                         scheduled_date=fixture_qs.scheduled_date,
-                    ).exclude(
-                        league=LeagueChoices.FRIENDLY
+                    ).filter(
+                        league__in=(
+                            LeagueChoices.PREMIER_LEAGUE,
+                            LeagueChoices.CHAMPIONSHIP,
+                            LeagueChoices.LA_LIGA,
+                        )
                     )
                     if exclude_club_id:
                         gw_fixtures_qs = gw_fixtures_qs.exclude(
@@ -1025,7 +1029,9 @@ class PlayMatchAPI(APIView):
                             cup_id=fixture_qs.cup_id, cup_round=fixture_qs.cup_round
                         )
                     else:
-                        gw_fixtures_qs = gw_fixtures_qs.filter(cup__isnull=True)
+                        gw_fixtures_qs = gw_fixtures_qs.filter(
+                            cup__isnull=True, league=fixture_qs.league
+                        )
                 # Normal settlement stays competition-round scoped; calendar
                 # settlement is scoped to the exact scheduled date.
                 for item in gw_fixtures_qs:  # iterate over gameweek fixtures
