@@ -40,7 +40,7 @@ from game.squad.squad import _fits_role
 
 # game
 from game.squad.squad import squad
-from players.models import Player, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
+from players.models import Player, PlayerMatchPerformance, PositionChoices, PremierLeagueAwardChoices, ScoutingRun, TransferStatusChoices
 from players.serializers import PlayerSerializer
 from players.style_badges import build_style_badges
 from players.scouting import (
@@ -155,15 +155,40 @@ def _match_player_by_name(stats, full_name):
     return Player.objects.get(pk=match_player.id)
 
 
-def _update_match_career_events(stats, stat_field, update_method):
-    """Apply goals/assists using the player IDs and event totals in match data."""
-    for match_player in _match_squad_players(stats):
-        event_count = int(getattr(match_player, stat_field, 0) or 0)
-        if not event_count:
-            continue
-        player = Player.objects.get(pk=match_player.id)
-        for _ in range(event_count):
-            getattr(player, update_method)()
+def _record_match_performances(fixture, home_stats, away_stats):
+    """Persist each player's contribution against its actual fixture/competition.
+
+    get_or_create makes the operation safe if a completed fixture is processed
+    again: season totals are incremented only when its performance row is new.
+    """
+    for stats, club in ((home_stats, fixture.home), (away_stats, fixture.away)):
+        for match_player in _match_squad_players(stats):
+            goals = int(getattr(match_player, "goals_stat", 0) or 0)
+            assists = int(getattr(match_player, "assists_stat", 0) or 0)
+            performance, created = PlayerMatchPerformance.objects.get_or_create(
+                fixture=fixture,
+                player_id=match_player.id,
+                defaults={
+                    "club": club,
+                    "start": fixture.start,
+                    "end": fixture.end,
+                    "gw": fixture.gw,
+                    "match_rating": float(getattr(match_player, "form_stat", 0.0) or 0.0),
+                    "goals": goals,
+                    "assists": assists,
+                    "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
+                },
+            )
+            if not created:
+                continue
+
+            # Keep the existing all-competitions season totals intact, while
+            # the fixture-linked rows provide competition-specific totals.
+            player = Player.objects.get(pk=match_player.id)
+            for _ in range(goals):
+                player.update_career_goals()
+            for _ in range(assists):
+                player.update_career_assists()
 
 
 def manager_match_profile(manager, club_name, match_importance=0.5, fixture=None):
@@ -1029,24 +1054,8 @@ class PlayMatchAPI(APIView):
                             fixture_qs.league, fixture_qs.start, fixture_qs.end
                         )
 
-                    # home career goals
-                    _update_match_career_events(
-                        post_match_stats.stats.home, "goals_stat", "update_career_goals"
-                    )
-
-                    # away career goals
-                    _update_match_career_events(
-                        post_match_stats.stats.away, "goals_stat", "update_career_goals"
-                    )
-
-                    # home career assists
-                    _update_match_career_events(
-                        post_match_stats.stats.home, "assists_stat", "update_career_assists"
-                    )
-
-                    # away career assists
-                    _update_match_career_events(
-                        post_match_stats.stats.away, "assists_stat", "update_career_assists"
+                    _record_match_performances(
+                        fixture_qs, post_match_stats.stats.home, post_match_stats.stats.away
                     )
 
                     # home attackers shots
@@ -1414,24 +1423,8 @@ class PlayMatchAPI(APIView):
                     fixture_qs.league, fixture_qs.start, fixture_qs.end
                 )
 
-            # home career goals
-            _update_match_career_events(
-                post_match_stats.stats.home, "goals_stat", "update_career_goals"
-            )
-
-            # away career goals
-            _update_match_career_events(
-                post_match_stats.stats.away, "goals_stat", "update_career_goals"
-            )
-
-            # home career assists
-            _update_match_career_events(
-                post_match_stats.stats.home, "assists_stat", "update_career_assists"
-            )
-
-            # away career assists
-            _update_match_career_events(
-                post_match_stats.stats.away, "assists_stat", "update_career_assists"
+            _record_match_performances(
+                fixture_qs, post_match_stats.stats.home, post_match_stats.stats.away
             )
 
             # home attackers shots
