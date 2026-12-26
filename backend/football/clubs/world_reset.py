@@ -1,9 +1,10 @@
 import logging
+from datetime import date
 
 from django.core.management import call_command
 from django.db import transaction
 
-from clubs.models import Club, SeasonExpectancy, SeasonFixture, WatchToken
+from clubs.models import Club, SeasonExpectancy, SeasonFixture, WatchToken, FootballWorldCalendar
 from managers.models import (
     AIClubLoanMarketRun,
     AIClubMarketRun,
@@ -11,6 +12,8 @@ from managers.models import (
     Manager,
 )
 from news.models import News
+from utilities.utils import season_year
+
 from players.models import (
     AttributeRating,
     Player,
@@ -75,6 +78,10 @@ def reset_and_regenerate_world():
     call_command("manager_data")
     call_command("create_fixtures_data")
     call_command("objective")
+    FootballWorldCalendar.objects.update_or_create(
+        pk=1,
+        defaults={"current_date": date(season_year()["start"], 7, 1)},
+    )
 
     result = {
         "clubs": Club.objects.count(),
