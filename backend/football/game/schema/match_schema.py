@@ -2,7 +2,6 @@ from enum import Enum
 from typing import Any, List, Optional, Union
 
 # models
-from clubs.models import ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
 from players.models import PositionChoices
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -113,7 +112,8 @@ class Squad(BaseModel):
 
 class Stats(BaseModel):
     model_config = ConfigDict(extra="allow")
-    name: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices]
+    # Match simulations include clubs from every supported world league.
+    name: str
     squad: Squad
     passes: TotalAndCompletion
     crosses: TotalAndCompletion
