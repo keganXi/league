@@ -663,6 +663,7 @@ class SeasonFixture(SeasonTimeStamp):
     cup = models.ForeignKey("PreSeasonCup", on_delete=models.CASCADE, null=True, blank=True, related_name="fixtures")
     cup_round = models.CharField(max_length=24, blank=True, default="")
     cup_winner = models.ForeignKey("Club", on_delete=models.SET_NULL, null=True, blank=True, related_name="decided_cup_fixtures")
+    scheduled_date = models.DateField(null=True, blank=True, db_index=True)
 
     def __str__(self):
         return f"{self.league} {self.gw} | {self.home} v {self.away} | {self.start}/{self.end}"
