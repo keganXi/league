@@ -6,6 +6,7 @@ import {
   CareerTacticsSlot,
   fetchCareerSquad,
   fetchCareerTactics,
+  fetchCareerCalendar,
   saveCareerTactics,
 } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
@@ -175,6 +176,7 @@ const buildSlots = (formation: string, saved: CareerTacticsSlot[] = []): PitchSl
 
 const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
   const [players, setPlayers] = useState<CareerPlayer[]>([]);
+  const [careerDate, setCareerDate] = useState("");
   const [formation, setFormation] = useState("4-3-3");
   const [slotKey, setSlotKey] = useState<"A" | "B">("A");
   const [savedSlots, setSavedSlots] = useState<Record<string, any>>({});
@@ -191,10 +193,11 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchCareerSquad(career.career_id), fetchCareerTactics(career.career_id)])
-      .then(([squad, saved]) => {
+    Promise.all([fetchCareerSquad(career.career_id), fetchCareerTactics(career.career_id), fetchCareerCalendar(career.career_id)])
+      .then(([squad, saved, calendar]) => {
         if (!active) return;
         setPlayers(squad);
+        setCareerDate(calendar.current_date || "");
         const nextSlot = saved.slot_key === "B" ? "B" : "A";
         const initialSlots = saved.slots || {};
         setSavedSlots(initialSlots);
@@ -364,7 +367,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
       <div className="mx-auto max-w-[1550px]">
         <button type="button" onClick={onBack} className="mb-6 text-xs text-white/45 transition hover:text-white">← Back to club headquarters</button>
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/75">Tactical room · Saved game plans</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your first team</h1><p className="mt-2 text-sm text-white/40">{career.club_name} · Slot {slotKey} is your saved pre-match plan. Live-match changes stay separate.</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/75">Tactical room · Saved game plans</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your first team</h1><p className="mt-2 text-sm text-white/40">{career.club_name} · {careerDate ? `Season date: ${new Date(`${careerDate}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ` : ""}Slot {slotKey} is your saved pre-match plan. Live-match changes stay separate.</p></div>
           <div className="flex flex-wrap items-center gap-2"><div className="flex rounded-lg border border-white/10 bg-white/[0.03] p-1"><button type="button" onClick={() => switchSlot("A")} disabled={saving || loading} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${slotKey === "A" ? "bg-emerald-300 text-[#07110d]" : "text-white/55 hover:text-white"}`}>Slot A</button><button type="button" onClick={() => switchSlot("B")} disabled={saving || loading} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${slotKey === "B" ? "bg-emerald-300 text-[#07110d]" : "text-white/55 hover:text-white"}`}>Slot B</button></div><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{startersCount}/11 starters</span><span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/55">{substitutes.length}/7 substitutes</span><button type="button" onClick={saveDraft} disabled={saving || loading} className="rounded-lg bg-emerald-300 px-5 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200 disabled:opacity-50">{saving ? "Saving…" : "Save draft"}</button></div>
         </header>
 
