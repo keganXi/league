@@ -1790,7 +1790,7 @@ PLAYERS = [
         # Postioning
         "positioning": 6.7,
         # Dribbling
-        "dribbling": 6.6,
+        "dribbling": 7.1,
         # Shooting
         "shooting": 6.6,
         # Finshing.
@@ -1806,7 +1806,50 @@ PLAYERS = [
         # Physicality
         "physicality": 5.9,
         # Fitness
-        "fitness": 6.3,
+        "fitness": 6.9,
+        "traits": [],
+        "form": 6.0,
+        # Market
+        "value": 400000,
+        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
+    },
+    {
+        "full_name": "Tyler Fletcher",
+        "image": _path.joinpath("tyler_fletcher.webp"),
+        "age": 2007,
+        "height": 189,
+        "strong_foot": FootChoices.RIGHT,
+        "morale": MoraleChoices.VERY_HAPPY,
+        "club": Clubs.MAN_UTD,
+        "position": PositionChoices.CM,
+        "alt_position": [PositionChoices.CDM],
+        "squad_status": SquadStatusChoices.SPORADIC,
+        # Goal Keeping
+        "gk": 4.0,
+        # Passing
+        "passing": 7.4,
+        # Vision
+        "vision": 6.7,
+        # Postioning
+        "positioning": 6.5,
+        # Dribbling
+        "dribbling": 7.0,
+        # Shooting
+        "shooting": 6.9,
+        # Finshing.
+        "finishing": 5.7,
+        # Interceptions
+        "interceptions": 6.9,
+        # Tackling
+        "tackling": 6.5,
+        # Sprint Speed
+        "speed": 7.5,
+        # Crossing
+        "crossing": 7.1,
+        # Physicality
+        "physicality": 7.5,
+        # Fitness
+        "fitness": 7.4,
         "traits": [],
         "form": 6.0,
         # Market
