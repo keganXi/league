@@ -1010,10 +1010,15 @@ class PlayMatchAPI(APIView):
                             Q(home_id=exclude_club_id) | Q(away_id=exclude_club_id)
                         )
                 else:
+                    # Settle only fixtures scheduled for the same calendar day.
+                    # A gameweek can span Friday through Sunday, so settling by
+                    # gameweek here would incorrectly play future-dated matches early.
                     gw_fixtures_qs = self.model_class.objects.exclude(
                         watch_token__token=wt
                     ).filter(
-                        played=False, gw=fixture_qs.gw, end=ts["end"]
+                        played=False,
+                        start=fixture_qs.start,
+                        scheduled_date=fixture_qs.scheduled_date,
                     )
                     if fixture_qs.cup_id:
                         gw_fixtures_qs = gw_fixtures_qs.filter(
