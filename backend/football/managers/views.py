@@ -306,6 +306,104 @@ class CareerCalendarAPI(APIView):
             "home_score": fixture.home_score,
             "away_score": fixture.away_score,
         } for fixture in fixtures]
+        from managers.models import AIClubTransferNegotiation, AIClubLoanNegotiation
+
+        transfer_talks = AIClubTransferNegotiation.objects.filter(
+            status__in=("pending", "countered"),
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
+        ).select_related("listing__player", "buyer_club", "listing__seller_club")
+        for talk in transfer_talks:
+            events.append({
+                "id": f"ai-transfer-talk-{talk.pk}",
+                "type": "negotiation",
+                "date": talk.next_action_date.isoformat(),
+                "title": f"{talk.listing.player.full_name}: {talk.buyer_club.name} talks",
+                "subtitle": f"Transfer negotiation · {talk.listing.seller_club.name}",
+                "league": talk.buyer_club.league,
+                "played": False,
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
+        loan_talks = AIClubLoanNegotiation.objects.filter(
+            status="pending",
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
+        ).select_related("listing__player", "listing__parent_club", "borrower_club")
+        for talk in loan_talks:
+            events.append({
+                "id": f"ai-loan-talk-{talk.pk}",
+                "type": "negotiation",
+                "date": talk.next_action_date.isoformat(),
+                "title": f"{talk.listing.player.full_name}: loan talks",
+                "subtitle": f"{talk.borrower_club.name} · {talk.listing.parent_club.name}",
+                "league": talk.borrower_club.league,
+                "played": False,
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
+        completed_transfers = AIClubTransferNegotiation.objects.filter(
+            status="completed",
+            resolved_at__date__gte=month_start,
+            resolved_at__date__lt=next_month,
+        ).select_related("listing__player", "listing__seller_club", "buyer_club")
+        for deal in completed_transfers:
+            events.append({
+                "id": f"ai-transfer-complete-{deal.pk}",
+                "type": "transfer",
+                "date": deal.resolved_at.date().isoformat(),
+                "title": f"{deal.listing.player.full_name} joins {deal.buyer_club.name}",
+                "subtitle": f"Signed from {deal.listing.seller_club.name}",
+                "league": deal.buyer_club.league,
+                "played": True,
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
+        completed_loans = AIClubLoanNegotiation.objects.filter(
+            status="completed",
+            resolved_at__date__gte=month_start,
+            resolved_at__date__lt=next_month,
+        ).select_related("listing__player", "listing__parent_club", "borrower_club")
+        for deal in completed_loans:
+            events.append({
+                "id": f"ai-loan-complete-{deal.pk}",
+                "type": "transfer",
+                "date": deal.resolved_at.date().isoformat(),
+                "title": f"{deal.listing.player.full_name} joins {deal.borrower_club.name} on loan",
+                "subtitle": f"Loan from {deal.listing.parent_club.name}",
+                "league": deal.borrower_club.league,
+                "played": True,
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
         window_events = (
             (date(month_start.year, 7, 1), "Summer transfer window opens"),
             (date(month_start.year, 8, 31), "Summer transfer window closes"),
