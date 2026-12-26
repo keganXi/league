@@ -168,7 +168,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
                       <div className="h-full w-full rounded-full bg-emerald-300" />
                     </div>
-                    <p className="mt-2 text-[10px] leading-4 text-white/30">The board retains control of the remaining 75% until you earn its trust.</p>
+                    <p className="mt-2 text-[10px] leading-4 text-white/30">Your full club transfer allocation is available. Financial fair-play limits still apply.</p>
                   </div>
                 </button>
               );
