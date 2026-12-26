@@ -2547,6 +2547,12 @@ class CareerLoanMarketAPI(APIView):
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
             parent_club = Club.objects.select_for_update().get(pk=listing.parent_club_id)
             agreed_fee = max(0, int(offer.loan_fee or 0))
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, financial_message = transfer_commitment_allowed(
+                borrower, season_year()["start"], agreed_fee
+            )
+            if not financially_allowed:
+                return Response({"message": financial_message}, status=status.HTTP_409_CONFLICT)
             if agreed_fee > max(0, int(borrower.transfer_budget or 0)):
                 return Response({
                     "message": "The borrowing club can no longer afford the agreed loan fee."
@@ -2587,6 +2593,10 @@ class CareerLoanMarketAPI(APIView):
             player.save(update_fields=("club", "transfer_status"))
             borrower.transfer_budget -= agreed_fee
             parent_club.transfer_budget += agreed_fee
+            from managers.financial_fair_play import record_transfer_commitment
+            record_transfer_commitment(
+                borrower, parent_club, agreed_fee, season_year()["start"], agreed_fee
+            )
             borrower.save(update_fields=("transfer_budget",))
             parent_club.save(update_fields=("transfer_budget",))
             Transfer.objects.create(
