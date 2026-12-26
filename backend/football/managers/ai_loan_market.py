@@ -222,7 +222,7 @@ def process_ai_loan_market(season_start, league, gameweek, allow_preseason=False
     if not allow_preseason:
         fixtures = SeasonFixture.objects.filter(start=season_start, league=league, gw=gameweek)
         if not fixtures.exists() or fixtures.filter(played=False).exists():
-            return {"listed": 0, "registered": 0, "returned": 0}
+            return {"listed": 0, "registered": 0, "negotiations_started": 0, "returned": 0}
     try:
         with transaction.atomic():
             _, created = AIClubLoanMarketRun.objects.get_or_create(
@@ -238,13 +238,13 @@ def process_ai_loan_market(season_start, league, gameweek, allow_preseason=False
                 .order_by("name")
             )
             if not clubs:
-                return {"listed": 0, "registered": 0, "returned": returned}
+                return {"listed": 0, "registered": 0, "negotiations_started": 0, "returned": returned}
             window = (1, 4) if 1 <= gameweek <= 4 else (20, 22) if 20 <= gameweek <= 22 else None
             if window is None:
                 return {"listed": 0, "registered": 0, "returned": returned}
             listed = _list_surplus_players(clubs, season_start, gameweek)
             registered = _register_loans(clubs, season_start, gameweek)
-            return {"listed": listed, "registered": registered, "returned": returned}
+            return {"listed": listed, "registered": 0, "negotiations_started": registered, "returned": returned}
     except IntegrityError:
         return {"listed": 0, "registered": 0, "returned": 0}
 
