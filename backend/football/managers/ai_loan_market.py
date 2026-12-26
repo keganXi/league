@@ -235,8 +235,6 @@ def _register_loans(clubs, season_start, gameweek):
             listing.borrower_club = locked_borrower
             registered += 1
             listings = [item for item in listings if item.pk != locked.pk]
-
-            listings = [item for item in listings if item.pk != locked.pk]
     return registered
 
 def process_ai_loan_market(season_start, league, gameweek, allow_preseason=False):
