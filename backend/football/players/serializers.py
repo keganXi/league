@@ -139,6 +139,8 @@ class PlayerTableSerializer(serializers.ModelSerializer):
     crosses = serializers.IntegerField(required=False, default=0)
     crosses_complete = serializers.IntegerField(required=False, default=0)
     chance_creation = serializers.IntegerField(required=False, default=0)
+    chance_creation_complete = serializers.IntegerField(required=False, default=0)
+    minutes_played = serializers.FloatField(required=False, default=0.0)
     saves = serializers.IntegerField(required=False, default=0)
     progressive_carries = serializers.IntegerField(required=False, default=0)
     progressive_passes = serializers.IntegerField(required=False, default=0)
@@ -167,6 +169,8 @@ class PlayerTableSerializer(serializers.ModelSerializer):
             "crosses",
             "crosses_complete",
             "chance_creation",
+            "chance_creation_complete",
+            "minutes_played",
             "saves",
             "progressive_carries",
             "progressive_passes"
