@@ -273,85 +273,68 @@ player_update_api = PlayerUpdateAPI.as_view()
 
 
 class PlayerTableAPI(generics.ListAPIView):
-    queryset = Player.career_stats.through.objects.filter(
-        playerseasonstats__start=2026
-    ).annotate(full_name=F("player__full_name"), club=F("player__club__name"))
     serializer_class = PlayerTableSerializer
 
     def get_queryset(self):
-        league = self.kwargs["league"]
-        if self.kwargs["option"] in ("scorers", "assists"):
-            # Resolve the display slug to the competition's stored league value.
-            league_name = Club.objects.filter(slug=league).values_list("league", flat=True).first()
-            if not league_name:
-                return Player.objects.none()
+        league_slug = self.kwargs["league"]
+        league_name = Club.objects.filter(slug=league_slug).values_list("league", flat=True).first()
+        if not league_name:
+            return Player.objects.none()
 
-            stat_field = "goals" if self.kwargs["option"] == "scorers" else "assists"
-            performance_filter = Q(
-                match_performances__fixture__start=season_year()["start"],
-                match_performances__fixture__league=league_name,
-                match_performances__fixture__cup__isnull=True,
-                match_performances__club__slug=league,
-            )
+        competition_filter = Q(
+            match_performances__fixture__start=season_year()["start"],
+            match_performances__fixture__league=league_name,
+            match_performances__fixture__cup__isnull=True,
+            match_performances__club__slug=league_slug,
+            match_performances__appeared=True,
+        )
+        players = Player.objects.filter(competition_filter).values(
+            "full_name", "image",
+            club=F("match_performances__club__name"),
+        )
+        option = self.kwargs["option"]
+
+        if option in ("scorers", "assists"):
+            field = "goals" if option == "scorers" else "assists"
             return (
-                Player.objects.filter(performance_filter)
-                .values(
-                    "full_name",
-                    "image",
-                    club=F("match_performances__club__name"),
+                players.annotate(**{field: Sum("match_performances__" + field)})
+                .exclude(**{field + "__lte": 0})
+                .order_by("-" + field, "full_name")
+            )
+
+        if option == "shot-conversion":
+            return (
+                players.annotate(
+                    goals=Sum("match_performances__goals"),
+                    shots=Sum("match_performances__shots"),
                 )
-                .annotate(**{
-                    stat_field: Sum(
-                        f"match_performances__{stat_field}",
-                        filter=performance_filter,
-                    )
-                })
-                .exclude(**{f"{stat_field}__lte": 0})
-                .order_by(f"-{stat_field}", "full_name")
+                .filter(shots__gt=20)
+                .annotate(shot_conversion=Round(100.0 * F("goals") / F("shots"), 3))
+                .order_by("-shots", "full_name")
             )
 
-        elif self.kwargs["option"] == "shot-conversion":
+        if option == "dribble-success-rate":
             return (
-                self.queryset.exclude(playerseasonstats__shots__lte=20)
-                .filter(player__club__slug=league)
-                .annotate(
-                    shots=F("playerseasonstats__shots"),
-                    goals=F("playerseasonstats__goals"),
-                    shot_conversion=Round(
-                        F("playerseasonstats__goals")
-                        / F("playerseasonstats__shots")
-                        * 100,
-                        3,
-                    ),
+                players.annotate(
+                    dribbles=Sum("match_performances__dribbles"),
+                    dribbles_complete=Sum("match_performances__dribbles_complete"),
                 )
-                .order_by("-shots")
+                .filter(dribbles__gt=5)
+                .order_by("-dribbles", "full_name")[:20]
             )
 
-        elif self.kwargs["option"] == "dribble-success-rate":
+        if option in ("form", "midfield-form"):
+            queryset = Player.objects.filter(competition_filter)
+            if option == "midfield-form":
+                queryset = queryset.filter(position__in=[
+                    PositionChoices.CM, PositionChoices.CDM, PositionChoices.CAM,
+                ])
             return (
-                self.queryset.exclude(playerseasonstats__dribbles__lte=5)
-                .filter(player__club__slug=league)
-                .annotate(
-                    dribbles=F("playerseasonstats__dribbles"),
-                    dribbles_complete=F("playerseasonstats__dribbles_complete"),
-                )
-                .order_by("-dribbles")[:20]
+                queryset.values("full_name", "image", club=F("match_performances__club__name"))
+                .annotate(form_rating=Avg("match_performances__match_rating"))
+                .order_by("-form_rating", "full_name")[:20]
             )
 
-        elif self.kwargs["option"] == "form":
-            return (
-                self.queryset.exclude(player__form__form=None)
-                .filter(player__club__slug=league)
-                .annotate(form_rating=Avg(Round(F("player__form__form"), 2)))
-                .order_by("-form_rating")[:20]
-            )
-
-        elif self.kwargs["option"] == "midfield-form":
-            return (
-                self.queryset.exclude(player__form__form=None)
-                .filter(player__club__slug=league, player__position__in=[PositionChoices.CM, PositionChoices.CDM, PositionChoices.CAM])
-                .annotate(form_rating=Avg(Round(F("player__form__form"), 2)))
-                .order_by("-form_rating")[:20]
-            )
+        return Player.objects.none()
 
 player_table_api = PlayerTableAPI.as_view()
