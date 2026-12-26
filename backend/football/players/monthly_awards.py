@@ -78,10 +78,9 @@ def maybe_award_monthly_honours(league, start, end, completed_gw):
 
 def process_monthly_honours_for_date(current_date):
     """Resolve the previous calendar month's POTM/MOTM once all its fixtures are complete."""
-    if current_date.day != 1:
-        return {"players": 0, "managers": 0}
-
-    month_end = current_date - timedelta(days=1)
+    # Retry the previous month on each date advance until all delayed fixtures
+    # and their performance snapshots are available; awards remain one-per-month.
+    month_end = current_date.replace(day=1) - timedelta(days=1)
     month_start = month_end.replace(day=1)
     season_start = month_start.year if month_start.month >= 7 else month_start.year - 1
     season_end = season_start + 1
