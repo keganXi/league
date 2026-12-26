@@ -637,6 +637,15 @@ class WatchToken(models.Model):
         return f"{self.token}"
 
 
+class FootballWorldCalendar(models.Model):
+    """One shared in-game date for the entire football world."""
+    current_date = models.DateField(db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Football world date: {self.current_date}"
+
+
 class SeasonFixture(SeasonTimeStamp):
     slug = models.SlugField(null=True)
     watch_token = models.ForeignKey(
