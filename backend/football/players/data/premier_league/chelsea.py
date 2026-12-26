@@ -722,6 +722,50 @@ PLAYERS = [
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
     },
     {
+        "full_name": "Mahdi Nicoll-Jazuli",
+        "image": _path.joinpath("jazuli.webp"),
+        "age": 2010,
+        "height": 187,
+        "strong_foot": FootChoices.RIGHT,
+        "morale": MoraleChoices.VERY_HAPPY,
+        "club": Clubs.CHELSEA,
+        "position": PositionChoices.CM,
+        "alt_position": [PositionChoices.CDM, PositionChoices.CAM],
+        "xg": 0,
+        "squad_status": SquadStatusChoices.SPORADIC,
+        # Goal Keeping
+        "gk": 4.5,
+        # Passing
+        "passing": 7.4,
+        # Vision
+        "vision": 6.9,
+        # Postioning
+        "positioning": 6.3,
+        # Dribbling
+        "dribbling": 7.1,
+        # Shooting
+        "shooting": 6.1,
+        # Finshing.
+        "finishing": 5.6,
+        # Interceptions
+        "interceptions": 7.0,
+        # Tackling
+        "tackling": 6.4,
+        # Sprint Speed
+        "speed": 7.6,
+        # Crossing
+        "crossing": 6.1,
+        # Physicality
+        "physicality": 7.3,
+        # Fitness
+        "fitness": 7.2,
+        "traits": [],
+        "form": 6.0,
+        # Market
+        "value": 12000000,
+        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
+    },
+    {
         "full_name": "Enzo Fernandez",
         "image": _path.joinpath("enzo_fernandez.webp"),
         "age": 2001,
