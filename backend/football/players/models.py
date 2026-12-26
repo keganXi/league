@@ -775,7 +775,7 @@ class ScoutingRun(models.Model):
 
 
 class PlayerMatchPerformance(SeasonTimeStamp):
-    """Immutable player contribution snapshot for one completed league fixture."""
+    """Player contribution snapshot for one completed fixture in any competition."""
     fixture = models.ForeignKey("clubs.SeasonFixture", on_delete=models.CASCADE, related_name="player_performances")
     player = models.ForeignKey(Player, on_delete=models.CASCADE, related_name="match_performances")
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="player_match_performances")
