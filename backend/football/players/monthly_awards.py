@@ -135,7 +135,7 @@ def process_monthly_honours_for_date(current_date):
 def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
     rows = list(PlayerMatchPerformance.objects.filter(
         fixture__league=league, start=start, end=end, gw__in=gameweeks, appeared=True,
-    ).values("player_id", "player__full_name", "club__name").annotate(
+    ).values("player_id", "player__full_name", "player__club__name").annotate(
         appearances=Count("id"),
         average_rating=Avg("match_rating"),
     ))
@@ -143,24 +143,21 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
     if not eligible:
         return False
 
-    totals = {}
-    for row in eligible:
-        # Aggregate by the actual calendar month, not by a fixed gameweek range.
-        from calendar import month_name
-        month_number = next((i for i in range(1, 13) if month_name[i] == month), 1)
-        month_start = date(start if month_number >= 7 else end, month_number, 1)
-        if month_number == 12:
-            month_next = date(month_start.year + 1, 1, 1)
-        else:
-            month_next = date(month_start.year, month_number + 1, 1)
-        stats = PlayerMatchPerformance.objects.filter(
-            player_id=row["player_id"], fixture__league=league,
+    # Aggregate goals and assists in one query for the actual calendar month.
+    from calendar import month_name
+    month_number = next((i for i in range(1, 13) if month_name[i] == month), 1)
+    month_start = date(start if month_number >= 7 else end, month_number, 1)
+    month_next = date(month_start.year + 1, 1, 1) if month_number == 12 else date(month_start.year, month_number + 1, 1)
+    totals = {
+        row["player_id"]: {"goals": row["goals"] or 0, "assists": row["assists"] or 0}
+        for row in PlayerMatchPerformance.objects.filter(
+            fixture__league=league,
             fixture__scheduled_date__gte=month_start,
             fixture__scheduled_date__lt=month_next,
-        ).aggregate(goals=Sum("goals"), assists=Sum("assists"))
-        totals[row["player_id"]] = {
-            "goals": stats["goals"] or 0, "assists": stats["assists"] or 0,
-        }
+        ).values("player_id").annotate(
+            goals=Sum("goals"), assists=Sum("assists"),
+        )
+    }
 
     max_goals = max((value["goals"] for value in totals.values()), default=0) or 1
     max_assists = max((value["assists"] for value in totals.values()), default=0) or 1
