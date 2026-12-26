@@ -6,7 +6,7 @@ in which each payment falls due.
 """
 from django.db import transaction
 
-from clubs.models import Club
+from clubs.models import Club, SeasonFixture
 from managers.models import ClubFinancialSeason
 
 GROSS_SPEND_MULTIPLIER = 1.50
@@ -72,6 +72,11 @@ def assess_season_financial_sanctions(season_start):
         season_start=int(season_start), assessed=False
     ).select_related("club")
     for record in records.iterator():
+        league_fixtures = SeasonFixture.objects.filter(
+            start=int(season_start), league=record.club.league
+        )
+        if not league_fixtures.exists() or league_fixtures.filter(played=False).exists():
+            continue
         baseline = max(1, int(record.baseline_budget))
         gross_allowance = baseline * GROSS_SPEND_MULTIPLIER
         net_allowance = baseline * NET_SPEND_MULTIPLIER
