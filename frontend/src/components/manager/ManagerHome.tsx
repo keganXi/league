@@ -14,6 +14,7 @@ interface ManagerHomeProps {
   onOpenTransferHub: () => void;
   onOpenAcademy: () => void;
   onOpenTactics: () => void;
+  onOpenCalendar: () => void;
   onOpenMoves: () => void;
   onOpenPlayerAwards: () => void;
   onOpenManagerAwards: () => void;
@@ -27,7 +28,7 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenAcademy, onOpenTactics, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
+const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenAcademy, onOpenTactics, onOpenCalendar, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
@@ -127,6 +128,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
             <button type="button" onClick={onOpenTransferHub} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⇄</span> Transfer Hub</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenAcademy} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>♙</span> Youth Academy</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <button type="button" onClick={onOpenTactics} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>⚑</span> Tactics</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
+            <button type="button" onClick={onOpenCalendar} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span className="flex items-center gap-3"><span>▦</span> Calendar</span><span className="text-[9px] uppercase tracking-wider text-emerald-200">Open</span></button>
             <div className="mt-1 space-y-1"><button type="button" onClick={onOpenMoves} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>↔</span> Manager moves</button><button type="button" onClick={onOpenPlayerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>★</span> Player of the Month</button><button type="button" onClick={onOpenManagerAwards} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white"><span>◆</span> Manager of the Month</button></div>
             <button type="button" disabled={!nextFixture} onClick={() => nextFixture && onOpenFixture(nextFixture.watch_token)} className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:text-white/30">
               <span className="flex items-center gap-3"><span>▤</span> Fixtures</span>
