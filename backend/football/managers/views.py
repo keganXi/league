@@ -1487,9 +1487,15 @@ class CareerRecruitmentAPI(APIView):
                 return Response({"message": "The fee must be agreed and the transfer window open before completing this signing."}, status=status.HTTP_409_CONFLICT)
             fee = offer.offer_amount
             available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-            if upfront_transfer_payment(fee) > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
-                return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
             upfront = upfront_transfer_payment(fee)
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, financial_message = transfer_commitment_allowed(
+                buyer, season_year()["start"], upfront
+            )
+            if not financially_allowed:
+                return Response({"message": financial_message}, status=status.HTTP_409_CONFLICT)
+            if upfront > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
+                return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
             buyer.transfer_budget -= upfront
             seller.transfer_budget += upfront
             buyer.save(update_fields=("transfer_budget",))
