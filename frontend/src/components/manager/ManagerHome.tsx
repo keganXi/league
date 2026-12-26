@@ -216,7 +216,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Board confidence" value={`${career.board_trust}%`} note="Starting trust" />
-                <Metric label="Transfer budget" value={money(leagueData?.available_transfer_budget ?? career.available_transfer_budget)} note={`${leagueData?.budget_access_percentage ?? career.budget_access_percentage}% released by board`} accent />
+                <Metric label="Transfer budget" value={money(leagueData?.available_transfer_budget ?? career.available_transfer_budget)} note="Full club allocation" accent />
                 <Metric label="Club budget" value={money(leagueData?.club_transfer_budget ?? career.club_transfer_budget)} note="Total club allocation" />
                 <div className={`rounded-xl border p-4 ${objectiveTone}`}>
                   <p className="text-[10px] opacity-70">Season objective</p>
@@ -331,8 +331,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Transfer room</p>
                 <div className="mt-3 flex items-baseline justify-between gap-3"><span className="text-xs text-white/45">Available to you</span><strong className="text-lg text-emerald-200">{money(career.available_transfer_budget)}</strong></div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0, Math.min(100, career.budget_access_percentage))}%` }} /></div>
-                <p className="mt-3 text-[11px] leading-5 text-white/35">The board retains control of the remaining allocation. Strong results can earn you greater financial freedom.</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: "100%" }} /></div>
+                <p className="mt-3 text-[11px] leading-5 text-white/35">Your full club transfer allocation is available. The club's financial fair-play limits still apply.</p>
               </div>
               <div className="rounded-2xl border border-emerald-300/10 bg-emerald-300/[0.045] p-5">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Next milestone</p>
