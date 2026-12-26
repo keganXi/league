@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.db.models import Avg, Count, Max
 
-from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup
+from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup, FootballWorldCalendar
 from news.models import News
 import re
 from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun, AcademyProspect
@@ -270,9 +270,6 @@ class CareerCalendarAPI(APIView):
             career = ManagerCareer.objects.select_related("club").get(pk=career_id)
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return None
-        if career.current_date is None:
-            career.current_date = date(season_year()["start"], 7, 1)
-            career.save(update_fields=("current_date",))
         return career
 
     @staticmethod
@@ -333,8 +330,10 @@ class CareerCalendarAPI(APIView):
         return events
 
     @classmethod
-    def _payload(cls, career, month_start=None):
-        today = career.current_date
+    def _payload(cls, career, month_start=None, world_date=None):
+        today = world_date or FootballWorldCalendar.objects.get_or_create(
+            pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
+        )[0].current_date
         month_start = month_start or today.replace(day=1)
         due_match_exists = SeasonFixture.objects.filter(
             start=season_year()["start"],
@@ -355,32 +354,36 @@ class CareerCalendarAPI(APIView):
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
         month_value = request.query_params.get("month")
-        month_start = career.current_date.replace(day=1)
+        world_date = FootballWorldCalendar.objects.get_or_create(
+            pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
+        )[0].current_date
+        month_start = world_date.replace(day=1)
         if month_value:
             try:
                 year, month = [int(part) for part in month_value.split("-", 1)]
                 month_start = date(year, month, 1)
             except (TypeError, ValueError):
                 return Response({"message": "Month must use YYYY-MM format."}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(self._payload(career, month_start), status=status.HTTP_200_OK)
+        return Response(self._payload(career, month_start, world_date), status=status.HTTP_200_OK)
 
     def post(self, request):
         career = self._career(request.data.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
         with transaction.atomic():
-            career = ManagerCareer.objects.select_for_update().select_related("club").get(pk=career.pk)
-            if career.current_date is None:
-                career.current_date = date(season_year()["start"], 7, 1)
+            career = ManagerCareer.objects.select_related("club").get(pk=career.pk)
+            world, _ = FootballWorldCalendar.objects.select_for_update().get_or_create(
+                pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
+            )
             due_match = SeasonFixture.objects.filter(
                 start=season_year()["start"],
-                scheduled_date__lte=career.current_date,
+                scheduled_date__lte=world.current_date,
                 played=False,
             ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).select_related(
                 "home", "away", "watch_token"
             ).order_by("scheduled_date", "id").first()
             if due_match:
-                payload = self._payload(career)
+                payload = self._payload(career, world_date=world.current_date)
                 payload["blocked_by_fixture"] = {
                     "watch_token": due_match.watch_token.token if due_match.watch_token else "",
                     "home": due_match.home.name,
@@ -389,9 +392,9 @@ class CareerCalendarAPI(APIView):
                 }
                 payload["message"] = "Your next fixture must be played before advancing the calendar."
                 return Response(payload, status=status.HTTP_409_CONFLICT)
-            career.current_date = career.current_date + timedelta(days=1)
-            career.save(update_fields=("current_date",))
-        return Response(self._payload(career), status=status.HTTP_200_OK)
+            world.current_date = world.current_date + timedelta(days=1)
+            world.save(update_fields=("current_date", "updated_at"))
+        return Response(self._payload(career, world_date=world.current_date), status=status.HTTP_200_OK)
 
 
 class CareerAcademyAPI(APIView):
