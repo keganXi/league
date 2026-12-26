@@ -396,6 +396,52 @@ const MidfieldForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
 };
 
 
+
+const PlayerMetricTable: React.FC<{ league: LeagueChoices | string; option: string }> = ({ league, option }) => {
+  const store = useStore();
+  useEffect(() => {
+    fetchPlayerTable(option as any, league).then((data) => store.loadPlayer(data));
+  }, [league, option]);
+
+  const columns: Record<string, { heading: string; value: (player: Player) => string | number }[]> = {
+    "Most Tackles": [{ heading: "Tackles", value: (p) => p.tackles ?? 0 }],
+    "Most Chance Creation": [{ heading: "Chances Created", value: (p) => p.chance_creation ?? 0 }],
+    "Highest xG + xA": [{ heading: "xG + xA", value: (p) => Number(p.xg_xa ?? 0).toFixed(2) }],
+    "Defensive Contributions": [
+      { heading: "Tackles", value: (p) => p.tackles ?? 0 },
+      { heading: "Interceptions", value: (p) => p.interceptions ?? 0 },
+      { heading: "Total", value: (p) => p.defensive_contributions ?? 0 },
+    ],
+    "Progressive Pass Success Rate": [
+      { heading: "Success Rate", value: (p) => `${Number(p.progressive_pass_success_rate ?? 0).toFixed(1)}%` },
+      { heading: "Completed", value: (p) => p.progressive_passes ?? 0 },
+      { heading: "Attempts", value: (p) => p.progressive_pass_attempts ?? 0 },
+    ],
+    "Progressive Carry Success Rate": [
+      { heading: "Success Rate", value: (p) => `${Number(p.progressive_carry_success_rate ?? 0).toFixed(1)}%` },
+      { heading: "Completed", value: (p) => p.progressive_carries ?? 0 },
+      { heading: "Attempts", value: (p) => p.progressive_carry_attempts ?? 0 },
+    ],
+  };
+  const selectedColumns = columns[option] ?? [];
+  return (
+    <div className="justify-center flex text-md overflow-x-auto">
+      <table className="w-[700px]">
+        <thead><tr><th className="text-left">#</th><th className="text-left">Player</th>{selectedColumns.map((col) => <th key={col.heading} className="text-center">{col.heading}</th>)}</tr></thead>
+        <tbody>
+          {store.player.map((player, index) => (
+            <tr key={`${player.full_name}-${index}`}>
+              <td>{index + 1}</td><td>{player.full_name}</td>
+              {selectedColumns.map((col) => <td key={col.heading} className="text-center">{col.value(player)}</td>)}
+            </tr>
+          ))}
+          {store.player.length === 0 && <tr><td colSpan={2 + selectedColumns.length} className="py-4 text-center text-stone-400">No player statistics recorded yet.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 const LogFixtures: React.FC = () => {
   const [gwState, setGwState] = useState<number>(1);
   const [fixtureType, setFixtureType] = useState<"league" | "cup">("league");
@@ -460,6 +506,18 @@ const LogFixtures: React.FC = () => {
 
       case "Dribble Success Rate":
         return <DribbleSuccessRate league={leagueState} />;
+      case "Most Tackles":
+        return <PlayerMetricTable league={leagueState} option="tackles" />;
+      case "Most Chance Creation":
+        return <PlayerMetricTable league={leagueState} option="chance-creation" />;
+      case "Highest xG + xA":
+        return <PlayerMetricTable league={leagueState} option="highest-xga" />;
+      case "Defensive Contributions":
+        return <PlayerMetricTable league={leagueState} option="defensive-contributions" />;
+      case "Progressive Pass Success Rate":
+        return <PlayerMetricTable league={leagueState} option="progressive-pass-success-rate" />;
+      case "Progressive Carry Success Rate":
+        return <PlayerMetricTable league={leagueState} option="progressive-carry-success-rate" />;
 
       default:
         break;
@@ -536,6 +594,12 @@ const LogFixtures: React.FC = () => {
           tableAndFixtureState.includes("Midfield Form") ||
           tableAndFixtureState.includes("Shot Conversion") ||
           tableAndFixtureState.includes("Dribble Success Rate") ||
+          tableAndFixtureState.includes("Most Tackles") ||
+          tableAndFixtureState.includes("Most Chance Creation") ||
+          tableAndFixtureState.includes("Highest xG + xA") ||
+          tableAndFixtureState.includes("Defensive Contributions") ||
+          tableAndFixtureState.includes("Progressive Pass Success Rate") ||
+          tableAndFixtureState.includes("Progressive Carry Success Rate") ||
         tableAndFixtureState.includes("Table") ? (
           // Player table options
           <div className="flex space-x-6 justify-center text-sm">
