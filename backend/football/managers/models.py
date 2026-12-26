@@ -553,6 +553,36 @@ class AIClubLoanListing(models.Model):
         return f"{self.player.full_name} loan listed by {self.parent_club.name}"
 
 
+class AIClubLoanNegotiation(models.Model):
+    """A multi-day loan negotiation between an AI parent and borrower club."""
+    STATUS_CHOICES = [
+        ("pending", "Awaiting parent response"),
+        ("completed", "Completed"),
+        ("rejected", "Rejected"),
+    ]
+    listing = models.ForeignKey(
+        AIClubLoanListing, on_delete=models.CASCADE, related_name="negotiations"
+    )
+    borrower_club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, related_name="ai_loan_negotiations"
+    )
+    proposed_fee = models.PositiveBigIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    next_action_date = models.DateField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("next_action_date", "created_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("listing", "borrower_club"),
+                condition=models.Q(status="pending"),
+                name="uniq_pending_ai_loan_negotiation",
+            )
+        ]
+
+
 class AIClubLoanMarketRun(models.Model):
     """Idempotency record for AI loan activity in one completed league round."""
     league = models.CharField(max_length=50)
@@ -599,6 +629,40 @@ class AIClubTransferListing(models.Model):
 
     def __str__(self):
         return f"{self.player.full_name} listed by {self.seller_club.name}"
+
+
+class AIClubTransferNegotiation(models.Model):
+    """A multi-day permanent transfer negotiation between two AI clubs."""
+    STATUS_CHOICES = [
+        ("pending", "Awaiting seller response"),
+        ("countered", "Seller countered"),
+        ("completed", "Completed"),
+        ("rejected", "Rejected"),
+    ]
+    listing = models.ForeignKey(
+        AIClubTransferListing, on_delete=models.CASCADE, related_name="negotiations"
+    )
+    buyer_club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, related_name="ai_transfer_negotiations"
+    )
+    offered_fee = models.PositiveBigIntegerField()
+    seller_counter_fee = models.PositiveBigIntegerField(default=0)
+    agreed_fee = models.PositiveBigIntegerField(null=True, blank=True)
+    negotiation_rounds = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    next_action_date = models.DateField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("next_action_date", "created_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("listing", "buyer_club"),
+                condition=models.Q(status__in=("pending", "countered")),
+                name="uniq_pending_ai_transfer_negotiation",
+            )
+        ]
 
 
 class AIClubMarketRun(models.Model):
