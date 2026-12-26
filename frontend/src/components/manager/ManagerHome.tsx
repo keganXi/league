@@ -31,6 +31,7 @@ const money = (value: number) =>
 const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenAcademy, onOpenTactics, onOpenCalendar, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [careerDate, setCareerDate] = useState<string | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<Awaited<ReturnType<typeof fetchCareerCalendar>>["events"]>([]);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
   const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
@@ -62,7 +63,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   useEffect(() => {
     let active = true;
     fetchCareerCalendar(career.career_id)
-      .then((calendar) => { if (active) setCareerDate(calendar.current_date); })
+      .then((calendar) => { if (active) { setCareerDate(calendar.current_date); setCalendarEvents(calendar.events); } })
       .catch((error: Error) => console.error("Unable to load the current career date:", error));
     return () => { active = false; };
   }, [career.career_id]);
@@ -208,7 +209,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   <p className="mt-3 max-w-xl text-sm leading-6 text-white/45">The work starts now. Get to know your squad, shape your first tactical plan and prepare the team for the season ahead.</p>
                   <div className="mt-7 flex flex-wrap gap-3">
                     <div className="rounded-lg border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-2.5">
-                      <p className="text-[11px] uppercase tracking-wider text-emerald-200/70">In-game date</p>
+                      <p className="text-[11px] uppercase tracking-wider text-emerald-200/70">Date</p>
                       <p className="mt-1 text-xs font-semibold text-emerald-100">{careerDate ? new Date(`${careerDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Loading date…"}</p>
                     </div>
                     <div className="rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2.5">
@@ -295,7 +296,14 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   <p className="px-5 py-6 text-xs text-rose-300">{fixtureError}</p>
                 ) : nextFixture ? (
                   <div className="flex flex-wrap items-center justify-between gap-5 px-5 py-5">
-                    <div className="flex min-w-0 flex-1 items-center justify-center gap-4 sm:gap-6">
+                    <div className="min-w-0 flex-1">
+                      <p className="mb-4 text-center text-xs font-medium text-emerald-200/75">{(() => {
+                        const matchDate = calendarEvents.find((event) => event.type === "fixture" && event.watch_token === nextFixture.watch_token)?.date;
+                        return matchDate
+                          ? new Date(`${matchDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+                          : "Date to be confirmed";
+                      })()}</p>
+                      <div className="flex min-w-0 items-center justify-center gap-4 sm:gap-6">
                       <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
                         <span className="truncate text-right text-xs font-medium text-white/85">{nextFixture.home}</span>
                         {nextFixture.home_image && <img src={nextFixture.home_image.startsWith("http") ? nextFixture.home_image : `${serverUrl}${nextFixture.home_image}`} alt="" className="h-10 w-10 object-contain" />}
