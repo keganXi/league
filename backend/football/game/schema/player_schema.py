@@ -26,9 +26,7 @@ class Player(BaseModel):
     height: int
     strong_foot: FootChoices
     morale: MoraleChoices
-    # Clubs span every playable league; keep this as a string rather than
-    # restricting match snapshots to the three domestic career leagues.
-    club: str
+    club: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices]
     awards: List
     position: PositionChoices
     alt_position: List[PositionChoices] or List
