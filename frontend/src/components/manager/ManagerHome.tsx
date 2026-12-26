@@ -309,7 +309,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <span className="truncate text-xs font-medium text-white/85">{nextFixture.away}</span>
                       </div>
                     </div>
-                    <button type="button" onClick={() => onOpenFixture(nextFixture.watch_token)} className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200">Prepare for match <span aria-hidden="true">→</span></button>
+                    {nextFixture.can_prepare ? <button type="button" onClick={() => onOpenFixture(nextFixture.watch_token)} className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200">Prepare for match <span aria-hidden="true">→</span></button> : <span className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-white/40">Available on matchday</span>}
                     </div>
                   </div>
                 ) : (
@@ -482,7 +482,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                               <span className={`min-w-0 flex-1 truncate text-right text-xs ${fixture.is_career_club_away ? "font-semibold text-emerald-100" : "text-white/75"}`}>{fixture.away}</span>
                               {fixture.away_image ? <img src={fixture.away_image.startsWith("http") ? fixture.away_image : `${serverUrl}${fixture.away_image}`} alt="" className="h-5 w-5 shrink-0 object-contain" /> : null}
                             </div>
-                            {fixture.watch_token ? <button type="button" onClick={() => onOpenFixture(fixture.watch_token)} className="shrink-0 rounded-md border border-emerald-300/20 px-2 py-1 text-[10px] text-emerald-200 hover:bg-emerald-300/10">Prepare</button> : null}
+                            {fixture.watch_token && nextFixture?.can_prepare && fixture.watch_token === nextFixture.watch_token ? <button type="button" onClick={() => onOpenFixture(fixture.watch_token)} className="shrink-0 rounded-md border border-emerald-300/20 px-2 py-1 text-[10px] text-emerald-200 hover:bg-emerald-300/10">Prepare</button> : null}
                           </div>
                         )) : <p className="px-5 py-5 text-xs text-white/40">You have no remaining league fixtures.</p>}
                       </div>

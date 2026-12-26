@@ -209,7 +209,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                   {event.type === "fixture" && event.played && <p className="mt-1 text-[10px] text-white/45">Full time · {event.home_score}–{event.away_score}</p>}
                   {event.type === "transfer" && <p className="mt-1 text-[10px] text-emerald-200/70">Deal completed</p>}
                   {event.type === "negotiation" && <p className="mt-1 text-[10px] text-amber-100/65">Negotiation in progress</p>}
-                  {event.is_career_match && !event.played && event.watch_token && <button type="button" onClick={() => onOpenFixture(event.watch_token)} className="mt-2 rounded-lg bg-emerald-300 px-3 py-1.5 text-[10px] font-semibold text-[#07110d]">Prepare for match →</button>}
+                  {event.is_career_match && !event.played && event.watch_token && (event.can_prepare ? <button type="button" onClick={() => onOpenFixture(event.watch_token)} className="mt-2 rounded-lg bg-emerald-300 px-3 py-1.5 text-[10px] font-semibold text-[#07110d]">Prepare for match →</button> : <p className="mt-2 text-[10px] text-white/30">Available on matchday</p>)}
                 </div>
               )) : <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs text-white/35">No scheduled fixtures or transfer activity on this date.</p>}
             </div>

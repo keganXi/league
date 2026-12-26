@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import time
+from datetime import date
 
 from django.db.models import Avg, Case, F, IntegerField, Q, Value, When, Count
 from django.db.models.functions import Round
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 # models
-from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken
+from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken, FootballWorldCalendar
 from clubs.trophies import award_league_title_if_complete
 from clubs.pre_season_cups import advance_pre_season_cup
 from clubs.live_match_cache import get_live_match, set_live_match, clear_live_match
@@ -56,6 +57,25 @@ from utilities.utils import season_year, start_season_year, watch_token
 # Create your views here.
 
 logger = logging.getLogger(__name__)
+
+
+def career_fixture_availability_error(career, fixture):
+    """Prevent a career manager from preparing a future or out-of-order fixture."""
+    current_season = season_year()
+    next_fixture = (
+        SeasonFixture.objects.filter(start=current_season["start"], played=False)
+        .filter(Q(home_id=career.club_id) | Q(away_id=career.club_id))
+        .order_by("scheduled_date", "id")
+        .first()
+    )
+    if next_fixture is None or next_fixture.pk != fixture.pk:
+        return "You must play your club's next scheduled fixture before preparing another match."
+    world = FootballWorldCalendar.objects.get_or_create(
+        pk=1, defaults={"current_date": date(current_season["start"], 7, 1)}
+    )[0]
+    if fixture.scheduled_date and fixture.scheduled_date > world.current_date:
+        return "This fixture is not available yet. Advance the calendar to matchday first."
+    return None
 
 def _process_completed_preseason_market_round(season_start, gameweek):
     """Run every playable league's market after all active cup fixtures in a GW finish."""
@@ -857,6 +877,9 @@ class FixtureLineupAPI(APIView):
                     return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
                 if career.club_id not in (season_fixture.home_id, season_fixture.away_id):
                     return Response({"message": "This fixture does not involve your career club."}, status=status.HTTP_400_BAD_REQUEST)
+                availability_error = career_fixture_availability_error(career, season_fixture)
+                if availability_error:
+                    return Response({"message": availability_error}, status=status.HTTP_409_CONFLICT)
                 draft = ManagerTacticsDraft.objects.filter(career=career).first()
                 if draft is None:
                     return Response({"message": "Save your starting XI and tactics before matchday."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1263,6 +1286,9 @@ class PlayMatchAPI(APIView):
             career = ManagerCareer.objects.filter(pk=career_id).first() if career_id else None
             if career is None or career.club_id not in (fixture_qs.home_id, fixture_qs.away_id):
                 return Response({"message": "The active career does not control either club in this fixture."}, status=status.HTTP_403_FORBIDDEN)
+            availability_error = career_fixture_availability_error(career, fixture_qs)
+            if availability_error:
+                return Response({"message": availability_error}, status=status.HTTP_409_CONFLICT)
             live_state = get_live_match(fixture_qs.pk)
             if live_state and live_state.get("career_id") != career.pk:
                 return Response({"message": "This live match is already associated with another career save."}, status=status.HTTP_403_FORBIDDEN)

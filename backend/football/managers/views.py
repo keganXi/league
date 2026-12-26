@@ -500,19 +500,31 @@ class CareerCalendarAPI(APIView):
             pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
         )[0].current_date
         month_start = month_start or today.replace(day=1)
-        due_match_exists = SeasonFixture.objects.filter(
+        next_fixture = SeasonFixture.objects.filter(
             start=cls._season_start_for_date(today),
-            scheduled_date__lte=today,
             played=False,
-        ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).exists()
+        ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).select_related(
+            "watch_token"
+        ).order_by("scheduled_date", "id").first()
+        can_prepare_token = (
+            next_fixture.watch_token.token
+            if next_fixture and next_fixture.scheduled_date <= today and next_fixture.watch_token_id
+            else ""
+        )
+        events = cls._events_for_month(career, month_start)
+        for event in events:
+            event["can_prepare"] = bool(
+                can_prepare_token and event.get("watch_token") == can_prepare_token
+            )
         return {
             "current_date": today.isoformat(),
             "display_month": month_start.strftime("%Y-%m"),
             "season_start": cls._season_start_for_date(today),
             "club": career.club.name,
-            "events": cls._events_for_month(career, month_start),
+            "events": events,
+            "next_playable_fixture": can_prepare_token,
             "transfer_window_open": today.month in (7, 8, 1),
-            "can_advance": not due_match_exists,
+            "can_advance": not bool(next_fixture and next_fixture.scheduled_date and next_fixture.scheduled_date <= today),
         }
 
     def get(self, request):
@@ -1608,30 +1620,12 @@ class CareerNextFixtureAPI(APIView):
         current_season = season_year()
         fixture = (
             SeasonFixture.objects
-            .filter(
-                cup__participants=career.club,
-                start=current_season["start"],
-                played=False,
-            )
+            .filter(start=current_season["start"], played=False)
             .filter(Q(home=career.club) | Q(away=career.club))
             .select_related("home", "away", "watch_token", "cup")
-            .order_by("cup__name", "gw", "id")
+            .order_by("scheduled_date", "id")
             .first()
         )
-        if fixture is None:
-            fixture = (
-                SeasonFixture.objects
-                .filter(
-                    league=career.club.league,
-                    start=current_season["start"],
-                    played=False,
-                    cup__isnull=True,
-                )
-                .filter(Q(home=career.club) | Q(away=career.club))
-                .select_related("home", "away", "watch_token")
-                .order_by("gw", "id")
-                .first()
-            )
         if fixture is None:
             return Response({"fixture": None}, status=status.HTTP_200_OK)
 
@@ -1644,6 +1638,9 @@ class CareerNextFixtureAPI(APIView):
                 "cup_name": fixture.cup.name if fixture.cup_id else "",
                 "cup_round": fixture.cup_round,
                 "date": fixture.scheduled_date.isoformat(),
+                "can_prepare": fixture.scheduled_date <= FootballWorldCalendar.objects.get_or_create(
+                    pk=1, defaults={"current_date": date(current_season["start"], 7, 1)}
+                )[0].current_date,
                 "start": fixture.start,
                 "end": fixture.end,
                 "home": fixture.home.name,
