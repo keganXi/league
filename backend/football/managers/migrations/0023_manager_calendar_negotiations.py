@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
                     ("manager", "Manager-initiated"),
                 ],
                 default="listed",
-                max_length=20,
+                max_length=16,
             ),
         ),
     ]
