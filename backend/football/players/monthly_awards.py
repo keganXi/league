@@ -1,5 +1,4 @@
 """Calendar-month player and manager awards for the three supported career leagues."""
-from collections import Counter
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -24,20 +23,14 @@ PLAYER_AWARD_TITLES = {
 }
 
 
-def _rows(team):
-    squad = team.squad
-    groups = (squad.attack, squad.midfield, squad.defence, squad.goalkeeper, squad.subs)
-    return [player for group in groups for player in group]
-
-
 def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None):
     """Persist manager and player snapshots for league awards only."""
     if fixture.cup_id or fixture.league not in SUPPORTED_AWARD_LEAGUES:
         return
 
-    for side, club, manager in (
-        (match.stats.home, fixture.home, home_manager),
-        (match.stats.away, fixture.away, away_manager),
+    for club, manager in (
+        (fixture.home, home_manager),
+        (fixture.away, away_manager),
     ):
         ManagerMatchResult.objects.update_or_create(
             fixture=fixture, club=club,
@@ -48,25 +41,6 @@ def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None)
                 "goals_against": fixture.away_score if club == fixture.home else fixture.home_score,
             },
         )
-        players = _rows(side)
-        scorer_counts = Counter(side.scorers)
-        assist_counts = Counter(side.assists)
-        by_name = {p.full_name: p for p in club.player_club.all()}
-        for performance in players:
-            player = by_name.get(performance.full_name)
-            if player is None:
-                continue
-            PlayerMatchPerformance.objects.update_or_create(
-                fixture=fixture, player=player,
-                defaults={
-                    "club": club, "gw": fixture.gw,
-                    "start": fixture.start, "end": fixture.end,
-                    "match_rating": float(getattr(performance, "form_stat", 0) or 0),
-                    "goals": scorer_counts.get(player.full_name, 0),
-                    "assists": assist_counts.get(player.full_name, 0),
-                    "appeared": True,
-                },
-            )
 
 
 def maybe_award_monthly_honours(league, start, end, completed_gw):
