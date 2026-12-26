@@ -166,6 +166,8 @@ def _record_match_performances(fixture, home_stats, away_stats):
         "dribbles_complete": "dribble_completion",
         "progressive_carries": "progressive_carries_stat",
         "progressive_passes": "progressive_passes_stat",
+        "progressive_carry_attempts": "progressive_carry_attempts_stat",
+        "progressive_pass_attempts": "progressive_pass_attempts_stat",
         "interceptions": "interceptions_stat",
         "tackles": "tackles_stat",
         "crosses": "crosses_stat",
