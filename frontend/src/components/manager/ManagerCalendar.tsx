@@ -165,10 +165,12 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                 <div key={event.id} className="rounded-xl border border-white/[0.07] bg-black/15 p-3">
                   <p className="text-[9px] uppercase tracking-wider text-white/35">{event.subtitle}</p>
                   <p className="mt-2 text-xs font-semibold text-white/85">{event.title}</p>
-                  {event.played && <p className="mt-1 text-[10px] text-white/45">Full time · {event.home_score}–{event.away_score}</p>}
+                  {event.type === "fixture" && event.played && <p className="mt-1 text-[10px] text-white/45">Full time · {event.home_score}–{event.away_score}</p>}
+                  {event.type === "transfer" && <p className="mt-1 text-[10px] text-emerald-200/70">Deal completed</p>}
+                  {event.type === "negotiation" && <p className="mt-1 text-[10px] text-amber-100/65">Negotiation in progress</p>}
                   {event.is_career_match && !event.played && event.watch_token && <button type="button" onClick={() => onOpenFixture(event.watch_token)} className="mt-3 rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-semibold text-[#07110d]">Prepare for match →</button>}
                 </div>
-              )) : <p className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-xs text-white/35">No scheduled fixtures on this date.</p>}
+              )) : <p className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-xs text-white/35">No scheduled fixtures or transfer activity on this date.</p>}
             </div>
             <p className="mt-6 border-t border-white/[0.07] pt-4 text-[10px] leading-5 text-white/35">Continue advances the shared career date by one day. Your club's matchday must be completed before moving past it.</p>
           </aside>
