@@ -2,7 +2,6 @@ from enum import Enum
 from typing import Any, List, Union
 
 # models
-from clubs.models import ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
 
 # models
 from players.models import (
@@ -27,7 +26,9 @@ class Player(BaseModel):
     height: int
     strong_foot: FootChoices
     morale: MoraleChoices
-    club: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices]
+    # Clubs span every playable league; keep this as a string rather than
+    # restricting match snapshots to the three domestic career leagues.
+    club: str
     awards: List
     position: PositionChoices
     alt_position: List[PositionChoices] or List
