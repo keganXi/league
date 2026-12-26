@@ -846,3 +846,52 @@ export const promoteCareerAcademyProspect = async (careerId: number, prospectId:
   if (!res.ok) throw new Error(data.message || "Unable to promote this prospect.");
   return data;
 };
+
+
+export interface CareerCalendarEvent {
+  id: string;
+  type: "fixture" | "transfer" | "negotiation" | "deadline";
+  date: string;
+  title: string;
+  subtitle: string;
+  league: string;
+  played: boolean;
+  is_career_match: boolean;
+  watch_token: string;
+  home: string;
+  away: string;
+  home_image: string;
+  away_image: string;
+  home_score: number;
+  away_score: number;
+}
+
+export interface CareerCalendarData {
+  current_date: string;
+  display_month?: string;
+  season_start: number;
+  club: string;
+  can_advance: boolean;
+  events: CareerCalendarEvent[];
+  blocked_by_fixture?: { watch_token: string; home: string; away: string; date: string };
+}
+
+export const fetchCareerCalendar = async (careerId: number, month?: string): Promise<CareerCalendarData> => {
+  const monthParam = month ? `&month=${encodeURIComponent(month)}` : "";
+  const res = await fetch(apiUrl.concat(`managers/career/calendar/?career_id=${careerId}${monthParam}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load the calendar.");
+  return data as CareerCalendarData;
+};
+
+export const advanceCareerCalendar = async (careerId: number): Promise<CareerCalendarData> => {
+  const res = await fetch(apiUrl.concat("managers/career/calendar/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId }),
+  });
+  const data = await res.json();
+  if (!res.ok && res.status !== 409) throw new Error(data.message || "Unable to advance the calendar.");
+  if (!res.ok) return { ...data, blocked_by_fixture: data.blocked_by_fixture } as CareerCalendarData;
+  return data as CareerCalendarData;
+};
