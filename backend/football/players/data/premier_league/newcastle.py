@@ -666,36 +666,36 @@ PLAYERS = [
         "strong_foot": FootChoices.RIGHT,
         "morale": MoraleChoices.VERY_HAPPY,
         "club": Clubs.ASTON_VILLA,
-        "position": PositionChoices.CM,
-        "alt_position": [PositionChoices.CAM],
+        "position": PositionChoices.CAM,
+        "alt_position": [PositionChoices.CM],
         "xg": 0,
-        "squad_status": SquadStatusChoices.SQUAD,
+        "squad_status": SquadStatusChoices.STAR,
         # Goal Keeping
         "gk": 5.1,
         # Passing
-        "passing": 8.0,
+        "passing": 8.2,
         # Vision
-        "vision": 7.6,
+        "vision": 7.7,
         # Postioning
-        "positioning": 8.1,
+        "positioning": 8.3,
         # Dribbling
-        "dribbling": 8.0,
+        "dribbling": 8.3,
         # Shooting
-        "shooting": 7.6,
+        "shooting": 7.8,
         # Finshing.
-        "finishing": 6.7,
+        "finishing": 7.5,
         # Interceptions
-        "interceptions": 7.8,
+        "interceptions": 7.9,
         # Tackling
-        "tackling": 7.2,
+        "tackling": 7.4,
         # Sprint Speed
-        "speed": 8.1,
+        "speed": 8.4,
         # Crossing
-        "crossing": 7.2,
+        "crossing": 8.1,
         # Physicality
-        "physicality": 7.6,
+        "physicality": 7.8,
         # Fitness
-        "fitness": 7.5,
+        "fitness": 8.0,
         "traits": [],
         "form": 6.0,
         # Market
