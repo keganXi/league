@@ -615,7 +615,7 @@ class CareerCalendarAPI(APIView):
 
 
 class CareerAcademyAPI(APIView):
-    """View and promote the club's 33 academy prospects across three age groups."""
+    """View and promote the club's 44 academy prospects across four age groups."""
 
     def get(self, request):
         career_id = request.query_params.get("career_id")
@@ -627,7 +627,7 @@ class CareerAcademyAPI(APIView):
         return Response({
             "club": career.club.name,
             "club_id": career.club_id,
-            "age_groups": [15, 16, 17],
+            "age_groups": [15, 16, 17, 18],
             "prospects": [{
                 "id": prospect.id,
                 "name": prospect.full_name,
