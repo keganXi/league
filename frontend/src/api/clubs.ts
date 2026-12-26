@@ -118,10 +118,11 @@ export const fetchAllFixtures = async (
   gw: number,
   league: LeagueChoices | string,
   fixtureType: "league" | "cup" = "league",
+  cupName: string = "all",
 ) => {
   const formatLeague = league.toLowerCase().replaceAll(" ", "-");
   const res = await fetch(
-    apiUrl.concat(`clubs/fixtures/all/?gw=${gw}&league=${formatLeague}&fixture_type=${fixtureType}`),
+    apiUrl.concat(`clubs/fixtures/all/?gw=${gw}&league=${formatLeague}&fixture_type=${fixtureType}&cup_name=${encodeURIComponent(cupName)}`),
   );
   const data = res.json();
   return data;
