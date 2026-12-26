@@ -4,7 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from clubs.models import Club, FootballWorldCalendar
-from managers.models import CareerTransferOffer, CareerLoanOffer, ManagerCareer
+from managers.models import CareerTransferOffer, CareerLoanOffer, ManagerCareer, CareerInboxMessage
+from players.models import Player
 from managers.transfer_installments import upfront_transfer_payment
 
 
@@ -18,13 +19,26 @@ def _manager_budget(club):
 def _transfer_ceiling(offer):
     overall = next(
         (float(row.get("overall") or 0) for row in
-         __import__("players.models", fromlist=["Player"]).Player.objects.filter(
+         Player.objects.filter(
              pk=offer.player_id
          ).overall()),
         0.0,
     )
     premium = 1.25 if overall >= 8.0 else 1.15 if overall >= 7.0 else 1.05
     return max(1, int((offer.market_value or offer.asking_price or 1) * premium))
+
+
+def _notify(career, key, subject, body):
+    CareerInboxMessage.objects.get_or_create(
+        career=career,
+        event_key=key,
+        defaults={
+            "category": "transfer",
+            "sender": "Transfer Desk",
+            "subject": subject,
+            "body": body,
+        },
+    )
 
 
 def process_manager_market_negotiations(current_date=None):
@@ -98,6 +112,23 @@ def process_manager_market_negotiations(current_date=None):
                 "offer_amount", "counter_amount", "buyer_counter_amount",
                 "negotiation_rounds", "status", "next_action_date", "resolved_at",
             ))
+            manager_career = ManagerCareer.objects.filter(
+                club_id=offer.buyer_club_id if buyer_is_managed else offer.seller_club_id
+            ).first()
+            if manager_career:
+                if offer.status == "agreed":
+                    response_text = f"The transfer fee for {offer.player.full_name} has been agreed at £{offer.offer_amount:,}. You can now confirm the deal."
+                elif offer.status == "buyer_countered":
+                    counter_value = offer.counter_amount if buyer_is_managed else offer.buyer_counter_amount
+                    response_text = f"The club has countered for {offer.player.full_name} at £{int(counter_value or 0):,}. Review the offer in Recruitment."
+                else:
+                    response_text = f"Negotiations for {offer.player.full_name} have ended without an agreement."
+                _notify(
+                    manager_career,
+                    f"manager-transfer-response-{offer.pk}-{offer.status}-{offer.negotiation_rounds}",
+                    f"{offer.player.full_name}: transfer negotiation update",
+                    response_text,
+                )
             transfer_count += 1
 
     loan_count = 0
@@ -166,6 +197,23 @@ def process_manager_market_negotiations(current_date=None):
                 "recall_terms", "loan_fee", "negotiation_rounds", "status",
                 "next_action_date", "resolved_at",
             ))
+            manager_career = listing.career
+            if manager_career:
+                response_text = (
+                    f"{listing.parent_club.name} has agreed to your loan proposal for {listing.player.full_name}."
+                    if manager_is_borrower and offer.status == "agreed"
+                    else f"{offer.borrower_club.name} has agreed to your loan terms for {listing.player.full_name}."
+                    if not manager_is_borrower and offer.status == "agreed"
+                    else f"{offer.borrower_club.name if not manager_is_borrower else listing.parent_club.name} has countered the loan terms for {listing.player.full_name}."
+                    if offer.status == "buyer_countered"
+                    else f"Loan negotiations for {listing.player.full_name} have ended without agreement."
+                )
+                _notify(
+                    manager_career,
+                    f"manager-loan-response-{offer.pk}-{offer.status}-{offer.negotiation_rounds}",
+                    f"{listing.player.full_name}: loan negotiation update",
+                    response_text,
+                )
             loan_count += 1
 
     return {"transfers": transfer_count, "loans": loan_count}
