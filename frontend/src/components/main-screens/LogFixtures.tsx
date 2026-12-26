@@ -399,6 +399,17 @@ const MidfieldForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
 const LogFixtures: React.FC = () => {
   const [gwState, setGwState] = useState<number>(1);
   const [fixtureType, setFixtureType] = useState<"league" | "cup">("league");
+  const [cupName, setCupName] = useState("all");
+  const cupOptions = [
+    "all",
+    "The FA Cup",
+    "Carabao Cup",
+    "Audi Cup",
+    "Boyle Sports Cup",
+    "Emirates Cup",
+    "Summer Invitational",
+    "Pre-Season Trophy",
+  ];
   const [leagueState, setLeagueState] = useState<LeagueChoices | string>(
     LeagueChoices.PREMIER_LEAGUE,
   );
@@ -411,7 +422,7 @@ const LogFixtures: React.FC = () => {
   const seasonDate = `${store.fixture.at(0)?.start}/${store.fixture.at(0)?.end}`;
 
   useEffect(() => {
-    fetchAllFixtures(gwState, leagueState, fixtureType).then((data) => {
+    fetchAllFixtures(gwState, leagueState, fixtureType, cupName).then((data) => {
       store.loadFixture(data); // load all fixtures.
     });
   }, [gwState, leagueState, fixtureType]);
@@ -461,13 +472,28 @@ const LogFixtures: React.FC = () => {
         <h2 className="text-g-lg font-semibold">{tableAndFixtureState}</h2>
         <h4 className="font-semibold text-md text-center">{seasonDate}</h4>
         {tableAndFixtureState === "Fixtures" && (
-          <div className="flex justify-center gap-2">
-            <button onClick={() => { setFixtureType("league"); setGwState(1); }} className={`px-4 py-1 rounded-full text-sm duration-200 ${fixtureType === "league" ? "bg-white text-stone-900" : "bg-stone-800 hover:bg-stone-700"}`}>
-              League Fixtures
-            </button>
-            <button onClick={() => { setFixtureType("cup"); setGwState(1); }} className={`px-4 py-1 rounded-full text-sm duration-200 ${fixtureType === "cup" ? "bg-white text-stone-900" : "bg-stone-800 hover:bg-stone-700"}`}>
-              Cup Fixtures
-            </button>
+          <div className="flex justify-center items-center gap-3 flex-wrap">
+            <select
+              aria-label="Fixture competition type"
+              value={fixtureType}
+              onChange={(event) => { setFixtureType(event.currentTarget.value as "league" | "cup"); setGwState(1); }}
+              className="text-white bg-stone-800 text-sm rounded-lg px-3 py-2"
+            >
+              <option value="league">League Fixtures</option>
+              <option value="cup">Cup Fixtures</option>
+            </select>
+            {fixtureType === "cup" && (
+              <select
+                aria-label="Cup competition"
+                value={cupName}
+                onChange={(event) => { setCupName(event.currentTarget.value); setGwState(1); }}
+                className="text-white bg-stone-800 text-sm rounded-lg px-3 py-2"
+              >
+                {cupOptions.map((cup) => (
+                  <option key={cup} value={cup}>{cup === "all" ? "All Cup Competitions" : cup}</option>
+                ))}
+              </select>
+            )}
           </div>
         )}
         {tableAndFixtureState === "Fixtures" && (
@@ -537,7 +563,7 @@ const LogFixtures: React.FC = () => {
       {tableAndFixtureState === "Fixtures" && fixtureType === "league" && (
         <SkipSimulation
           onComplete={async () => {
-            const data = await fetchAllFixtures(gwState, leagueState, fixtureType);
+            const data = await fetchAllFixtures(gwState, leagueState, fixtureType, cupName);
             store.loadFixture(data);
           }}
         />
