@@ -29,6 +29,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
   const [error, setError] = useState("");
+  const [showCupFixtures, setShowCupFixtures] = useState(true);
   const [visibleLeagues, setVisibleLeagues] = useState<Record<string, boolean>>({
     "Premier League": true,
     "English Championship League": true,
@@ -58,13 +59,13 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
   const eventsByDate = useMemo(() => {
     const grouped = new Map<string, CareerCalendarEvent[]>();
     for (const event of calendar?.events || []) {
-      if (event.type === "fixture" && !visibleLeagues[event.league]) continue;
+      if (event.type === "fixture" && (event.is_cup ? !showCupFixtures : !visibleLeagues[event.league])) continue;
       const list = grouped.get(event.date) || [];
       list.push(event);
       grouped.set(event.date, list);
     }
     return grouped;
-  }, [calendar?.events, visibleLeagues]);
+  }, [calendar?.events, visibleLeagues, showCupFixtures]);
 
   const gridDays = useMemo(() => {
     const first = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1, 12);
@@ -162,6 +163,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                   </button>
                 );
               })}
+              <button type="button" aria-pressed={showCupFixtures} onClick={() => setShowCupFixtures((value) => !value)} className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold transition ${showCupFixtures ? "border-violet-300/30 bg-violet-300/10 text-violet-100" : "border-white/10 bg-white/[0.025] text-white/35"}`}>{showCupFixtures ? "✓ " : ""}Cup fixtures</button>
               <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] text-white/45">
                 <span className="text-emerald-200">↔</span> Transfer window open
               </span>
@@ -185,7 +187,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                       {transferWindowOpen && <span title="Transfer window open" aria-label="Transfer window open" className="pr-0.5 text-[11px] leading-none text-emerald-200">↔</span>}
                     </div>
                     <div className="mt-1 space-y-0.5">
-                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1 py-0.5 text-[7px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : event.type === "negotiation" ? "bg-amber-200/10 text-amber-100/75" : "bg-white/[0.06] text-white/55"}`}>{event.is_career_match ? "Your match" : event.type === "fixture" ? event.league === "English Championship League" ? "Championship" : event.league : event.title}</div>)}
+                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1 py-0.5 text-[7px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : event.type === "negotiation" ? "bg-amber-200/10 text-amber-100/75" : "bg-white/[0.06] text-white/55"}`}>{event.is_career_match ? "Your match" : event.type === "fixture" ? event.is_cup ? (event.subtitle || "Cup") : event.league === "English Championship League" ? "Championship" : event.league : event.title}</div>)}
                       {dayEvents.length > 2 && <p className="px-1 text-[7px] text-white/35">+{dayEvents.length - 2} more</p>}
                     </div>
                   </button>
@@ -197,11 +199,12 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
 
           <aside className="rounded-2xl border border-white/[0.08] bg-[#101917] p-4">
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Selected day</p>
-            <h2 className="mt-1 text-base font-semibold">{selectedDate ? parseDate(selectedDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "Choose a date"}</h2>
+            <h2 className="mt-1 text-base font-semibold">{selectedDate ? parseDate(selectedDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Choose a date"}</h2>
             <div className="mt-4 space-y-2">
               {selectedEvents.length ? selectedEvents.map((event) => (
                 <div key={event.id} className="rounded-xl border border-white/[0.07] bg-black/15 p-3">
-                  <p className="text-[9px] uppercase tracking-wider text-white/35">{event.subtitle}</p>
+                  <p className="text-[9px] uppercase tracking-wider text-white/35">{event.is_cup ? `${event.subtitle || "Cup"} · Cup fixture` : event.subtitle}</p>
+                  <p className="mt-1 text-[9px] text-white/35">{parseDate(event.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
                   <p className="mt-1.5 text-xs font-semibold text-white/85">{event.title}</p>
                   {event.type === "fixture" && event.played && <p className="mt-1 text-[10px] text-white/45">Full time · {event.home_score}–{event.away_score}</p>}
                   {event.type === "transfer" && <p className="mt-1 text-[10px] text-emerald-200/70">Deal completed</p>}
