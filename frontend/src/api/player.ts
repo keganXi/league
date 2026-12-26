@@ -5,9 +5,11 @@ export const fetchPlayerTable = async (
   option: "scorers" | "assists" | "form" | "shot-conversion" | "midfield-form" | "dribble-success-rate" | "tackles" | "chance-creation" | "highest-xga" | "defensive-contributions" | "progressive-pass-success-rate" | "progressive-carry-success-rate",
   league: LeagueChoices | string,
 ) => {
+  const isCup = league === "The FA Cup" || league === "Carabao Cup";
   const leagueFormat = league.toLowerCase().replaceAll(" ", "-");
+  const query = isCup ? `?cup=${encodeURIComponent(league)}` : "";
   const res = await fetch(
-    apiUrl.concat(`players/table/${option}/${leagueFormat}/`),
+    apiUrl.concat(`players/table/${option}/${leagueFormat}/${query}`),
   );
   const data = res.json();
   console.log(data);
