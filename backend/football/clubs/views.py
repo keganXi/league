@@ -982,6 +982,8 @@ class PlayMatchAPI(APIView):
         wt = payload.get("watch_token", None)
         live_session = payload.get("live_session") in (True, 1, "1", "true", "True")
         gameweek_only = payload.get("gameweek_only") in (True, 1, "1", "true", "True")
+        scheduled_date_only = payload.get("scheduled_date_only") in (True, 1, "1", "true", "True")
+        exclude_club_id = payload.get("exclude_club_id")
 
         ts = season_year()  # timestamp (current season)
 
@@ -993,18 +995,32 @@ class PlayMatchAPI(APIView):
                 fixture_qs.league != LeagueChoices.FRIENDLY
                 and (not live_session or gameweek_only)
             ):  # Keep live kickoff fast; settle the rest of the gameweek separately.
-                gw_fixtures_qs = self.model_class.objects.exclude(
-                    watch_token__token=wt
-                ).filter(
-                    played=False, gw=fixture_qs.gw, end=ts["end"]
-                )
-                if fixture_qs.cup_id:
-                    gw_fixtures_qs = gw_fixtures_qs.filter(
-                        cup_id=fixture_qs.cup_id, cup_round=fixture_qs.cup_round
+                if scheduled_date_only:
+                    # Calendar progression settles every AI fixture on this exact
+                    # date, across competitions, without touching the manager's club.
+                    gw_fixtures_qs = self.model_class.objects.filter(
+                        played=False,
+                        start=fixture_qs.start,
+                        scheduled_date=fixture_qs.scheduled_date,
                     )
+                    if exclude_club_id:
+                        gw_fixtures_qs = gw_fixtures_qs.exclude(
+                            Q(home_id=exclude_club_id) | Q(away_id=exclude_club_id)
+                        )
                 else:
-                    gw_fixtures_qs = gw_fixtures_qs.filter(cup__isnull=True)
-                # Settle only fixtures in the same competition round.
+                    gw_fixtures_qs = self.model_class.objects.exclude(
+                        watch_token__token=wt
+                    ).filter(
+                        played=False, gw=fixture_qs.gw, end=ts["end"]
+                    )
+                    if fixture_qs.cup_id:
+                        gw_fixtures_qs = gw_fixtures_qs.filter(
+                            cup_id=fixture_qs.cup_id, cup_round=fixture_qs.cup_round
+                        )
+                    else:
+                        gw_fixtures_qs = gw_fixtures_qs.filter(cup__isnull=True)
+                # Normal settlement stays competition-round scoped; calendar
+                # settlement is scoped to the exact scheduled date.
                 for item in gw_fixtures_qs:  # iterate over gameweek fixtures
                     # 1st fixture of gameweek.
                     home_players = item.home.player_club.all()
