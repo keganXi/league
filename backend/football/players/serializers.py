@@ -144,6 +144,12 @@ class PlayerTableSerializer(serializers.ModelSerializer):
     saves = serializers.IntegerField(required=False, default=0)
     progressive_carries = serializers.IntegerField(required=False, default=0)
     progressive_passes = serializers.IntegerField(required=False, default=0)
+    progressive_carry_attempts = serializers.IntegerField(required=False, default=0)
+    progressive_pass_attempts = serializers.IntegerField(required=False, default=0)
+    xg_xa = serializers.FloatField(required=False, default=0.0)
+    defensive_contributions = serializers.IntegerField(required=False, default=0)
+    progressive_pass_success_rate = serializers.FloatField(required=False, default=0.0)
+    progressive_carry_success_rate = serializers.FloatField(required=False, default=0.0)
 
     class Meta:
         model = Player
@@ -173,5 +179,11 @@ class PlayerTableSerializer(serializers.ModelSerializer):
             "minutes_played",
             "saves",
             "progressive_carries",
-            "progressive_passes"
+            "progressive_passes",
+            "progressive_carry_attempts",
+            "progressive_pass_attempts",
+            "xg_xa",
+            "defensive_contributions",
+            "progressive_pass_success_rate",
+            "progressive_carry_success_rate"
         ]
