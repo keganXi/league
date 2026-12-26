@@ -81,6 +81,8 @@ class MoraleChoices(models.TextChoices):
 
 class PremierLeagueAwardChoices(models.TextChoices):
     PTOM = "Premier League PTOM"
+    CHAMPIONSHIP_PTOM = "Championship Player of the Month"
+    LA_LIGA_PTOM = "La Liga Player of the Month"
     POTS = "Premier League Player Of The Season"
     YPOTS = "Premier League Young Player Of The Season"
     GOLDEN_BOOT = "Premier League Golden Boot"
