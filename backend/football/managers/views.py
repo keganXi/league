@@ -282,6 +282,7 @@ class CareerCalendarAPI(APIView):
         else:
             next_month = month_start.replace(month=month_start.month + 1)
         fixtures = SeasonFixture.objects.filter(
+            start=season_year()["start"],
             scheduled_date__gte=month_start,
             scheduled_date__lt=next_month,
         ).select_related("home", "away", "watch_token", "cup").order_by(
@@ -336,6 +337,7 @@ class CareerCalendarAPI(APIView):
         today = career.current_date
         month_start = month_start or today.replace(day=1)
         due_match_exists = SeasonFixture.objects.filter(
+            start=season_year()["start"],
             scheduled_date__lte=today,
             played=False,
         ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).exists()
@@ -371,6 +373,7 @@ class CareerCalendarAPI(APIView):
             if career.current_date is None:
                 career.current_date = date(season_year()["start"], 7, 1)
             due_match = SeasonFixture.objects.filter(
+                start=season_year()["start"],
                 scheduled_date__lte=career.current_date,
                 played=False,
             ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).select_related(
