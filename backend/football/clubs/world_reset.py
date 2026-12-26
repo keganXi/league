@@ -4,7 +4,7 @@ from datetime import date
 from django.core.management import call_command
 from django.db import transaction
 
-from clubs.models import Club, SeasonExpectancy, SeasonFixture, WatchToken, FootballWorldCalendar
+from clubs.models import Club, PreSeasonCup, SeasonExpectancy, SeasonFixture, WatchToken, FootballWorldCalendar
 from managers.models import (
     AIClubLoanMarketRun,
     AIClubMarketRun,
@@ -48,6 +48,9 @@ def reset_and_regenerate_world():
     Shortlist.objects.all().delete()
     Transfer.objects.all().delete()
     SeasonFixture.objects.all().delete()
+    # Cup definitions are season-specific world data. Unlike clubs and fixtures,
+    # PreSeasonCup rows survive club deletion because winner/runner-up are SET_NULL.
+    PreSeasonCup.objects.all().delete()
     WatchToken.objects.all().delete()
     SeasonExpectancy.objects.all().delete()
 
