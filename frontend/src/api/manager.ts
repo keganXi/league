@@ -132,6 +132,7 @@ export interface CareerNextFixture {
   gw: number;
   league: string;
   date: string;
+  can_prepare: boolean;
   start: number;
   end: number;
   home: string;
@@ -872,6 +873,7 @@ export interface CareerCalendarEvent {
   is_career_match: boolean;
   is_cup?: boolean;
   watch_token: string;
+  can_prepare?: boolean;
   home: string;
   away: string;
   home_image: string;
@@ -888,6 +890,7 @@ export interface CareerCalendarData {
   can_advance: boolean;
   transfer_window_open?: boolean;
   events: CareerCalendarEvent[];
+  next_playable_fixture?: string;
   blocked_by_fixture?: { watch_token: string; home: string; away: string; date: string };
 }
 
