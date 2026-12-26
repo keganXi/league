@@ -15,6 +15,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from players.admin_views import quick_add_player
 from django.conf.urls.static import static
 from football import settings
 
@@ -26,6 +27,7 @@ NEWS_API = "api/news/"
 
 
 urlpatterns = [
+    path("admin/quick-add-player/", admin.site.admin_view(quick_add_player), name="quick_add_player"),
     path(CLUBS_API, include("clubs.urls")),
     path(PLAYERS_API, include("players.urls")),
     path(MANAGERS_API, include("managers.urls")),
