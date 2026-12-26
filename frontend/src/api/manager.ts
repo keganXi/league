@@ -32,6 +32,7 @@ export interface CareerStart {
   manager_name: string;
   club_id: number;
   club_name: string;
+  club_image: string;
   board_trust: number;
   budget_access_percentage: number;
   club_transfer_budget: number;
