@@ -2476,7 +2476,10 @@ class CareerLoanMarketAPI(APIView):
                 offer.recall_terms = recall_terms
                 offer.loan_fee = loan_fee
                 offer.negotiation_rounds += 1
-                offer.status = "pending"
+                offer.status = (
+                    "pending" if offer.borrower_club_id == career.club_id
+                    else "manager_countered"
+                )
                 offer.next_action_date = response_date
                 offer.save(update_fields=(
                     "duration_gameweeks", "playing_time", "wage_contribution_percent",
