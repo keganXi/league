@@ -131,6 +131,9 @@ export interface CareerNextFixture {
   watch_token: string;
   gw: number;
   league: string;
+  cup_name?: string;
+  cup_round?: string;
+  is_pre_season_cup?: boolean;
   date: string;
   can_prepare: boolean;
   start: number;
@@ -840,6 +843,7 @@ export interface CareerAcademyProspect {
 export interface CareerAcademyData {
   club: string;
   club_id: number;
+  age_groups: number[];
   prospects: CareerAcademyProspect[];
 }
 
@@ -872,6 +876,8 @@ export interface CareerCalendarEvent {
   played: boolean;
   is_career_match: boolean;
   is_cup?: boolean;
+  is_pre_season_cup?: boolean;
+  cup_round?: string;
   watch_token: string;
   can_prepare?: boolean;
   home: string;
