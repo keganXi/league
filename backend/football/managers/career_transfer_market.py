@@ -3,7 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from clubs.models import Club, SeasonFixture
+from clubs.models import Club, SeasonFixture, FootballWorldCalendar
 from managers.models import (
     CareerTransferListing, CareerTransferMarketRun, CareerTransferOffer,
     ManagerCareer,
@@ -65,6 +65,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
     """Generate AI bids after a league round or completed pre-season cup round."""
     gameweek = int(gameweek)
     _expire_previous_season_listings(season_start, league)
+    world_date = FootballWorldCalendar.objects.filter(pk=1).values_list("current_date", flat=True).first()
     if not (1 <= gameweek <= 4 or 20 <= gameweek <= 22):
         return {"offers": 0}
     if not allow_preseason:
@@ -207,6 +208,7 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
                                 player=player, seller_club=seller, buyer_club=buyer,
                                 asking_price=asking_price, market_value=market_value,
                                 approach_type=approach_type, offer_amount=bid,
+                                next_action_date=world_date,
                             )
                     except IntegrityError:
                         continue
