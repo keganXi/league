@@ -66,7 +66,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
               <div className="mb-3 flex items-end justify-between border-b border-white/[0.07] pb-3">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Youth development</p>
-                  <h2 className="mt-1 text-lg font-semibold">Under-{age}s</h2>
+                  <h2 className="mt-1 text-lg font-semibold">Age {age}</h2>
                 </div>
                 <span className="text-[10px] text-white/40">{players.length}/11 positions</span>
               </div>
