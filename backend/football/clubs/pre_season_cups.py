@@ -3,7 +3,7 @@ import random
 from datetime import date, timedelta
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 
 from clubs.models import (
     Club,
@@ -181,13 +181,24 @@ def _english_cup_date(cup, round_name):
     return date(cup.season_start + (1 if month < 7 else 0), month, day)
 
 
+def _available_english_cup_date(cup, round_name, clubs):
+    """Move a cup tie off an existing league/cup date for either club."""
+    match_date = _english_cup_date(cup, round_name)
+    club_ids = [club.pk for club in clubs]
+    while SeasonFixture.objects.filter(
+        start=cup.season_start, scheduled_date=match_date,
+    ).filter(Q(home_id__in=club_ids) | Q(away_id__in=club_ids)).exists():
+        match_date += timedelta(days=1)
+    return match_date
+
+
 def _create_english_cup_round(cup, round_name, entrants, gameweek):
     entrants = list(entrants)
     random.shuffle(entrants)
-    match_date = _english_cup_date(cup, round_name)
     fixtures = []
     for index in range(0, len(entrants), 2):
         home, away = entrants[index], entrants[index + 1]
+        match_date = _available_english_cup_date(cup, round_name, (home, away))
         token = WatchToken.objects.create(token=watch_token())
         fixtures.append(SeasonFixture(
             watch_token=token, start=cup.season_start, end=cup.season_end,
@@ -261,7 +272,8 @@ def advance_english_cup(cup):
                 watch_token=token, start=cup.season_start, end=cup.season_end,
                 gw=next_index + 1, league=fixture.away.league,
                 home=fixture.away, away=fixture.home, cup=cup,
-                cup_round=next_round, scheduled_date=_english_cup_date(cup, next_round),
+                cup_round=next_round,
+                scheduled_date=_available_english_cup_date(cup, next_round, (fixture.away, fixture.home)),
             ))
         SeasonFixture.objects.bulk_create(second_legs)
         return cup
