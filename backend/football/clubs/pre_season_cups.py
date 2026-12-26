@@ -1,5 +1,7 @@
 import random
 
+from datetime import date, timedelta
+
 from django.db import transaction
 from django.db.models import F
 
@@ -112,6 +114,7 @@ def activate_pre_season_cup(cup):
                 away=participants[index + 1],
                 cup=cup,
                 cup_round="Round of 16",
+                scheduled_date=date(cup.season_start, 7, 15),
             ))
         SeasonFixture.objects.bulk_create(fixtures)
         for club in participants:
@@ -196,6 +199,7 @@ def advance_pre_season_cup(cup_id):
                 away=winners[index + 1],
                 cup=cup,
                 cup_round=next_round_name,
+                scheduled_date=date(cup.season_start, 7, 15) + timedelta(days=(round_index + 1) * 7),
             ))
         SeasonFixture.objects.bulk_create(next_fixtures)
         return cup
