@@ -17,7 +17,10 @@ EXCEPTION_BUFFER = 0.15
 def financial_record(club, season_start):
     return ClubFinancialSeason.objects.get_or_create(
         club=club, season_start=int(season_start),
-        defaults={"baseline_budget": max(1, int(club.transfer_budget or 0))},
+        defaults={
+            "league": club.league,
+            "baseline_budget": max(1, int(club.transfer_budget or 0)),
+        },
     )[0]
 
 
@@ -73,7 +76,7 @@ def assess_season_financial_sanctions(season_start):
     ).select_related("club")
     for record in records.iterator():
         league_fixtures = SeasonFixture.objects.filter(
-            start=int(season_start), league=record.club.league
+            start=int(season_start), league=record.league or record.club.league
         )
         if not league_fixtures.exists() or league_fixtures.filter(played=False).exists():
             continue
