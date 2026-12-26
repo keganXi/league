@@ -588,25 +588,14 @@ const LogFixtures: React.FC = () => {
           </select>
         </div>
 
-        {tableAndFixtureState.includes("Top Assists") ||
-        tableAndFixtureState.includes("Top Scorers") ||
-          tableAndFixtureState.includes("Top Form") ||
-          tableAndFixtureState.includes("Midfield Form") ||
-          tableAndFixtureState.includes("Shot Conversion") ||
-          tableAndFixtureState.includes("Dribble Success Rate") ||
-          tableAndFixtureState.includes("Most Tackles") ||
-          tableAndFixtureState.includes("Most Chance Creation") ||
-          tableAndFixtureState.includes("Highest xG + xA") ||
-          tableAndFixtureState.includes("Defensive Contributions") ||
-          tableAndFixtureState.includes("Progressive Pass Success Rate") ||
-          tableAndFixtureState.includes("Progressive Carry Success Rate") ||
-        tableAndFixtureState.includes("Table") ? (
-          // Player table options
-          <div className="flex space-x-6 justify-center text-sm">
-            <SelectPlayerStats setState={setTableAndFixtureState} />
-          </div>
-        ) : (
-          // Pagination
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <label htmlFor="player-statistics" className="text-sm font-medium text-stone-300">
+            Player Statistics
+          </label>
+          <SelectPlayerStats setState={setTableAndFixtureState} />
+        </div>
+
+        {tableAndFixtureState === "Fixtures" && (
           <div className="flex space-x-6 justify-center">
             <button
               onClick={() => onPaginateGW("PREV")}
