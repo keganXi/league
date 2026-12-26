@@ -429,6 +429,7 @@ class CareerCalendarAPI(APIView):
                     "home_score": 0,
                     "away_score": 0,
                 })
+        events.sort(key=lambda event: (event["date"], event["type"], event["title"]))
         return events
 
     @classmethod
