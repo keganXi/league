@@ -60,7 +60,8 @@ logger = logging.getLogger(__name__)
 def _process_completed_preseason_market_round(season_start, gameweek):
     """Run every playable league's market after all active cup fixtures in a GW finish."""
     cup_fixtures = SeasonFixture.objects.filter(
-        start=season_start, gw=gameweek, cup__isnull=False
+        start=season_start, gw=gameweek, cup__isnull=False,
+        league=LeagueChoices.PRE_SEASON_CUP,
     )
     if not cup_fixtures.exists() or cup_fixtures.filter(played=False).exists():
         return
