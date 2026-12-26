@@ -209,7 +209,18 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full bg-emerald-300/[0.07] blur-3xl" />
                 <div className="relative">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/70">Welcome to your new role</p>
-                  <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">{career.club_name}</h2>
+                  <div className="mt-3 flex items-center gap-4">
+                    {career.club_image && (
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20 p-2 sm:h-20 sm:w-20">
+                        <img
+                          src={career.club_image.startsWith("http") ? career.club_image : `${serverUrl}${career.club_image}`}
+                          alt={`${career.club_name} club crest`}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    )}
+                    <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">{career.club_name}</h2>
+                  </div>
                   <p className="mt-3 max-w-xl text-sm leading-6 text-white/45">The work starts now. Get to know your squad, shape your first tactical plan and prepare the team for the season ahead.</p>
                   <div className="mt-7 flex flex-wrap gap-3">
                     <div className="rounded-lg border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-2.5">
