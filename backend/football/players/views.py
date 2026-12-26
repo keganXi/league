@@ -287,16 +287,23 @@ class PlayerTableAPI(generics.ListAPIView):
                 return Player.objects.none()
 
             stat_field = "goals" if self.kwargs["option"] == "scorers" else "assists"
+            performance_filter = Q(
+                match_performances__fixture__start=season_year()["start"],
+                match_performances__fixture__league=league_name,
+                match_performances__fixture__cup__isnull=True,
+                match_performances__club__slug=league,
+            )
             return (
-                Player.objects.annotate(**{
+                Player.objects.filter(performance_filter)
+                .values(
+                    "full_name",
+                    "image",
+                    club=F("match_performances__club__name"),
+                )
+                .annotate(**{
                     stat_field: Sum(
                         f"match_performances__{stat_field}",
-                        filter=Q(
-                            match_performances__fixture__start=season_year()["start"],
-                            match_performances__fixture__league=league_name,
-                            match_performances__fixture__cup__isnull=True,
-                            match_performances__club__slug=league,
-                        ),
+                        filter=performance_filter,
                     )
                 })
                 .exclude(**{f"{stat_field}__lte": 0})
