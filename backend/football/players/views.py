@@ -307,6 +307,8 @@ class PlayerTableAPI(generics.ListAPIView):
             crosses=Sum("match_performances__crosses"),
             crosses_complete=Sum("match_performances__crosses_complete"),
             chance_creation=Sum("match_performances__chance_creation"),
+            chance_creation_complete=Sum("match_performances__chance_creation_complete"),
+            minutes_played=Sum("match_performances__minutes_played"),
             saves=Sum("match_performances__saves"),
             progressive_carries=Sum("match_performances__progressive_carries"),
             progressive_passes=Sum("match_performances__progressive_passes"),
