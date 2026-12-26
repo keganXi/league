@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, fetchCareerInbox, resetFootballWorld } from "../../api/manager";
+import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, fetchCareerInbox, fetchCareerCalendar, resetFootballWorld } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
@@ -30,6 +30,7 @@ const money = (value: number) =>
 
 const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOpenSquad, onOpenTransferHub, onOpenAcademy, onOpenTactics, onOpenCalendar, onOpenMoves, onOpenPlayerAwards, onOpenManagerAwards, onOpenFixture }) => {
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
+  const [careerDate, setCareerDate] = useState<string | null>(null);
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
   const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
@@ -57,6 +58,14 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
       setResetLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    fetchCareerCalendar(career.career_id)
+      .then((calendar) => { if (active) setCareerDate(calendar.current_date); })
+      .catch((error: Error) => console.error("Unable to load the current career date:", error));
+    return () => { active = false; };
+  }, [career.career_id]);
 
   useEffect(() => {
     let active = true;
@@ -198,6 +207,10 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">{career.club_name}</h2>
                   <p className="mt-3 max-w-xl text-sm leading-6 text-white/45">The work starts now. Get to know your squad, shape your first tactical plan and prepare the team for the season ahead.</p>
                   <div className="mt-7 flex flex-wrap gap-3">
+                    <div className="rounded-lg border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-2.5">
+                      <p className="text-[11px] uppercase tracking-wider text-emerald-200/70">In-game date</p>
+                      <p className="mt-1 text-xs font-semibold text-emerald-100">{careerDate ? new Date(`${careerDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Loading date…"}</p>
+                    </div>
                     <div className="rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2.5">
                       <p className="text-[11px] uppercase tracking-wider text-white/45">Manager</p>
                       <p className="mt-1 text-xs font-medium text-white/85">{career.manager_name}</p>
