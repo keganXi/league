@@ -273,8 +273,14 @@ def process_ai_loan_negotiations(current_date):
                 player, listing.duration_gameweeks, listing.playing_time
             )
             window_open = current_date.month in (7, 8, 1)
+            season_start = current_date.year if current_date.month >= 7 else current_date.year - 1
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, _ = transfer_commitment_allowed(
+                borrower, season_start, loan_fee
+            )
             if (
-                not window_open
+                not financially_allowed
+                or not window_open
                 or listing.status != "negotiating"
                 or player.club_id != parent.pk
                 or player.transfer_status != TransferStatusChoices.LOAN_LISTED
@@ -291,7 +297,6 @@ def process_ai_loan_negotiations(current_date):
                 rejected += 1
                 continue
 
-            season_start = current_date.year if current_date.month >= 7 else current_date.year - 1
             start_gameweek = SeasonFixture.objects.filter(
                 start=season_start, league=borrower.league,
                 scheduled_date__gte=current_date,
@@ -302,6 +307,8 @@ def process_ai_loan_negotiations(current_date):
 
             borrower.transfer_budget -= loan_fee
             parent.transfer_budget += loan_fee
+            from managers.financial_fair_play import record_transfer_commitment
+            record_transfer_commitment(borrower, parent, loan_fee, season_start, loan_fee)
             borrower.save(update_fields=("transfer_budget",))
             parent.save(update_fields=("transfer_budget",))
             player.club = borrower
