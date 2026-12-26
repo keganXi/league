@@ -14,6 +14,7 @@ import ManagerTactics from "./components/manager/ManagerTactics";
 import ManagerNews from "./components/manager/ManagerNews";
 import ManagerTransferHub from "./components/manager/ManagerTransferHub";
 import ManagerAcademy from "./components/manager/ManagerAcademy";
+import ManagerCalendar from "./components/manager/ManagerCalendar";
 
 // assets
 import Background from "./assets/images/default-bg.jpg";
@@ -28,7 +29,7 @@ import Exhibition from "./components/main-screens/Exhibition";
 import { baseScreenStyle, serverUrl } from "./utils/utils";
 import { useNavigate } from "react-router-dom";
 
-type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics" | "career-moves" | "career-player-awards" | "career-manager-awards" | "career-transfer-hub" | "career-academy";
+type EntryMode = "start" | "simulator" | "manager-setup" | "club-selection" | "career-ready" | "career-saves" | "career-squad" | "career-tactics" | "career-moves" | "career-player-awards" | "career-manager-awards" | "career-transfer-hub" | "career-academy" | "career-calendar";
 
 const readManagerSession = (): { manager: CreatedManager; career: CareerStart } | null => {
   try {
@@ -101,11 +102,12 @@ const App: React.FC = () => {
         />
       )}
       {entryMode === "career-ready" && managerRecord && career && (
-        <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTransferHub={() => setEntryMode("career-transfer-hub")} onOpenAcademy={() => setEntryMode("career-academy")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenMoves={() => setEntryMode("career-moves")} onOpenPlayerAwards={() => setEntryMode("career-player-awards")} onOpenManagerAwards={() => setEntryMode("career-manager-awards")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
+        <ManagerHome manager={managerRecord} career={career} onExit={() => { localStorage.removeItem("TOUCHLINE_MANAGER_SESSION"); setEntryMode("start"); }} onOpenSquad={() => setEntryMode("career-squad")} onOpenTransferHub={() => setEntryMode("career-transfer-hub")} onOpenAcademy={() => setEntryMode("career-academy")} onOpenTactics={() => setEntryMode("career-tactics")} onOpenCalendar={() => setEntryMode("career-calendar")} onOpenMoves={() => setEntryMode("career-moves")} onOpenPlayerAwards={() => setEntryMode("career-player-awards")} onOpenManagerAwards={() => setEntryMode("career-manager-awards")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} />
       )}
       {entryMode === "career-squad" && career && <ManagerSquad career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "career-transfer-hub" && career && <ManagerTransferHub career={career} onBack={() => setEntryMode("career-ready")} /> }
       {entryMode === "career-academy" && career && <ManagerAcademy careerId={career.career_id} onBack={() => setEntryMode("career-ready")} />}
+      {entryMode === "career-calendar" && career && <ManagerCalendar careerId={career.career_id} onBack={() => setEntryMode("career-ready")} onOpenFixture={(watchToken) => navigate(`/watch-fixtures/${watchToken}?career_id=${career.career_id}`)} /> }
       {entryMode === "career-tactics" && career && <ManagerTactics career={career} onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "career-moves" && career && <ManagerNews mode="moves" onBack={() => setEntryMode("career-ready")} />}{entryMode === "career-player-awards" && career && <ManagerNews mode="player-awards" onBack={() => setEntryMode("career-ready")} />}{entryMode === "career-manager-awards" && career && <ManagerNews mode="manager-awards" onBack={() => setEntryMode("career-ready")} />}
       {entryMode === "simulator" && (
