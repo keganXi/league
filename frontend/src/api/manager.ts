@@ -869,6 +869,7 @@ export interface CareerCalendarEvent {
   league: string;
   played: boolean;
   is_career_match: boolean;
+  is_cup?: boolean;
   watch_token: string;
   home: string;
   away: string;
