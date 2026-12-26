@@ -233,6 +233,8 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            from managers.financial_fair_play import initialise_financial_season
+            initialise_financial_season(season_year()["start"])
             ensure_world_academies()
             for cup in selected_cups:
                 activate_pre_season_cup(cup)
