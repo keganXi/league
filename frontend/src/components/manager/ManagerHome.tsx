@@ -315,6 +315,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       </div>
                     </div>
                     <button type="button" onClick={() => onOpenFixture(nextFixture.watch_token)} className="rounded-lg bg-emerald-300 px-4 py-2.5 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200">Prepare for match <span aria-hidden="true">→</span></button>
+                    </div>
                   </div>
                 ) : (
                   <div className="px-5 py-6">
