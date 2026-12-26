@@ -1759,8 +1759,10 @@ class CareerPlayerSalesAPI(APIView):
 
 
 def career_transfer_window_state(club):
-    """Use the next unplayed club fixture as the Career Mode gameweek clock."""
-    season_start = season_year()["start"]
+    """Use the shared in-game date for transfer-window availability."""
+    world = FootballWorldCalendar.objects.filter(pk=1).first()
+    current_date = world.current_date if world else date(season_year()["start"], 7, 1)
+    season_start = CareerCalendarAPI._season_start_for_date(current_date)
     fixtures = SeasonFixture.objects.filter(start=season_start, league=club.league)
     next_gameweek = fixtures.filter(
         Q(home_id=club.id) | Q(away_id=club.id),
@@ -1770,9 +1772,9 @@ def career_transfer_window_state(club):
         latest = fixtures.aggregate(latest=Max("gw"))["latest"] or 0
         next_gameweek = latest + 1
 
-    if 1 <= next_gameweek <= 4:
+    if (current_date.month == 7) or (current_date.month == 8):
         window = "SUMMER"
-    elif 20 <= next_gameweek <= 22:
+    elif current_date.month == 1:
         window = "JANUARY"
     else:
         window = None
@@ -1781,8 +1783,8 @@ def career_transfer_window_state(club):
         "window": window,
         "is_open": window is not None,
         "label": "Summer" if window == "SUMMER" else "January" if window == "JANUARY" else "Closed",
+        "current_date": current_date.isoformat(),
     }
-
 
 def career_loan_position_group(position):
     if position == "GK":
