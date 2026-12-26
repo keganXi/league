@@ -884,8 +884,15 @@ class CareerDashboardDataAPI(APIView):
                 home["pts"] += 1
                 away["pts"] += 1
 
+        from managers.models import ClubFinancialSeason
+        previous_sanctions = dict(ClubFinancialSeason.objects.filter(
+            club_id__in=standings.keys(), season_start=season_start - 1
+        ).values_list("club_id", "points_deduction"))
         table = list(standings.values())
         for row in table:
+            deduction = int(previous_sanctions.get(row["club_id"], 0) or 0)
+            row["points_deduction"] = deduction
+            row["pts"] -= deduction
             row["gd"] = row["gf"] - row["ga"]
         table.sort(key=lambda row: (row["pts"], row["gd"], row["gf"], row["club"]), reverse=True)
         for index, row in enumerate(table, start=1):
