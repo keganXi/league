@@ -627,7 +627,8 @@ class AllFixturesAPI(APIView):
             .order_by("-end", "scheduled_date", "id")
         )
         serializer = self.serializer_class(qs, many=True)
-        return Response(serializer.data[:10], status=status.HTTP_200_OK)
+        results = serializer.data if fixture_type == "cup" else serializer.data[:10]
+        return Response(results, status=status.HTTP_200_OK)
 
 
 all_fixtures_api = AllFixturesAPI.as_view()
