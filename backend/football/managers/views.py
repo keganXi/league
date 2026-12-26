@@ -1751,38 +1751,18 @@ class CareerPlayerSalesAPI(APIView):
                 if offer.negotiation_rounds >= 3:
                     return Response({"message": "You have reached the maximum of three negotiation rounds."}, status=status.HTTP_409_CONFLICT)
 
-                round_number = offer.negotiation_rounds + 1
-                offer.negotiation_rounds = round_number
+                world = FootballWorldCalendar.objects.filter(pk=1).first()
+                action_date = (world.current_date if world else date(season_year()["start"], 7, 1)) + timedelta(days=1)
+                offer.negotiation_rounds += 1
                 offer.counter_amount = counter_amount
                 offer.buyer_counter_amount = None
-                premium = 1.05
-                if offer.market_value and offer.market_value > 0:
-                    # High-quality/important players can command a 15–25% premium
-                    # over market value when their club is reluctant to sell.
-                    player_overall = next(
-                        (float(row.get("overall") or 0) for row in Player.objects.filter(pk=offer.player_id).overall()),
-                        0.0,
-                    )
-                    premium = 1.25 if player_overall >= 8.0 else 1.15 if player_overall >= 7.0 else 1.05
-                seller_ceiling = int(offer.market_value * premium)
-                if counter_amount <= seller_ceiling and upfront_transfer_payment(counter_amount) <= buyer.transfer_budget:
-                    offer.offer_amount = counter_amount
-                    offer.status = "agreed"
-                else:
-                    # AI flexibility rises through the negotiation rounds, with
-                    # the player's market value as the reference point.
-                    target = min(int(offer.market_value * (0.95 + 0.10 * round_number)), seller_ceiling)
-                    ai_counter = min(counter_amount - 1, target)
-                    if ai_counter > current_amount and upfront_transfer_payment(ai_counter) <= buyer.transfer_budget:
-                        offer.buyer_counter_amount = ai_counter
-                        offer.status = "buyer_countered"
-                    else:
-                        offer.status = "rejected"
-                        offer.resolved_at = timezone.now()
+                offer.status = "manager_countered"
+                offer.next_action_date = action_date
                 offer.save(update_fields=(
                     "negotiation_rounds", "counter_amount", "buyer_counter_amount",
-                    "offer_amount", "status", "resolved_at",
+                    "status", "next_action_date",
                 ))
+                message = f"Your £{counter_amount:,} counteroffer has been sent to {buyer.name}. They will respond on {action_date.strftime('%d %b')}."
             return Response({
                 "message": (
                     f"{buyer.name} has agreed to your fee. Confirm the transfer to complete the deal."
