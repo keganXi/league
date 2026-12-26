@@ -287,7 +287,7 @@ class CareerCalendarAPI(APIView):
         ).select_related("home", "away", "watch_token", "cup").order_by(
             "scheduled_date", "league", "id"
         )
-        return [{
+        events = [{
             "id": f"fixture-{fixture.pk}",
             "type": "fixture",
             "date": fixture.scheduled_date.isoformat(),
@@ -304,6 +304,32 @@ class CareerCalendarAPI(APIView):
             "home_score": fixture.home_score,
             "away_score": fixture.away_score,
         } for fixture in fixtures]
+        window_events = (
+            (date(month_start.year, 7, 1), "Summer transfer window opens"),
+            (date(month_start.year, 8, 31), "Summer transfer window closes"),
+            (date(month_start.year, 1, 1), "January transfer window opens"),
+            (date(month_start.year, 1, 31), "January transfer window closes"),
+        )
+        for event_date, title in window_events:
+            if event_date.year == month_start.year and event_date.month == month_start.month:
+                events.append({
+                    "id": f"window-{event_date.isoformat()}",
+                    "type": "deadline",
+                    "date": event_date.isoformat(),
+                    "title": title,
+                    "subtitle": "Transfer window",
+                    "league": "",
+                    "played": False,
+                    "is_career_match": False,
+                    "watch_token": "",
+                    "home": "",
+                    "away": "",
+                    "home_image": "",
+                    "away_image": "",
+                    "home_score": 0,
+                    "away_score": 0,
+                })
+        return events
 
     @classmethod
     def _payload(cls, career, month_start=None):
