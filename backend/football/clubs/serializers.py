@@ -68,6 +68,7 @@ class SeasonFixtureSerializer(serializers.ModelSerializer):
     home = serializers.SlugField()
     away = serializers.SlugField()
     watch_token = WatchTokenSerializer(read_only=True)
+    cup_name = serializers.CharField(source="cup.name", read_only=True, allow_null=True)
     
     class Meta:
         model = SeasonFixture
