@@ -582,6 +582,7 @@ class CareerCalendarAPI(APIView):
             start=self._season_start_for_date(world.current_date),
             scheduled_date=world.current_date,
             played=False,
+            watch_token__isnull=False,
         ).exclude(
             Q(home_id=career.club_id) | Q(away_id=career.club_id)
         ).select_related("watch_token").order_by("id").first()
