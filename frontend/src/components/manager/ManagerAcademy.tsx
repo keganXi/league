@@ -10,6 +10,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedAge, setSelectedAge] = useState(15);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,10 +37,11 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   };
 
   const prospects = academy?.prospects || [];
-  const ageGroups = [15, 16, 17].map((age) => ({
+  const ageGroups = (academy?.age_groups || [15, 16, 17, 18]).map((age) => ({
     age,
     players: prospects.filter((prospect) => prospect.age === age),
   }));
+  const selectedGroup = ageGroups.find((group) => group.age === selectedAge) || ageGroups[0];
   return (
     <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
       <div className="mx-auto w-full max-w-[1400px] space-y-6">
@@ -49,7 +51,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Player development</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">Youth academy</h1>
-            <p className="mt-1 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/33 prospects</p>
+            <p className="mt-1 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/44 prospects</p>
           </div>
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
@@ -60,9 +62,23 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
       {message && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-xs text-emerald-100">{message}</p>}
       {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[0.06] px-4 py-3 text-xs text-rose-200">{error}</p>}
       {loading ? <p className="py-12 text-center text-sm text-white/40">Loading academy prospects…</p> : (
-        <div className="space-y-8">
-          {ageGroups.map(({ age, players }) => (
-            <section key={age}>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Age group</p>
+              <p className="mt-1 text-xs text-white/40">Choose a squad to view its prospects.</p>
+            </div>
+            <select
+              aria-label="Academy age group"
+              value={selectedAge}
+              onChange={(event) => setSelectedAge(Number(event.currentTarget.value))}
+              className="rounded-lg border border-white/[0.10] bg-[#17221e] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-200/40"
+            >
+              {ageGroups.map(({ age }) => <option key={age} value={age}>U{age}</option>)}
+            </select>
+          </div>
+          {selectedGroup && (
+            <section key={selectedGroup.age}>
               <div className="mb-3 flex items-end justify-between border-b border-white/[0.07] pb-3">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Youth development</p>
@@ -112,7 +128,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
           ))}
               </div>
             </section>
-          ))}
+          )}
         </div>
       )}
       <p className="text-[10px] leading-5 text-white/30">Academy prospects are separate from the senior squad and do not count toward the 40-player limit. Promoting one creates a senior player and immediately fills the vacated academy position with a newly generated prospect in the same position.</p>
