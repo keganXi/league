@@ -154,7 +154,8 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
         else:
             month_next = date(month_start.year, month_number + 1, 1)
         stats = PlayerMatchPerformance.objects.filter(
-            player_id=row["player_id"], fixture__scheduled_date__gte=month_start,
+            player_id=row["player_id"], fixture__league=league,
+            fixture__scheduled_date__gte=month_start,
             fixture__scheduled_date__lt=month_next,
         ).aggregate(goals=Sum("goals"), assists=Sum("assists"))
         totals[row["player_id"]] = {
