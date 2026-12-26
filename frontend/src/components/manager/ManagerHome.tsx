@@ -297,12 +297,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                 ) : nextFixture ? (
                   <div className="flex flex-wrap items-center justify-between gap-5 px-5 py-5">
                     <div className="min-w-0 flex-1">
-                      <p className="mb-4 text-center text-xs font-medium text-emerald-200/75">{(() => {
-                        const matchDate = calendarEvents.find((event) => event.type === "fixture" && event.watch_token === nextFixture.watch_token)?.date;
-                        return matchDate
-                          ? new Date(`${matchDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-                          : "Date to be confirmed";
-                      })()}</p>
+                      <p className="mb-4 text-center text-xs font-medium text-emerald-200/75">{new Date(`${nextFixture.date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
                       <div className="flex min-w-0 items-center justify-center gap-4 sm:gap-6">
                       <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
                         <span className="truncate text-right text-xs font-medium text-white/85">{nextFixture.home}</span>
