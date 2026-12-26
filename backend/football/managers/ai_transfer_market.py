@@ -385,6 +385,7 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     continue
                 failed_listing_ids.add(listing.pk)
                 completed += 1
+                break
 
     return completed
 
