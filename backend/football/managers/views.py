@@ -500,19 +500,31 @@ class CareerCalendarAPI(APIView):
             pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
         )[0].current_date
         month_start = month_start or today.replace(day=1)
-        due_match_exists = SeasonFixture.objects.filter(
+        next_fixture = SeasonFixture.objects.filter(
             start=cls._season_start_for_date(today),
-            scheduled_date__lte=today,
             played=False,
-        ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).exists()
+        ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).select_related(
+            "watch_token"
+        ).order_by("scheduled_date", "id").first()
+        can_prepare_token = (
+            next_fixture.watch_token.token
+            if next_fixture and next_fixture.scheduled_date <= today and next_fixture.watch_token_id
+            else ""
+        )
+        events = cls._events_for_month(career, month_start)
+        for event in events:
+            event["can_prepare"] = bool(
+                can_prepare_token and event.get("watch_token") == can_prepare_token
+            )
         return {
             "current_date": today.isoformat(),
             "display_month": month_start.strftime("%Y-%m"),
             "season_start": cls._season_start_for_date(today),
             "club": career.club.name,
-            "events": cls._events_for_month(career, month_start),
+            "events": events,
+            "next_playable_fixture": can_prepare_token,
             "transfer_window_open": today.month in (7, 8, 1),
-            "can_advance": not due_match_exists,
+            "can_advance": not bool(can_prepare_token),
         }
 
     def get(self, request):
