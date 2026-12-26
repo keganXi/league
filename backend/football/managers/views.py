@@ -1829,13 +1829,7 @@ class CareerPlayerSalesAPI(APIView):
                 ))
                 message = f"Your £{counter_amount:,} counteroffer has been sent to {buyer.name}. They will respond on {action_date.strftime('%d %b')}."
             return Response({
-                "message": (
-                    f"{buyer.name} has agreed to your fee. Confirm the transfer to complete the deal."
-                    if offer.status == "agreed"
-                    else f"{buyer.name} has countered at £{offer.buyer_counter_amount:,}."
-                    if offer.status == "buyer_countered"
-                    else f"{buyer.name} has withdrawn from negotiations."
-                ),
+                "message": message,
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
