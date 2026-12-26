@@ -34,6 +34,17 @@ export interface Player {
   goals: number;
   assists: number;
   apps: number;
+  tackles?: number;
+  interceptions?: number;
+  defensive_contributions?: number;
+  chance_creation?: number;
+  xg_xa?: number;
+  progressive_passes?: number;
+  progressive_pass_attempts?: number;
+  progressive_pass_success_rate?: number;
+  progressive_carries?: number;
+  progressive_carry_attempts?: number;
+  progressive_carry_success_rate?: number;
   squad_status: string;
 
   gk_improved: number;
