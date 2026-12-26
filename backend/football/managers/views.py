@@ -154,9 +154,9 @@ class CareerClubOptionsAPI(APIView):
                 "squad_size": squad.count(),
                 "objective": objective.expectancy if objective else None,
                 "transfer_budget": club.transfer_budget,
-                "available_transfer_budget": int(club.transfer_budget * 0.50),
+                "available_transfer_budget": max(0, int(club.transfer_budget or 0)),
                 "board_trust": 25.0,
-                "budget_access_percentage": 50.0,
+                "budget_access_percentage": 100.0,
             })
         return Response({
             "manager": {"id": manager.id, "name": manager.full_name, "overall": manager.manager_overall(), "influence": manager.influence.overall()},
@@ -1380,7 +1380,7 @@ class CareerRecruitmentAPI(APIView):
                 return Response({"message": "Formal bids can be submitted during the summer (GW1–4) or January (GW20–22) transfer windows."}, status=status.HTTP_400_BAD_REQUEST)
             with transaction.atomic():
                 buyer = Club.objects.select_for_update().get(pk=career.club_id)
-                available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
+                available_budget = max(0, int(buyer.transfer_budget or 0))
                 if upfront_transfer_payment(amount) > available_budget:
                     return Response({"message": "The 65% upfront payment exceeds the transfer budget currently made available by your board."}, status=status.HTTP_400_BAD_REQUEST)
                 player = Player.objects.select_for_update(of=("self",)).select_related("club").filter(pk=player_id).first()
@@ -1461,7 +1461,7 @@ class CareerRecruitmentAPI(APIView):
                     return Response({"message": "Enter a valid counteroffer."}, status=status.HTTP_400_BAD_REQUEST)
                 if amount <= 0 or amount <= offer.offer_amount:
                     return Response({"message": "Your revised bid must be higher than your previous offer."}, status=status.HTTP_400_BAD_REQUEST)
-                available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
+                available_budget = max(0, int(buyer.transfer_budget or 0))
                 if upfront_transfer_payment(amount) > available_budget:
                     return Response({"message": "The 65% upfront payment exceeds your available transfer budget."}, status=status.HTTP_400_BAD_REQUEST)
                 if offer.negotiation_rounds >= 3:
@@ -1486,7 +1486,7 @@ class CareerRecruitmentAPI(APIView):
             if offer.status != "agreed" or not career_transfer_window_state(buyer)["is_open"]:
                 return Response({"message": "The fee must be agreed and the transfer window open before completing this signing."}, status=status.HTTP_409_CONFLICT)
             fee = offer.offer_amount
-            available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
+            available_budget = max(0, int(buyer.transfer_budget or 0))
             upfront = upfront_transfer_payment(fee)
             from managers.financial_fair_play import transfer_commitment_allowed
             financially_allowed, financial_message = transfer_commitment_allowed(
