@@ -398,7 +398,19 @@ class CareerCalendarAPI(APIView):
                 return Response(payload, status=status.HTTP_409_CONFLICT)
             world.current_date = world.current_date + timedelta(days=1)
             world.save(update_fields=("current_date", "updated_at"))
-        return Response(self._payload(career, world_date=world.current_date), status=status.HTTP_200_OK)
+
+        # Only unresolved negotiations due on or before this in-game date are
+        # touched. No background worker or recurring polling is required.
+        from managers.ai_transfer_market import process_ai_transfer_negotiations
+        from managers.ai_loan_market import process_ai_loan_negotiations
+        transfer_activity = process_ai_transfer_negotiations(world.current_date)
+        loan_activity = process_ai_loan_negotiations(world.current_date)
+        payload = self._payload(career, world_date=world.current_date)
+        payload["market_activity"] = {
+            "transfers": transfer_activity,
+            "loans": loan_activity,
+        }
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class CareerAcademyAPI(APIView):
