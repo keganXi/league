@@ -68,6 +68,9 @@ def process_manager_market_negotiations(current_date=None):
             seller_is_managed = ManagerCareer.objects.filter(club_id=offer.seller_club_id).exists()
             ceiling = _transfer_ceiling(offer)
 
+            if seller_is_managed and not buyer_is_managed and offer.status != "manager_countered":
+                # An AI bid remains waiting for the manager until the manager counters.
+                continue
             if buyer_is_managed and not seller_is_managed:
                 # The manager is buying: the AI seller responds to the opening/revised bid.
                 bid = int(offer.counter_amount or offer.offer_amount) if offer.status == "manager_countered" else int(offer.offer_amount)
@@ -133,7 +136,7 @@ def process_manager_market_negotiations(current_date=None):
     loan_count = 0
     due_loans = CareerLoanOffer.objects.filter(
         next_action_date__lte=current_date,
-        status="pending",
+        status__in=("pending", "manager_countered"),
     ).select_related(
         "listing__player", "listing__career", "listing__parent_club", "borrower_club"
     ).order_by("next_action_date", "id")
@@ -146,6 +149,10 @@ def process_manager_market_negotiations(current_date=None):
             if offer.status != "pending" or not offer.next_action_date or offer.next_action_date > current_date:
                 continue
             manager_is_borrower = listing.career.club_id == offer.borrower_club_id
+            if manager_is_borrower and offer.status != "pending":
+                continue
+            if not manager_is_borrower and offer.status != "manager_countered":
+                continue
             budget = _manager_budget(offer.borrower_club) if manager_is_borrower else max(
                 0, int(offer.borrower_club.transfer_budget or 0)
             )
