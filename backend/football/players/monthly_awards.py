@@ -110,7 +110,7 @@ def process_monthly_honours_for_date(current_date):
                 league=league, start=season_start, end=season_end, month=month
             ).exists():
                 _award_manager_of_month(
-                    league, season_start, season_end, award_gw, gameweeks, month
+                    league, season_start, season_end, award_gw, gameweeks, month, fixture_ids
                 )
                 awarded_managers += 1
 
@@ -124,16 +124,16 @@ def process_monthly_honours_for_date(current_date):
             title=title, start=season_start, end=season_end, month=month
         ).exists():
             if _award_player_of_month(
-                league, season_start, season_end, award_gw, gameweeks, month, title
+                league, season_start, season_end, award_gw, gameweeks, month, title, fixture_ids
             ):
                 awarded_players += 1
 
     return {"players": awarded_players, "managers": awarded_managers}
 
 
-def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
+def _award_player_of_month(league, start, end, gw, gameweeks, month, title, fixture_ids):
     rows = list(PlayerMatchPerformance.objects.filter(
-        fixture__league=league, start=start, end=end, gw__in=gameweeks, appeared=True,
+        fixture_id__in=fixture_ids, fixture__league=league, appeared=True,
     ).values("player_id", "player__full_name", "player__club__name").annotate(
         appearances=Count("id"),
         average_rating=Avg("match_rating"),
@@ -207,9 +207,9 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
     return True
 
 
-def _award_manager_of_month(league, start, end, gw, gameweeks, month):
+def _award_manager_of_month(league, start, end, gw, gameweeks, month, fixture_ids):
     results = ManagerMatchResult.objects.filter(
-        league=league, start=start, end=end, gw__in=gameweeks,
+        fixture_id__in=fixture_ids, league=league,
         manager__isnull=False,
     ).select_related("manager", "club")
     totals = {}
