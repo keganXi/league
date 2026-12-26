@@ -255,6 +255,7 @@ class StartCareerAPI(APIView):
             "manager_name": manager.full_name,
             "club_id": club.id,
             "club_name": club.name,
+            "club_image": club.image.url if club.image else "",
             "board_trust": career.board_trust,
             "budget_access_percentage": career.budget_access_percentage,
             "club_transfer_budget": club.transfer_budget,
