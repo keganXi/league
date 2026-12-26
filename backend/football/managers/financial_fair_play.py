@@ -14,12 +14,13 @@ NET_SPEND_MULTIPLIER = 1.00
 EXCEPTION_BUFFER = 0.15
 
 
-def financial_record(club, season_start):
+def financial_record(club, season_start, baseline_budget=None):
+    starting_budget = club.transfer_budget if baseline_budget is None else baseline_budget
     return ClubFinancialSeason.objects.get_or_create(
         club=club, season_start=int(season_start),
         defaults={
             "league": club.league,
-            "baseline_budget": max(1, int(club.transfer_budget or 0)),
+            "baseline_budget": max(1, int(starting_budget or 0)),
         },
     )[0]
 
@@ -53,15 +54,25 @@ def record_transfer_commitment(buyer, seller, fee, season_start, upfront_amount=
     upfront = max(0, int(upfront_amount if upfront_amount is not None else total))
     upfront = min(total, upfront)
     deferred = total - upfront
-    buyer_now = financial_record(buyer, season_start)
-    seller_now = financial_record(seller, season_start)
+    # The helper is called after club budgets have been updated. Reconstruct
+    # pre-deal balances if a club's record has not yet been created this season.
+    buyer_now = financial_record(
+        buyer, season_start, int(buyer.transfer_budget or 0) + upfront
+    )
+    seller_now = financial_record(
+        seller, season_start, int(seller.transfer_budget or 0) - upfront
+    )
     buyer_now.transfer_spend += upfront
     seller_now.transfer_income += upfront
     buyer_now.save(update_fields=("transfer_spend",))
     seller_now.save(update_fields=("transfer_income",))
     if deferred:
-        buyer_next = financial_record(buyer, int(season_start) + 1)
-        seller_next = financial_record(seller, int(season_start) + 1)
+        buyer_next = financial_record(
+            buyer, int(season_start) + 1, int(buyer.transfer_budget or 0) + upfront
+        )
+        seller_next = financial_record(
+            seller, int(season_start) + 1, int(seller.transfer_budget or 0) - upfront
+        )
         buyer_next.transfer_spend += deferred
         seller_next.transfer_income += deferred
         buyer_next.save(update_fields=("transfer_spend",))
