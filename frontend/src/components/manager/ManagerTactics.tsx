@@ -269,6 +269,21 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
   };
 
   const removeSubstitute = (id: number) => setSubstitutes((current) => current.filter((playerId) => playerId !== id));
+  const promoteSubstitute = (id: number) => {
+    if (!selectedSlot) {
+      setNotice("Select a pitch position first.");
+      return;
+    }
+    const outgoing = slots.find((slot) => slot.key === selectedSlot)?.player_id ?? null;
+    if (outgoing !== null && !substitutes.includes(outgoing) && substitutes.length >= 7) {
+      setNotice("Your bench is full. Remove a substitute before making this change.");
+      return;
+    }
+    setSlots((current) => current.map((slot) => slot.key === selectedSlot ? { ...slot, player_id: id } : slot));
+    setSubstitutes((current) => [...current.filter((playerId) => playerId !== id), ...(outgoing !== null && outgoing !== id ? [outgoing] : [])].slice(0, 7));
+    setPlayerCardId(id);
+    setNotice("");
+  };
   const clearSelectedSlot = () => {
     if (!selectedSlot) return;
     setSlots((current) => current.map((slot) => slot.key === selectedSlot ? { ...slot, player_id: null } : slot));
@@ -357,7 +372,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(480px,1.1fr)_minmax(380px,0.9fr)]">
             <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="text-sm font-semibold">Formation & positions</h2><p className="mt-1 text-[11px] text-white/35">Select a position on the pitch, then choose a player from your squad.</p></div>
+                <div><h2 className="text-sm font-semibold">Formation & positions</h2><p className="mt-1 text-[11px] text-white/35">Select a position, then choose a squad player. Use Start beside a substitute to bring them straight into the selected position.</p></div>
                 <select value={formation} onChange={(event) => changeFormation(event.target.value)} className="rounded-lg border border-white/10 bg-[#111b18] px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/50">{Object.keys(formations).map((item) => <option key={item} value={item}>{item}</option>)}</select>
               </div>
 
@@ -409,7 +424,7 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
 
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
                 <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Substitutes</h2><p className="mt-1 text-[11px] text-white/35">Choose up to seven players for the bench.</p></div><span className="text-xs text-white/45">{substitutes.length}/7</span></div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">{substitutes.map((id) => { const player = players.find((item) => item.id === id); return player ? <div key={id} className="rounded-xl border border-white/[0.07] bg-black/20 p-3"><div className="flex items-center gap-2"><button type="button" onClick={() => setPlayerCardId(player.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/10">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs text-emerald-200">{player.name.slice(0,1)}</span>}</span><span className="min-w-0"><span className="block truncate text-xs font-medium text-white">{player.name}</span><span className="mt-0.5 block text-[10px] text-white/40">{player.position} · {player.overall.toFixed(1)} OVR</span></span></button><button type="button" onClick={() => removeSubstitute(id)} aria-label={`Remove ${player.name} from bench`} className="rounded-md px-2 py-1 text-white/35 hover:bg-rose-300/10 hover:text-rose-200">×</button></div><div className="mt-2 flex items-center justify-between"><span className={`rounded-md border px-2 py-1 text-[9px] ${formTone(player.form_rating)}`}>Form {player.form_rating.toFixed(1)}</span><span className="text-[9px] text-white/40">Age {player.age}</span></div>{staminaBar(player)}</div> : null; })}{substitutes.length === 0 && <p className="text-[11px] text-white/30">No substitutes selected yet.</p>}</div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">{substitutes.map((id) => { const player = players.find((item) => item.id === id); return player ? <div key={id} className="rounded-xl border border-white/[0.07] bg-black/20 p-3"><div className="flex items-center gap-2"><button type="button" onClick={() => setPlayerCardId(player.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left"><span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white/10">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs text-emerald-200">{player.name.slice(0,1)}</span>}</span><span className="min-w-0"><span className="block truncate text-xs font-medium text-white">{player.name}</span><span className="mt-0.5 block text-[10px] text-white/40">{player.position} · {player.overall.toFixed(1)} OVR</span></span></button><div className="flex items-center gap-1"><button type="button" onClick={() => promoteSubstitute(id)} disabled={!selectedSlot} className="rounded-md border border-emerald-300/20 px-2 py-1 text-[9px] text-emerald-100/80 hover:bg-emerald-300/10 disabled:opacity-30">Start</button><button type="button" onClick={() => removeSubstitute(id)} aria-label={`Remove ${player.name} from bench`} className="rounded-md px-2 py-1 text-white/35 hover:bg-rose-300/10 hover:text-rose-200">×</button></div></div><div className="mt-2 flex items-center justify-between"><span className={`rounded-md border px-2 py-1 text-[9px] ${formTone(player.form_rating)}`}>Form {player.form_rating.toFixed(1)}</span><span className="text-[9px] text-white/40">Age {player.age}</span></div>{staminaBar(player)}</div> : null; })}{substitutes.length === 0 && <p className="text-[11px] text-white/30">No substitutes selected yet.</p>}</div>
               </div>
 
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
