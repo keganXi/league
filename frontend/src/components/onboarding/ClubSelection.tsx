@@ -162,11 +162,11 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
                       <strong className="text-sm">{money(club.transfer_budget)}</strong>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
-                      <span className="text-xs text-emerald-200/75">Your available funds · 50%</span>
+                      <span className="text-xs text-emerald-200/75">Available transfer funds · 100%</span>
                       <strong className="text-base text-emerald-200">{money(club.available_transfer_budget)}</strong>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full w-1/4 rounded-full bg-emerald-300" />
+                      <div className="h-full w-full rounded-full bg-emerald-300" />
                     </div>
                     <p className="mt-2 text-[10px] leading-4 text-white/30">The board retains control of the remaining 75% until you earn its trust.</p>
                   </div>
