@@ -551,6 +551,50 @@ class CareerCalendarAPI(APIView):
         career = self._career(request.data.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        # Catch up AI fixtures that were scheduled before the current world date.
+        # This runs before checking whether the manager is blocked by their own
+        # fixture, so opening an already-reached matchday cannot leave Friday's
+        # AI results permanently unresolved.
+        world_snapshot, _ = FootballWorldCalendar.objects.get_or_create(
+            pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
+        )
+        missed_ai_fixtures = SeasonFixture.objects.filter(
+            start=self._season_start_for_date(world_snapshot.current_date),
+            scheduled_date__lt=world_snapshot.current_date,
+            scheduled_date__isnull=False,
+            played=False,
+            watch_token__isnull=False,
+        ).exclude(
+            Q(home_id=career.club_id) | Q(away_id=career.club_id)
+        ).exclude(
+            league=LeagueChoices.FRIENDLY
+        ).select_related("watch_token").order_by("scheduled_date", "id")
+
+        missed_dates = list(
+            missed_ai_fixtures.values_list("scheduled_date", flat=True).distinct()
+        )
+        if missed_dates:
+            from rest_framework.test import APIRequestFactory
+            from clubs.views import PlayMatchAPI
+
+            for missed_date in missed_dates:
+                trigger_fixture = missed_ai_fixtures.filter(
+                    scheduled_date=missed_date
+                ).first()
+                if not trigger_fixture or not trigger_fixture.watch_token_id:
+                    continue
+                internal_request = APIRequestFactory().get(
+                    "/api/clubs/play-match/",
+                    {
+                        "watch_token": trigger_fixture.watch_token.token,
+                        "gameweek_only": "true",
+                        "scheduled_date_only": "true",
+                        "exclude_club_id": career.club_id,
+                    },
+                )
+                # This is an internal calendar operation, not an authenticated API call.
+                PlayMatchAPI()._play(internal_request)
+
         with transaction.atomic():
             career = ManagerCareer.objects.select_related("club").get(pk=career.pk)
             world, _ = FootballWorldCalendar.objects.select_for_update().get_or_create(
