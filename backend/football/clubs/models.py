@@ -615,8 +615,15 @@ class Club(models.Model):
         away_loses = away.filter(away_score__lt=F("home_score")).count()
         away_draws = away.filter(away_score=F("home_score")).count()
 
+        points_deduction = 0
+        if ts.start is not None:
+            from managers.models import ClubFinancialSeason
+            points_deduction = ClubFinancialSeason.objects.filter(
+                club_id=self.pk, season_start=int(ts.start) - 1
+            ).values_list("points_deduction", flat=True).first() or 0
+
         table = {
-            "pts": home_pts + away_pts,
+            "pts": home_pts + away_pts - points_deduction,
             "gp": home.count() + away.count(),
             "gf": gf,
             "ga": ga,
@@ -624,6 +631,7 @@ class Club(models.Model):
             "wins": home_wins + away_wins,
             "loses": home_loses + away_loses,
             "draws": home_draws + away_draws,
+            "points_deduction": points_deduction,
         }
 
         return table

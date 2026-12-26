@@ -700,6 +700,18 @@ export interface CareerTransferHubData {
     net_spend: number;
     completed_transfers: number;
   };
+  financial_rules: {
+    baseline_budget: number;
+    transfer_spend: number;
+    transfer_income: number;
+    net_spend: number;
+    gross_allowance: number;
+    net_allowance: number;
+    gross_hard_limit: number;
+    net_hard_limit: number;
+    points_deduction_next_season: number;
+    assessed: boolean;
+  };
   clubs: CareerTransferHubClub[];
   transfers: CareerTransferHubTransfer[];
   available_players: {

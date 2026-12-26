@@ -274,6 +274,26 @@ class ManagerMonthlyAward(models.Model):
     def goal_difference(self):
         return self.goals_for - self.goals_against
 
+
+
+class ClubFinancialSeason(models.Model):
+    """Season-level transfer controls and any sanction deferred to next season."""
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="financial_seasons")
+    season_start = models.IntegerField()
+    league = models.CharField(max_length=100, blank=True, default="")
+    baseline_budget = models.PositiveBigIntegerField(default=1)
+    transfer_spend = models.PositiveBigIntegerField(default=0)
+    transfer_income = models.PositiveBigIntegerField(default=0)
+    points_deduction = models.PositiveSmallIntegerField(default=0)
+    assessed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("club", "season_start"), name="uniq_club_financial_season")
+        ]
+        ordering = ("-season_start", "club__name")
+
 class ManagerTacticsDraft(models.Model):
     """The manager's editable first-team selection and tactical instructions."""
     career = models.OneToOneField(

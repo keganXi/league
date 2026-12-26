@@ -531,6 +531,21 @@ class PromotionAPI(APIView):
                 slug=LeagueChoices.CHAMPIONSHIP.lower().replace(" ", "-"),
             )
 
+            # Deferred payments may already have created next-season records.
+            # Refresh their league snapshot after promotion/relegation is decided.
+            from managers.models import ClubFinancialSeason
+            for next_record in ClubFinancialSeason.objects.filter(
+                season_start=season_year()["start"] + 1
+            ).select_related("club"):
+                if next_record.league != next_record.club.league:
+                    next_record.league = next_record.club.league
+                    next_record.save(update_fields=("league",))
+
+            # Financial breaches are assessed after the season and stored as
+            # deductions for the following season, never applied retroactively.
+            from managers.financial_fair_play import assess_season_financial_sanctions
+            assess_season_financial_sanctions(season_year()["start"])
+
             return Response({"message": "success"}, status=status.HTTP_200_OK)
         return Response(
             {"message": "not all fixtures have been played"}, status=status.HTTP_200_OK

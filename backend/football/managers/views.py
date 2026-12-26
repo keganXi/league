@@ -233,6 +233,8 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            from managers.financial_fair_play import initialise_financial_season
+            initialise_financial_season(season_year()["start"])
             ensure_world_academies()
             for cup in selected_cups:
                 activate_pre_season_cup(cup)
@@ -882,8 +884,15 @@ class CareerDashboardDataAPI(APIView):
                 home["pts"] += 1
                 away["pts"] += 1
 
+        from managers.models import ClubFinancialSeason
+        previous_sanctions = dict(ClubFinancialSeason.objects.filter(
+            club_id__in=standings.keys(), season_start=season_start - 1
+        ).values_list("club_id", "points_deduction"))
         table = list(standings.values())
         for row in table:
+            deduction = int(previous_sanctions.get(row["club_id"], 0) or 0)
+            row["points_deduction"] = deduction
+            row["pts"] -= deduction
             row["gd"] = row["gf"] - row["ga"]
         table.sort(key=lambda row: (row["pts"], row["gd"], row["gf"], row["club"]), reverse=True)
         for index, row in enumerate(table, start=1):
@@ -1478,9 +1487,15 @@ class CareerRecruitmentAPI(APIView):
                 return Response({"message": "The fee must be agreed and the transfer window open before completing this signing."}, status=status.HTTP_409_CONFLICT)
             fee = offer.offer_amount
             available_budget = int(buyer.transfer_budget * career.budget_access_percentage / 100)
-            if upfront_transfer_payment(fee) > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
-                return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
             upfront = upfront_transfer_payment(fee)
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, financial_message = transfer_commitment_allowed(
+                buyer, season_year()["start"], upfront
+            )
+            if not financially_allowed:
+                return Response({"message": financial_message}, status=status.HTTP_409_CONFLICT)
+            if upfront > available_budget or buyer.player_club.count() >= 40 or player.club_id != seller.id or player_is_on_loan(player.pk):
+                return Response({"message": "The deal can no longer be completed: check your available budget, squad size and player availability."}, status=status.HTTP_409_CONFLICT)
             buyer.transfer_budget -= upfront
             seller.transfer_budget += upfront
             buyer.save(update_fields=("transfer_budget",))
@@ -1871,7 +1886,14 @@ class CareerPlayerSalesAPI(APIView):
                 if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
                 else offer.offer_amount
             )
-            if upfront_transfer_payment(final_fee) > buyer.transfer_budget:
+            from managers.financial_fair_play import transfer_commitment_allowed
+            upfront_amount = upfront_transfer_payment(final_fee)
+            allowed, reason = transfer_commitment_allowed(
+                buyer, season_year()["start"], upfront_amount
+            )
+            if not allowed:
+                return Response({"message": reason}, status=status.HTTP_409_CONFLICT)
+            if upfront_amount > buyer.transfer_budget:
                 return Response({"message": f"{buyer.name} no longer has enough budget for the 65% upfront payment."}, status=status.HTTP_409_CONFLICT)
             if buyer.player_club.count() >= 40:
                 return Response({"message": f"{buyer.name} already has 40 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
@@ -2538,6 +2560,12 @@ class CareerLoanMarketAPI(APIView):
             borrower = Club.objects.select_for_update().get(pk=offer.borrower_club_id)
             parent_club = Club.objects.select_for_update().get(pk=listing.parent_club_id)
             agreed_fee = max(0, int(offer.loan_fee or 0))
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, financial_message = transfer_commitment_allowed(
+                borrower, season_year()["start"], agreed_fee
+            )
+            if not financially_allowed:
+                return Response({"message": financial_message}, status=status.HTTP_409_CONFLICT)
             if agreed_fee > max(0, int(borrower.transfer_budget or 0)):
                 return Response({
                     "message": "The borrowing club can no longer afford the agreed loan fee."
@@ -2578,6 +2606,10 @@ class CareerLoanMarketAPI(APIView):
             player.save(update_fields=("club", "transfer_status"))
             borrower.transfer_budget -= agreed_fee
             parent_club.transfer_budget += agreed_fee
+            from managers.financial_fair_play import record_transfer_commitment
+            record_transfer_commitment(
+                borrower, parent_club, agreed_fee, season_year()["start"], agreed_fee
+            )
             borrower.save(update_fields=("transfer_budget",))
             parent_club.save(update_fields=("transfer_budget",))
             Transfer.objects.create(
@@ -3025,6 +3057,14 @@ class CareerTransferHubAPI(APIView):
 
         total_spend = sum(row["transfer_spend"] for row in clubs)
         total_income = sum(row["transfer_income"] for row in clubs)
+        from managers.financial_fair_play import (
+            EXCEPTION_BUFFER, GROSS_SPEND_MULTIPLIER, NET_SPEND_MULTIPLIER,
+            financial_record,
+        )
+        financial = financial_record(career.club, season_start)
+        baseline = max(1, int(financial.baseline_budget))
+        gross_allowance = int(baseline * GROSS_SPEND_MULTIPLIER)
+        net_allowance = int(baseline * NET_SPEND_MULTIPLIER)
         return Response({
             "season_start": season_start,
             "league": selected_league,
@@ -3034,6 +3074,18 @@ class CareerTransferHubAPI(APIView):
                 "total_income": total_income,
                 "net_spend": total_spend - total_income,
                 "completed_transfers": len(transfer_rows),
+            },
+            "financial_rules": {
+                "baseline_budget": baseline,
+                "transfer_spend": int(financial.transfer_spend),
+                "transfer_income": int(financial.transfer_income),
+                "net_spend": int(financial.transfer_spend) - int(financial.transfer_income),
+                "gross_allowance": gross_allowance,
+                "net_allowance": net_allowance,
+                "gross_hard_limit": int(gross_allowance * (1 + EXCEPTION_BUFFER)),
+                "net_hard_limit": int(net_allowance * (1 + EXCEPTION_BUFFER)),
+                "points_deduction_next_season": int(financial.points_deduction),
+                "assessed": financial.assessed,
             },
             "clubs": clubs,
             "transfers": transfer_rows,

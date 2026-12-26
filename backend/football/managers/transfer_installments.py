@@ -18,7 +18,7 @@ def create_permanent_transfer(player, buyer, seller, fee, season_start, season_e
     """Record the full fee while collecting only 65% immediately."""
     total_fee = max(0, int(fee or 0))
     upfront = upfront_transfer_payment(total_fee)
-    return Transfer.objects.create(
+    transfer = Transfer.objects.create(
         player=player,
         club_in=buyer,
         club_out=seller,
@@ -30,6 +30,9 @@ def create_permanent_transfer(player, buyer, seller, fee, season_start, season_e
         start=season_start,
         end=season_end,
     )
+    from managers.financial_fair_play import record_transfer_commitment
+    record_transfer_commitment(buyer, seller, total_fee, season_start, upfront)
+    return transfer
 
 
 def process_due_transfer_instalments(season_start):
