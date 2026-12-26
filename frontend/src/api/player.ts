@@ -2,7 +2,7 @@
 import { apiUrl, LeagueChoices } from "../utils/utils";
 
 export const fetchPlayerTable = async (
-  option: "scorers" | "assists" | "form" | "shot-conversion" | "midfield-form" | "dribble-success-rate",
+  option: "scorers" | "assists" | "form" | "shot-conversion" | "midfield-form" | "dribble-success-rate" | "tackles" | "chance-creation" | "highest-xga" | "defensive-contributions" | "progressive-pass-success-rate" | "progressive-carry-success-rate",
   league: LeagueChoices | string,
 ) => {
   const leagueFormat = league.toLowerCase().replaceAll(" ", "-");
