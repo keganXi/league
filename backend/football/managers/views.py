@@ -262,7 +262,11 @@ class StartCareerAPI(APIView):
 
 
 class CareerCalendarAPI(APIView):
-    """Career-scoped football calendar and explicit one-day world progression."""
+    """Shared football-world calendar and explicit one-day progression."""
+
+    @staticmethod
+    def _season_start_for_date(value):
+        return value.year if value.month >= 7 else value.year - 1
 
     @staticmethod
     def _career(career_id):
@@ -279,7 +283,7 @@ class CareerCalendarAPI(APIView):
         else:
             next_month = month_start.replace(month=month_start.month + 1)
         fixtures = SeasonFixture.objects.filter(
-            start=season_year()["start"],
+            start=CareerCalendarAPI._season_start_for_date(month_start),
             scheduled_date__gte=month_start,
             scheduled_date__lt=next_month,
         ).select_related("home", "away", "watch_token", "cup").order_by(
@@ -336,14 +340,14 @@ class CareerCalendarAPI(APIView):
         )[0].current_date
         month_start = month_start or today.replace(day=1)
         due_match_exists = SeasonFixture.objects.filter(
-            start=season_year()["start"],
+            start=cls._season_start_for_date(today),
             scheduled_date__lte=today,
             played=False,
         ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).exists()
         return {
             "current_date": today.isoformat(),
             "display_month": month_start.strftime("%Y-%m"),
-            "season_start": season_year()["start"],
+            "season_start": cls._season_start_for_date(today),
             "club": career.club.name,
             "events": cls._events_for_month(career, month_start),
             "can_advance": not due_match_exists,
@@ -376,7 +380,7 @@ class CareerCalendarAPI(APIView):
                 pk=1, defaults={"current_date": date(season_year()["start"], 7, 1)}
             )
             due_match = SeasonFixture.objects.filter(
-                start=season_year()["start"],
+                start=self._season_start_for_date(world.current_date),
                 scheduled_date__lte=world.current_date,
                 played=False,
             ).filter(Q(home_id=career.club_id) | Q(away_id=career.club_id)).select_related(
