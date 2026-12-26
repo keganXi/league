@@ -36,6 +36,10 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
   };
 
   const prospects = academy?.prospects || [];
+  const ageGroups = [15, 16, 17].map((age) => ({
+    age,
+    players: prospects.filter((prospect) => prospect.age === age),
+  }));
   return (
     <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
       <div className="mx-auto w-full max-w-[1400px] space-y-6">
@@ -45,7 +49,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/65">Player development</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">Youth academy</h1>
-            <p className="mt-1 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/11 prospects</p>
+            <p className="mt-1 text-sm text-white/45">{academy?.club || "Your club"} · {prospects.length}/33 prospects</p>
           </div>
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
@@ -56,8 +60,18 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
       {message && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-xs text-emerald-100">{message}</p>}
       {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[0.06] px-4 py-3 text-xs text-rose-200">{error}</p>}
       {loading ? <p className="py-12 text-center text-sm text-white/40">Loading academy prospects…</p> : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {prospects.map((prospect) => (
+        <div className="space-y-8">
+          {ageGroups.map(({ age, players }) => (
+            <section key={age}>
+              <div className="mb-3 flex items-end justify-between border-b border-white/[0.07] pb-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">Youth development</p>
+                  <h2 className="mt-1 text-lg font-semibold">Under-{age}s</h2>
+                </div>
+                <span className="text-[10px] text-white/40">{players.length}/11 positions</span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {players.map((prospect) => (
             <article key={prospect.id} className="rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
               <div className="flex items-start gap-3">
                 <div className="flex h-[76px] w-[76px] shrink-0 items-end justify-center overflow-hidden rounded-xl border border-emerald-200/[0.10] bg-gradient-to-b from-[#1b3029] to-[#101917]">
@@ -95,6 +109,9 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
                 {busyId === prospect.id ? "Promoting…" : prospect.can_promote ? "Promote to senior squad" : "Available from age 16"}
               </button>
             </article>
+          ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
