@@ -572,10 +572,11 @@ class CareerCalendarAPI(APIView):
         stamina_ratings = list(
             AttributeRating.objects.filter(
                 pk__in=Player.objects.exclude(stamina__isnull=True).values_list("stamina_id", flat=True)
-            ).only("id", "rating")
+            ).only("id", "rating", "improved")
         )
         for rating in stamina_ratings:
-            rating.rating = min(10.0, max(0.0, float(rating.rating or 0.0)) + 0.5)
+            rating_cap = max(0.0, 10.0 - float(rating.improved or 0.0))
+            rating.rating = min(rating_cap, max(0.0, float(rating.rating or 0.0)) + 0.5)
         if stamina_ratings:
             AttributeRating.objects.bulk_update(stamina_ratings, ["rating"])
 
