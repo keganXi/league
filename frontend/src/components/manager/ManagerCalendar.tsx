@@ -32,7 +32,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
       setCalendar(result);
       const key = month || result.current_date.slice(0, 7);
       setDisplayMonth(key);
-      if (!selectedDate || !selectedDate.startsWith(key)) setSelectedDate(result.current_date);
+      if (!selectedDate || !selectedDate.startsWith(key)) setSelectedDate(month ? `${key}-01` : result.current_date);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load the calendar.");
     } finally {
@@ -147,7 +147,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                   <button key={key} type="button" onClick={() => setSelectedDate(key)} className={`min-h-[94px] border-b border-r border-white/[0.055] p-2 text-left transition sm:min-h-[112px] ${inMonth ? "bg-transparent" : "bg-black/15 text-white/20"} ${selected ? "bg-emerald-300/[0.08] ring-1 ring-inset ring-emerald-300/35" : "hover:bg-white/[0.035]"}`}>
                     <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] ${isToday ? "bg-emerald-300 font-bold text-[#07110d]" : inMonth ? "text-white/65" : "text-white/20"}`}>{day.getDate()}</span>
                     <div className="mt-1 space-y-1">
-                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1.5 py-1 text-[8px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : "bg-white/[0.06] text-white/55"}`}>{event.is_career_match ? "Your match" : event.league}</div>)}
+                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1.5 py-1 text-[8px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : "bg-white/[0.06] text-white/55"}`}>{event.is_career_match ? "Your match" : event.type === "fixture" ? event.league : event.title}</div>)}
                       {dayEvents.length > 2 && <p className="px-1 text-[8px] text-white/35">+{dayEvents.length - 2} more</p>}
                     </div>
                   </button>
