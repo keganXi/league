@@ -205,7 +205,6 @@ class ManagerCareer(models.Model):
     budget_access_percentage = models.FloatField(default=50.0)
     last_reviewed_start = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    current_date = models.DateField(null=True, blank=True, db_index=True)
 
     @property
     def available_transfer_budget(self):
