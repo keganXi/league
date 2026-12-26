@@ -5,10 +5,10 @@ from django.db import migrations, models
 
 def initialise_career_dates(apps, schema_editor):
     ManagerCareer = apps.get_model("managers", "ManagerCareer")
-    for career in ManagerCareer.objects.all().iterator():
-        ManagerCareer.objects.filter(pk=career.pk).update(
-            current_date=datetime.date(2026, 7, 1)
-        )
+    today = datetime.date.today()
+    season_start = today.year if today.month >= 7 else today.year - 1
+    initial_date = datetime.date(season_start, 7, 1)
+    ManagerCareer.objects.all().update(current_date=initial_date)
 
 
 class Migration(migrations.Migration):
