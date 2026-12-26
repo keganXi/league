@@ -502,12 +502,15 @@ class CareerCalendarAPI(APIView):
         # touched. No background worker or recurring polling is required.
         from managers.ai_transfer_market import process_ai_transfer_negotiations
         from managers.ai_loan_market import process_ai_loan_negotiations
+        from managers.ai_market_calendar import process_ai_market_day
         transfer_activity = process_ai_transfer_negotiations(world.current_date)
         loan_activity = process_ai_loan_negotiations(world.current_date)
+        market_scans = process_ai_market_day(world.current_date)
         payload = self._payload(career, world_date=world.current_date)
         payload["market_activity"] = {
             "transfers": transfer_activity,
             "loans": loan_activity,
+            "market_scans": market_scans,
         }
         return Response(payload, status=status.HTTP_200_OK)
 
