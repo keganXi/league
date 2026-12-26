@@ -3,6 +3,7 @@ from django.db.models import Count
 from datetime import timedelta
 from django.utils import timezone
 from managers.market_performance import load_market_snapshot, recent_form_averages
+from managers.club_attraction import build_club_stature_profiles
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
     player_roles, role_depths, available_squad_players,
