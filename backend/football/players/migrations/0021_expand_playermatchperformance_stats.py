@@ -26,4 +26,3 @@ class Migration(migrations.Migration):
         migrations.AddField(model_name="playermatchperformance", name="saves", field=models.PositiveIntegerField(default=0)),
         migrations.AddField(model_name="playermatchperformance", name="minutes_played", field=models.FloatField(default=0.0)),
     ]
-}
