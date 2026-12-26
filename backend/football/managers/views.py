@@ -1408,7 +1408,7 @@ class CareerRecruitmentAPI(APIView):
         with transaction.atomic():
             offer = CareerTransferOffer.objects.select_for_update().select_related("player", "seller_club").filter(
                 pk=offer_id, buyer_club=career.club,
-                status__in=("buyer_countered", "agreed"),
+                status__in=("buyer_countered", "manager_countered", "agreed"),
             ).first()
             if offer is None:
                 return Response({"message": "That negotiation is no longer active."}, status=status.HTTP_404_NOT_FOUND)
@@ -1783,7 +1783,7 @@ class CareerPlayerSalesAPI(APIView):
             return Response({"message": "Choose a valid offer."}, status=status.HTTP_400_BAD_REQUEST)
         offer = CareerTransferOffer.objects.select_related("player", "buyer_club").filter(
             pk=offer_id, seller_club=career.club,
-            status__in=("pending", "buyer_countered", "agreed"),
+            status__in=("pending", "buyer_countered", "manager_countered", "agreed"),
         ).first()
         if offer is None:
             return Response({"message": "That offer is no longer available."}, status=status.HTTP_404_NOT_FOUND)
