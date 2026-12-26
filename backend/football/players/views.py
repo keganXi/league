@@ -312,6 +312,8 @@ class PlayerTableAPI(generics.ListAPIView):
             saves=Sum("match_performances__saves"),
             progressive_carries=Sum("match_performances__progressive_carries"),
             progressive_passes=Sum("match_performances__progressive_passes"),
+            progressive_carry_attempts=Sum("match_performances__progressive_carry_attempts"),
+            progressive_pass_attempts=Sum("match_performances__progressive_pass_attempts"),
             form_rating=Avg("match_performances__match_rating"),
         )
         option = self.kwargs["option"]
@@ -334,6 +336,44 @@ class PlayerTableAPI(generics.ListAPIView):
             return (
                 players.filter(dribbles__gt=5)
                 .order_by("-dribbles", "full_name")[:20]
+            )
+
+        if option == "tackles":
+            return players.filter(tackles__gt=0).order_by("-tackles", "full_name")[:20]
+
+        if option == "chance-creation":
+            return players.filter(chance_creation__gt=0).order_by("-chance_creation", "full_name")[:20]
+
+        if option == "highest-xga":
+            return (
+                players.annotate(xg_xa=F("xg") + F("xa"))
+                .filter(xg_xa__gt=0)
+                .order_by("-xg_xa", "full_name")[:20]
+            )
+
+        if option == "defensive-contributions":
+            return (
+                players.annotate(defensive_contributions=F("tackles") + F("interceptions"))
+                .filter(defensive_contributions__gt=0)
+                .order_by("-defensive_contributions", "full_name")[:20]
+            )
+
+        if option == "progressive-pass-success-rate":
+            return (
+                players.filter(progressive_pass_attempts__gt=0)
+                .annotate(progressive_pass_success_rate=Round(
+                    100.0 * F("progressive_passes") / F("progressive_pass_attempts"), 2
+                ))
+                .order_by("-progressive_pass_success_rate", "-progressive_passes", "full_name")[:20]
+            )
+
+        if option == "progressive-carry-success-rate":
+            return (
+                players.filter(progressive_carry_attempts__gt=0)
+                .annotate(progressive_carry_success_rate=Round(
+                    100.0 * F("progressive_carries") / F("progressive_carry_attempts"), 2
+                ))
+                .order_by("-progressive_carry_success_rate", "-progressive_carries", "full_name")[:20]
             )
 
         if option in ("form", "midfield-form"):
