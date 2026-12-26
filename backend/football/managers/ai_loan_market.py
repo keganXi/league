@@ -140,40 +140,20 @@ def _register_loans(clubs, season_start, gameweek):
     if not listings:
         return 0
 
-    # Loan listings are global. Load each parent club as well as this
-    # league's borrowers so cross-league players have ratings and their
-    # parent squad cache can be updated safely after registration.
-    parent_ids = {listing.parent_club_id for listing in listings}
-    parent_clubs = list(Club.objects.filter(pk__in=parent_ids))
-    snapshot_clubs_by_id = {club.pk: club for club in clubs}
-    snapshot_clubs_by_id.update({club.pk: club for club in parent_clubs})
-    snapshot_clubs = list(snapshot_clubs_by_id.values())
-    players_by_club, ratings = load_market_snapshot(snapshot_clubs)
-    profiles = {}
-    for club in snapshot_clubs:
-        squad = players_by_club.get(club.pk, [])
-        grouped = {}
-        for player in squad:
-            grouped.setdefault(_group(player.position), []).append(
-                ratings.get(player.pk, 0.0)
-            )
-        profiles[club.pk] = {
-            "count": len(squad),
-            "groups": {
-                group: {
-                    "depth": len(values),
-                    "average": sum(values) / len(values) if values else 0.0,
-                }
-                for group, values in grouped.items()
-            },
-        }
+    # Only buyer squads are needed for depth decisions. Ratings for listed
+    # loan players are fetched independently so this stays league-sized.
+    players_by_club, ratings = load_market_snapshot(clubs)
+    listing_ids = {listing.player_id for listing in listings}
+    listing_ratings = {
+        row["id"]: float(row.get("overall") or 0.0)
+        for row in Player.objects.filter(pk__in=listing_ids).overall()
+    }
 
     formations = manager_formations(clubs)
     for borrower in clubs:
-        profile = profiles[borrower.pk]
-        if profile["count"] >= 40:
-            continue
         borrower_squad = players_by_club.get(borrower.pk, [])
+        if len(borrower_squad) >= 40:
+            continue
         requirements = formation_requirements(formations[borrower.pk])
         depths = role_depths(borrower_squad, requirements)
         candidates = []
@@ -186,7 +166,7 @@ def _register_loans(clubs, season_start, gameweek):
             ]
             if not useful_roles:
                 continue
-            player_overall = ratings.get(listing.player_id, 0.0)
+            player_overall = listing_ratings.get(listing.player_id, 0.0)
             role_averages = []
             for role in useful_roles:
                 members = [member for member in borrower_squad if role in player_roles(member)]
@@ -200,7 +180,7 @@ def _register_loans(clubs, season_start, gameweek):
         if not candidates:
             continue
         candidates.sort(key=lambda item: (
-            ratings.get(item.player_id, 0.0), item.playing_time == "prospect",
+            listing_ratings.get(item.player_id, 0.0), item.playing_time == "prospect",
         ), reverse=True)
         listing = candidates[0]
         with transaction.atomic():
