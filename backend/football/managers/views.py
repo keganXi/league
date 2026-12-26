@@ -22,7 +22,7 @@ from managers.ai_loan_market import _list_surplus_players
 from managers.market_performance import load_market_snapshot
 from managers.loan_rules import player_is_on_loan, active_loan_player_ids
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
-from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup
+from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup, ensure_english_cup_competitions
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths, available_squad_players,
@@ -236,6 +236,7 @@ class StartCareerAPI(APIView):
             from managers.financial_fair_play import initialise_financial_season
             initialise_financial_season(season_year()["start"])
             ensure_world_academies()
+            ensure_english_cup_competitions()
             for cup in selected_cups:
                 activate_pre_season_cup(cup)
             previous_text = (
