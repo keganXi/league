@@ -145,14 +145,7 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title):
 
     totals = {}
     for row in eligible:
-        stats = PlayerMatchPerformance.objects.filter(
-            player_id=row["player_id"], start=start, end=end, gw__in=gameweeks,
-            fixture__scheduled_date__year=date(start, 1, 1).year if False else None,
-        ).aggregate(goals=Sum("goals"), assists=Sum("assists"))
-        # Aggregate by the actual calendar month via the fixture date range.
-        month_start = date(start, 1, 1)
-        month_number = date.fromisoformat(f"{start}-01-01").month
-        # Resolve the month from the award label without relying on gameweek numbering.
+        # Aggregate by the actual calendar month, not by a fixed gameweek range.
         from calendar import month_name
         month_number = next((i for i in range(1, 13) if month_name[i] == month), 1)
         month_start = date(start if month_number >= 7 else end, month_number, 1)
