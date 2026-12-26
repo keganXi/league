@@ -22,4 +22,6 @@ export interface Fixture {
     away_score: number,
     played: boolean
     league: string,
+    cup_round?: string,
+    cup_name?: string | null,
 }
