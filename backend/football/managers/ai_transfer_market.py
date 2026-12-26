@@ -1,13 +1,15 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count
+from datetime import timedelta
+from django.utils import timezone
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.squad_planning import (
     can_release_player, formation_requirements, manager_formations,
     player_roles, role_depths, available_squad_players,
 )
 
-from clubs.models import Club, SeasonFixture
-from managers.models import AIClubMarketRun, AIClubTransferListing, ManagerCareer, AcademyProspect
+from clubs.models import Club, SeasonFixture, FootballWorldCalendar
+from managers.models import AIClubMarketRun, AIClubTransferListing, AIClubTransferNegotiation, ManagerCareer, AcademyProspect
 from players.models import Player, Transfer, TransferStatus, TransferStatusChoices
 from players.scouting import _age, _market_valuation, estimated_potential
 from utilities.utils import season_year
@@ -275,7 +277,16 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
     )
 
     formations = manager_formations(clubs)
+    current_date = FootballWorldCalendar.objects.filter(pk=1).values_list("current_date", flat=True).first()
+    if current_date is None:
+        from datetime import date
+        current_date = date(season_start, 7, 1)
+
     for buyer in clubs:
+        if AIClubTransferNegotiation.objects.filter(
+            buyer_club=buyer, status__in=("pending", "countered")
+        ).exists():
+            continue
         buyer_players = players_by_club.get(buyer.pk, [])
         requirements = formation_requirements(formations[buyer.pk])
         # A failed negotiation should not block another suitable target this
@@ -346,73 +357,34 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                 # market round can try again when a suitable listing appears.
                 break
 
-            purchase_completed = False
             with transaction.atomic():
-                locked_listing = AIClubTransferListing.objects.select_for_update().select_related(
-                    "player", "seller_club"
-                ).get(pk=listing.pk)
+                locked_listing = AIClubTransferListing.objects.select_for_update().get(pk=listing.pk)
                 if locked_listing.status != "active":
                     listing.status = locked_listing.status
+                    failed_listing_ids.add(listing.pk)
                     continue
-                player = Player.objects.select_for_update().prefetch_related("alt_position").get(pk=locked_listing.player_id)
-                seller = Club.objects.select_for_update().get(pk=locked_listing.seller_club_id)
+                player = Player.objects.select_for_update().get(pk=locked_listing.player_id)
                 locked_buyer = Club.objects.select_for_update().get(pk=buyer.pk)
-                asking_price = int(locked_listing.asking_price)
-                opening_offer = max(1, int(asking_price * 0.90))
-                seller_counter = max(opening_offer + 1, int(asking_price * 0.98))
-                buyer_ceiling = min(int(locked_buyer.transfer_budget * 100 / 65), int(asking_price * 1.02))
-                buyer_counter = min(
-                    seller_counter - 1, max(opening_offer, int(asking_price * 0.94))
-                )
-                seller_minimum = int(asking_price * 0.94)
-                if opening_offer >= seller_minimum:
-                    agreed_fee = opening_offer
-                elif buyer_counter >= seller_minimum and buyer_counter <= buyer_ceiling:
-                    agreed_fee = buyer_counter
-                elif seller_counter <= buyer_ceiling:
-                    agreed_fee = seller_counter
-                else:
-                    agreed_fee = None
-
                 if (
-                    agreed_fee is not None and player.club_id == seller.pk
-                    and not player_is_on_loan(player.pk)
-                    and locked_buyer.player_club.count() < 40
-                    and upfront_transfer_payment(agreed_fee) <= locked_buyer.transfer_budget
+                    player.club_id != locked_listing.seller_club_id
+                    or player_is_on_loan(player.pk)
+                    or locked_buyer.player_club.count() >= 40
                 ):
-                    upfront = upfront_transfer_payment(agreed_fee)
-                    locked_buyer.transfer_budget -= upfront
-                    seller.transfer_budget += upfront
-                    locked_buyer.save(update_fields=("transfer_budget",))
-                    seller.save(update_fields=("transfer_budget",))
-                    player.club = locked_buyer
-                    player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
-                    player.save(update_fields=("club", "transfer_status"))
-                    create_permanent_transfer(
-                        player, locked_buyer, seller, agreed_fee,
-                        season_start, season_year()["end"],
+                    failed_listing_ids.add(listing.pk)
+                    continue
+                opening_offer = max(1, int(locked_listing.asking_price * 0.90))
+                try:
+                    AIClubTransferNegotiation.objects.create(
+                        listing=locked_listing,
+                        buyer_club=locked_buyer,
+                        offered_fee=opening_offer,
+                        next_action_date=current_date + timedelta(days=1),
                     )
-                    locked_listing.status = "completed"
-                    locked_listing.buyer_club = locked_buyer
-                    locked_listing.completed_gameweek = gameweek
-                    locked_listing.save(update_fields=(
-                        "status", "buyer_club", "completed_gameweek", "updated_at"
-                    ))
-                    purchase_completed = True
-                    buyer.transfer_budget = locked_buyer.transfer_budget
-
-            if not purchase_completed:
+                except IntegrityError:
+                    failed_listing_ids.add(listing.pk)
+                    continue
                 failed_listing_ids.add(listing.pk)
-                continue
-            # Keep the in-memory snapshot and budget cache coherent for this round.
-            club_by_id[seller.pk].transfer_budget = seller.transfer_budget
-            if player in players_by_club.get(seller.pk, []):
-                players_by_club[seller.pk].remove(player)
-            buyer_players.append(player)
-            player.club_id = buyer.pk
-            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
-            listing.status = "completed"
-            completed += 1
+                completed += 1
 
     return completed
 
@@ -479,3 +451,92 @@ def process_ai_transfer_market(season_start, league, gameweek, allow_preseason=F
             return {"listed": listed, "completed": completed}
     except IntegrityError:
         return {"listed": 0, "completed": 0}
+
+
+
+def process_ai_transfer_negotiations(current_date):
+    """Advance due AI-to-AI permanent transfer talks by one simulated day."""
+    due = AIClubTransferNegotiation.objects.filter(
+        status__in=("pending", "countered"),
+        next_action_date__lte=current_date,
+    ).select_related("listing", "listing__player", "listing__seller_club", "buyer_club").order_by(
+        "next_action_date", "created_at"
+    )
+    completed = rejected = countered = 0
+    for item in due:
+        with transaction.atomic():
+            negotiation = AIClubTransferNegotiation.objects.select_for_update().select_related(
+                "listing", "buyer_club"
+            ).get(pk=item.pk)
+            if negotiation.status not in ("pending", "countered"):
+                continue
+            listing = AIClubTransferListing.objects.select_for_update().get(pk=negotiation.listing_id)
+            player = Player.objects.select_for_update().get(pk=listing.player_id)
+            buyer = Club.objects.select_for_update().get(pk=negotiation.buyer_club_id)
+            seller = Club.objects.select_for_update().get(pk=listing.seller_club_id)
+            if (
+                listing.status != "active"
+                or player.club_id != seller.pk
+                or player_is_on_loan(player.pk)
+                or buyer.player_club.count() >= 40
+            ):
+                negotiation.status = "rejected"
+                negotiation.resolved_at = timezone.now()
+                negotiation.save(update_fields=("status", "resolved_at"))
+                rejected += 1
+                continue
+
+            asking = int(listing.asking_price)
+            seller_minimum = max(1, int(asking * 0.94))
+            buyer_ceiling = min(int(buyer.transfer_budget * 100 / 65), int(asking * 1.02))
+            if negotiation.negotiation_rounds == 0:
+                negotiation.seller_counter_fee = max(
+                    negotiation.offered_fee + 1, int(asking * 0.98)
+                )
+                negotiation.negotiation_rounds = 1
+                negotiation.status = "countered"
+                negotiation.next_action_date = current_date + timedelta(days=1)
+                negotiation.save(update_fields=(
+                    "seller_counter_fee", "negotiation_rounds", "status", "next_action_date"
+                ))
+                countered += 1
+                continue
+
+            buyer_counter = max(negotiation.offered_fee, int(asking * 0.94))
+            agreed_fee = None
+            if seller_minimum <= buyer_counter <= buyer_ceiling:
+                agreed_fee = buyer_counter
+            elif seller_minimum <= negotiation.seller_counter_fee <= buyer_ceiling:
+                agreed_fee = negotiation.seller_counter_fee
+
+            upfront = upfront_transfer_payment(agreed_fee) if agreed_fee else 0
+            if agreed_fee is None or upfront > buyer.transfer_budget:
+                negotiation.status = "rejected"
+                negotiation.resolved_at = timezone.now()
+                negotiation.save(update_fields=("status", "resolved_at"))
+                rejected += 1
+                continue
+
+            buyer.transfer_budget -= upfront
+            seller.transfer_budget += upfront
+            buyer.save(update_fields=("transfer_budget",))
+            seller.save(update_fields=("transfer_budget",))
+            player.club = buyer
+            player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
+            player.save(update_fields=("club", "transfer_status"))
+            season_start = current_date.year if current_date.month >= 7 else current_date.year - 1
+            create_permanent_transfer(
+                player, buyer, seller, agreed_fee, season_start, season_start + 1
+            )
+            listing.status = "completed"
+            listing.buyer_club = buyer
+            listing.completed_gameweek = listing.listed_gameweek
+            listing.save(update_fields=(
+                "status", "buyer_club", "completed_gameweek", "updated_at"
+            ))
+            negotiation.agreed_fee = agreed_fee
+            negotiation.status = "completed"
+            negotiation.resolved_at = timezone.now()
+            negotiation.save(update_fields=("agreed_fee", "status", "resolved_at"))
+            completed += 1
+    return {"completed": completed, "countered": countered, "rejected": rejected}
