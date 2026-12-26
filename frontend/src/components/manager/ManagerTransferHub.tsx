@@ -234,6 +234,37 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                   <p className={`mt-3 text-2xl font-semibold tracking-tight ${item.tone}`}>{item.value}</p>
                 </div>)}
               </section>
+              <section className="mt-5 rounded-2xl border border-emerald-200/10 bg-[#101917] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">Club financial rules</p>
+                    <h2 className="mt-1 text-lg font-semibold">Seasonal spending limits</h2>
+                    <p className="mt-1 text-xs text-white/40">The 65% upfront payment counts now; the remaining 35% is charged against next season's allowance.</p>
+                  </div>
+                  <span className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/55">15% controlled exception band</span>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    { label: "Transfer spend this season", value: money(data.financial_rules.transfer_spend) },
+                    { label: "Annual spending allowance", value: money(data.financial_rules.gross_allowance) },
+                    { label: "Net-spend allowance", value: money(data.financial_rules.net_allowance) },
+                    { label: "Net spend this season", value: money(data.financial_rules.net_spend) },
+                  ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-white/35">{item.label}</p>
+                    <p className="mt-2 text-lg font-semibold tabular-nums text-white/85">{item.value}</p>
+                  </div>)}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+                  <p className="text-white/45">Hard ceiling: {money(data.financial_rules.gross_hard_limit)} gross · {money(data.financial_rules.net_hard_limit)} net</p>
+                  <p className={data.financial_rules.points_deduction_next_season > 0 ? "font-semibold text-rose-200" : "text-emerald-200/75"}>
+                    {data.financial_rules.assessed
+                      ? data.financial_rules.points_deduction_next_season > 0
+                        ? `Next-season deduction: ${data.financial_rules.points_deduction_next_season} points`
+                        : "Financial assessment passed"
+                      : "Season-end assessment pending"}
+                  </p>
+                </div>
+              </section>
               <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#101917] p-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/65">League ranking</p><h2 className="mt-1 text-lg font-semibold">Biggest spenders</h2></div>
