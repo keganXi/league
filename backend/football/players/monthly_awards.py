@@ -31,8 +31,8 @@ def _rows(team):
 
 
 def record_monthly_fixture(fixture, match, home_manager=None, away_manager=None):
-    """Persist manager and player snapshots for supported domestic leagues."""
-    if fixture.league not in SUPPORTED_AWARD_LEAGUES:
+    """Persist manager and player snapshots for league awards only."""
+    if fixture.cup_id or fixture.league not in SUPPORTED_AWARD_LEAGUES:
         return
 
     for side, club, manager in (
@@ -151,6 +151,7 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title, fixt
         row["player_id"]: {"goals": row["goals"] or 0, "assists": row["assists"] or 0}
         for row in PlayerMatchPerformance.objects.filter(
             fixture__league=league,
+            fixture__cup__isnull=True,
             fixture__scheduled_date__gte=month_start,
             fixture__scheduled_date__lt=month_next,
         ).values("player_id").annotate(
