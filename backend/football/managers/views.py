@@ -1731,7 +1731,7 @@ class CareerPlayerSalesAPI(APIView):
                 CareerTransferListing.objects.filter(career=career, player=player, status="active").update(status="withdrawn", updated_at=timezone.now())
                 CareerTransferOffer.objects.filter(
                     player=player, seller_club=career.club,
-                    status__in=("pending", "buyer_countered", "agreed"),
+                    status__in=("pending", "buyer_countered", "manager_countered", "agreed"),
                 ).update(status="rejected", resolved_at=timezone.now())
                 return Response({"message": f"{player.full_name} has been removed from the transfer list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
@@ -1893,7 +1893,7 @@ class CareerPlayerSalesAPI(APIView):
             offer.save(update_fields=("status", "next_action_date", "resolved_at"))
             CareerTransferOffer.objects.filter(
                 player=player, seller_club=seller,
-                status__in=("pending", "buyer_countered", "agreed"),
+                status__in=("pending", "buyer_countered", "manager_countered", "agreed"),
             ).exclude(pk=offer.pk).update(status="rejected", resolved_at=timezone.now())
 
         return Response({"message": f"{player.full_name} has been sold to {buyer.name}.", "data": self._payload(career)}, status=status.HTTP_200_OK)
@@ -2291,7 +2291,7 @@ class CareerLoanMarketAPI(APIView):
                         }, status=status.HTTP_409_CONFLICT)
                 if CareerLoanListing.objects.filter(career=career, player=player, status__in=("approached", "listed", "loaned")).exists():
                     return Response({"message": "You already have an active loan negotiation or agreement for this player."}, status=status.HTTP_409_CONFLICT)
-                if CareerLoanOffer.objects.filter(listing__player=player, borrower_club=career.club, status__in=("pending", "buyer_countered", "agreed")).exists():
+                if CareerLoanOffer.objects.filter(listing__player=player, borrower_club=career.club, status__in=("pending", "buyer_countered", "manager_countered", "agreed")).exists():
                     return Response({"message": "You already have an active loan offer for this player."}, status=status.HTTP_409_CONFLICT)
 
                 overall = CareerScoutingAPI.player_overall(player)
@@ -2407,7 +2407,7 @@ class CareerLoanMarketAPI(APIView):
             listing.save(update_fields=("status", "updated_at"))
             listing.player.transfer_status = TransferStatusChoices.NOT_FOR_SALE
             listing.player.save(update_fields=("transfer_status",))
-            listing.offers.filter(status__in=("pending", "buyer_countered", "agreed")).update(status="rejected", resolved_at=timezone.now())
+            listing.offers.filter(status__in=("pending", "buyer_countered", "manager_countered", "agreed")).update(status="rejected", resolved_at=timezone.now())
             return Response({"message": "Player removed from the loan list.", "data": self._payload(career)}, status=status.HTTP_200_OK)
 
         try:
@@ -2587,7 +2587,7 @@ class CareerLoanMarketAPI(APIView):
             offer.next_action_date = world.current_date if world else date(season_year()["start"], 7, 1)
             offer.resolved_at = timezone.now()
             offer.save(update_fields=("status", "next_action_date", "resolved_at"))
-            listing.offers.filter(status__in=("pending", "buyer_countered", "agreed")).exclude(pk=offer.pk).update(
+            listing.offers.filter(status__in=("pending", "buyer_countered", "manager_countered", "agreed")).exclude(pk=offer.pk).update(
                 status="rejected", resolved_at=timezone.now()
             )
         return Response({
