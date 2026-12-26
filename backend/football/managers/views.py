@@ -2251,25 +2251,28 @@ class CareerLoanMarketAPI(APIView):
                     # agreed proposal so another market process cannot list/sell him.
                     player.transfer_status = TransferStatusChoices.LOAN_LISTED
                     player.save(update_fields=("transfer_status",))
+                world = FootballWorldCalendar.objects.filter(pk=1).first()
+                response_date = (world.current_date if world else date(season_year()["start"], 7, 1)) + timedelta(days=2)
                 offer = CareerLoanOffer.objects.create(
                     listing=listing, borrower_club=career.club, duration_gameweeks=duration,
                     playing_time=playing_time, wage_contribution_percent=wage_percent,
-                    recall_terms=recall_terms, loan_fee=loan_fee, status="agreed",
+                    recall_terms=recall_terms, loan_fee=loan_fee, status="pending",
+                    next_action_date=response_date,
                 )
 
             CareerInboxMessage.objects.get_or_create(
-                career=career, event_key=f"manager-loan-offer-{offer.id}-response",
+                career=career, event_key=f"manager-loan-offer-{offer.id}-submitted",
                 defaults={
                     "category": "transfer", "sender": "Transfer Desk",
-                    "subject": f"{player.full_name}: loan offer accepted in principle",
+                    "subject": f"{player.full_name}: loan proposal submitted",
                     "body": (
-                        f"{parent_club.name} has accepted your proposed loan terms for {player.full_name}. "
-                        f"The one-off fee is £{loan_fee:,}. Confirm the agreement in Squad Management to register the loan."
+                        f"Your loan proposal for {player.full_name} has been sent to {parent_club.name}. "
+                        f"They are expected to respond on {response_date.isoformat()}."
                     ),
                 },
             )
             return Response({
-                "message": f"{parent_club.name} has accepted your loan proposal for {player.full_name} in principle. Confirm it in Squad Management to register the loan.",
+                "message": f"Your loan proposal for {player.full_name} has been sent to {parent_club.name}. They will respond on {response_date.strftime('%d %b')}.",
                 "data": self._payload(career),
             }, status=status.HTTP_200_OK)
 
