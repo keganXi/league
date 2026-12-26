@@ -1,0 +1,87 @@
+"""Lightweight club financial rules for the simulated transfer market.
+
+There is currently no player wage/salary data, so this module regulates
+transfer commitments and net spend only. Instalments are booked in the season
+in which each payment falls due.
+"""
+from django.db import transaction
+
+from clubs.models import Club
+from managers.models import ClubFinancialSeason
+
+GROSS_SPEND_MULTIPLIER = 1.50
+NET_SPEND_MULTIPLIER = 1.00
+EXCEPTION_BUFFER = 0.15
+
+
+def financial_record(club, season_start):
+    return ClubFinancialSeason.objects.get_or_create(
+        club=club, season_start=int(season_start),
+        defaults={"baseline_budget": max(1, int(club.transfer_budget or 0))},
+    )[0]
+
+
+def initialise_financial_season(season_start):
+    """Snapshot club budgets before transfer activity begins."""
+    for club in Club.objects.all().only("id", "transfer_budget").iterator():
+        financial_record(club, season_start)
+
+
+def transfer_commitment_allowed(buyer, season_start, upfront_amount):
+    """Enforce the hard ceiling, with a controlled 15% exception band."""
+    record = financial_record(buyer, season_start)
+    baseline = max(1, int(record.baseline_budget))
+    upfront = max(0, int(upfront_amount or 0))
+    gross_limit = int(baseline * GROSS_SPEND_MULTIPLIER * (1 + EXCEPTION_BUFFER))
+    net_limit = int(baseline * NET_SPEND_MULTIPLIER * (1 + EXCEPTION_BUFFER))
+    projected_gross = int(record.transfer_spend) + upfront
+    projected_net = projected_gross - int(record.transfer_income)
+    if projected_gross > gross_limit:
+        return False, "This deal would exceed the club's annual transfer-spending ceiling."
+    if projected_net > net_limit:
+        return False, "This deal would exceed the club's net-spending allowance."
+    return True, ""
+
+
+@transaction.atomic
+def record_transfer_commitment(buyer, seller, fee, season_start, upfront_amount=None):
+    """Record current-season cash and the deferred instalment next season."""
+    total = max(0, int(fee or 0))
+    upfront = max(0, int(upfront_amount if upfront_amount is not None else total))
+    upfront = min(total, upfront)
+    deferred = total - upfront
+    buyer_now = financial_record(buyer, season_start)
+    seller_now = financial_record(seller, season_start)
+    buyer_now.transfer_spend += upfront
+    seller_now.transfer_income += upfront
+    buyer_now.save(update_fields=("transfer_spend",))
+    seller_now.save(update_fields=("transfer_income",))
+    if deferred:
+        buyer_next = financial_record(buyer, int(season_start) + 1)
+        seller_next = financial_record(seller, int(season_start) + 1)
+        buyer_next.transfer_spend += deferred
+        seller_next.transfer_income += deferred
+        buyer_next.save(update_fields=("transfer_spend",))
+        seller_next.save(update_fields=("transfer_income",))
+
+
+def assess_season_financial_sanctions(season_start):
+    """Assess each club once; deductions are stored for the following season."""
+    assessed = 0
+    records = ClubFinancialSeason.objects.filter(
+        season_start=int(season_start), assessed=False
+    ).select_related("club")
+    for record in records.iterator():
+        baseline = max(1, int(record.baseline_budget))
+        gross_allowance = baseline * GROSS_SPEND_MULTIPLIER
+        net_allowance = baseline * NET_SPEND_MULTIPLIER
+        net_spend = int(record.transfer_spend) - int(record.transfer_income)
+        gross_excess = max(0.0, (record.transfer_spend - gross_allowance) / gross_allowance)
+        net_excess = max(0.0, (net_spend - net_allowance) / net_allowance)
+        excess = max(gross_excess, net_excess)
+        deduction = 0 if excess <= 0 else 3 if excess <= 0.10 else 6 if excess <= 0.25 else 9
+        record.points_deduction = deduction
+        record.assessed = True
+        record.save(update_fields=("points_deduction", "assessed"))
+        assessed += 1
+    return assessed
