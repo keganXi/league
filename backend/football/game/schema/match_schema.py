@@ -47,6 +47,8 @@ class PlayerMatchStats(Player):
     dribble_completion: int = 0
     progressive_carries_stat: int = 0
     progressive_passes_stat: int = 0
+    progressive_carry_attempts_stat: int = 0
+    progressive_pass_attempts_stat: int = 0
     interceptions_stat: int = 0
     tackles_stat: int = 0
     goals_stat: int = 0
