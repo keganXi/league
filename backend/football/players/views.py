@@ -277,17 +277,24 @@ class PlayerTableAPI(generics.ListAPIView):
 
     def get_queryset(self):
         league_slug = self.kwargs["league"]
-        league_name = Club.objects.filter(slug=league_slug).values_list("league", flat=True).first()
-        if not league_name:
-            return Player.objects.none()
-
-        competition_filter = Q(
-            match_performances__fixture__start=season_year()["start"],
-            match_performances__fixture__league=league_name,
-            match_performances__fixture__cup__isnull=True,
-            match_performances__club__slug=league_slug,
-            match_performances__appeared=True,
-        )
+        cup_name = self.request.query_params.get("cup")
+        if cup_name:
+            competition_filter = Q(
+                match_performances__fixture__start=season_year()["start"],
+                match_performances__fixture__cup__name=cup_name,
+                match_performances__appeared=True,
+            )
+        else:
+            league_name = Club.objects.filter(slug=league_slug).values_list("league", flat=True).first()
+            if not league_name:
+                return Player.objects.none()
+            competition_filter = Q(
+                match_performances__fixture__start=season_year()["start"],
+                match_performances__fixture__league=league_name,
+                match_performances__fixture__cup__isnull=True,
+                match_performances__club__slug=league_slug,
+                match_performances__appeared=True,
+            )
         players = Player.objects.filter(competition_filter).values(
             "full_name", "image",
             club=F("match_performances__club__name"),
