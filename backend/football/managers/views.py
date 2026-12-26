@@ -380,6 +380,64 @@ class CareerCalendarAPI(APIView):
                 "away_score": 0,
             })
 
+        manager_transfer_talks = CareerTransferOffer.objects.filter(
+            Q(buyer_club=career.club) | Q(seller_club=career.club),
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
+        ).exclude(status="rejected").select_related("player", "seller_club", "buyer_club")
+        for talk in manager_transfer_talks:
+            events.append({
+                "id": f"manager-transfer-{talk.pk}",
+                "type": "transfer" if talk.status == "accepted" else "negotiation",
+                "date": talk.next_action_date.isoformat(),
+                "title": (
+                    f"{talk.player.full_name} transfer completed"
+                    if talk.status == "accepted"
+                    else f"{talk.player.full_name}: transfer talks"
+                ),
+                "subtitle": f"{talk.buyer_club.name} · {talk.seller_club.name}",
+                "league": career.club.league,
+                "played": talk.status == "accepted",
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
+        manager_loan_talks = CareerLoanOffer.objects.filter(
+            listing__career=career,
+            next_action_date__gte=month_start,
+            next_action_date__lt=next_month,
+        ).exclude(status="rejected").select_related(
+            "listing__player", "listing__parent_club", "borrower_club"
+        )
+        for talk in manager_loan_talks:
+            events.append({
+                "id": f"manager-loan-{talk.pk}",
+                "type": "transfer" if talk.status == "accepted" else "negotiation",
+                "date": talk.next_action_date.isoformat(),
+                "title": (
+                    f"{talk.listing.player.full_name} loan completed"
+                    if talk.status == "accepted"
+                    else f"{talk.listing.player.full_name}: loan talks"
+                ),
+                "subtitle": f"{talk.borrower_club.name} · {talk.listing.parent_club.name}",
+                "league": career.club.league,
+                "played": talk.status == "accepted",
+                "is_career_match": False,
+                "watch_token": "",
+                "home": "",
+                "away": "",
+                "home_image": "",
+                "away_image": "",
+                "home_score": 0,
+                "away_score": 0,
+            })
+
         completed_loans = AIClubLoanNegotiation.objects.filter(
             status="completed",
             next_action_date__gte=month_start,
@@ -506,10 +564,13 @@ class CareerCalendarAPI(APIView):
         transfer_activity = process_ai_transfer_negotiations(world.current_date)
         loan_activity = process_ai_loan_negotiations(world.current_date)
         market_scans = process_ai_market_day(world.current_date)
+        from managers.manager_market_calendar import process_manager_market_negotiations
+        manager_activity = process_manager_market_negotiations(world.current_date)
         payload = self._payload(career, world_date=world.current_date)
         payload["market_activity"] = {
             "transfers": transfer_activity,
             "loans": loan_activity,
+            "manager_negotiations": manager_activity,
             "market_scans": market_scans,
         }
         return Response(payload, status=status.HTTP_200_OK)
