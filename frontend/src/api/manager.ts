@@ -872,6 +872,7 @@ export interface CareerCalendarData {
   season_start: number;
   club: string;
   can_advance: boolean;
+  transfer_window_open?: boolean;
   events: CareerCalendarEvent[];
   blocked_by_fixture?: { watch_token: string; home: string; away: string; date: string };
 }
