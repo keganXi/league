@@ -619,6 +619,9 @@ class AllFixturesAPI(APIView):
         fixtures = self.model_class.objects.filter(start=season_year()["start"])
         if fixture_type == "cup":
             fixtures = fixtures.filter(cup__isnull=False, gw=gw)
+            cup_name = request.GET.get("cup_name")
+            if cup_name and cup_name != "all":
+                fixtures = fixtures.filter(cup__name=cup_name)
         else:
             fixtures = fixtures.filter(slug=league, gw=gw, cup__isnull=True)
         qs = (
