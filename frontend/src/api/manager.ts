@@ -131,6 +131,7 @@ export interface CareerNextFixture {
   watch_token: string;
   gw: number;
   league: string;
+  date: string;
   start: number;
   end: number;
   home: string;
