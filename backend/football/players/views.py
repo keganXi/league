@@ -291,35 +291,46 @@ class PlayerTableAPI(generics.ListAPIView):
         players = Player.objects.filter(competition_filter).values(
             "full_name", "image",
             club=F("match_performances__club__name"),
+        ).annotate(
+            goals=Sum("match_performances__goals"),
+            assists=Sum("match_performances__assists"),
+            shots=Sum("match_performances__shots"),
+            shots_on_target=Sum("match_performances__shots_on_target"),
+            xg=Sum("match_performances__xg"),
+            xa=Sum("match_performances__xa"),
+            dribbles=Sum("match_performances__dribbles"),
+            dribbles_complete=Sum("match_performances__dribbles_complete"),
+            tackles=Sum("match_performances__tackles"),
+            interceptions=Sum("match_performances__interceptions"),
+            passes=Sum("match_performances__passes"),
+            passes_complete=Sum("match_performances__passes_complete"),
+            crosses=Sum("match_performances__crosses"),
+            crosses_complete=Sum("match_performances__crosses_complete"),
+            chance_creation=Sum("match_performances__chance_creation"),
+            saves=Sum("match_performances__saves"),
+            progressive_carries=Sum("match_performances__progressive_carries"),
+            progressive_passes=Sum("match_performances__progressive_passes"),
+            form_rating=Avg("match_performances__match_rating"),
         )
         option = self.kwargs["option"]
 
         if option in ("scorers", "assists"):
             field = "goals" if option == "scorers" else "assists"
             return (
-                players.annotate(**{field: Sum("match_performances__" + field)})
-                .exclude(**{field + "__lte": 0})
+                players.exclude(**{field + "__lte": 0})
                 .order_by("-" + field, "full_name")
             )
 
         if option == "shot-conversion":
             return (
-                players.annotate(
-                    goals=Sum("match_performances__goals"),
-                    shots=Sum("match_performances__shots"),
-                )
-                .filter(shots__gt=20)
+                players.filter(shots__gt=20)
                 .annotate(shot_conversion=Round(100.0 * F("goals") / F("shots"), 3))
                 .order_by("-shots", "full_name")
             )
 
         if option == "dribble-success-rate":
             return (
-                players.annotate(
-                    dribbles=Sum("match_performances__dribbles"),
-                    dribbles_complete=Sum("match_performances__dribbles_complete"),
-                )
-                .filter(dribbles__gt=5)
+                players.filter(dribbles__gt=5)
                 .order_by("-dribbles", "full_name")[:20]
             )
 
