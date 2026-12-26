@@ -393,6 +393,7 @@ const MidfieldForm: React.FC<{ league: LeagueChoices | string }> = (props) => {
 
 const LogFixtures: React.FC = () => {
   const [gwState, setGwState] = useState<number>(1);
+  const [fixtureType, setFixtureType] = useState<"league" | "cup">("league");
   const [leagueState, setLeagueState] = useState<LeagueChoices | string>(
     LeagueChoices.PREMIER_LEAGUE,
   );
@@ -405,16 +406,16 @@ const LogFixtures: React.FC = () => {
   const seasonDate = `${store.fixture.at(0)?.start}/${store.fixture.at(0)?.end}`;
 
   useEffect(() => {
-    fetchAllFixtures(gwState, leagueState).then((data) => {
+    fetchAllFixtures(gwState, leagueState, fixtureType).then((data) => {
       store.loadFixture(data); // load all fixtures.
     });
-  }, [gwState, leagueState]);
+  }, [gwState, leagueState, fixtureType]);
 
   const onPaginateGW = (paginate: "NEXT" | "PREV" = "NEXT") => {
     if (paginate === "PREV") {
       setGwState(gwState === 1 ? gwState : gwState - 1);
     } else {
-      setGwState(gwState >= 38 ? gwState : gwState + 1);
+      setGwState(gwState >= (fixtureType === "cup" ? 8 : 38) ? gwState : gwState + 1);
     }
   };
 
@@ -454,7 +455,19 @@ const LogFixtures: React.FC = () => {
       <div className="text-center space-y-4">
         <h2 className="text-g-lg font-semibold">{tableAndFixtureState}</h2>
         <h4 className="font-semibold text-md text-center">{seasonDate}</h4>
-        <h4 className="font-semibold text-md text-center">Gw {gwState}</h4>
+        {tableAndFixtureState === "Fixtures" && (
+          <div className="flex justify-center gap-2">
+            <button onClick={() => { setFixtureType("league"); setGwState(1); }} className={`px-4 py-1 rounded-full text-sm duration-200 ${fixtureType === "league" ? "bg-white text-stone-900" : "bg-stone-800 hover:bg-stone-700"}`}>
+              League Fixtures
+            </button>
+            <button onClick={() => { setFixtureType("cup"); setGwState(1); }} className={`px-4 py-1 rounded-full text-sm duration-200 ${fixtureType === "cup" ? "bg-white text-stone-900" : "bg-stone-800 hover:bg-stone-700"}`}>
+              Cup Fixtures
+            </button>
+          </div>
+        )}
+        {tableAndFixtureState === "Fixtures" && (
+          <h4 className="font-semibold text-md text-center">{fixtureType === "cup" ? `Cup Round ${gwState}` : `Gw ${gwState}`}</h4>
+        )}
         <div className="flex space-x-6 justify-center">
           {/* Load Tables */}
           <button
@@ -516,10 +529,10 @@ const LogFixtures: React.FC = () => {
         )}
       </div>
 
-      {tableAndFixtureState === "Fixtures" && (
+      {tableAndFixtureState === "Fixtures" && fixtureType === "league" && (
         <SkipSimulation
           onComplete={async () => {
-            const data = await fetchAllFixtures(gwState, leagueState);
+            const data = await fetchAllFixtures(gwState, leagueState, fixtureType);
             store.loadFixture(data);
           }}
         />
