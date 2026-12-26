@@ -863,7 +863,7 @@ class CareerDashboardDataAPI(APIView):
             return Response({"message": "That league is not available in this season."}, status=status.HTTP_400_BAD_REQUEST)
 
         played_fixtures = SeasonFixture.objects.filter(
-            league=selected_league, start=season_start, played=True
+            league=selected_league, start=season_start, played=True, cup__isnull=True
         ).select_related("home", "away")
 
         standings = {}
@@ -915,8 +915,10 @@ class CareerDashboardDataAPI(APIView):
         for index, row in enumerate(table, start=1):
             row["position"] = index
 
+        # Domestic cup fixtures share the club's league value, so exclude
+        # linked cup competitions explicitly from all league schedule data.
         base_fixtures = SeasonFixture.objects.filter(
-            league=selected_league, start=season_start
+            league=selected_league, start=season_start, cup__isnull=True
         ).select_related("home", "away", "watch_token")
         upcoming = list(base_fixtures.filter(played=False).order_by("gw", "id"))
         career_upcoming = [
