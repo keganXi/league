@@ -4,8 +4,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from clubs.models import Club, FootballWorldCalendar
-from managers.models import CareerTransferOffer, CareerLoanOffer, ManagerCareer, CareerInboxMessage
-from players.models import Player
+from managers.models import (
+    CareerTransferOffer, CareerLoanOffer, ManagerCareer, CareerInboxMessage,
+    AIClubLoanListing,
+)
+from players.models import Player, TransferStatusChoices
 from managers.transfer_installments import upfront_transfer_payment
 
 
@@ -203,6 +206,23 @@ def process_manager_market_negotiations(current_date=None):
                 "next_action_date", "resolved_at",
             ))
             manager_career = listing.career
+            if manager_is_borrower and offer.status == "rejected":
+                listing.status = "withdrawn"
+                listing.save(update_fields=("status", "updated_at"))
+                reserved = AIClubLoanListing.objects.filter(
+                    player_id=listing.player_id,
+                    parent_club_id=listing.parent_club_id,
+                    season_start=listing.season_start,
+                    status="negotiating",
+                )
+                if reserved.exists():
+                    reserved.update(status="listed", updated_at=timezone.now())
+                else:
+                    Player.objects.filter(
+                        pk=listing.player_id,
+                        club_id=listing.parent_club_id,
+                        transfer_status=TransferStatusChoices.LOAN_LISTED,
+                    ).update(transfer_status=TransferStatusChoices.NOT_FOR_SALE)
             if manager_career:
                 response_text = (
                     f"{listing.parent_club.name} has agreed to your loan proposal for {listing.player.full_name}."
