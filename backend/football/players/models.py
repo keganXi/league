@@ -791,6 +791,8 @@ class PlayerMatchPerformance(SeasonTimeStamp):
     dribbles_complete = models.PositiveIntegerField(default=0)
     progressive_carries = models.PositiveIntegerField(default=0)
     progressive_passes = models.PositiveIntegerField(default=0)
+    progressive_carry_attempts = models.PositiveIntegerField(default=0)
+    progressive_pass_attempts = models.PositiveIntegerField(default=0)
     interceptions = models.PositiveIntegerField(default=0)
     tackles = models.PositiveIntegerField(default=0)
     crosses = models.PositiveIntegerField(default=0)
