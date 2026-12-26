@@ -3044,6 +3044,14 @@ class CareerTransferHubAPI(APIView):
 
         total_spend = sum(row["transfer_spend"] for row in clubs)
         total_income = sum(row["transfer_income"] for row in clubs)
+        from managers.financial_fair_play import (
+            EXCEPTION_BUFFER, GROSS_SPEND_MULTIPLIER, NET_SPEND_MULTIPLIER,
+            financial_record,
+        )
+        financial = financial_record(career.club, season_start)
+        baseline = max(1, int(financial.baseline_budget))
+        gross_allowance = int(baseline * GROSS_SPEND_MULTIPLIER)
+        net_allowance = int(baseline * NET_SPEND_MULTIPLIER)
         return Response({
             "season_start": season_start,
             "league": selected_league,
@@ -3053,6 +3061,18 @@ class CareerTransferHubAPI(APIView):
                 "total_income": total_income,
                 "net_spend": total_spend - total_income,
                 "completed_transfers": len(transfer_rows),
+            },
+            "financial_rules": {
+                "baseline_budget": baseline,
+                "transfer_spend": int(financial.transfer_spend),
+                "transfer_income": int(financial.transfer_income),
+                "net_spend": int(financial.transfer_spend) - int(financial.transfer_income),
+                "gross_allowance": gross_allowance,
+                "net_allowance": net_allowance,
+                "gross_hard_limit": int(gross_allowance * (1 + EXCEPTION_BUFFER)),
+                "net_hard_limit": int(net_allowance * (1 + EXCEPTION_BUFFER)),
+                "points_deduction_next_season": int(financial.points_deduction),
+                "assessed": financial.assessed,
             },
             "clubs": clubs,
             "transfers": transfer_rows,
