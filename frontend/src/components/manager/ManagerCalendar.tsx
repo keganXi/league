@@ -187,7 +187,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
                       {transferWindowOpen && <span title="Transfer window open" aria-label="Transfer window open" className="pr-0.5 text-[11px] leading-none text-emerald-200">↔</span>}
                     </div>
                     <div className="mt-1 space-y-0.5">
-                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1 py-0.5 text-[7px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : event.type === "negotiation" ? "bg-amber-200/10 text-amber-100/75" : "bg-white/[0.06] text-white/55"}`}>{event.is_career_match ? "Your match" : event.type === "fixture" ? event.is_pre_season_cup ? "Pre-season cup" : event.is_cup ? (event.subtitle || "Cup") : event.league === "English Championship League" ? "Championship" : event.league : event.title}</div>)}
+                      {dayEvents.slice(0, 2).map((event) => <div key={event.id} className={`truncate rounded px-1 py-0.5 text-[7px] ${event.is_career_match ? "bg-emerald-300/15 text-emerald-100" : event.type === "negotiation" ? "bg-amber-200/10 text-amber-100/75" : "bg-white/[0.06] text-white/55"}`}>{event.is_pre_season_cup ? "Pre-season cup" : event.is_career_match ? "Your match" : event.type === "fixture" ? event.is_cup ? (event.subtitle || "Cup") : event.league === "English Championship League" ? "Championship" : event.league : event.title}</div>)}
                       {dayEvents.length > 2 && <p className="px-1 text-[7px] text-white/35">+{dayEvents.length - 2} more</p>}
                     </div>
                   </button>
