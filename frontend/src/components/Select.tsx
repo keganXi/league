@@ -38,6 +38,12 @@ export const SelectPlayerStats: React.FC<{setState: any}> = ({setState}) => {
             id: 6,
             title: "Dribble Success Rate",
         },
+        { id: 7, title: "Most Tackles" },
+        { id: 8, title: "Most Chance Creation" },
+        { id: 9, title: "Highest xG + xA" },
+        { id: 10, title: "Defensive Contributions" },
+        { id: 11, title: "Progressive Pass Success Rate" },
+        { id: 12, title: "Progressive Carry Success Rate" },
     ];
 
 
