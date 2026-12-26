@@ -507,6 +507,7 @@ class CareerCalendarAPI(APIView):
             "season_start": cls._season_start_for_date(today),
             "club": career.club.name,
             "events": cls._events_for_month(career, month_start),
+            "transfer_window_open": today.month in (7, 8, 1),
             "can_advance": not due_match_exists,
         }
 
@@ -566,6 +567,21 @@ class CareerCalendarAPI(APIView):
         market_scans = process_ai_market_day(world.current_date)
         from managers.manager_market_calendar import process_manager_market_negotiations
         manager_activity = process_manager_market_negotiations(world.current_date)
+
+        # Player energy recovers once per simulated day, independently of fixtures.
+        stamina_ratings = list(
+            AttributeRating.objects.filter(
+                pk__in=Player.objects.exclude(stamina__isnull=True).values_list("stamina_id", flat=True)
+            ).only("id", "rating")
+        )
+        for rating in stamina_ratings:
+            rating.rating = min(10.0, max(0.0, float(rating.rating or 0.0)) + 0.5)
+        if stamina_ratings:
+            AttributeRating.objects.bulk_update(stamina_ratings, ["rating"])
+
+        from players.monthly_awards import process_monthly_honours_for_date
+        monthly_honours = process_monthly_honours_for_date(world.current_date)
+
         payload = self._payload(career, world_date=world.current_date)
         payload["market_activity"] = {
             "transfers": transfer_activity,
@@ -573,6 +589,8 @@ class CareerCalendarAPI(APIView):
             "manager_negotiations": manager_activity,
             "market_scans": market_scans,
         }
+        payload["daily_recovery"] = {"players_recovered": len(stamina_ratings), "stamina_per_day": 0.5}
+        payload["monthly_awards"] = monthly_honours
         return Response(payload, status=status.HTTP_200_OK)
 
 
