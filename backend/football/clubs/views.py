@@ -531,6 +531,11 @@ class PromotionAPI(APIView):
                 slug=LeagueChoices.CHAMPIONSHIP.lower().replace(" ", "-"),
             )
 
+            # Financial breaches are assessed after the season and stored as
+            # deductions for the following season, never applied retroactively.
+            from managers.financial_fair_play import assess_season_financial_sanctions
+            assess_season_financial_sanctions(season_year()["start"])
+
             return Response({"message": "success"}, status=status.HTTP_200_OK)
         return Response(
             {"message": "not all fixtures have been played"}, status=status.HTTP_200_OK
