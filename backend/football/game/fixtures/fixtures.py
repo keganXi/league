@@ -76,8 +76,11 @@ class CreateFixtures:
         # Use the generated schedule length rather than hard-coded league sizes.
         # This also handles leagues with an odd number of clubs.
         league_gw = len(fixtures)
+        # Only completed league fixtures establish the previous league season.
+        # Domestic cup ties share the club's league value but must not affect
+        # the league scheduler's season boundary.
         prev_season = SeasonFixture.objects.filter(
-            league=league, played=True, gw=league_gw
+            league=league, cup__isnull=True, played=True, gw=league_gw
         ).order_by("-end")
 
         season_date = start_season_year()["start_year"]
