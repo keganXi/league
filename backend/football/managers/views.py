@@ -959,7 +959,47 @@ class CareerRecruitmentAPI(APIView):
         career = self._career(request.query_params.get("career_id"))
         if career is None:
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        month_value = request.query_params.get("month")
+        if month_value:
+            try:
+                year, month = [int(part) for part in month_value.split("-", 1)]
+                month_start = date(year, month, 1)
+            except (TypeError, ValueError):
+                return Response({"message": "Month must use YYYY-MM format."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(self._payload_for_month(career, month_start), status=status.HTTP_200_OK)
         return Response(self._payload(career), status=status.HTTP_200_OK)
+
+    @classmethod
+    def _payload_for_month(cls, career, month_start):
+        original_date = career.current_date
+        payload = cls._payload(career)
+        payload["events"] = cls._events_for_month(career, month_start)
+        payload["display_month"] = month_start.strftime("%Y-%m")
+        payload["current_date"] = original_date.isoformat()
+        return payload
+
+    @staticmethod
+    def _events_for_month(career, month_start):
+        if month_start.month == 12:
+            next_month = month_start.replace(year=month_start.year + 1, month=1)
+        else:
+            next_month = month_start.replace(month=month_start.month + 1)
+        fixtures = SeasonFixture.objects.filter(
+            scheduled_date__gte=month_start, scheduled_date__lt=next_month,
+        ).select_related("home", "away", "watch_token", "cup").order_by("scheduled_date", "league", "id")
+        return [{
+            "id": f"fixture-{fixture.pk}", "type": "fixture",
+            "date": fixture.scheduled_date.isoformat(),
+            "title": f"{fixture.home.name} vs {fixture.away.name}",
+            "subtitle": fixture.cup.name if fixture.cup_id else f"{fixture.league} · GW {fixture.gw}",
+            "league": fixture.league, "played": fixture.played,
+            "is_career_match": fixture.home_id == career.club_id or fixture.away_id == career.club_id,
+            "watch_token": fixture.watch_token.token if fixture.watch_token_id and fixture.watch_token else "",
+            "home": fixture.home.name, "away": fixture.away.name,
+            "home_image": fixture.home.image.url if fixture.home.image else "",
+            "away_image": fixture.away.image.url if fixture.away.image else "",
+            "home_score": fixture.home_score, "away_score": fixture.away_score,
+        } for fixture in fixtures]
 
     def post(self, request):
         career = self._career(request.data.get("career_id"))
