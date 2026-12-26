@@ -102,6 +102,10 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     ? manager.image.startsWith("http") ? manager.image : `${serverUrl}${manager.image}`
     : "";
 
+  const preSeasonCupFixtures = calendarEvents
+    .filter((event) => event.is_pre_season_cup && event.is_career_match && !event.played)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   const objectivePosition = leagueData?.league === leagueData?.career_league
     ? leagueData?.table.find((row) => row.club_id === career.club_id)?.position ?? null
     : null;
@@ -319,6 +323,31 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   </div>
                 )}
               </section>
+
+              {preSeasonCupFixtures.length > 0 && (
+                <section className="mt-5 overflow-hidden rounded-2xl border border-violet-300/15 bg-[#101917]">
+                  <div className="border-b border-white/[0.07] px-5 py-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-200/70">Pre-season competitions</p>
+                    <h3 className="mt-1 text-sm font-semibold">Your pre-season cup fixtures</h3>
+                  </div>
+                  <div className="divide-y divide-white/[0.05]">
+                    {preSeasonCupFixtures.map((event) => (
+                      <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white/85">{event.subtitle}</p>
+                          <p className="mt-1 text-[10px] text-white/40">{new Date(event.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · {event.cup_round || "Cup fixture"}</p>
+                          <p className="mt-1 text-[10px] text-white/55">{event.title}</p>
+                        </div>
+                        {event.can_prepare ? (
+                          <button type="button" onClick={() => onOpenFixture(event.watch_token)} className="rounded-lg bg-violet-300/15 px-3 py-2 text-[10px] font-semibold text-violet-100 transition hover:bg-violet-300/25">Prepare →</button>
+                        ) : (
+                          <span className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-white/35">Upcoming</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <div className="mt-8">
                 <div className="flex items-end justify-between gap-4">
