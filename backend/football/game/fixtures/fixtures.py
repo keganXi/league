@@ -1,4 +1,5 @@
 import random
+from datetime import date, timedelta
 from dataclasses import dataclass
 
 from clubs.management.commands.objective import rank_clubs, save_rankings
@@ -87,9 +88,13 @@ class CreateFixtures:
         end_year = season_year["end_year"]
 
         results = []
+        first_august = date(start_year, 8, 1)
+        first_saturday = first_august + timedelta(days=(5 - first_august.weekday()) % 7)
         for gw, match_day in enumerate(fixtures, start=1):
-            for home_club, away_club in match_day:
+            for match_index, (home_club, away_club) in enumerate(match_day):
                 wt = WatchToken.objects.create(token=watch_token())
+                match_offset = (-1, 0, 1)[match_index % 3]
+                scheduled_date = first_saturday + timedelta(days=(gw - 1) * 7 + match_offset)
                 results.append(
                     SeasonFixture(
                         watch_token=wt,
@@ -100,6 +105,7 @@ class CreateFixtures:
                         league=league,
                         home=home_club,
                         away=away_club,
+                        scheduled_date=scheduled_date,
                     )
                 )
 
