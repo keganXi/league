@@ -1261,6 +1261,7 @@ class CareerRecruitmentAPI(APIView):
                 "seller_counter": offer.counter_amount,
                 "status": offer.status,
                 "negotiation_rounds": offer.negotiation_rounds,
+                "next_action_date": offer.next_action_date.isoformat() if offer.next_action_date else None,
                 "created_at": offer.created_at,
             })
         return {
@@ -1473,8 +1474,10 @@ class CareerRecruitmentAPI(APIView):
                 season_year()["start"], season_year()["end"],
             )
             offer.status = "accepted"
+            world = FootballWorldCalendar.objects.filter(pk=1).first()
+            offer.next_action_date = world.current_date if world else date(season_year()["start"], 7, 1)
             offer.resolved_at = timezone.now()
-            offer.save(update_fields=("status", "resolved_at"))
+            offer.save(update_fields=("status", "next_action_date", "resolved_at"))
             self._send_mail(
                 career, f"transfer-offer-{offer.id}-completed",
                 f"Welcome to {buyer.name}: {player.full_name} signed",
@@ -1665,6 +1668,7 @@ class CareerPlayerSalesAPI(APIView):
                 "buyer_counter_amount": offer.buyer_counter_amount,
                 "negotiation_rounds": offer.negotiation_rounds,
                 "status": offer.status,
+                "next_action_date": offer.next_action_date.isoformat() if offer.next_action_date else None,
                 "created_at": offer.created_at,
             })
         player_rows = []
@@ -1886,9 +1890,11 @@ class CareerPlayerSalesAPI(APIView):
                 season_year()["start"], season_year()["end"],
             )
             offer.status = "accepted"
+            world = FootballWorldCalendar.objects.filter(pk=1).first()
+            offer.next_action_date = world.current_date if world else date(season_year()["start"], 7, 1)
             offer.resolved_at = timezone.now()
             CareerTransferListing.objects.filter(career=career, player=player, status="active").update(status="completed", updated_at=timezone.now())
-            offer.save(update_fields=("status", "resolved_at"))
+            offer.save(update_fields=("status", "next_action_date", "resolved_at"))
             CareerTransferOffer.objects.filter(
                 player=player, seller_club=seller,
                 status__in=("pending", "buyer_countered", "agreed"),
@@ -2098,6 +2104,7 @@ class CareerLoanMarketAPI(APIView):
                     "negotiation_rounds": offer.negotiation_rounds,
                     "loan_fee": offer.loan_fee,
                     "approach_type": listing.approach_type,
+                    "next_action_date": offer.next_action_date.isoformat() if offer.next_action_date else None,
                     "created_at": offer.created_at,
                 }
                 offers.append(offer_row)
@@ -2561,8 +2568,10 @@ class CareerLoanMarketAPI(APIView):
                     recall_terms=offer.recall_terms, loan_fee=agreed_fee, status="active",
                 )
             offer.status = "accepted"
+            world = FootballWorldCalendar.objects.filter(pk=1).first()
+            offer.next_action_date = world.current_date if world else date(season_year()["start"], 7, 1)
             offer.resolved_at = timezone.now()
-            offer.save(update_fields=("status", "resolved_at"))
+            offer.save(update_fields=("status", "next_action_date", "resolved_at"))
             listing.offers.filter(status__in=("pending", "buyer_countered", "agreed")).exclude(pk=offer.pk).update(
                 status="rejected", resolved_at=timezone.now()
             )
