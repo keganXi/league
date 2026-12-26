@@ -1002,6 +1002,8 @@ class PlayMatchAPI(APIView):
                         played=False,
                         start=fixture_qs.start,
                         scheduled_date=fixture_qs.scheduled_date,
+                    ).exclude(
+                        league=LeagueChoices.FRIENDLY
                     )
                     if exclude_club_id:
                         gw_fixtures_qs = gw_fixtures_qs.exclude(
