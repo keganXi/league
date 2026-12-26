@@ -117,10 +117,11 @@ export const fetchGameweekResults = async (watchToken: string): Promise<Fixture[
 export const fetchAllFixtures = async (
   gw: number,
   league: LeagueChoices | string,
+  fixtureType: "league" | "cup" = "league",
 ) => {
   const formatLeague = league.toLowerCase().replaceAll(" ", "-");
   const res = await fetch(
-    apiUrl.concat(`clubs/fixtures/all/?gw=${gw}&league=${formatLeague}`),
+    apiUrl.concat(`clubs/fixtures/all/?gw=${gw}&league=${formatLeague}&fixture_type=${fixtureType}`),
   );
   const data = res.json();
   return data;
