@@ -300,6 +300,8 @@ class CareerCalendarAPI(APIView):
             "subtitle": fixture.cup.name if fixture.cup_id else f"{fixture.league} · GW {fixture.gw}",
             "league": career.club.league if fixture.cup_id else fixture.league,
             "is_cup": bool(fixture.cup_id),
+            "is_pre_season_cup": fixture.league == LeagueChoices.PRE_SEASON_CUP,
+            "cup_round": fixture.cup_round,
             "played": fixture.played,
             "is_career_match": fixture.home_id == career.club_id or fixture.away_id == career.club_id,
             "watch_token": fixture.watch_token.token if fixture.watch_token_id and fixture.watch_token else "",
@@ -612,7 +614,7 @@ class CareerCalendarAPI(APIView):
 
 
 class CareerAcademyAPI(APIView):
-    """View and promote the club's eleven academy prospects."""
+    """View and promote the club's 33 academy prospects across three age groups."""
 
     def get(self, request):
         career_id = request.query_params.get("career_id")
@@ -625,6 +627,7 @@ class CareerAcademyAPI(APIView):
         return Response({
             "club": career.club.name,
             "club_id": career.club_id,
+            "age_groups": [15, 16, 17],
             "prospects": [{
                 "id": prospect.id,
                 "name": prospect.full_name,
@@ -1637,6 +1640,7 @@ class CareerNextFixtureAPI(APIView):
                 "league": fixture.league,
                 "cup_name": fixture.cup.name if fixture.cup_id else "",
                 "cup_round": fixture.cup_round,
+                "is_pre_season_cup": fixture.league == LeagueChoices.PRE_SEASON_CUP,
                 "date": fixture.scheduled_date.isoformat(),
                 "can_prepare": fixture.scheduled_date <= FootballWorldCalendar.objects.get_or_create(
                     pk=1, defaults={"current_date": date(current_season["start"], 7, 1)}
