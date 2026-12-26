@@ -258,22 +258,16 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
             "listed_gameweek", "asking_price"
         )
     )
-    seller_clubs = list(
-        Club.objects.filter(pk__in={listing.seller_club_id for listing in listings})
-    )
-    market_clubs_by_id = {club.pk: club for club in clubs}
-    market_clubs_by_id.update({club.pk: club for club in seller_clubs})
-    market_clubs = list(market_clubs_by_id.values())
-    club_by_id = market_clubs_by_id
-    # Include seller squads from every league so external listing ratings and
-    # seller-side cached squad updates are available during this run.
-    players_by_club, overall = load_market_snapshot(market_clubs)
+    # Only load the current buyer league's squads. Listed-player ratings are
+    # fetched separately, avoiding a full-world squad snapshot on every market day.
+    players_by_club, overall = load_market_snapshot(clubs)
+    listing_ids = {listing.player_id for listing in listings}
     listing_overall = {
-        listing.player_id: overall.get(listing.player_id, 0.0)
-        for listing in listings
+        row["id"]: float(row.get("overall") or 0.0)
+        for row in Player.objects.filter(pk__in=listing_ids).overall()
     }
     stature_profiles = build_club_stature_profiles(
-        market_clubs, season_start, players_by_club, overall
+        clubs, season_start, players_by_club, overall
     )
 
     formations = manager_formations(clubs)
