@@ -24,7 +24,12 @@ import {
 
 const FixtureList: React.FC<Fixture> = (props) => {
   return (
-    <div className="justify-center flex">
+    <div className="justify-center flex flex-col items-center gap-2">
+      {(props.cup_name || props.cup_round) && (
+        <div className="text-xs text-amber-300 font-semibold tracking-wide">
+          {props.cup_name || "Cup"}{props.cup_round ? ` · ${props.cup_round}` : ""}
+        </div>
+      )}
       <div className="space-x-8 text-md w-[500px] flex">
         <div>
           <span>H</span>
