@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
                     ("manager_countered", "Manager countered"),
                 ],
                 default="pending",
-                max_length=16,
+                max_length=20,
             ),
         ),
     ]
