@@ -42,6 +42,8 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
     players: prospects.filter((prospect) => prospect.age === age),
   }));
   const selectedGroup = ageGroups.find((group) => group.age === selectedAge) || ageGroups[0];
+  const age = selectedGroup?.age;
+  const players = selectedGroup?.players || [];
   return (
     <main className="min-h-screen bg-[#080d0c] px-5 py-7 text-white sm:px-8 lg:px-10 lg:py-9">
       <div className="mx-auto w-full max-w-[1400px] space-y-6">
