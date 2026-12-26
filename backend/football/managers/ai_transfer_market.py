@@ -507,7 +507,11 @@ def process_ai_transfer_negotiations(current_date):
                 agreed_fee = negotiation.seller_counter_fee
 
             upfront = upfront_transfer_payment(agreed_fee) if agreed_fee else 0
-            if agreed_fee is None or upfront > buyer.transfer_budget:
+            from managers.financial_fair_play import transfer_commitment_allowed
+            financially_allowed, _ = transfer_commitment_allowed(
+                buyer, current_date.year if current_date.month >= 7 else current_date.year - 1, upfront
+            )
+            if agreed_fee is None or upfront > buyer.transfer_budget or not financially_allowed:
                 negotiation.status = "rejected"
                 negotiation.resolved_at = timezone.now()
                 negotiation.save(update_fields=("status", "resolved_at"))
