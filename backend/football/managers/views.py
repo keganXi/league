@@ -1365,7 +1365,7 @@ class CareerRecruitmentAPI(APIView):
                 if buyer.player_club.count() >= 40:
                     return Response({"message": "Your squad already has 40 players. Make room before signing anyone."}, status=status.HTTP_409_CONFLICT)
                 if CareerTransferOffer.objects.filter(
-                    player=player, buyer_club=buyer, status__in=("pending", "buyer_countered", "agreed")
+                    player=player, buyer_club=buyer, status__in=("pending", "buyer_countered", "manager_countered", "agreed")
                 ).exists():
                     return Response({"message": "You already have an active negotiation for this player."}, status=status.HTTP_409_CONFLICT)
 
@@ -2492,6 +2492,14 @@ class CareerLoanMarketAPI(APIView):
                 "listing__player", "listing__parent_club", "borrower_club"
             ).get(pk=offer.pk)
             listing = CareerLoanListing.objects.select_for_update().select_related("player", "parent_club").get(pk=offer.listing_id)
+            if (
+                listing.approach_type == "manager"
+                and offer.borrower_club_id == career.club_id
+                and offer.status != "agreed"
+            ):
+                return Response({
+                    "message": "Your loan proposal is still with the club. Wait for its calendar response before confirming.",
+                }, status=status.HTTP_409_CONFLICT)
             player = Player.objects.select_for_update().get(pk=listing.player_id)
             if offer.status not in {"pending", "buyer_countered", "agreed"} or listing.status not in {"listed", "approached"} or player.club_id != listing.parent_club_id:
                 return Response({"message": "This loan offer can no longer be accepted."}, status=status.HTTP_409_CONFLICT)
