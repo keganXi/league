@@ -582,7 +582,14 @@ const LogFixtures: React.FC = () => {
             name="leagues"
             id="leagues"
             className="text-white bg-stone-800 text-sm rounded-full px-2"
-            onChange={(e) => setLeagueState(e.currentTarget.value)}
+            onChange={(e) => {
+              const selected = e.currentTarget.value;
+              setLeagueState(selected);
+              const isCup = selected === "The FA Cup" || selected === "Carabao Cup";
+              setFixtureType(isCup ? "cup" : "league");
+              if (isCup) setCupName(selected);
+              setGwState(1);
+            }}
           >
             {competitionOptions.map((item) => (
               <option value={item} key={item}>
