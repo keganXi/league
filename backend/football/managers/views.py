@@ -576,6 +576,30 @@ class CareerCalendarAPI(APIView):
             world.current_date = world.current_date + timedelta(days=1)
             world.save(update_fields=("current_date", "updated_at"))
 
+        # Simulate AI matches on the day they are actually scheduled. The
+        # manager-controlled club is excluded so its fixture remains playable.
+        daily_ai_fixture = SeasonFixture.objects.filter(
+            start=self._season_start_for_date(world.current_date),
+            scheduled_date=world.current_date,
+            played=False,
+        ).exclude(
+            Q(home_id=career.club_id) | Q(away_id=career.club_id)
+        ).select_related("watch_token").order_by("id").first()
+        if daily_ai_fixture and daily_ai_fixture.watch_token_id:
+            from rest_framework.test import APIRequestFactory
+            from clubs.views import PlayMatchAPI
+
+            internal_request = APIRequestFactory().get(
+                "/api/clubs/play-match/",
+                {
+                    "watch_token": daily_ai_fixture.watch_token.token,
+                    "gameweek_only": "true",
+                    "scheduled_date_only": "true",
+                    "exclude_club_id": career.club_id,
+                },
+            )
+            PlayMatchAPI.as_view()(internal_request)
+
         # Only unresolved negotiations due on or before this in-game date are
         # touched. No background worker or recurring polling is required.
         from managers.ai_transfer_market import process_ai_transfer_negotiations
