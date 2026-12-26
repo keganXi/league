@@ -84,7 +84,7 @@ def assess_season_financial_sanctions(season_start):
         gross_excess = max(0.0, (record.transfer_spend - gross_allowance) / gross_allowance)
         net_excess = max(0.0, (net_spend - net_allowance) / net_allowance)
         excess = max(gross_excess, net_excess)
-        deduction = 0 if excess <= 0 else 3 if excess <= 0.10 else 6 if excess <= 0.25 else 9
+        deduction = 0 if excess <= 0 else 3 if excess <= 0.05 else 6 if excess <= 0.10 else 9
         record.points_deduction = deduction
         record.assessed = True
         record.save(update_fields=("points_deduction", "assessed"))
