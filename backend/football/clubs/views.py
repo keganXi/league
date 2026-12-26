@@ -165,7 +165,7 @@ def manager_match_profile(manager, club_name, match_importance=0.5, fixture=None
         "influence": rating("influence"),
         "player_development": rating("player_development"),
         "fixture_importance": match_importance,
-        "unlimited_substitutions": bool(fixture and fixture.cup_id),
+        "unlimited_substitutions": bool(fixture and fixture.cup_id and fixture.cup.name not in ("The FA Cup", "Carabao Cup")),
     }
 
 
