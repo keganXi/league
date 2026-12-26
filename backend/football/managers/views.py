@@ -524,7 +524,7 @@ class CareerCalendarAPI(APIView):
             "events": events,
             "next_playable_fixture": can_prepare_token,
             "transfer_window_open": today.month in (7, 8, 1),
-            "can_advance": not bool(can_prepare_token),
+            "can_advance": not bool(next_fixture and next_fixture.scheduled_date and next_fixture.scheduled_date <= today),
         }
 
     def get(self, request):
