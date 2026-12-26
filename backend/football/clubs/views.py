@@ -615,12 +615,16 @@ class AllFixturesAPI(APIView):
         league = request.GET.get(
             "league", LeagueChoices.PREMIER_LEAGUE.lower().replace(" ", "-")
         )
+        fixture_type = request.GET.get("fixture_type", "league")
+        fixtures = self.model_class.objects.filter(start=season_year()["start"])
+        if fixture_type == "cup":
+            fixtures = fixtures.filter(cup__isnull=False, gw=gw)
+        else:
+            fixtures = fixtures.filter(slug=league, gw=gw, cup__isnull=True)
         qs = (
-            self.model_class.objects.filter(
-                slug=league, gw=gw, start=season_year()["start"]
-            )
-            .annotate(home_image=F("home__image"), away_image=F("away__image"))
-            .order_by("-end")
+            fixtures.annotate(home_image=F("home__image"), away_image=F("away__image"))
+            .select_related("cup")
+            .order_by("-end", "scheduled_date", "id")
         )
         serializer = self.serializer_class(qs, many=True)
         return Response(serializer.data[:10], status=status.HTTP_200_OK)
