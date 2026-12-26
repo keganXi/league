@@ -281,19 +281,21 @@ class PlayerTableAPI(generics.ListAPIView):
     def get_queryset(self):
         league = self.kwargs["league"]
         if self.kwargs["option"] in ("scorers", "assists"):
-            # League leaderboards must exclude cup contributions. Match-level
-            # performances retain the competition via their fixture relation,
-            # unlike the season aggregate which combines every competition.
+            # Resolve the display slug to the competition's stored league value.
+            league_name = Club.objects.filter(slug=league).values_list("league", flat=True).first()
+            if not league_name:
+                return Player.objects.none()
+
             stat_field = "goals" if self.kwargs["option"] == "scorers" else "assists"
             return (
-                Player.objects.filter(club__slug=league)
-                .annotate(**{
+                Player.objects.annotate(**{
                     stat_field: Sum(
                         f"match_performances__{stat_field}",
                         filter=Q(
                             match_performances__fixture__start=season_year()["start"],
+                            match_performances__fixture__league=league_name,
                             match_performances__fixture__cup__isnull=True,
-                            match_performances__club__league=league,
+                            match_performances__club__slug=league,
                         ),
                     )
                 })
