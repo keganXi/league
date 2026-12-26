@@ -13,6 +13,7 @@ from players.models import (
 ACADEMY_POSITIONS = (
     "GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "ST", "RW",
 )
+ACADEMY_AGE_GROUPS = (15, 16, 17)
 ATTRIBUTE_NAMES = (
     "gk", "passing", "control", "vision", "positioning", "dribbling",
     "shooting", "finishing", "heading", "interceptions", "tackling",
@@ -94,7 +95,7 @@ def _generated_name(club):
     return f"{random.choice(first_names).strip()} {random.choice(last_names)}"
 
 
-def _new_prospect(club, slot, position):
+def _new_prospect(club, slot, position, age):
     # Most intakes sit between 5.5 and 6.9; 7.0+ prospects have a 1-in-20 chance.
     overall = round(random.uniform(7.0, 7.5), 1) if random.random() < 0.05 else round(random.uniform(5.5, 6.9), 1)
     attributes = {
@@ -122,7 +123,7 @@ def _new_prospect(club, slot, position):
         club=club,
         slot=slot,
         full_name=_generated_name(club),
-        age=random.randint(15, 18),
+        age=age,
         position=position,
         overall=overall,
         potential=round(random.uniform(max(overall, 6.5), 9.8), 1),
@@ -133,12 +134,20 @@ def _new_prospect(club, slot, position):
 
 
 def ensure_club_academy(club):
-    """Idempotently fill each club's eleven academy slots."""
+    """Maintain eleven positional prospects in each of the 15, 16 and 17 age groups."""
     existing = {row.slot: row for row in AcademyProspect.objects.filter(club=club)}
-    for slot, position in enumerate(ACADEMY_POSITIONS):
-        if slot not in existing:
-            _new_prospect(club, slot, position)
-    return list(AcademyProspect.objects.filter(club=club).order_by("slot"))
+    for age_index, age in enumerate(ACADEMY_AGE_GROUPS):
+        for position_index, position in enumerate(ACADEMY_POSITIONS):
+            slot = age_index * len(ACADEMY_POSITIONS) + position_index
+            prospect = existing.get(slot)
+            if prospect is None:
+                _new_prospect(club, slot, position, age)
+            elif prospect.age != age:
+                # Normalize the original eleven mixed-age slots into the U15 group
+                # and keep every numbered slot tied to its designated age group.
+                prospect.age = age
+                prospect.save(update_fields=("age",))
+    return list(AcademyProspect.objects.filter(club=club).order_by("age", "slot"))
 
 
 def ensure_world_academies():
@@ -174,7 +183,7 @@ def promote_academy_prospect(club, prospect_id):
             potential=prospect.potential,
             **ratings,
         )
-        slot, position = prospect.slot, prospect.position
+        slot, position, age = prospect.slot, prospect.position, prospect.age
         prospect.delete()
-        _new_prospect(club, slot, position)
+        _new_prospect(club, slot, position, age)
         return player
