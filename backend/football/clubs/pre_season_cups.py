@@ -134,10 +134,149 @@ def _fixture_winner(fixture):
     return random.choices((fixture.home, fixture.away), weights=(home_weight, away_weight), k=1)[0]
 
 
+
+ENGLISH_CUP_CONFIG = {
+    "The FA Cup": {
+        "dates": {"First Round": (11, 1), "Second Round": (1, 10), "Third Round": (2, 7),
+                  "Fourth Round": (3, 7), "Semi-final": (4, 11), "Final": (5, 16)},
+        "rounds": ("First Round", "Second Round", "Third Round", "Fourth Round", "Semi-final", "Final"),
+    },
+    "Carabao Cup": {
+        "dates": {"First Round": (8, 10), "Second Round": (8, 27), "Third Round": (9, 24),
+                  "Fourth Round": (10, 29), "Quarter-final": (12, 17),
+                  "Semi-final 1st Leg": (1, 7), "Semi-final 2nd Leg": (1, 28), "Final": (2, 28)},
+        "rounds": ("First Round", "Second Round", "Third Round", "Fourth Round",
+                   "Quarter-final", "Semi-final 1st Leg", "Semi-final 2nd Leg", "Final"),
+    },
+}
+
+
+def ensure_english_cup_competitions():
+    """Create this season's FA Cup and Carabao Cup for the 44 English clubs."""
+    season = season_year()
+    start, end = season["start"], season["end"]
+    premier = list(Club.objects.filter(league=LeagueChoices.PREMIER_LEAGUE).order_by("name"))
+    championship = list(Club.objects.filter(league=LeagueChoices.CHAMPIONSHIP).order_by("name"))
+    if len(premier) != 20 or len(championship) != 24:
+        return []
+    cups = []
+    for name in ENGLISH_CUP_CONFIG:
+        cup, _ = PreSeasonCup.objects.get_or_create(
+            name=name, season_start=start,
+            defaults={"season_end": end, "prize_pool": 0},
+        )
+        cup.season_end, cup.prize_pool = end, 0
+        cup.save(update_fields=("season_end", "prize_pool"))
+        if not cup.fixtures.exists():
+            cup.participants.set(premier + championship)
+            entrants = championship[:]
+            random.shuffle(entrants)
+            _create_english_cup_round(cup, "First Round", entrants, 1)
+        cups.append(cup)
+    return cups
+
+
+def _english_cup_date(cup, round_name):
+    month, day = ENGLISH_CUP_CONFIG[cup.name]["dates"][round_name]
+    return date(cup.season_start + (1 if month < 7 else 0), month, day)
+
+
+def _create_english_cup_round(cup, round_name, entrants, gameweek):
+    entrants = list(entrants)
+    random.shuffle(entrants)
+    match_date = _english_cup_date(cup, round_name)
+    fixtures = []
+    for index in range(0, len(entrants), 2):
+        home, away = entrants[index], entrants[index + 1]
+        token = WatchToken.objects.create(token=watch_token())
+        fixtures.append(SeasonFixture(
+            watch_token=token, start=cup.season_start, end=cup.season_end,
+            gw=gameweek, league=home.league, home=home, away=away,
+            cup=cup, cup_round=round_name, scheduled_date=match_date,
+        ))
+    if fixtures:
+        SeasonFixture.objects.bulk_create(fixtures)
+
+
+def advance_english_cup(cup):
+    """Advance a domestic cup after every fixture in the current round is complete."""
+    rounds = ENGLISH_CUP_CONFIG[cup.name]["rounds"]
+    current_round = next(
+        (name for name in reversed(rounds) if cup.fixtures.filter(cup_round=name).exists()),
+        None,
+    )
+    if current_round is None:
+        return cup
+    fixtures = list(cup.fixtures.filter(cup_round=current_round).select_related(
+        "home", "away", "cup_winner"
+    ).order_by("id"))
+    if not fixtures or any(not fixture.played for fixture in fixtures):
+        return cup
+
+    winners = []
+    if current_round == "Semi-final 2nd Leg":
+        first_legs = list(cup.fixtures.filter(cup_round="Semi-final 1st Leg", played=True))
+        for second in fixtures:
+            first = next((item for item in first_legs
+                          if {item.home_id, item.away_id} == {second.home_id, second.away_id}), None)
+            if first is None:
+                continue
+            home_total = int(first.away_score) + int(second.home_score)
+            away_total = int(first.home_score) + int(second.away_score)
+            winners.append(second.home if home_total > away_total else
+                           second.away if away_total > home_total else _fixture_winner(second))
+    else:
+        for fixture in fixtures:
+            winner = fixture.cup_winner or _fixture_winner(fixture)
+            if fixture.cup_winner_id != winner.pk:
+                fixture.cup_winner = winner
+                fixture.save(update_fields=("cup_winner",))
+            winners.append(winner)
+
+    if current_round == "Final":
+        final = fixtures[0]
+        winner = final.cup_winner or _fixture_winner(final)
+        runner_up = final.away if final.home_id == winner.pk else final.home
+        cup.winner, cup.runner_up, cup.is_complete = winner, runner_up, True
+        cup.save(update_fields=("winner", "runner_up", "is_complete"))
+        for club, placement in ((winner, "winner"), (runner_up, "runner_up")):
+            PreSeasonCupHonour.objects.get_or_create(
+                cup=cup, placement=placement,
+                defaults={"club": club, "manager": club.manager_club.first(),
+                          "season_start": cup.season_start, "season_end": cup.season_end},
+            )
+        return cup
+
+    next_index = rounds.index(current_round) + 1
+    next_round = rounds[next_index]
+    if cup.fixtures.filter(cup_round=next_round).exists():
+        return cup
+    if current_round == "First Round":
+        entrants = winners + list(cup.participants.filter(league=LeagueChoices.PREMIER_LEAGUE))
+    elif current_round == "Semi-final 1st Leg":
+        second_legs = []
+        for fixture in fixtures:
+            token = WatchToken.objects.create(token=watch_token())
+            second_legs.append(SeasonFixture(
+                watch_token=token, start=cup.season_start, end=cup.season_end,
+                gw=next_index + 1, league=fixture.away.league,
+                home=fixture.away, away=fixture.home, cup=cup,
+                cup_round=next_round, scheduled_date=_english_cup_date(cup, next_round),
+            ))
+        SeasonFixture.objects.bulk_create(second_legs)
+        return cup
+    else:
+        entrants = winners
+    _create_english_cup_round(cup, next_round, entrants, next_index + 1)
+    return cup
+
+
 def advance_pre_season_cup(cup_id):
     """Advance one completed knockout round; safe to call after every cup fixture."""
     with transaction.atomic():
         cup = PreSeasonCup.objects.select_for_update().get(pk=cup_id)
+        if cup.name in ENGLISH_CUP_CONFIG:
+            return advance_english_cup(cup)
         if cup.is_complete:
             return cup
         current = list(cup.fixtures.filter(cup_round__in=[name for name, _ in CUP_ROUNDS]).order_by("id"))
