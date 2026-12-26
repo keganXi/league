@@ -149,7 +149,7 @@ def process_manager_market_negotiations(current_date=None):
                 "listing__player", "listing__career", "listing__parent_club", "borrower_club"
             ).get(pk=candidate.pk)
             listing = offer.listing
-            if offer.status != "pending" or not offer.next_action_date or offer.next_action_date > current_date:
+            if offer.status not in {"pending", "manager_countered"} or not offer.next_action_date or offer.next_action_date > current_date:
                 continue
             manager_is_borrower = listing.career.club_id == offer.borrower_club_id
             if manager_is_borrower and offer.status != "pending":
