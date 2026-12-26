@@ -1648,7 +1648,9 @@ class CareerPlayerSalesAPI(APIView):
         offers_by_player = {}
         for offer in offers:
             current_fee = (
-                offer.buyer_counter_amount
+                offer.counter_amount
+                if offer.status == "manager_countered" and offer.counter_amount is not None
+                else offer.buyer_counter_amount
                 if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
                 else offer.offer_amount
             )
@@ -2495,7 +2497,7 @@ class CareerLoanMarketAPI(APIView):
             if (
                 listing.approach_type == "manager"
                 and offer.borrower_club_id == career.club_id
-                and offer.status != "agreed"
+                and offer.status not in {"agreed", "buyer_countered"}
             ):
                 return Response({
                     "message": "Your loan proposal is still with the club. Wait for its calendar response before confirming.",
