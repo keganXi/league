@@ -19,8 +19,8 @@ SUPPORTED_AWARD_LEAGUES = (
 )
 PLAYER_AWARD_TITLES = {
     LeagueChoices.PREMIER_LEAGUE: PremierLeagueAwardChoices.PTOM,
-    LeagueChoices.CHAMPIONSHIP: "Championship Player of the Month",
-    LeagueChoices.LA_LIGA: "La Liga Player of the Month",
+    LeagueChoices.CHAMPIONSHIP: PremierLeagueAwardChoices.CHAMPIONSHIP_PTOM,
+    LeagueChoices.LA_LIGA: PremierLeagueAwardChoices.LA_LIGA_PTOM,
 }
 
 
