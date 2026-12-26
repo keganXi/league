@@ -807,3 +807,25 @@ Manual testing still required: send an offer from a listed AI player, confirm th
 - No migration is required; this reuses the existing loan listing and offer models.
 
 Manual testing required: approach an unlisted player who is outside the club's protected top two and passes formation depth; verify the inbox and Squad Management offer; reject one proposal and confirm the player becomes available again; confirm another and verify registration, fee and loan return. Also test rejection of a protected player and a player whose release would break formation depth. Backend tests and frontend build have not been run from this environment.
+
+## Club financial controls and next-season sanctions
+
+The transfer market applies a hybrid annual financial control to every club:
+
+- The annual gross transfer-spending allowance is 150% of the club's transfer budget at the start of that financial season.
+- The net-spending allowance is 100% of that starting budget. Transfer income offsets spending for this calculation.
+- A controlled 15% exception band sits above each allowance. A deal is blocked if its current-season payment would exceed either hard ceiling.
+- Permanent transfers count the 65% upfront payment in the current season and the remaining 35% in the following season, matching the actual instalment schedule. Loan fees count in full in the season they are paid.
+- Selling clubs receive transfer income on the same payment schedule as the buying club's expenditure.
+
+Financial breaches are assessed only after all league fixtures for the relevant season have been completed. Any points deduction is stored against the next season and is never applied retrospectively:
+
+| Breach above the normal allowance | Deduction in the following season |
+| --- | ---: |
+| Up to 5% | 3 points |
+| More than 5%, up to 10% | 6 points |
+| More than 10%, within the 15% exception band | 9 points |
+
+The financial baseline is captured when a career starts and lazily for any club that has not yet received a financial-season record. The Transfer Hub displays the current club's allowance, spending, hard ceiling and assessed next-season deduction.
+
+**Current limitation:** the player/contract data model does not yet store salaries or club revenue. Therefore this implementation enforces transfer gross-spend and net-spend controls; it does not claim to enforce a wage-to-revenue ratio. A wage rule should be added only alongside a proper player wage/contract model.
