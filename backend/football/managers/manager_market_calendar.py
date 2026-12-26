@@ -107,7 +107,6 @@ def process_manager_market_negotiations(current_date=None):
                 offer.status = "rejected"
                 offer.resolved_at = timezone.now()
 
-            offer.next_action_date = None
             offer.save(update_fields=(
                 "offer_amount", "counter_amount", "buyer_counter_amount",
                 "negotiation_rounds", "status", "next_action_date", "resolved_at",
@@ -191,7 +190,6 @@ def process_manager_market_negotiations(current_date=None):
                     offer.status = "buyer_countered"
                     offer.negotiation_rounds += 1
 
-            offer.next_action_date = None
             offer.save(update_fields=(
                 "duration_gameweeks", "playing_time", "wage_contribution_percent",
                 "recall_terms", "loan_fee", "negotiation_rounds", "status",
