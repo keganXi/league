@@ -459,6 +459,7 @@ const LogFixtures: React.FC = () => {
   const [leagueState, setLeagueState] = useState<LeagueChoices | string>(
     LeagueChoices.PREMIER_LEAGUE,
   );
+  const competitionOptions = [...LeagueChoicesList, "The FA Cup", "Carabao Cup"];
   const tableOptions: string =
     "Table" || "Top Scorers" || "Top Assists" || "Top Form";
   const [tableAndFixtureState, setTableAndFixtureState] = useState<
@@ -468,10 +469,13 @@ const LogFixtures: React.FC = () => {
   const seasonDate = `${store.fixture.at(0)?.start}/${store.fixture.at(0)?.end}`;
 
   useEffect(() => {
-    fetchAllFixtures(gwState, leagueState, fixtureType, cupName).then((data) => {
+    const selectedCup = leagueState === "The FA Cup" || leagueState === "Carabao Cup";
+    const nextFixtureType = selectedCup ? "cup" : fixtureType;
+    const selectedCupName = selectedCup ? leagueState : cupName;
+    fetchAllFixtures(gwState, selectedCup ? LeagueChoices.PREMIER_LEAGUE : leagueState, nextFixtureType, selectedCupName).then((data) => {
       store.loadFixture(data); // load all fixtures.
     });
-  }, [gwState, leagueState, fixtureType]);
+  }, [gwState, leagueState, fixtureType, cupName]);
 
   const onPaginateGW = (paginate: "NEXT" | "PREV" = "NEXT") => {
     if (paginate === "PREV") {
@@ -580,7 +584,7 @@ const LogFixtures: React.FC = () => {
             className="text-white bg-stone-800 text-sm rounded-full px-2"
             onChange={(e) => setLeagueState(e.currentTarget.value)}
           >
-            {LeagueChoicesList.map((item) => (
+            {competitionOptions.map((item) => (
               <option value={item} key={item}>
                 {item}
               </option>
