@@ -1871,7 +1871,14 @@ class CareerPlayerSalesAPI(APIView):
                 if offer.status == "buyer_countered" and offer.buyer_counter_amount is not None
                 else offer.offer_amount
             )
-            if upfront_transfer_payment(final_fee) > buyer.transfer_budget:
+            from managers.financial_fair_play import transfer_commitment_allowed
+            upfront_amount = upfront_transfer_payment(final_fee)
+            allowed, reason = transfer_commitment_allowed(
+                buyer, season_year()["start"], upfront_amount
+            )
+            if not allowed:
+                return Response({"message": reason}, status=status.HTTP_409_CONFLICT)
+            if upfront_amount > buyer.transfer_budget:
                 return Response({"message": f"{buyer.name} no longer has enough budget for the 65% upfront payment."}, status=status.HTTP_409_CONFLICT)
             if buyer.player_club.count() >= 40:
                 return Response({"message": f"{buyer.name} already has 40 players and cannot sign another player."}, status=status.HTTP_409_CONFLICT)
