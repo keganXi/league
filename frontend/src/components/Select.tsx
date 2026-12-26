@@ -48,8 +48,15 @@ export const SelectPlayerStats: React.FC<{setState: any}> = ({setState}) => {
 
 
     return(
-        <select className="bg-stone-800 rounded-xl px-2 py-1 text-sm" onChange={e => setState(e.currentTarget.value)}>
-            { tablesState.map((item) => <option key={item.id}>{item.title}</option>)}
+        <select
+            id="player-statistics"
+            aria-label="Player statistics"
+            defaultValue=""
+            className="bg-stone-800 rounded-xl px-3 py-2 text-sm text-white"
+            onChange={e => setState(e.currentTarget.value)}
+        >
+            <option value="" disabled>Choose a statistic...</option>
+            {tablesState.map((item) => <option key={item.id} value={item.title}>{item.title}</option>)}
         </select>
     );
 }
