@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="ClubFinancialSeason",
             fields=[
-                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("season_start", models.IntegerField()),
                 ("baseline_budget", models.PositiveBigIntegerField(default=1)),
                 ("transfer_spend", models.PositiveBigIntegerField(default=0)),
