@@ -292,8 +292,10 @@ def process_ai_loan_negotiations(current_date):
             loan_fee = calculate_loan_fee(
                 player, listing.duration_gameweeks, listing.playing_time
             )
+            window_open = current_date.month in (7, 8, 1)
             if (
-                listing.status != "negotiating"
+                not window_open
+                or listing.status != "negotiating"
                 or player.club_id != parent.pk
                 or player.transfer_status != TransferStatusChoices.LOAN_LISTED
                 or borrower.player_club.count() >= 40
