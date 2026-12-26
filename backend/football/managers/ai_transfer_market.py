@@ -475,8 +475,10 @@ def process_ai_transfer_negotiations(current_date):
             player = Player.objects.select_for_update().get(pk=listing.player_id)
             buyer = Club.objects.select_for_update().get(pk=negotiation.buyer_club_id)
             seller = Club.objects.select_for_update().get(pk=listing.seller_club_id)
+            window_open = current_date.month in (7, 8, 1)
             if (
-                listing.status != "active"
+                not window_open
+                or listing.status != "active"
                 or player.club_id != seller.pk
                 or player_is_on_loan(player.pk)
                 or buyer.player_club.count() >= 40
