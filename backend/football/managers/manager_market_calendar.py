@@ -1,6 +1,7 @@
 """Resolve manager-facing transfer and loan negotiations on simulated calendar days."""
 
 from django.db import transaction
+from django.db.models import Q, F
 from django.utils import timezone
 
 from clubs.models import Club, FootballWorldCalendar
@@ -56,7 +57,10 @@ def process_manager_market_negotiations(current_date=None):
     due_transfers = CareerTransferOffer.objects.filter(
         next_action_date__lte=current_date,
         status__in=("pending", "manager_countered"),
-    ).select_related("player", "seller_club", "buyer_club").order_by(
+    ).filter(
+        Q(buyer_club__manager_careers__isnull=False)
+        | Q(seller_club__manager_careers__isnull=False, status="manager_countered")
+    ).distinct().select_related("player", "seller_club", "buyer_club").order_by(
         "next_action_date", "id"
     )
     for candidate in due_transfers:
@@ -140,6 +144,9 @@ def process_manager_market_negotiations(current_date=None):
     due_loans = CareerLoanOffer.objects.filter(
         next_action_date__lte=current_date,
         status__in=("pending", "manager_countered"),
+    ).filter(
+        Q(listing__career__club_id=F("borrower_club_id"), status="pending")
+        | Q(status="manager_countered")
     ).select_related(
         "listing__player", "listing__career", "listing__parent_club", "borrower_club"
     ).order_by("next_action_date", "id")
