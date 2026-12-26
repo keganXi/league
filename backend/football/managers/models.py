@@ -325,19 +325,21 @@ class CareerTransferOffer(models.Model):
         ("agreed", "Fee agreed"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
+        ("manager_countered", "Manager countered"),
     ]
     player = models.ForeignKey("players.Player", on_delete=models.CASCADE, related_name="career_transfer_offers")
     seller_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_sales")
     buyer_club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="career_player_purchases")
     asking_price = models.PositiveBigIntegerField()
     market_value = models.PositiveBigIntegerField(default=1)
-    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited")], default="listed")
+    approach_type = models.CharField(max_length=16, choices=[("listed", "Listed"), ("unsolicited", "Unsolicited"), ("manager", "Manager-initiated")], default="listed")
     offer_amount = models.PositiveBigIntegerField()
     counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
     buyer_counter_amount = models.PositiveBigIntegerField(null=True, blank=True)
     negotiation_rounds = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
+    next_action_date = models.DateField(null=True, blank=True, db_index=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -464,6 +466,7 @@ class CareerLoanOffer(models.Model):
     loan_fee = models.PositiveBigIntegerField(default=0)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
+    next_action_date = models.DateField(null=True, blank=True, db_index=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
