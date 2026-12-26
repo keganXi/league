@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div id="content-main">
+  <h1>Quick Add Player to Club</h1>
+  <p>Create a player directly in a club without navigating the full player administration screens.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <fieldset class="module aligned">
+      <h2>Player details</h2>
+      {% for field in form %}
+        {% if field.name|slice:":10" != "attribute_" %}
+          <div class="form-row">
+            {{ field.errors }}
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </fieldset>
+    <fieldset class="module aligned">
+      <h2>Player attributes (0–10)</h2>
+      <div class="form-row">
+        {% for field in form %}
+          {% if field.name|slice:":10" == "attribute_" %}
+            <div style="display:inline-block; width: 23%; min-width: 170px; margin: 0 1% 12px 0;">
+              {{ field.errors }}
+              {{ field.label_tag }} {{ field }}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" value="Add player to club" class="default">
+    </div>
+  </form>
+</div>
+{% endblock %}
