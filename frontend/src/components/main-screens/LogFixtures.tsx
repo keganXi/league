@@ -586,13 +586,12 @@ const LogFixtures: React.FC = () => {
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <label htmlFor="player-statistics" className="text-sm font-medium text-stone-300">
-            Player Statistics
-          </label>
-          <SelectPlayerStats setState={setTableAndFixtureState} />
+          <div className="flex items-center gap-2">
+            <label htmlFor="player-statistics" className="text-sm font-medium text-stone-300">
+              Player Statistics
+            </label>
+            <SelectPlayerStats setState={setTableAndFixtureState} />
+          </div>
         </div>
 
         {tableAndFixtureState === "Fixtures" && (
