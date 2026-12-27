@@ -392,20 +392,33 @@ const TacticalReplay: React.FC<Props> = ({ match, minute = 0 }) => {
                 )}
 
                 {overlayVisibility.ballAndPass && spatialSnapshot?.ball && (
-                    <div
-                        aria-label="Football"
-                        className={`absolute z-[20] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white pointer-events-none transition-[left,top] duration-700 ease-out ${
-                            spatialSnapshot.possession_club === teams[0]?.club
-                                ? "border-amber-400 shadow-[0_0_7px_2px_rgba(251,191,36,0.85)]"
-                                : spatialSnapshot.possession_club === teams[1]?.club
-                                    ? "border-violet-400 shadow-[0_0_7px_2px_rgba(167,139,250,0.85)]"
-                                    : "border-slate-900 shadow-[0_0_3px_rgba(255,255,255,0.9)]"
-                        }`}
-                        style={{
-                            left: String(spatialSnapshot.ball.x) + "%",
-                            top: String(spatialSnapshot.ball.y) + "%"
-                        }}
-                    />
+                    <>
+                        <div
+                            aria-label="Football"
+                            className={`absolute z-[20] h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white pointer-events-none transition-[left,top] duration-700 ease-out ${
+                                spatialSnapshot.possession_club === teams[0]?.club
+                                    ? "border-amber-400 shadow-[0_0_7px_2px_rgba(251,191,36,0.85)]"
+                                    : spatialSnapshot.possession_club === teams[1]?.club
+                                        ? "border-violet-400 shadow-[0_0_7px_2px_rgba(167,139,250,0.85)]"
+                                        : "border-slate-900 shadow-[0_0_3px_rgba(255,255,255,0.9)]"
+                            }`}
+                            style={{
+                                left: String(Math.max(1.5, Math.min(98.5, spatialSnapshot.ball.x))) + "%",
+                                top: String(Math.max(1.5, Math.min(98.5, spatialSnapshot.ball.y))) + "%"
+                            }}
+                        />
+                        {spatialSnapshot.pending_restart && (
+                            <span
+                                className="absolute z-[21] -translate-x-1/2 rounded bg-black/80 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-white pointer-events-none"
+                                style={{
+                                    left: String(Math.max(5, Math.min(95, spatialSnapshot.ball.x))) + "%",
+                                    top: String(Math.max(5, Math.min(95, spatialSnapshot.ball.y - 4))) + "%"
+                                }}
+                            >
+                                {spatialSnapshot.pending_restart.type === "corner" ? "Corner" : spatialSnapshot.pending_restart.type === "throw_in" ? "Throw-in" : "Goal kick"}
+                            </span>
+                        )}
+                    </>
                 )}
 
                 {teams.flatMap(team => team.snapshot.players.map(player => {
