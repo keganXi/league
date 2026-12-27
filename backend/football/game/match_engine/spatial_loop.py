@@ -451,6 +451,11 @@ class SpatialMatchLoop:
                                         ),
                                         "movement": "attack_corner",
                                     })
+                            if receiver is not None:
+                                player_intents.setdefault(str(receiver.get("id")), {}).update({
+                                    "target": target_point,
+                                    "movement": "attack_corner",
+                                })
                         else:
                             receiver = max(
                                 other_players,
@@ -464,7 +469,7 @@ class SpatialMatchLoop:
                             if receiver is not None:
                                 player_intents.setdefault(str(receiver.get("id")), {}).update({
                                     "target": target_point,
-                                    "movement": "receive_throw_in",
+                                    "movement": "receive_restart",
                                 })
                         metadata["pending_restart"] = None
                         metadata["possession_club"] = restart_club
