@@ -2936,8 +2936,21 @@ class CareerTacticsDraftAPI(APIView):
             tactics["in_possession"]["passing_directness"] = {"Direct": "direct", "Mixed": "mixed", "Short Passing": "short"}.get(legacy.get("build_up", "Mixed"), "mixed")
             tactics["out_of_possession"]["defensive_line"] = {"Deep": "deep", "Standard": "standard", "High": "high"}.get(legacy.get("defensive_line", "Standard"), "standard")
             tactics["out_of_possession"]["pressing_intensity"] = {"Low": "low", "Medium": "standard", "High": "high"}.get(legacy.get("pressing", "Medium"), "standard")
+        set_pieces = tactics.get("set_pieces", {}) if isinstance(tactics, dict) else {}
+        if not isinstance(set_pieces, dict):
+            return Response({"message": "Set-piece instructions must be an object."}, status=status.HTTP_400_BAD_REQUEST)
+        corner_taker_id = set_pieces.get("corner_taker_id")
+        if corner_taker_id not in (None, ""):
+            try:
+                corner_taker_id = int(corner_taker_id)
+            except (TypeError, ValueError):
+                return Response({"message": "Choose a valid corner taker from your squad."}, status=status.HTTP_400_BAD_REQUEST)
+            if corner_taker_id not in starter_ids:
+                return Response({"message": "Your corner taker must be in the starting XI for this tactical slot."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            clean_tactics = TacticalSettings.model_validate(tactics).model_dump()
+            tactical_settings = {key: value for key, value in tactics.items() if key != "set_pieces"}
+            clean_tactics = TacticalSettings.model_validate(tactical_settings).model_dump()
+            clean_tactics["set_pieces"] = {"corner_taker_id": corner_taker_id}
         except Exception as error:
             return Response({"message": f"One or more tactical instructions are invalid: {error}"}, status=status.HTTP_400_BAD_REQUEST)
         draft, _ = ManagerTacticsDraft.objects.get_or_create(career=career)
