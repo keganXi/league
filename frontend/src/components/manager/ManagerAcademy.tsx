@@ -99,7 +99,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
                   </svg>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">{prospect.position} · {prospect.age} years</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">{prospect.position} · {prospect.age} years · Born {prospect.birth_year}</p>
                   <h3 className="mt-2 truncate text-base font-semibold text-white/90">{prospect.name}</h3>
                   <p className="mt-1 text-[10px] text-white/35">{prospect.height} cm · {prospect.strong_foot} foot</p>
                 </div>
