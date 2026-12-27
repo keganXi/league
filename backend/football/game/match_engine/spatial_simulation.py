@@ -109,6 +109,7 @@ def resolve_spatial_interactions(state, intents=None):
             })
             ball.update({"mode": "controlled", "carrier_id": carrier_id, "x": player["x"], "y": player["y"]})
             state["possession_club"] = team.get("club")
+            state["last_touch_club"] = team.get("club")
             events.append({
                 "type": "ball_interception" if intercepted else "ball_recovery",
                 "player_id": carrier_id, "club": team.get("club"),
@@ -166,6 +167,7 @@ def resolve_spatial_interactions(state, intents=None):
         ball_state.update({"mode": "controlled", "carrier_id": new_carrier_id, "vx": 0.0, "vy": 0.0})
         ball.update({"mode": "controlled", "carrier_id": new_carrier_id, "x": tackler["x"], "y": tackler["y"]})
         state["possession_club"] = winning_team.get("club")
+        state["last_touch_club"] = winning_team.get("club")
         events.append({"type": "tackle_won", "player_id": new_carrier_id, "club": winning_team.get("club"), "dispossessed_player_id": old_carrier_id, "x": tackler["x"], "y": tackler["y"], "margin": round(margin, 3)})
     return events
 

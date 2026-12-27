@@ -207,7 +207,48 @@ class SpatialMatchLoop:
                          or str(p.get("group", "")).lower() == "goalkeeper"),
                         None,
                     )
-                    if goal_distance <= 22.0 and shooting >= 5.0:
+                    # Wide players in the final third can deliver an aerial
+                    # ball across the face of goal. Goalkeeper and boundary
+                    # outcomes are resolved by the shared ball-flight model.
+                    crossing = float(carrier.get("crossing", 5.0) or 0.0)
+                    if crossing > 10.0:
+                        crossing /= 10.0
+                    is_wide = point[1] <= 27.0 or point[1] >= 73.0
+                    if (
+                        goal_distance <= 38.0 and goal_distance > 22.0
+                        and is_wide and crossing >= 4.5
+                    ):
+                        box_options = []
+                        for teammate in teammates:
+                            teammate_point = (
+                                float(teammate.get("x", 50.0)),
+                                float(teammate.get("y", 50.0)),
+                            )
+                            forward_run = (teammate_point[0] - point[0]) * direction
+                            if forward_run < 4.0 or not 30.0 <= teammate_point[1] <= 70.0:
+                                continue
+                            aerial_quality = (
+                                float(teammate.get("jumping", 5.0) or 0.0) * 0.55
+                                + float(teammate.get("heading", 5.0) or 0.0) * 0.45
+                            )
+                            if aerial_quality > 10.0:
+                                aerial_quality /= 10.0
+                            box_options.append((
+                                aerial_quality + min(forward_run, 18.0) * 0.08,
+                                teammate,
+                            ))
+                        if box_options:
+                            _, cross_receiver = max(box_options, key=lambda item: item[0])
+                            target_y = 43.0 if point[1] < 50.0 else 57.0
+                            ball_intent = {
+                                "target": (goal_x, target_y),
+                                "receiver_id": str(cross_receiver.get("id")),
+                                "speed": 27.0 + crossing * 0.25,
+                                "flight_type": "aerial", "action": "cross",
+                                "peak_height": 8.0,
+                            }
+
+                    if not ball_intent and goal_distance <= 22.0 and shooting >= 5.0:
                         keeper_y = float((keeper or {}).get("y", 50.0))
                         target_y = 43.0 if keeper_y >= 50.0 else 57.0
                         ball_intent = {
