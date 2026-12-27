@@ -227,6 +227,7 @@ export interface CareerTacticsDraft {
     in_possession: Record<string, string>;
     out_of_possession: Record<string, string | boolean>;
     transitions: Record<string, string>;
+    set_pieces?: { corner_taker_id: number | null };
   };
   updated_at?: string;
   slot_key?: "A" | "B";
