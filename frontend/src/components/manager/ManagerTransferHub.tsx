@@ -245,13 +245,30 @@ const ManagerTransferHub: React.FC<Props> = ({ career, onBack }) => {
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {[
-                    { label: "Transfer spend this season", value: money(data.financial_rules.transfer_spend) },
-                    { label: "Annual spending allowance", value: money(data.financial_rules.gross_allowance) },
-                    { label: "Net-spend allowance", value: money(data.financial_rules.net_allowance) },
-                    { label: "Net spend this season", value: money(data.financial_rules.net_spend) },
-                  ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
-                    <p className="text-[10px] uppercase tracking-wider text-white/35">{item.label}</p>
+                    {
+                      label: "Transfer spend this season",
+                      value: money(data.financial_rules.transfer_spend),
+                      help: "How much this club has paid upfront for transfers this season. The 35% summer instalments are counted in the season when they are due.",
+                    },
+                    {
+                      label: "Annual spending allowance",
+                      value: money(data.financial_rules.gross_allowance),
+                      help: "The normal limit for total transfer payments this season, before subtracting money earned from player sales.",
+                    },
+                    {
+                      label: "Net-spend allowance",
+                      value: money(data.financial_rules.net_allowance),
+                      help: "The normal limit for spending after subtracting money received from selling players. Example: spend £20m and earn £8m from sales = £12m net spend.",
+                    },
+                    {
+                      label: "Net spend this season",
+                      value: money(data.financial_rules.net_spend),
+                      help: "What the club has really spent so far: transfer payments minus income from completed player sales. Lower is better for this limit.",
+                    },
+                  ].map((item) => <div key={item.label} title={item.help} tabIndex={0} className="group relative cursor-help rounded-xl border border-white/[0.06] bg-black/20 p-4 outline-none transition hover:border-emerald-200/25 focus-visible:border-emerald-200/40">
+                    <p className="text-[10px] uppercase tracking-wider text-white/35">{item.label} <span aria-hidden="true" className="ml-1 text-white/30">ⓘ</span></p>
                     <p className="mt-2 text-lg font-semibold tabular-nums text-white/85">{item.value}</p>
+                    <span role="tooltip" className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden w-64 rounded-lg border border-white/10 bg-[#18231f] p-3 text-left text-[11px] font-normal normal-case leading-5 tracking-normal text-white/80 shadow-xl group-hover:block group-focus:block">{item.help}</span>
                   </div>)}
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
