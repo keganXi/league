@@ -731,6 +731,45 @@ def _match_engine_step(
                 player=winner,
             ))
 
+    # Goal-line restarts are recorded independently from shots so a cross,
+    # clearance, or goalkeeper parry can award a corner as well.
+    for event in spatial_events if spatial_tick else []:
+        event_type = event.get("type")
+        if event_type not in ("corner_awarded", "goal_kick_awarded"):
+            continue
+        awarded_club = event.get("club")
+        awarded_side = (
+            TIMELINE.stats.home
+            if str(TIMELINE.stats.home.name) == str(awarded_club)
+            else TIMELINE.stats.away
+        )
+        defending_side = (
+            TIMELINE.stats.away
+            if awarded_side is TIMELINE.stats.home
+            else TIMELINE.stats.home
+        )
+        if event_type == "corner_awarded":
+            awarded_side.__dict__["corners"] = int(
+                getattr(awarded_side, "corners", 0) or 0
+            ) + 1
+            defending_side.__dict__["corners_against"] = int(
+                getattr(defending_side, "corners_against", 0) or 0
+            ) + 1
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=(
+                    f"Corner to {awarded_club}, from the "
+                    f"{event.get('side', 'near')} side."
+                ),
+            ))
+        else:
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=f"Goal kick to {awarded_club}.",
+            ))
+        TIMELINE.__dict__.pop("_pending_assist_player_id", None)
+        TIMELINE.__dict__.pop("_pass_history", None)
+
     # Convert spatial shot events into the same scoreboard, player and
     # match-stat updates used by the compatibility shot resolver.
     for event in spatial_events if spatial_tick else []:
