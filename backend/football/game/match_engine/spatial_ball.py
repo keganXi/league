@@ -339,11 +339,13 @@ def advance_ball_flight(state, tick_seconds):
     events = _resolve_goal_line_crossing(
         state, ball, ball_state, old_point, new_point
     )
-    if ball_state.get("mode") not in ("dead", "loose"):
+    if ball_state.get("mode") == "in_flight":
         events.extend(_resolve_touchline_crossing(
             state, ball, ball_state, old_point, new_point
         ))
-    if ball_state.get("mode") == "dead" or ball_state.get("mode") == "loose":
+    # A goalkeeper may claim a cross or hold a shot. Do not overwrite that
+    # controlled possession with the generic loose-ball arrival below.
+    if ball_state.get("mode") != "in_flight":
         return events
     if progress >= 1.0:
         ball["x"], ball["y"], ball["z"] = target[0], target[1], 0.0
