@@ -107,7 +107,7 @@ def _goal_line_restart(state, ball, ball_state, goal_x, y):
     state["possession_club"] = awarded_team.get("club")
     ball_state.update({"mode": "dead", "carrier_id": None, "restart": restart})
     ball.update({
-        "x": goal_x, "y": restart["y"], "z": 0.0,
+        "x": restart_x, "y": restart_y, "z": 0.0,
         "mode": "dead", "restart": restart,
     })
     return {
