@@ -81,6 +81,8 @@ class SpatialMatchLoop:
                     if identity is not None:
                         player_objects[str(identity)] = player
 
+        corner_delivery = {}
+
         def decide(previous_state):
             # The legacy action adapter may already have built this exact
             # tactical snapshot from the same pre-tick state for replay history.
@@ -124,6 +126,7 @@ class SpatialMatchLoop:
                         for attribute in (
                             "passing", "vision", "shooting", "tackling", "positioning", "aggression", "control",
                             "dribbling", "strength", "first_touch", "interceptions",
+                            "crossing", "heading", "jumping",
                         ):
                             value = getattr(source, attribute, None)
                             if value is not None:
@@ -333,6 +336,98 @@ class SpatialMatchLoop:
                                     2.5, carrier_intent["max_speed"] * 0.92
                                 )
 
+            # A corner restart is a real set piece: move the selected taker
+            # to the awarded corner, send teammates into the box, and deliver an
+            # aerial ball. A saved taker ID is honoured only while that player
+            # remains on the pitch; otherwise crossing ability selects a fallback.
+            restart = previous_state.get("pending_restart") or {}
+            if restart.get("type") == "corner":
+                restart_club = restart.get("club")
+                attacking_team = next(
+                    (team for team in refreshed_teams if team.get("club") == restart_club),
+                    None,
+                )
+                if attacking_team:
+                    squad_for_team = team_a if str(getattr(getattr(team_a, "manager", {}) or {}, "club", "")) == str(restart_club) else team_b
+                    manager_profile = getattr(squad_for_team, "manager", {}) or {}
+                    preferred_id = manager_profile.get("corner_taker_id") if isinstance(manager_profile, dict) else None
+                    active_players = attacking_team.get("players", [])
+                    def rating(player, attribute, default=5.0):
+                        try:
+                            value = float(player.get(attribute, default) or 0.0)
+                        except (TypeError, ValueError):
+                            value = float(default)
+                        return value / 10.0 if value > 10.0 else value
+                    taker = next(
+                        (player for player in active_players
+                         if preferred_id is not None and str(player.get("id")) == str(preferred_id)),
+                        None,
+                    )
+                    if taker is None and active_players:
+                        taker = max(
+                            active_players,
+                            key=lambda player: rating(player, "crossing")
+                            + rating(player, "passing") * 0.12
+                            + rating(player, "vision") * 0.08,
+                        )
+                    if taker is not None:
+                        direction = 1.0 if attacking_team.get("attacks_right", True) else -1.0
+                        corner_point = (
+                            float(restart.get("x", 100.0 if direction > 0 else 0.0)),
+                            0.0 if restart.get("side") == "left" else 100.0,
+                        )
+                        target_point = (92.0 if direction > 0 else 8.0, 50.0)
+                        taker_id = str(taker.get("id"))
+                        taker_intent = player_intents.setdefault(taker_id, {})
+                        taker_intent.update({
+                            "target": corner_point, "max_speed": 100.0,
+                            "movement": "corner_taker",
+                        })
+                        aerial_targets = [
+                            player for player in active_players
+                            if str(player.get("id")) != taker_id
+                        ]
+                        receiver = max(
+                            aerial_targets,
+                            key=lambda player: (
+                                rating(player, "jumping") * 0.55
+                                + rating(player, "heading") * 0.45
+                                + (1.0 if str(player.get("group", "")).lower() == "attack" else 0.0)
+                            ),
+                            default=None,
+                        )
+                        for player in aerial_targets:
+                            position = str(player.get("position", "")).upper()
+                            if position in {"ST", "LS", "RS", "LW", "RW", "CB", "LCB", "RCB"}:
+                                player_intents.setdefault(str(player.get("id")), {}).update({
+                                    "target": (
+                                        target_point[0],
+                                        max(30.0, min(70.0, 50.0 + (float(player.get("y", 50.0)) - 50.0) * 0.35)),
+                                    ),
+                                    "movement": "attack_corner",
+                                })
+                        metadata["pending_restart"] = None
+                        metadata["possession_club"] = restart_club
+                        metadata["ball"] = {
+                            "x": corner_point[0], "y": corner_point[1], "z": 0.0,
+                            "mode": "controlled", "carrier_id": taker_id,
+                        }
+                        metadata["ball_state"] = {
+                            "mode": "controlled", "carrier_id": taker_id,
+                            "vx": 0.0, "vy": 0.0,
+                        }
+                        ball_intent = {
+                            "target": target_point, "receiver_id": str(receiver.get("id")) if receiver else None,
+                            "speed": 23.0, "flight_type": "aerial",
+                            "action": "corner", "peak_height": 8.0,
+                        }
+                        corner_delivery.update({
+                            "type": "corner_delivery", "club": restart_club,
+                            "passer_id": taker_id,
+                            "receiver_id": str(receiver.get("id")) if receiver else None,
+                            "side": restart.get("side"),
+                        })
+
             return {
                 "players": player_intents,
                 "ball": ball_intent,
@@ -342,6 +437,8 @@ class SpatialMatchLoop:
         updated, events = self.simulation.tick(
             current, decide, resolve=resolve, record=record
         )
+        if corner_delivery:
+            events.append(corner_delivery)
         try:
             match.spatial_state = updated
         except (AttributeError, TypeError):
