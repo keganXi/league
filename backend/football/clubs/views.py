@@ -2082,7 +2082,10 @@ class LiveMatchManagementAPI(APIView):
         }.get(live_formation, draft.formation)
         draft.starting_xi = slot_rows
         draft.substitutes = [player.id for player in squad.subs]
+        saved_set_pieces = (draft.tactics or {}).get("set_pieces", {})
         draft.tactics = tactics.model_dump()
+        if isinstance(saved_set_pieces, dict):
+            draft.tactics["set_pieces"] = saved_set_pieces
         draft.save(update_fields=("formation", "starting_xi", "substitutes", "tactics", "updated_at"))
 
         live_state["match"] = match.dict()
