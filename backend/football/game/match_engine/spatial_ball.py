@@ -210,9 +210,10 @@ def _resolve_goal_line_crossing(state, ball, ball_state, old_point, new_point):
             parry_score = shot_speed * 0.10 + max(0.0, 5.5 - _rating(keeper, "handling")) * 0.45
             if parry_score >= 4.0:
                 state["possession_club"] = defending_team.get("club")
-                ball.update({"x": goal_x, "y": 0.0 if y < 50.0 else 100.0, "z": 0.0, "mode": "dead"})
+                parry_y = 0.0 if float(ball_state.get("vy", 0.0)) < 0.0 else 100.0
+                ball.update({"x": goal_x, "y": parry_y, "z": 0.0, "mode": "dead"})
                 restart_event = _goal_line_restart(
-                    state, ball, ball_state, goal_x, 0.0 if y < 50.0 else 100.0
+                    state, ball, ball_state, goal_x, parry_y
                 )
                 return [saved_event] + ([restart_event] if restart_event else [])
             ball.update({
