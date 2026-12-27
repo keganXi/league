@@ -116,6 +116,43 @@ def _goal_line_restart(state, ball, ball_state, goal_x, y):
     }
 
 
+def _resolve_touchline_crossing(state, ball, ball_state, old_point, new_point):
+    """Award a throw-in when the ball crosses either touchline."""
+    crossed_top = old_point[1] > 0.0 >= new_point[1]
+    crossed_bottom = old_point[1] < 100.0 <= new_point[1]
+    if not (crossed_top or crossed_bottom):
+        return []
+    last_touch_club = state.get("possession_club")
+    awarded_team = next(
+        (team for team in state.get("teams", [])
+         if team.get("club") != last_touch_club),
+        None,
+    )
+    if awarded_team is None:
+        return []
+    touchline_y = 0.0 if crossed_top else 100.0
+    restart = {
+        "type": "throw_in",
+        "club": awarded_team.get("club"),
+        "x": float(new_point[0]),
+        "y": touchline_y,
+        "last_touch_club": last_touch_club,
+    }
+    state["pending_restart"] = restart
+    state["possession_club"] = awarded_team.get("club")
+    ball_state.update({"mode": "dead", "carrier_id": None, "restart": restart})
+    ball.update({
+        "x": restart["x"], "y": restart["y"], "z": 0.0,
+        "mode": "dead", "restart": restart,
+    })
+    return [{
+        "type": "throw_in_awarded",
+        "club": awarded_team.get("club"),
+        "x": restart["x"], "y": restart["y"],
+        "last_touch_club": last_touch_club,
+    }]
+
+
 def _resolve_goal_line_crossing(state, ball, ball_state, old_point, new_point):
     """Resolve shots and other flights crossing either goal line."""
     crossed_right = old_point[0] < 100.0 <= new_point[0]
@@ -223,6 +260,10 @@ def advance_ball_flight(state, tick_seconds):
     events = _resolve_goal_line_crossing(
         state, ball, ball_state, old_point, new_point
     )
+    if ball_state.get("mode") not in ("dead", "loose"):
+        events.extend(_resolve_touchline_crossing(
+            state, ball, ball_state, old_point, new_point
+        ))
     if ball_state.get("mode") == "dead" or ball_state.get("mode") == "loose":
         return events
     if progress >= 1.0:
