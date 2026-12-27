@@ -119,6 +119,8 @@ class Stats(BaseModel):
     crosses: TotalAndCompletion
     chance_creation: TotalAndCompletion
     shots: int
+    corners: int = 0
+    corners_against: int = 0
     xg: float = 0.0
     xa: float = 0.0
     assists: List
