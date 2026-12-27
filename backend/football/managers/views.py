@@ -701,6 +701,7 @@ class CareerAcademyAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
         prospects = ensure_club_academy(career.club)
+        season_start = season_year()["start"]
         return Response({
             "club": career.club.name,
             "club_id": career.club_id,
@@ -708,7 +709,7 @@ class CareerAcademyAPI(APIView):
             "prospects": [{
                 "id": prospect.id,
                 "name": prospect.full_name,
-                "age": season_year()["start"] - int(prospect.age),
+                "age": season_start - int(prospect.age),
                 "birth_year": int(prospect.age),
                 "position": prospect.position,
                 "overall": prospect.overall,
@@ -716,7 +717,7 @@ class CareerAcademyAPI(APIView):
                 "attributes": prospect.attributes,
                 "strong_foot": prospect.strong_foot,
                 "height": prospect.height,
-                "can_promote": season_year()["start"] - int(prospect.age) >= 16,
+                "can_promote": season_start - int(prospect.age) >= 16,
             } for prospect in prospects],
         }, status=status.HTTP_200_OK)
 
