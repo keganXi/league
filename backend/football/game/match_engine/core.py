@@ -743,13 +743,15 @@ def _match_engine_step(
     # clearance, or goalkeeper parry can award a corner as well.
     for event in spatial_events if spatial_tick else []:
         event_type = event.get("type")
-        if event_type in ("corner_delivery", "throw_in_delivery"):
+        if event_type in ("corner_delivery", "throw_in_delivery", "goal_kick_delivery"):
             taker = _find_match_player(TIMELINE, event.get("passer_id"))
             if taker is not None:
                 if event_type == "corner_delivery":
                     TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
                     TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
                     commentary = f"{taker.full_name} delivers the corner."
+                elif event_type == "goal_kick_delivery":
+                    commentary = f"{taker.full_name} takes the goal kick."
                 else:
                     commentary = f"{taker.full_name} takes the throw-in."
                 TIMELINE.timeline.append(Timeline(
