@@ -4,6 +4,8 @@ from django.db import transaction
 
 from clubs.models import Club
 from managers.models import AcademyProspect
+from utilities.utils import season_year
+
 from players.models import (
     AttributeRating, Player, MoraleChoices,
     SquadStatusChoices, TransferStatusChoices,
@@ -123,7 +125,8 @@ def _new_prospect(club, slot, position, age):
         club=club,
         slot=slot,
         full_name=_generated_name(club),
-        age=age,
+        # AcademyProspect.age stores the birth year, matching Player.age.
+        age=season_year()["start"] - age,
         position=position,
         overall=overall,
         potential=round(random.uniform(max(overall, 6.5), 9.8), 1),
@@ -134,19 +137,75 @@ def _new_prospect(club, slot, position, age):
 
 
 def ensure_club_academy(club):
-    """Maintain eleven positional prospects in each of the 15–18 age groups."""
-    existing = {row.slot: row for row in AcademyProspect.objects.filter(club=club)}
+    """
+    Keep eleven prospects in each U15–U18 group while allowing their ages
+    to advance naturally each season.
+
+    Older rows from the original academy implementation stored an age (15–18)
+    in the age column. Convert those values to birth years once, then retain
+    birth years permanently, just like the senior Player model.
+    """
+    season_start = season_year()["start"]
+    prospects = list(AcademyProspect.objects.filter(club=club).order_by("slot"))
+
+    for prospect in prospects:
+        if int(prospect.age) <= 18:
+            prospect.age = season_start - int(prospect.age)
+            prospect.save(update_fields=("age",))
+
+    # Players who have aged out of U18 leave the academy. A fresh U15 intake
+    # will be generated below so the academy remains at 44 players.
+    aged_out_ids = [
+        prospect.id for prospect in prospects
+        if season_start - int(prospect.age) > 18
+        or season_start - int(prospect.age) < 15
+    ]
+    if aged_out_ids:
+        AcademyProspect.objects.filter(id__in=aged_out_ids).delete()
+        prospects = [p for p in prospects if p.id not in set(aged_out_ids)]
+
+    # Reassign stable slots to the players' new age groups. Use temporary
+    # unique slots first so the club/slot uniqueness constraint is respected.
+    used_by_group = {age: set() for age in ACADEMY_AGE_GROUPS}
+    assignments = []
+    for prospect in prospects:
+        current_age = season_start - int(prospect.age)
+        age_index = current_age - 15
+        preferred_position_index = int(prospect.slot) % len(ACADEMY_POSITIONS)
+        candidates = [
+            index for index, position in enumerate(ACADEMY_POSITIONS)
+            if position == prospect.position and index not in used_by_group[current_age]
+        ]
+        if preferred_position_index in candidates:
+            position_index = preferred_position_index
+        elif candidates:
+            position_index = candidates[0]
+        else:
+            continue
+        used_by_group[current_age].add(position_index)
+        assignments.append((prospect, (age_index * len(ACADEMY_POSITIONS)) + position_index))
+
+    for index, (prospect, _) in enumerate(assignments):
+        prospect.slot = 1000 + index
+    if assignments:
+        AcademyProspect.objects.bulk_update([row for row, _ in assignments], ("slot",))
+
+    for prospect, target_slot in assignments:
+        prospect.slot = target_slot
+    if assignments:
+        AcademyProspect.objects.bulk_update([row for row, _ in assignments], ("slot",))
+
+    existing_slots = {slot for _, slot in assignments}
     for age_index, age in enumerate(ACADEMY_AGE_GROUPS):
         for position_index, position in enumerate(ACADEMY_POSITIONS):
             slot = age_index * len(ACADEMY_POSITIONS) + position_index
-            prospect = existing.get(slot)
-            if prospect is None:
+            if slot not in existing_slots:
                 _new_prospect(club, slot, position, age)
-            elif prospect.age != age:
-                # Keep every numbered slot tied to its designated age group.
-                prospect.age = age
-                prospect.save(update_fields=("age",))
-    return list(AcademyProspect.objects.filter(club=club).order_by("age", "slot"))
+
+    return sorted(
+        AcademyProspect.objects.filter(club=club),
+        key=lambda row: (season_start - int(row.age), row.slot),
+    )
 
 
 def ensure_world_academies():
@@ -158,7 +217,8 @@ def ensure_world_academies():
 def promote_academy_prospect(club, prospect_id):
     with transaction.atomic():
         prospect = AcademyProspect.objects.select_for_update().get(pk=prospect_id, club=club)
-        if prospect.age < 16:
+        current_age = season_year()["start"] - int(prospect.age)
+        if current_age < 16:
             raise ValueError("Academy players can only be promoted from age 16.")
         if club.player_club.count() >= 40:
             raise ValueError("Your senior squad is already at the 40-player limit.")
@@ -182,7 +242,8 @@ def promote_academy_prospect(club, prospect_id):
             potential=prospect.potential,
             **ratings,
         )
-        slot, position, age = prospect.slot, prospect.position, prospect.age
+        slot, position = prospect.slot, prospect.position
         prospect.delete()
-        _new_prospect(club, slot, position, age)
+        # Refill the vacated positional slot with a new U15 prospect.
+        _new_prospect(club, slot, position, 15)
         return player
