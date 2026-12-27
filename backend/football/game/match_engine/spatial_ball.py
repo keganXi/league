@@ -90,11 +90,25 @@ def _goal_line_restart(state, ball, ball_state, goal_x, y):
     awarded_team = attacking_team if is_corner else defending_team
     if awarded_team is None:
         return None
-    side = "left" if float(y) < 50.0 else "right"
+    attacking_attacks_right = bool(
+        attacking_team.get("attacks_right", not defending_team.get("attacks_right", True))
+    )
+    side = (
+        "left"
+        if (float(y) < 50.0) == attacking_attacks_right
+        else "right"
+    )
     restart_x = goal_x if is_corner else (
         6.0 if defending_team.get("attacks_right", True) else 94.0
     )
-    restart_y = (0.0 if side == "left" else 100.0) if is_corner else 50.0
+    if is_corner:
+        restart_y = (
+            0.0 if side == "left" else 100.0
+        ) if attacking_attacks_right else (
+            100.0 if side == "left" else 0.0
+        )
+    else:
+        restart_y = 50.0
     restart = {
         "type": "corner" if is_corner else "goal_kick",
         "club": awarded_team.get("club"),
