@@ -439,6 +439,7 @@ export interface ScoutingPlayer {
   image: string;
   club_id: number;
   age: number;
+  birth_year: number;
   position: string;
   overall: number;
   club: string;
