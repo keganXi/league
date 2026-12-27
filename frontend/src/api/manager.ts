@@ -834,6 +834,7 @@ export interface CareerAcademyProspect {
   id: number;
   name: string;
   age: number;
+  birth_year: number;
   position: string;
   overall: number;
   potential: number;
