@@ -69,20 +69,75 @@ def _goalkeeper_for_goal(state, defending_club, goal_x):
     return min(candidates, key=lambda p: abs(float(p.get("x", goal_x)) - goal_x))
 
 
-def _resolve_shot_crossing(state, ball, ball_state, old_point, new_point):
-    """Resolve a shot crossing a goal line, including a spatial keeper save."""
-    if ball_state.get("action") != "shot":
-        return []
+def _goal_line_restart(state, ball, ball_state, goal_x, y):
+    """Award a corner or goal kick using the team defending the crossed goal."""
+    defending_attacks_right = goal_x == 0.0
+    defending_team = next(
+        (team for team in state.get("teams", [])
+         if bool(team.get("attacks_right", True)) == defending_attacks_right),
+        None,
+    )
+    if defending_team is None:
+        return None
+    attacking_team = next(
+        (team for team in state.get("teams", [])
+         if team is not defending_team),
+        None,
+    )
+    last_touch_club = state.get("possession_club")
+    defending_club = defending_team.get("club")
+    is_corner = last_touch_club == defending_club
+    awarded_team = attacking_team if is_corner else defending_team
+    if awarded_team is None:
+        return None
+    side = "left" if float(y) < 50.0 else "right"
+    restart = {
+        "type": "corner" if is_corner else "goal_kick",
+        "club": awarded_team.get("club"),
+        "side": side if is_corner else None,
+        "x": goal_x,
+        "y": 0.0 if side == "left" else 100.0,
+        "last_touch_club": last_touch_club,
+    }
+    state["pending_restart"] = restart
+    ball_state.update({"mode": "dead", "carrier_id": None, "restart": restart})
+    ball.update({
+        "x": goal_x, "y": restart["y"], "z": 0.0,
+        "mode": "dead", "restart": restart,
+    })
+    return {
+        "type": "corner_awarded" if is_corner else "goal_kick_awarded",
+        "club": awarded_team.get("club"),
+        "side": side if is_corner else None,
+        "last_touch_club": last_touch_club,
+        "x": goal_x,
+        "y": restart["y"],
+    }
+
+
+def _resolve_goal_line_crossing(state, ball, ball_state, old_point, new_point):
+    """Resolve shots and other flights crossing either goal line."""
     crossed_right = old_point[0] < 100.0 <= new_point[0]
     crossed_left = old_point[0] > 0.0 >= new_point[0]
     if not (crossed_right or crossed_left):
         return []
     goal_x = 100.0 if crossed_right else 0.0
     y = float(new_point[1])
+    action = ball_state.get("action")
+    if action != "shot":
+        restart_event = _goal_line_restart(state, ball, ball_state, goal_x, y)
+        return [restart_event] if restart_event else []
+
     if abs(y - 50.0) > 7.32:
         ball_state.update({"mode": "dead", "carrier_id": None})
         ball.update({"mode": "dead", "z": 0.0})
-        return [{"type": "shot_wide", "shooter_id": ball_state.get("passer_id"), "shot_origin": ball.get("flight_origin"), "x": goal_x, "y": y}]
+        event = {
+            "type": "shot_wide", "shooter_id": ball_state.get("passer_id"),
+            "shot_origin": ball.get("flight_origin"), "x": goal_x, "y": y,
+        }
+        restart_event = _goal_line_restart(state, ball, ball_state, goal_x, y)
+        return [event] + ([restart_event] if restart_event else [])
+
     attacking_club = state.get("possession_club")
     defending_team = next(
         (team for team in state.get("teams", [])
@@ -106,6 +161,21 @@ def _resolve_shot_crossing(state, ball, ball_state, old_point, new_point):
         )
         difficulty = (shot_speed * 0.12) + (keeper_distance * 0.7)
         if keeper_distance <= reach and keeper_quality >= difficulty:
+            saved_event = {
+                "type": "shot_saved", "shooter_id": ball_state.get("passer_id"),
+                "shot_origin": ball.get("flight_origin"), "player_id": str(keeper.get("id")),
+                "club": defending_team.get("club"), "x": keeper_point[0],
+                "y": keeper_point[1],
+            }
+            # A difficult save with weak handling can be parried behind rather
+            # than held. That deflection awards a corner to the defending side.
+            parry_score = shot_speed * 0.10 + max(0.0, 5.5 - _rating(keeper, "handling")) * 0.45
+            if parry_score >= 4.0:
+                ball.update({"x": goal_x, "y": 0.0 if y < 50.0 else 100.0, "z": 0.0, "mode": "dead"})
+                restart_event = _goal_line_restart(
+                    state, ball, ball_state, goal_x, 0.0 if y < 50.0 else 100.0
+                )
+                return [saved_event] + ([restart_event] if restart_event else [])
             ball.update({
                 "x": keeper_point[0], "y": keeper_point[1], "z": 0.0,
                 "mode": "loose", "travel_start": keeper_point,
@@ -113,14 +183,15 @@ def _resolve_shot_crossing(state, ball, ball_state, old_point, new_point):
             ball_state.update({
                 "mode": "loose", "carrier_id": None, "vx": 0.0, "vy": 0.0,
             })
-            return [{
-                "type": "shot_saved", "shooter_id": ball_state.get("passer_id"), "shot_origin": ball.get("flight_origin"), "player_id": str(keeper.get("id")),
-                "club": defending_team.get("club"), "x": keeper_point[0],
-                "y": keeper_point[1],
-            }]
+            return [saved_event]
+
     ball_state.update({"mode": "dead", "carrier_id": None})
     ball.update({"mode": "dead", "z": 0.0})
-    return [{"type": "goal", "shooter_id": ball_state.get("passer_id"), "shot_origin": ball.get("flight_origin"), "club": attacking_club, "x": goal_x, "y": y}]
+    return [{
+        "type": "goal", "shooter_id": ball_state.get("passer_id"),
+        "shot_origin": ball.get("flight_origin"), "club": attacking_club,
+        "x": goal_x, "y": y,
+    }]
 
 
 def advance_ball_flight(state, tick_seconds):
@@ -147,7 +218,7 @@ def advance_ball_flight(state, tick_seconds):
     ball["z"] = (4.0 * peak * progress * (1.0 - progress)
                  if flight_type == "aerial" else 0.0)
     ball_state["flight_elapsed"] = elapsed
-    events = _resolve_shot_crossing(
+    events = _resolve_goal_line_crossing(
         state, ball, ball_state, old_point, new_point
     )
     if ball_state.get("mode") == "dead" or ball_state.get("mode") == "loose":
