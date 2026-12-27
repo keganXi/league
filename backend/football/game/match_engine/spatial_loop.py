@@ -336,82 +336,124 @@ class SpatialMatchLoop:
                                     2.5, carrier_intent["max_speed"] * 0.92
                                 )
 
-            # A corner restart is a real set piece: move the selected taker
-            # to the awarded corner, send teammates into the box, and deliver an
-            # aerial ball. A saved taker ID is honoured only while that player
-            # remains on the pitch; otherwise crossing ability selects a fallback.
+            # Restart deliveries are executed from the actual restart point.
+            # Corner takers follow the saved selection while available; AI sides
+            # select primarily on crossing ability and fall back after substitutions.
             restart = previous_state.get("pending_restart") or {}
-            if restart.get("type") == "corner":
+            restart_type = restart.get("type")
+            if restart_type in ("corner", "throw_in"):
                 restart_club = restart.get("club")
                 attacking_team = next(
                     (team for team in refreshed_teams if team.get("club") == restart_club),
                     None,
                 )
                 if attacking_team:
+                    direction = 1.0 if attacking_team.get("attacks_right", True) else -1.0
+                    restart_x = float(restart.get("x", 100.0 if direction > 0 else 0.0))
+                    restart_y = float(restart.get(
+                        "y", 0.0 if restart.get("side") == "left" else 100.0
+                    ))
+                    restart_point = (
+                        restart_x,
+                        restart_y if restart_type == "corner"
+                        else (1.0 if restart_y <= 50.0 else 99.0),
+                    )
                     manager_a = getattr(team_a, "manager", {}) or {}
                     manager_a_club = manager_a.get("club", "") if isinstance(manager_a, dict) else getattr(manager_a, "club", "")
                     squad_for_team = team_a if str(manager_a_club) == str(restart_club) else team_b
                     manager_profile = getattr(squad_for_team, "manager", {}) or {}
-                    preferred_id = manager_profile.get("corner_taker_id") if isinstance(manager_profile, dict) else None
+                    preferred_id = (
+                        manager_profile.get("corner_taker_id")
+                        if restart_type == "corner" and isinstance(manager_profile, dict)
+                        else None
+                    )
                     active_players = attacking_team.get("players", [])
+
                     def rating(player, attribute, default=5.0):
                         try:
                             value = float(player.get(attribute, default) or 0.0)
                         except (TypeError, ValueError):
                             value = float(default)
-                        return value / 10.0 if value > 10.0 else value
+                        return max(0.0, min(10.0, value / 10.0 if value > 10.0 else value))
+
                     taker = next(
                         (player for player in active_players
                          if preferred_id is not None and str(player.get("id")) == str(preferred_id)),
                         None,
                     )
                     if taker is None and active_players:
-                        taker = max(
-                            active_players,
-                            key=lambda player: rating(player, "crossing")
-                            + rating(player, "passing") * 0.12
-                            + rating(player, "vision") * 0.08,
-                        )
+                        if restart_type == "corner":
+                            taker = max(
+                                active_players,
+                                key=lambda player: rating(player, "crossing")
+                                + rating(player, "passing") * 0.12
+                                + rating(player, "vision") * 0.08,
+                            )
+                        else:
+                            taker = min(
+                                active_players,
+                                key=lambda player: distance(
+                                    (float(player.get("x", 50.0)), float(player.get("y", 50.0))),
+                                    restart_point,
+                                ),
+                            )
                     if taker is not None:
-                        direction = 1.0 if attacking_team.get("attacks_right", True) else -1.0
-                        corner_point = (
-                            float(restart.get("x", 100.0 if direction > 0 else 0.0)),
-                            0.0 if restart.get("side") == "left" else 100.0,
-                        )
-                        target_point = (92.0 if direction > 0 else 8.0, 50.0)
                         taker_id = str(taker.get("id"))
-                        taker_intent = player_intents.setdefault(taker_id, {})
-                        taker_intent.update({
-                            "target": corner_point, "max_speed": 100.0,
-                            "movement": "corner_taker",
+                        target_point = (
+                            (92.0 if direction > 0 else 8.0, 50.0)
+                            if restart_type == "corner"
+                            else clamp_point((
+                                restart_x + direction * 8.0,
+                                8.0 if restart_y <= 50.0 else 92.0,
+                            ))
+                        )
+                        player_intents.setdefault(taker_id, {}).update({
+                            "target": restart_point, "max_speed": 100.0,
+                            "movement": "corner_taker" if restart_type == "corner" else "throw_in_taker",
                         })
-                        aerial_targets = [
+                        other_players = [
                             player for player in active_players
                             if str(player.get("id")) != taker_id
                         ]
-                        receiver = max(
-                            aerial_targets,
-                            key=lambda player: (
-                                rating(player, "jumping") * 0.55
-                                + rating(player, "heading") * 0.45
-                                + (1.0 if str(player.get("group", "")).lower() == "attack" else 0.0)
-                            ),
-                            default=None,
-                        )
-                        for player in aerial_targets:
-                            position = str(player.get("position", "")).upper()
-                            if position in {"ST", "LS", "RS", "LW", "RW", "CB", "LCB", "RCB"}:
-                                player_intents.setdefault(str(player.get("id")), {}).update({
-                                    "target": (
-                                        target_point[0],
-                                        max(30.0, min(70.0, 50.0 + (float(player.get("y", 50.0)) - 50.0) * 0.35)),
-                                    ),
-                                    "movement": "attack_corner",
+                        if restart_type == "corner":
+                            receiver = max(
+                                other_players,
+                                key=lambda player: (
+                                    rating(player, "jumping") * 0.55
+                                    + rating(player, "heading") * 0.45
+                                    + (1.0 if str(player.get("group", "")).lower() == "attack" else 0.0)
+                                ),
+                                default=None,
+                            )
+                            for player in other_players:
+                                position = str(player.get("position", "")).upper()
+                                if position in {"ST", "LS", "RS", "LW", "RW", "CB", "LCB", "RCB"}:
+                                    player_intents.setdefault(str(player.get("id")), {}).update({
+                                        "target": (
+                                            target_point[0],
+                                            max(30.0, min(70.0, 50.0 + (float(player.get("y", 50.0)) - 50.0) * 0.35)),
+                                        ),
+                                        "movement": "attack_corner",
+                                    })
+                        else:
+                            receiver = max(
+                                other_players,
+                                key=lambda player: (
+                                    (float(player.get("x", 50.0)) - restart_x) * direction * 0.45
+                                    + rating(player, "control") * 0.30
+                                    + rating(player, "positioning") * 0.20
+                                ),
+                                default=None,
+                            )
+                            if receiver is not None:
+                                player_intents.setdefault(str(receiver.get("id")), {}).update({
+                                    "target": target_point,
+                                    "movement": "receive_throw_in",
                                 })
                         metadata["pending_restart"] = None
                         metadata["possession_club"] = restart_club
                         metadata["ball"] = {
-                            "x": corner_point[0], "y": corner_point[1], "z": 0.0,
+                            "x": restart_point[0], "y": restart_point[1], "z": 0.0,
                             "mode": "controlled", "carrier_id": taker_id,
                         }
                         metadata["ball_state"] = {
@@ -419,12 +461,16 @@ class SpatialMatchLoop:
                             "vx": 0.0, "vy": 0.0,
                         }
                         ball_intent = {
-                            "target": target_point, "receiver_id": str(receiver.get("id")) if receiver else None,
-                            "speed": 23.0, "flight_type": "aerial",
-                            "action": "corner", "peak_height": 8.0,
+                            "target": target_point,
+                            "receiver_id": str(receiver.get("id")) if receiver else None,
+                            "speed": 23.0 if restart_type == "corner" else 17.0,
+                            "flight_type": "aerial",
+                            "action": restart_type,
+                            "peak_height": 8.0 if restart_type == "corner" else 3.5,
                         }
                         corner_delivery.update({
-                            "type": "corner_delivery", "club": restart_club,
+                            "type": "corner_delivery" if restart_type == "corner" else "throw_in_delivery",
+                            "club": restart_club,
                             "passer_id": taker_id,
                             "receiver_id": str(receiver.get("id")) if receiver else None,
                             "side": restart.get("side"),
