@@ -484,10 +484,9 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
                       className="w-full rounded-lg border border-white/10 bg-[#111b18] px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-300/40"
                     >
                       <option value="">Automatic selection</option>
-                      {slots.filter((slot) => slot.player_id !== null).map((slot) => {
-                        const player = players.find((item) => item.id === slot.player_id);
-                        return player ? <option key={player.id} value={player.id}>{player.name} · {player.position}</option> : null;
-                      })}
+                      {players.filter((player) => assigned.has(player.id)).map((player) => (
+                        <option key={player.id} value={player.id}>{player.name} · {player.position}{substitutes.includes(player.id) ? " · Substitute" : ""}</option>
+                      ))}
                     </select>
                   </label>
                 </div>
