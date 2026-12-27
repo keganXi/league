@@ -352,7 +352,7 @@ const Timeline: React.FC<TimelineTypes> = (props) => {
         const text = latestCommentary.commentary || "";
         const isImportant = Boolean(
             latestCommentary.manager_event ||
-            /goal|red card|sent off|injur|substitution|penalty/i.test(text)
+            /goal|corner|throw-in|red card|sent off|injur|substitution|penalty/i.test(text)
         );
         const timeout = window.setTimeout(
             () => setToastVisible(false),
