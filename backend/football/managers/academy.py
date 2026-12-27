@@ -159,8 +159,13 @@ def ensure_club_academy(club):
     # Move every existing row out of the numbered slot range before assigning
     # new slots. This prevents collisions even when legacy data has duplicate
     # positions or a row that cannot be retained in its current age group.
-    for index, prospect in enumerate(prospects):
-        prospect.slot = 100000 + index
+    occupied_slots = {prospect.slot for prospect in prospects}
+    temporary_slots = (
+        slot for slot in range(32767, -1, -1)
+        if slot not in occupied_slots
+    )
+    for prospect in prospects:
+        prospect.slot = next(temporary_slots)
     if prospects:
         AcademyProspect.objects.bulk_update(prospects, ("age", "slot"))
 
