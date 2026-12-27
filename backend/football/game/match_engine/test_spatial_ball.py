@@ -176,6 +176,33 @@ class SpatialBallFlightTests(unittest.TestCase):
         self.assertTrue(any(event["type"] == "cross_parried" for event in events))
         self.assertTrue(any(event["type"] == "corner_awarded" for event in events))
 
+    def test_defender_glancing_aerial_cross_behind_awards_corner(self):
+        state = {
+            "teams": [
+                {"club": "Home", "attacks_right": True, "players": [
+                    {"id": "winger", "x": 80.0, "y": 40.0}
+                ]},
+                {"club": "Away", "attacks_right": False, "players": [
+                    {"id": "defender", "position": "CB", "group": "defence",
+                     "x": 84.5, "y": 40.7, "jumping": 10.0,
+                     "heading": 4.0, "control": 4.0}
+                ]},
+            ],
+            "ball": {"x": 80.0, "y": 40.0},
+            "ball_state": {"mode": "controlled", "carrier_id": "winger"},
+            "possession_club": "Home",
+        }
+        start_ball_flight(
+            state, (100.0, 43.0), speed=20.0, action="cross",
+            passer_id="winger", intended_receiver_id="striker",
+            flight_type="aerial", peak_height=8.0,
+        )
+        _, events = SpatialSimulation(tick_seconds=0.25).tick(
+            state, decide=lambda snapshot: {}
+        )
+        self.assertTrue(any(event["type"] == "cross_deflected" for event in events))
+        self.assertTrue(any(event["type"] == "corner_awarded" for event in events))
+
     def test_shot_past_goalkeeper_is_recorded_as_goal(self):
         state = {
             "teams": [

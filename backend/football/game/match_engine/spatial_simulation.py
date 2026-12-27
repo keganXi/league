@@ -101,6 +101,49 @@ def resolve_spatial_interactions(state, intents=None):
                     or flight_action in ("pass", "through", "cross")
                 )
             )
+            # A defender can glance an aerial cross behind while attempting
+            # to clear it. Resolve this at the contact point so the corner is
+            # awarded from a real defensive touch, not inferred possession.
+            if (
+                flight_action == "cross"
+                and intercepted
+                and path_contact
+                and ball_height >= 3.5
+            ):
+                attacking_team = next(
+                    (candidate for candidate in teams
+                     if candidate.get("club") == state.get("possession_club")),
+                    None,
+                )
+                attacks_right = bool(
+                    (attacking_team or {}).get("attacks_right", True)
+                )
+                goal_x = 100.0 if attacks_right else 0.0
+                goal_distance = (
+                    goal_x - float(player.get("x", goal_x))
+                    if attacks_right
+                    else float(player.get("x", goal_x)) - goal_x
+                )
+                deflection_score = (
+                    ball_height * 0.18
+                    + max(0.0, 5.5 - _attribute(player, "heading")) * 0.30
+                    + max(0.0, 5.5 - _attribute(player, "control")) * 0.20
+                )
+                if goal_distance <= 18.0 and deflection_score >= 1.6:
+                    from game.match_engine.spatial_ball import _goal_line_restart
+                    state["last_touch_club"] = team.get("club")
+                    state["possession_club"] = team.get("club")
+                    deflected_y = 0.0 if ball_point[1] <= 50.0 else 100.0
+                    restart_event = _goal_line_restart(
+                        state, ball, ball_state, goal_x, deflected_y
+                    )
+                    if restart_event:
+                        return [{
+                            "type": "cross_deflected",
+                            "player_id": str(player.get("id")),
+                            "club": team.get("club"),
+                            "x": goal_x, "y": deflected_y,
+                        }, restart_event]
             carrier_id = str(player.get("id"))
             ball_state.update({
                 "mode": "controlled", "carrier_id": carrier_id,
