@@ -194,6 +194,11 @@ def _available_english_cup_date(cup, round_name, clubs):
 
 def _create_english_cup_round(cup, round_name, entrants, gameweek):
     entrants = list(entrants)
+    if len(entrants) % 2:
+        raise ValueError(
+            f"Cannot create {round_name} for {cup.name}: "
+            f"expected an even number of entrants, got {len(entrants)}."
+        )
     random.shuffle(entrants)
     fixtures = []
     for index in range(0, len(entrants), 2):
@@ -231,6 +236,10 @@ def advance_english_cup(cup):
             first = next((item for item in first_legs
                           if {item.home_id, item.away_id} == {second.home_id, second.away_id}), None)
             if first is None:
+                # A legacy or partially generated first-leg tie must not remove
+                # a club from the cup. Resolve this second leg as a standalone
+                # tie so the round always produces one winner per fixture.
+                winners.append(second.cup_winner or _fixture_winner(second))
                 continue
             home_total = int(first.away_score) + int(second.home_score)
             away_total = int(first.home_score) + int(second.away_score)
