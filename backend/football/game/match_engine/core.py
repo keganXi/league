@@ -747,8 +747,14 @@ def _match_engine_step(
             taker = _find_match_player(TIMELINE, event.get("passer_id"))
             if taker is not None:
                 if event_type == "corner_delivery":
-                    TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
-                    TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
+                    opponent_recovered = any(
+                        item.get("type") in ("tackle_won", "ball_recovery", "ball_interception")
+                        and str(item.get("club")) != str(event.get("club"))
+                        for item in (spatial_events if spatial_tick else [])
+                    )
+                    if not opponent_recovered:
+                        TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
+                        TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
                     commentary = f"{taker.full_name} delivers the corner."
                 elif event_type == "goal_kick_delivery":
                     commentary = f"{taker.full_name} takes the goal kick."
