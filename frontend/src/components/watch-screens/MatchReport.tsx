@@ -256,6 +256,7 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                             <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Expected assists (xA)</p><p className="mt-1 text-xl font-bold">{(home.xa || 0).toFixed(2)} <span className="text-slate-600">—</span> {(away.xa || 0).toFixed(2)}</p></div>
                             <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Shots</p><p className="mt-1 text-xl font-bold">{homeShotsTotal(home)} <span className="text-slate-600">—</span> {homeShotsTotal(away)}</p></div>
                             <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Chances created</p><p className="mt-1 text-xl font-bold">{home.chance_creation.total} <span className="text-slate-600">—</span> {away.chance_creation.total}</p></div>
+                            <div className="rounded-lg bg-white/[0.04] p-3"><p className="text-[10px] text-slate-500">Corners</p><p className="mt-1 text-xl font-bold">{home.corners || 0} <span className="text-slate-600">—</span> {away.corners || 0}</p></div>
                         </div>
                     </div>
                 </div>
