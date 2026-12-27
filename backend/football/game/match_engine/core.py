@@ -691,6 +691,12 @@ def _match_engine_step(
             winner = _find_match_player(TIMELINE, event.get("player_id"))
             if winner is None:
                 continue
+            if (
+                TIMELINE.__dict__.get("_pending_corner_assist_player_id")
+                and str(TIMELINE.__dict__.get("_pending_corner_assist_club")) != str(winner.club)
+            ):
+                TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+                TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
             winning_squad = (
                 TIMELINE.stats.home.squad
                 if winner.club == TIMELINE.stats.home.name
@@ -777,6 +783,8 @@ def _match_engine_step(
             TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
             TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         if event_type == "corner_awarded":
+            TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
             awarded_side.__dict__["corners"] = int(
                 getattr(awarded_side, "corners", 0) or 0
             ) + 1
