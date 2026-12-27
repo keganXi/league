@@ -268,6 +268,7 @@ export interface SpatialTeamSnapshot {
 export interface SpatialSnapshot {
     minute: number,
     possession_club?: string | null,
+    pending_restart?: { type: "corner" | "goal_kick" | "throw_in"; club: string; side?: "left" | "right" | null; x: number; y: number } | null,
     transition?: string | null,
     ball_to?: string | null,
     ball?: { x: number, y: number },
