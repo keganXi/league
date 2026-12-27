@@ -154,6 +154,7 @@ const defaults = {
   in_possession: { passing_directness: "mixed", tempo: "standard", attacking_width: "balanced", build_up: "mixed", chance_creation: "mixed", wide_support: "balanced" },
   out_of_possession: { pressing_intensity: "standard", defensive_line: "standard", defensive_width: "balanced", pressing_trigger: "standard", marking: "zonal", defensive_compactness: "standard", offside_trap: false, block: "mid" },
   transitions: { after_possession_lost: "regroup", after_possession_won: "hold_shape", goalkeeper_distribution: "mixed" },
+  set_pieces: { corner_taker_id: null as number | null },
 };
 const imageUrl = (path: string) => path ? (path.startsWith("http") ? path : `${serverUrl}${path}`) : "";
 const compatiblePositions: Record<string, string[]> = {
@@ -463,6 +464,32 @@ const ManagerTactics: React.FC<Props> = ({ career, onBack }) => {
                     <TacticSelect label="After possession won" value={tactics.transitions.after_possession_won} options={["counter","explosive_counter","hold_shape"]} onChange={(v) => changeTactic("transitions","after_possession_won",v)} />
                     <TacticSelect label="Goalkeeper distribution" value={tactics.transitions.goalkeeper_distribution} options={["short","mixed","long"]} onChange={(v) => changeTactic("transitions","goalkeeper_distribution",v)} />
                   </div></div>}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
+                <div>
+                  <h2 className="text-sm font-semibold">Set pieces</h2>
+                  <p className="mt-1 text-[11px] text-white/35">Choose your corner taker. If they are unavailable or substituted, the match engine will use the next suitable player.</p>
+                </div>
+                <div className="mt-4 max-w-md">
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] text-white/40">Corner taker</span>
+                    <select
+                      value={tactics.set_pieces?.corner_taker_id ?? ""}
+                      onChange={(event) => setTactics((current: any) => ({
+                        ...current,
+                        set_pieces: { ...(current.set_pieces || {}), corner_taker_id: event.target.value ? Number(event.target.value) : null },
+                      }))}
+                      className="w-full rounded-lg border border-white/10 bg-[#111b18] px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-300/40"
+                    >
+                      <option value="">Automatic selection</option>
+                      {slots.filter((slot) => slot.player_id !== null).map((slot) => {
+                        const player = players.find((item) => item.id === slot.player_id);
+                        return player ? <option key={player.id} value={player.id}>{player.name} · {player.position}</option> : null;
+                      })}
+                    </select>
+                  </label>
                 </div>
               </div>
 
