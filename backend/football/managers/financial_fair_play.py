@@ -32,14 +32,22 @@ def initialise_financial_season(season_start):
 
 
 def transfer_commitment_allowed(buyer, season_start, upfront_amount):
-    """Enforce the hard ceiling, with a controlled 15% exception band."""
+    """Check a proposed payment against the buyer's remaining seasonal limits.
+
+    Only the cash due in this season is counted here. The deferred 35% is
+    recorded against the following season by record_transfer_commitment().
+    Completed player sales are already included as transfer income and reduce
+    net spend; an uncompleted offer never counts as income.
+    """
     record = financial_record(buyer, season_start)
     baseline = max(1, int(record.baseline_budget))
     upfront = max(0, int(upfront_amount or 0))
     gross_limit = int(baseline * GROSS_SPEND_MULTIPLIER * (1 + EXCEPTION_BUFFER))
     net_limit = int(baseline * NET_SPEND_MULTIPLIER * (1 + EXCEPTION_BUFFER))
-    projected_gross = int(record.transfer_spend) + upfront
-    projected_net = projected_gross - int(record.transfer_income)
+    current_gross = int(record.transfer_spend or 0)
+    current_income = int(record.transfer_income or 0)
+    projected_gross = current_gross + upfront
+    projected_net = projected_gross - current_income
     if projected_gross > gross_limit:
         return False, "This deal would exceed the club's annual transfer-spending ceiling."
     if projected_net > net_limit:
