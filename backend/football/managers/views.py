@@ -708,14 +708,15 @@ class CareerAcademyAPI(APIView):
             "prospects": [{
                 "id": prospect.id,
                 "name": prospect.full_name,
-                "age": prospect.age,
+                "age": season_year()["start"] - int(prospect.age),
+                "birth_year": int(prospect.age),
                 "position": prospect.position,
                 "overall": prospect.overall,
                 "potential": prospect.potential,
                 "attributes": prospect.attributes,
                 "strong_foot": prospect.strong_foot,
                 "height": prospect.height,
-                "can_promote": prospect.age >= 16,
+                "can_promote": season_year()["start"] - int(prospect.age) >= 16,
             } for prospect in prospects],
         }, status=status.HTTP_200_OK)
 
