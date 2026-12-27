@@ -870,6 +870,11 @@ def apply_manager_career_draft(team_data, roster, draft, manager_data):
         "starting_xi": slots,
         "player_instructions": player_instructions,
     }
+    manager_data["corner_taker_id"] = (
+        (draft.tactics or {}).get("set_pieces", {}).get("corner_taker_id")
+        if isinstance((draft.tactics or {}).get("set_pieces", {}), dict)
+        else None
+    )
 
 
 class FixtureLineupAPI(APIView):
