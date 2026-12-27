@@ -582,6 +582,8 @@ def _match_engine_step(
     if POSSESSION_JUST_WON:
         TIMELINE.__dict__.pop("_pending_assist_player_id", None)
         TIMELINE.__dict__.pop("_pass_history", None)
+        TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+        TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         TIMELINE.__dict__.pop("_spatial_ball_carrier_id", None)
     elif PASS_FROM_PLAYER_ID and TARGET_PLAYER_ID and not PASS_INTERCEPTION:
         passer = _find_match_player(TIMELINE, PASS_FROM_PLAYER_ID)
@@ -735,6 +737,17 @@ def _match_engine_step(
     # clearance, or goalkeeper parry can award a corner as well.
     for event in spatial_events if spatial_tick else []:
         event_type = event.get("type")
+        if event_type == "corner_delivery":
+            taker = _find_match_player(TIMELINE, event.get("passer_id"))
+            if taker is not None:
+                TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
+                TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
+                TIMELINE.timeline.append(Timeline(
+                    min=round(MINUTE, 1),
+                    commentary=f"{taker.full_name} delivers the corner.",
+                    player=taker,
+                ))
+            continue
         if event_type not in ("corner_awarded", "goal_kick_awarded"):
             continue
         awarded_club = event.get("club")
