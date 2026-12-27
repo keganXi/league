@@ -13,6 +13,7 @@ from players.scouting import _age, _market_valuation
 from managers.market_performance import load_market_snapshot, recent_form_averages
 from managers.loan_rules import active_loan_player_ids
 from managers.transfer_installments import upfront_transfer_payment
+from managers.financial_fair_play import transfer_commitment_allowed
 from managers.club_attraction import build_club_stature_profiles, transfer_attraction_score
 
 
@@ -183,7 +184,15 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
                         fit = max(0, limit - depth) * 2.0
                         fit += max(0.0, min(4.0, player_overall - average + 1.5))
                         bid = max(1, int(asking_price * 0.84))
-                        if upfront_transfer_payment(bid) > buyer.transfer_budget:
+                        upfront = upfront_transfer_payment(bid)
+                        if upfront > buyer.transfer_budget:
+                            continue
+                        # Only generate an offer if the buyer can actually
+                        # complete it within its gross and net seasonal limits.
+                        financially_allowed, _ = transfer_commitment_allowed(
+                            buyer, season_start, upfront
+                        )
+                        if not financially_allowed:
                             continue
                         profile = stature_profiles.get(buyer.pk, {})
                         playing_time_score = max(20.0, 100.0 - depth * 15.0)
@@ -204,6 +213,13 @@ def process_career_transfer_market_interest(season_start, league, gameweek, allo
                     )
                     try:
                         with transaction.atomic():
+                            # Recheck immediately before creating the offer in case
+                            # the buyer committed to another transfer meanwhile.
+                            financially_allowed, _ = transfer_commitment_allowed(
+                                buyer, season_start, upfront_transfer_payment(bid)
+                            )
+                            if not financially_allowed:
+                                continue
                             CareerTransferOffer.objects.create(
                                 player=player, seller_club=seller, buyer_club=buyer,
                                 asking_price=asking_price, market_value=market_value,
