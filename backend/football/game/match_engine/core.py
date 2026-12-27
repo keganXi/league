@@ -743,18 +743,22 @@ def _match_engine_step(
     # clearance, or goalkeeper parry can award a corner as well.
     for event in spatial_events if spatial_tick else []:
         event_type = event.get("type")
-        if event_type == "corner_delivery":
+        if event_type in ("corner_delivery", "throw_in_delivery"):
             taker = _find_match_player(TIMELINE, event.get("passer_id"))
             if taker is not None:
-                TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
-                TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
+                if event_type == "corner_delivery":
+                    TIMELINE.__dict__["_pending_corner_assist_player_id"] = str(taker.id)
+                    TIMELINE.__dict__["_pending_corner_assist_club"] = str(taker.club)
+                    commentary = f"{taker.full_name} delivers the corner."
+                else:
+                    commentary = f"{taker.full_name} takes the throw-in."
                 TIMELINE.timeline.append(Timeline(
                     min=round(MINUTE, 1),
-                    commentary=f"{taker.full_name} delivers the corner.",
+                    commentary=commentary,
                     player=taker,
                 ))
             continue
-        if event_type not in ("corner_awarded", "goal_kick_awarded"):
+        if event_type not in ("corner_awarded", "goal_kick_awarded", "throw_in_awarded"):
             continue
         awarded_club = event.get("club")
         awarded_side = (
@@ -767,7 +771,7 @@ def _match_engine_step(
             if awarded_side is TIMELINE.stats.home
             else TIMELINE.stats.home
         )
-        if event_type in ("corner_awarded", "goal_kick_awarded"):
+        if event_type in ("corner_awarded", "goal_kick_awarded", "throw_in_awarded"):
             team_a = awarded_side.squad
             team_b = defending_side.squad
             att_a, att_b = team_a.attack, team_b.attack
@@ -779,7 +783,7 @@ def _match_engine_step(
             PASS_FROM_PLAYER_ID = None
             PASS_PATH_FROM_PLAYER_ID = None
             PASS_TYPE = None
-        if event_type == "goal_kick_awarded":
+        if event_type in ("goal_kick_awarded", "throw_in_awarded"):
             TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
             TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         if event_type == "corner_awarded":
@@ -798,10 +802,15 @@ def _match_engine_step(
                     f"{event.get('side', 'near')} side."
                 ),
             ))
-        else:
+        elif event_type == "goal_kick_awarded":
             TIMELINE.timeline.append(Timeline(
                 min=round(MINUTE, 1),
                 commentary=f"Goal kick to {awarded_club}.",
+            ))
+        else:
+            TIMELINE.timeline.append(Timeline(
+                min=round(MINUTE, 1),
+                commentary=f"Throw-in to {awarded_club}.",
             ))
         TIMELINE.__dict__.pop("_pending_assist_player_id", None)
         TIMELINE.__dict__.pop("_pass_history", None)
