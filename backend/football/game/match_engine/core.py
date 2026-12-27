@@ -761,6 +761,18 @@ def _match_engine_step(
             if awarded_side is TIMELINE.stats.home
             else TIMELINE.stats.home
         )
+        if event_type in ("corner_awarded", "goal_kick_awarded"):
+            team_a = awarded_side.squad
+            team_b = defending_side.squad
+            att_a, att_b = team_a.attack, team_b.attack
+            mid_a, mid_b = team_a.midfield, team_b.midfield
+            def_a, def_b = team_a.defence, team_b.defence
+            gk_a, gk_b = team_a.goalkeeper[0], team_b.goalkeeper[0]
+            TIMELINE.__dict__.pop("_spatial_ball_carrier_id", None)
+            TARGET_PLAYER_ID = None
+            PASS_FROM_PLAYER_ID = None
+            PASS_PATH_FROM_PLAYER_ID = None
+            PASS_TYPE = None
         if event_type == "corner_awarded":
             awarded_side.__dict__["corners"] = int(
                 getattr(awarded_side, "corners", 0) or 0
