@@ -137,6 +137,7 @@ def _new_prospect(club, slot, position, age, season_start=None):
     )
 
 
+@transaction.atomic
 def ensure_club_academy(club):
     """
     Keep eleven prospects in each U15–U18 group while allowing their ages
