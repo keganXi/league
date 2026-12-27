@@ -312,7 +312,16 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     ):
                         continue
                     minimum_fee = int(candidate_listing.asking_price * 0.94)
-                    if upfront_transfer_payment(minimum_fee) > buyer.transfer_budget:
+                    minimum_upfront = upfront_transfer_payment(minimum_fee)
+                    if minimum_upfront > buyer.transfer_budget:
+                        continue
+                    # Do not start negotiations with a club that cannot complete
+                    # even the minimum realistic fee under its seasonal limits.
+                    from managers.financial_fair_play import transfer_commitment_allowed
+                    financially_allowed, _ = transfer_commitment_allowed(
+                        buyer, season_start, minimum_upfront
+                    )
+                    if not financially_allowed:
                         continue
                     profile = stature_profiles.get(buyer.pk, {})
                     # Higher-stature and more ambitious clubs prioritise stronger
@@ -368,6 +377,14 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     failed_listing_ids.add(listing.pk)
                     continue
                 opening_offer = max(1, int(locked_listing.asking_price * 0.90))
+                opening_upfront = upfront_transfer_payment(opening_offer)
+                from managers.financial_fair_play import transfer_commitment_allowed
+                financially_allowed, _ = transfer_commitment_allowed(
+                    locked_buyer, season_start, opening_upfront
+                )
+                if opening_upfront > locked_buyer.transfer_budget or not financially_allowed:
+                    failed_listing_ids.add(listing.pk)
+                    continue
                 try:
                     AIClubTransferNegotiation.objects.create(
                         listing=locked_listing,
