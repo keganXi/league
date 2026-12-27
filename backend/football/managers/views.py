@@ -2946,7 +2946,9 @@ class CareerTacticsDraftAPI(APIView):
             except (TypeError, ValueError):
                 return Response({"message": "Choose a valid corner taker from your squad."}, status=status.HTTP_400_BAD_REQUEST)
             if corner_taker_id not in all_ids:
-                return Response({"message": "Choose a corner taker from your starting XI or substitutes."}, status=status.HTTP_400_BAD_REQUEST)
+                # A player may have been sold or removed from the saved matchday
+                # squad since the last edit. Fall back to automatic selection.
+                corner_taker_id = None
         try:
             tactical_settings = {key: value for key, value in tactics.items() if key != "set_pieces"}
             clean_tactics = TacticalSettings.model_validate(tactical_settings).model_dump()
