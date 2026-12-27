@@ -97,7 +97,7 @@ def _generated_name(club):
     return f"{random.choice(first_names).strip()} {random.choice(last_names)}"
 
 
-def _new_prospect(club, slot, position, age):
+def _new_prospect(club, slot, position, age, season_start=None):
     # Most intakes sit between 5.5 and 6.9; 7.0+ prospects have a 1-in-20 chance.
     overall = round(random.uniform(7.0, 7.5), 1) if random.random() < 0.05 else round(random.uniform(5.5, 6.9), 1)
     attributes = {
@@ -121,12 +121,13 @@ def _new_prospect(club, slot, position, age):
     for name in core_attributes:
         attributes[name] = overall
 
+    season_start = season_start or season_year()["start"]
     return AcademyProspect.objects.create(
         club=club,
         slot=slot,
         full_name=_generated_name(club),
         # AcademyProspect.age stores the birth year, matching Player.age.
-        age=season_year()["start"] - age,
+        age=season_start - age,
         position=position,
         overall=overall,
         potential=round(random.uniform(max(overall, 6.5), 9.8), 1),
@@ -200,7 +201,7 @@ def ensure_club_academy(club):
         for position_index, position in enumerate(ACADEMY_POSITIONS):
             slot = age_index * len(ACADEMY_POSITIONS) + position_index
             if slot not in existing_slots:
-                _new_prospect(club, slot, position, age)
+                _new_prospect(club, slot, position, age, season_start=season_start)
 
     return sorted(
         AcademyProspect.objects.filter(club=club),
