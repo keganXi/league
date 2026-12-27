@@ -1339,6 +1339,33 @@ class CareerRecruitmentAPI(APIView):
         except (ManagerCareer.DoesNotExist, TypeError, ValueError):
             return None
 
+    @staticmethod
+    def _completion_block_reason(career, offer):
+        """Explain the same conditions checked when the manager completes a signing."""
+        if offer.status != "agreed":
+            return ""
+        buyer = career.club
+        if not career_transfer_window_state(buyer)["is_open"]:
+            return "The transfer window is currently closed."
+        fee = int(offer.offer_amount or 0)
+        upfront = upfront_transfer_payment(fee)
+        available_budget = max(0, int(buyer.transfer_budget or 0))
+        from managers.financial_fair_play import transfer_commitment_allowed
+        financially_allowed, financial_message = transfer_commitment_allowed(
+            buyer, season_year()["start"], upfront
+        )
+        if not financially_allowed:
+            return financial_message
+        if upfront > available_budget:
+            return f"You need {upfront_transfer_payment(fee):,} upfront, but only {available_budget:,} is available in your transfer budget."
+        if buyer.player_club.count() >= 40:
+            return "Your senior squad already has 40 players. Make room before completing the signing."
+        if offer.player.club_id != offer.seller_club_id:
+            return "The player is no longer at the selling club."
+        if player_is_on_loan(offer.player_id):
+            return "The player is currently on loan and cannot be signed from their borrowing club."
+        return ""
+
     @classmethod
     def _payload(cls, career):
         shortlist = Shortlist.objects.filter(club=career.club).first() or Shortlist.objects.create(club=career.club)
@@ -1384,6 +1411,7 @@ class CareerRecruitmentAPI(APIView):
                 "instalment_due_season": season_year()["start"] + 1,
                 "seller_counter": offer.counter_amount,
                 "status": offer.status,
+                "completion_block_reason": cls._completion_block_reason(career, offer),
                 "negotiation_rounds": offer.negotiation_rounds,
                 "next_action_date": offer.next_action_date.isoformat() if offer.next_action_date else None,
                 "created_at": offer.created_at,
