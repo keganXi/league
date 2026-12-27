@@ -44,6 +44,18 @@ const Stats: React.FC<{stats: HomeAndAway | undefined }> = (props) => {
             </div>
             <div className="flex text-center text-sm">
                 <div className="w-full">
+                    <span>{ props.stats?.home.corners || 0 }</span>
+                </div>
+                <div className="w-full">
+                    <span>Corners</span>
+                </div>
+                <div className="w-full">
+                    <span>{ props.stats?.away.corners || 0 }</span>
+                </div>
+            </div>
+
+            <div className="flex text-center text-sm">
+                <div className="w-full">
                     <span>{ (props.stats?.home.xg || 0).toFixed(2) }</span>
                 </div>
                 <div className="w-full">
