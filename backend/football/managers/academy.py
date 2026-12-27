@@ -148,56 +148,66 @@ def ensure_club_academy(club):
     birth years permanently, just like the senior Player model.
     """
     season_start = season_year()["start"]
-    prospects = list(AcademyProspect.objects.filter(club=club).order_by("slot"))
+    prospects = list(AcademyProspect.objects.filter(club=club).order_by("slot", "id"))
 
+    # Convert legacy age values to birth years. New rows already contain a
+    # four-digit birth year, so this conversion is deliberately one-time.
     for prospect in prospects:
         if int(prospect.age) <= 18:
             prospect.age = season_start - int(prospect.age)
-            prospect.save(update_fields=("age",))
 
-    # Players who have aged out of U18 leave the academy. A fresh U15 intake
-    # will be generated below so the academy remains at 44 players.
-    aged_out_ids = [
-        prospect.id for prospect in prospects
-        if season_start - int(prospect.age) > 18
-        or season_start - int(prospect.age) < 15
-    ]
-    if aged_out_ids:
-        AcademyProspect.objects.filter(id__in=aged_out_ids).delete()
-        prospects = [p for p in prospects if p.id not in set(aged_out_ids)]
+    # Move every existing row out of the numbered slot range before assigning
+    # new slots. This prevents collisions even when legacy data has duplicate
+    # positions or a row that cannot be retained in its current age group.
+    for index, prospect in enumerate(prospects):
+        prospect.slot = 100000 + index
+    if prospects:
+        AcademyProspect.objects.bulk_update(prospects, ("age", "slot"))
 
-    # Reassign stable slots to the players' new age groups. Use temporary
-    # unique slots first so the club/slot uniqueness constraint is respected.
-    used_by_group = {age: set() for age in ACADEMY_AGE_GROUPS}
-    assignments = []
+    kept = {}
+    delete_ids = []
     for prospect in prospects:
         current_age = season_start - int(prospect.age)
-        age_index = current_age - 15
-        preferred_position_index = int(prospect.slot) % len(ACADEMY_POSITIONS)
-        candidates = [
-            index for index, position in enumerate(ACADEMY_POSITIONS)
-            if position == prospect.position and index not in used_by_group[current_age]
-        ]
-        if preferred_position_index in candidates:
-            position_index = preferred_position_index
-        elif candidates:
-            position_index = candidates[0]
-        else:
+        if current_age < 15 or current_age > 18:
+            delete_ids.append(prospect.id)
             continue
-        used_by_group[current_age].add(position_index)
-        assignments.append((prospect, (age_index * len(ACADEMY_POSITIONS)) + position_index))
 
-    for index, (prospect, _) in enumerate(assignments):
-        prospect.slot = 1000 + index
-    if assignments:
-        AcademyProspect.objects.bulk_update([row for row, _ in assignments], ("slot",))
+        position_index = next(
+            (index for index, position in enumerate(ACADEMY_POSITIONS)
+             if position == prospect.position),
+            None,
+        )
+        if position_index is None:
+            delete_ids.append(prospect.id)
+            continue
 
-    for prospect, target_slot in assignments:
-        prospect.slot = target_slot
-    if assignments:
-        AcademyProspect.objects.bulk_update([row for row, _ in assignments], ("slot",))
+        key = (current_age, position_index)
+        if key in kept:
+            # Preserve one player for each age/position and replace duplicate
+            # legacy rows with a fresh prospect for the vacant slot.
+            delete_ids.append(prospect.id)
+            continue
+        kept[key] = prospect
 
-    existing_slots = {slot for _, slot in assignments}
+    if delete_ids:
+        AcademyProspect.objects.filter(id__in=delete_ids).delete()
+
+    retained = list(kept.values())
+    for prospect in retained:
+        current_age = season_start - int(prospect.age)
+        position_index = next(
+            index for index, position in enumerate(ACADEMY_POSITIONS)
+            if position == prospect.position
+        )
+        age_index = current_age - 15
+        prospect.slot = age_index * len(ACADEMY_POSITIONS) + position_index
+
+    if retained:
+        AcademyProspect.objects.bulk_update(retained, ("slot",))
+
+    existing_slots = {
+        prospect.slot for prospect in retained
+    }
     for age_index, age in enumerate(ACADEMY_AGE_GROUPS):
         for position_index, position in enumerate(ACADEMY_POSITIONS):
             slot = age_index * len(ACADEMY_POSITIONS) + position_index
