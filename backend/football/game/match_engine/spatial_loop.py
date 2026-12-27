@@ -348,7 +348,9 @@ class SpatialMatchLoop:
                     None,
                 )
                 if attacking_team:
-                    squad_for_team = team_a if str(getattr(getattr(team_a, "manager", {}) or {}, "club", "")) == str(restart_club) else team_b
+                    manager_a = getattr(team_a, "manager", {}) or {}
+                    manager_a_club = manager_a.get("club", "") if isinstance(manager_a, dict) else getattr(manager_a, "club", "")
+                    squad_for_team = team_a if str(manager_a_club) == str(restart_club) else team_b
                     manager_profile = getattr(squad_for_team, "manager", {}) or {}
                     preferred_id = manager_profile.get("corner_taker_id") if isinstance(manager_profile, dict) else None
                     active_players = attacking_team.get("players", [])
