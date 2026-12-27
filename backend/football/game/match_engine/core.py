@@ -773,6 +773,9 @@ def _match_engine_step(
             PASS_FROM_PLAYER_ID = None
             PASS_PATH_FROM_PLAYER_ID = None
             PASS_TYPE = None
+        if event_type == "goal_kick_awarded":
+            TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         if event_type == "corner_awarded":
             awarded_side.__dict__["corners"] = int(
                 getattr(awarded_side, "corners", 0) or 0
@@ -838,6 +841,8 @@ def _match_engine_step(
             ))
             TIMELINE.__dict__.pop("_pending_assist_player_id", None)
             TIMELINE.__dict__.pop("_pass_history", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         elif event_type == "shot_wide":
             TIMELINE.timeline.append(Timeline(
                 min=round(MINUTE, 1),
@@ -846,6 +851,8 @@ def _match_engine_step(
             ))
             TIMELINE.__dict__.pop("_pending_assist_player_id", None)
             TIMELINE.__dict__.pop("_pass_history", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_player_id", None)
+            TIMELINE.__dict__.pop("_pending_corner_assist_club", None)
         elif event_type == "goal" and shooter is not None:
             assist_by = _pending_goal_assist(TIMELINE, shooter)
             shooter.__dict__["goals_stat"] = int(
