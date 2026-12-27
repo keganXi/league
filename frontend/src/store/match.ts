@@ -147,6 +147,8 @@ export interface Stats {
     crosses: TotalAndCompletion,
     chance_creation: TotalAndCompletion,
     shots: number,
+    corners?: number,
+    corners_against?: number,
     xg: number,
     xa: number,
     assists: [],
