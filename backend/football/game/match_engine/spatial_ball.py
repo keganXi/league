@@ -291,12 +291,15 @@ def _resolve_goal_line_crossing(state, ball, ball_state, old_point, new_point):
                 return [saved_event] + ([restart_event] if restart_event else [])
             state["last_touch_club"] = defending_team.get("club")
             state["possession_club"] = defending_team.get("club")
+            # A clean save is controlled by the goalkeeper; only weak
+            # handling or a powerful shot produces the parry path above.
             ball.update({
                 "x": keeper_point[0], "y": keeper_point[1], "z": 0.0,
-                "mode": "loose", "travel_start": keeper_point,
+                "mode": "controlled", "carrier_id": str(keeper.get("id")),
             })
             ball_state.update({
-                "mode": "loose", "carrier_id": None, "vx": 0.0, "vy": 0.0,
+                "mode": "controlled", "carrier_id": str(keeper.get("id")),
+                "vx": 0.0, "vy": 0.0, "action": None,
             })
             return [saved_event]
 
