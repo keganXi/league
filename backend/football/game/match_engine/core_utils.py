@@ -713,7 +713,17 @@ def _valid_goal_assist(scorer: PlayerMatchStats, candidate: PlayerMatchStats = N
 
 
 def _pending_goal_assist(timeline: Match, scorer: PlayerMatchStats):
-    """Credit the latest teammate pass received by the scorer, even after they dribble."""
+    """Credit a corner taker during the same attacking move, or a completed pass."""
+    corner_passer_id = timeline.__dict__.get("_pending_corner_assist_player_id")
+    corner_club = timeline.__dict__.get("_pending_corner_assist_club")
+    if corner_passer_id and str(corner_club) == str(getattr(scorer, "club", "")):
+        for side in (timeline.stats.home, timeline.stats.away):
+            for group in ("attack", "midfield", "defence", "goalkeeper", "subs"):
+                for player in getattr(side.squad, group, []) or []:
+                    if str(getattr(player, "id", "")) == str(corner_passer_id):
+                        timeline.__dict__.pop("_pending_corner_assist_player_id", None)
+                        timeline.__dict__.pop("_pending_corner_assist_club", None)
+                        return _valid_goal_assist(scorer, player)
     history = timeline.__dict__.get("_pass_history") or []
     scorer_id = str(getattr(scorer, "id", ""))
     scorer_club = str(getattr(scorer, "club", ""))
