@@ -171,6 +171,7 @@ def _resolve_goal_line_crossing(state, ball, ball_state, old_point, new_point):
             # than held. That deflection awards a corner to the defending side.
             parry_score = shot_speed * 0.10 + max(0.0, 5.5 - _rating(keeper, "handling")) * 0.45
             if parry_score >= 4.0:
+                state["possession_club"] = defending_team.get("club")
                 ball.update({"x": goal_x, "y": 0.0 if y < 50.0 else 100.0, "z": 0.0, "mode": "dead"})
                 restart_event = _goal_line_restart(
                     state, ball, ball_state, goal_x, 0.0 if y < 50.0 else 100.0
