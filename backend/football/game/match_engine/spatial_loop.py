@@ -341,7 +341,7 @@ class SpatialMatchLoop:
             # select primarily on crossing ability and fall back after substitutions.
             restart = previous_state.get("pending_restart") or {}
             restart_type = restart.get("type")
-            if restart_type in ("corner", "throw_in"):
+            if restart_type in ("corner", "throw_in", "goal_kick"):
                 restart_club = restart.get("club")
                 attacking_team = next(
                     (team for team in refreshed_teams if team.get("club") == restart_club),
@@ -353,11 +353,14 @@ class SpatialMatchLoop:
                     restart_y = float(restart.get(
                         "y", 0.0 if restart.get("side") == "left" else 100.0
                     ))
-                    restart_point = (
-                        restart_x,
-                        restart_y if restart_type == "corner"
-                        else (1.0 if restart_y <= 50.0 else 99.0),
-                    )
+                    if restart_type == "goal_kick":
+                        restart_point = (6.0 if direction > 0 else 94.0, 50.0)
+                    else:
+                        restart_point = (
+                            restart_x,
+                            restart_y if restart_type == "corner"
+                            else (1.0 if restart_y <= 50.0 else 99.0),
+                        )
                     manager_a = getattr(team_a, "manager", {}) or {}
                     manager_a_club = manager_a.get("club", "") if isinstance(manager_a, dict) else getattr(manager_a, "club", "")
                     squad_for_team = team_a if str(manager_a_club) == str(restart_club) else team_b
@@ -376,10 +379,19 @@ class SpatialMatchLoop:
                             value = float(default)
                         return max(0.0, min(10.0, value / 10.0 if value > 10.0 else value))
 
-                    taker = next(
-                        (player for player in active_players
-                         if preferred_id is not None and str(player.get("id")) == str(preferred_id)),
-                        None,
+                    taker = (
+                        next(
+                            (player for player in active_players
+                             if str(player.get("position", "")).upper() == "GK"
+                             or str(player.get("group", "")).lower() == "goalkeeper"),
+                            None,
+                        )
+                        if restart_type == "goal_kick"
+                        else next(
+                            (player for player in active_players
+                             if preferred_id is not None and str(player.get("id")) == str(preferred_id)),
+                            None,
+                        )
                     )
                     if taker is None and active_players:
                         if restart_type == "corner":
@@ -403,13 +415,17 @@ class SpatialMatchLoop:
                             (92.0 if direction > 0 else 8.0, 50.0)
                             if restart_type == "corner"
                             else clamp_point((
-                                restart_x + direction * 8.0,
-                                8.0 if restart_y <= 50.0 else 92.0,
+                                restart_point[0] + direction * (25.0 if restart_type == "goal_kick" else 8.0),
+                                50.0 if restart_type == "goal_kick" else (8.0 if restart_y <= 50.0 else 92.0),
                             ))
                         )
                         player_intents.setdefault(taker_id, {}).update({
                             "target": restart_point, "max_speed": 100.0,
-                            "movement": "corner_taker" if restart_type == "corner" else "throw_in_taker",
+                            "movement": (
+                                "corner_taker" if restart_type == "corner"
+                                else "goal_kick_taker" if restart_type == "goal_kick"
+                                else "throw_in_taker"
+                            ),
                         })
                         other_players = [
                             player for player in active_players
@@ -463,13 +479,17 @@ class SpatialMatchLoop:
                         ball_intent = {
                             "target": target_point,
                             "receiver_id": str(receiver.get("id")) if receiver else None,
-                            "speed": 23.0 if restart_type == "corner" else 17.0,
+                            "speed": 23.0 if restart_type == "corner" else 22.0 if restart_type == "goal_kick" else 17.0,
                             "flight_type": "aerial",
                             "action": restart_type,
-                            "peak_height": 8.0 if restart_type == "corner" else 3.5,
+                            "peak_height": 8.0 if restart_type == "corner" else 5.0 if restart_type == "goal_kick" else 3.5,
                         }
                         corner_delivery.update({
-                            "type": "corner_delivery" if restart_type == "corner" else "throw_in_delivery",
+                            "type": (
+                                "corner_delivery" if restart_type == "corner"
+                                else "goal_kick_delivery" if restart_type == "goal_kick"
+                                else "throw_in_delivery"
+                            ),
                             "club": restart_club,
                             "passer_id": taker_id,
                             "receiver_id": str(receiver.get("id")) if receiver else None,
