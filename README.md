@@ -484,6 +484,12 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - FA Cup and Carabao Cup rounds are distributed across Tuesday and Wednesday. Each tie is assigned to the less-loaded day where possible, and the scheduler checks existing fixtures for both clubs across league and cup competitions before placing it. All ties in a round stay within the same Tuesday/Wednesday pair; if either day cannot accommodate every tie, the round moves to the next pair.
 - Added a career Champions League API and calendar/next-fixture integration. The career overview shows a compact European campaign summary and upcoming European fixtures, not the full league-phase table. The calendar has an independent `Champions League` filter so UCL fixture dates can be toggled on/off alongside domestic leagues and cup fixtures. The Competition Centre `Select league` dropdown includes UEFA Champions League when the season has UCL fixtures; choosing it loads the shared 15-club league-phase table, with the top eight highlighted for direct quarter-final qualification. UCL remains excluded from domestic league calculations and transfer-hub filters.
 
+### Career competition statistics
+
+- Added a competition analytics panel to Career Dashboard → League & fixtures, separate from the single-match statistics shown in live watch.
+- The competition dropdown includes the manager's league, the Champions League when available, and cup competitions in which the career club participates (including the FA Cup, Carabao Cup and selected pre-season cups).
+- Team rankings and player rankings aggregate completed-fixture PlayerMatchPerformance records for the selected competition. Rankings include goals, assists, xG, xA, shots, passing accuracy, possession, chances created, progressive passes/carries, tackles, interceptions and saves.
+- Competition stats remain scoped to the selected competition; cup fixtures are not mixed into domestic league tables or league player rankings.
 ### Career match statistics
 
 - Added a collapsible match-statistics panel to the shared match-watch route, so it is available in both career and standalone simulator matches.
