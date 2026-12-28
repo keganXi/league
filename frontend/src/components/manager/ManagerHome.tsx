@@ -381,7 +381,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   {championsLeague && <span className="rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-3 py-1.5 text-[10px] text-sky-100">{championsLeague.current_stage}</span>}
                 </div>
                 {championsLeagueLoading ? (
-                  <p className="px-5 py-5 text-xs text-white/40">Loading European standings…</p>
+                  <p className="px-5 py-5 text-xs text-white/40">Loading European campaign…</p>
                 ) : championsLeagueError ? (
                   <p className="px-5 py-5 text-xs text-rose-300">{championsLeagueError}</p>
                 ) : championsLeague ? (
@@ -409,10 +409,6 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <p className="mt-3 text-xs leading-5 text-white/50">Your club is not among this season’s 15 selected Champions League entrants.</p>
                       )}
                     </div>
-                  </div>                ) : (
-                        <p className="mt-3 text-xs leading-5 text-white/50">Your club is not among this season’s 15 selected Champions League entrants.</p>
-                      )}
-                    </aside>
                   </div>
                 ) : (
                   <p className="px-5 py-5 text-xs text-white/40">Champions League information is not available yet.</p>
