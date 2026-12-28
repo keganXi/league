@@ -752,34 +752,6 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   );
 };
 
-const LeagueLeaderboard: React.FC<{
-  title: string;
-  metric: "goals" | "assists" | "form";
-  players: CareerDashboardData["leaderboards"]["top_scorers"];
-}> = ({ title, metric, players }) => (
-  <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/15 p-3">
-    <h4 className="mb-3 text-xs font-semibold text-white/85">{title}</h4>
-    {players.length ? <div className="space-y-2.5">
-      {players.map((player, index) => (
-        <div key={player.player_id} className="flex min-w-0 items-center gap-2">
-          <span className="w-4 shrink-0 text-[10px] tabular-nums text-white/30">{index + 1}</span>
-          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-white/[0.06]">
-            {player.image ? <img src={player.image.startsWith("http") ? player.image : `${serverUrl}${player.image}`} alt="" className="h-full w-full object-cover" /> : null}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-medium text-white/85">{player.name}</p>
-            <p className="truncate text-[10px] text-white/35">{player.club} · {player.position}</p>
-          </div>
-          <strong className="shrink-0 text-xs tabular-nums text-emerald-200">
-            {metric === "form" ? (player.form_rating ?? 0).toFixed(2) : player[metric]}
-            <span className="ml-1 text-[9px] font-normal text-white/35">{metric === "form" ? "/10" : metric === "goals" ? "G" : "A"}</span>
-          </strong>
-        </div>
-      ))}
-    </div> : <p className="py-4 text-[11px] text-white/35">No player data available yet.</p>}
-  </div>
-);
-
 const CompetitionRanking: React.FC<{
   title: string;
   rows: CareerDashboardData["competition_stats"]["teams"];
