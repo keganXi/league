@@ -15,6 +15,7 @@ from game.match_engine.spatial import (
     consume_spatial_receiver_id,
     _off_ball_support_target,
     _compact_defensive_anchor,
+    _roaming_cam_target,
 )
 
 
@@ -1903,6 +1904,82 @@ class SpatialGeometryTests(unittest.TestCase):
         self.assertGreater(target[0], anchor[0])
         self.assertGreater(target[1], anchor[1])
         self.assertLess(abs(target[1] - 50.0), abs(anchor[1] - 50.0))
+
+
+    def test_cam_roam_target_can_find_a_wide_receiving_lane(self):
+        cam = SimpleNamespace(
+            vision=9.0, positioning=9.0, passing=9.0,
+            dribbling=8.0, shooting=7.0, speed=8.0,
+        )
+        entry = {
+            "id": "cam", "player": cam, "position": "CAM",
+            "anchor": (63.0, 50.0), "previous": (63.0, 50.0),
+        }
+        teammates = [{"id": "cam", "previous": (63.0, 50.0)}]
+        opponents = [
+            {"x": 72.0, "y": 38.0},
+            {"x": 74.0, "y": 62.0},
+            {"x": 68.0, "y": 50.0},
+        ]
+        target = _roaming_cam_target(
+            entry, (58.0, 50.0), 1.0, teammates, opponents,
+            {"passing_directness": "mixed"},
+        )
+        self.assertNotEqual(target, entry["anchor"])
+        self.assertTrue(target[1] <= 36.0 or target[1] >= 64.0)
+
+    def test_cam_defaults_to_roam_and_off_ball_movement_costs_stamina(self):
+        carrier = SimpleNamespace(
+            id=501, full_name="Central Midfielder", match_position="CM",
+            club="Home FC", stamina=10.0, fitness=6.0,
+        )
+        cam = SimpleNamespace(
+            id=502, full_name="Attacking Midfielder", match_position="CAM",
+            club="Home FC", stamina=10.0, fitness=6.0, vision=9.0,
+            positioning=9.0, passing=9.0, dribbling=8.0, shooting=7.0,
+            speed=8.0,
+        )
+        defenders = [
+            SimpleNamespace(id=503, full_name="Centre Back", match_position="CB", club="Away FC"),
+            SimpleNamespace(id=504, full_name="Right Back", match_position="RB", club="Away FC"),
+        ]
+        home = SimpleNamespace(
+            manager={"club": "Home FC"}, goalkeeper=[], defence=[],
+            midfield=[carrier, cam], attack=[],
+        )
+        away = SimpleNamespace(
+            manager={"club": "Away FC"}, goalkeeper=[], defence=defenders,
+            midfield=[], attack=[],
+        )
+        match = SimpleNamespace(stats=SimpleNamespace(
+            home=SimpleNamespace(name="Home FC"),
+            away=SimpleNamespace(name="Away FC"),
+        ))
+        previous = {
+            "minute": 10.0,
+            "possession_club": "Home FC",
+            "ball": {"x": 55.0, "y": 50.0},
+            "teams": [
+                {"club": "Home FC", "players": [
+                    {"id": "501", "name": "Central Midfielder", "x": 55.0, "y": 50.0, "group": "midfield", "position": "CM"},
+                    {"id": "502", "name": "Attacking Midfielder", "x": 63.0, "y": 50.0, "group": "midfield", "position": "CAM"},
+                ]},
+                {"club": "Away FC", "players": [
+                    {"id": "503", "name": "Centre Back", "x": 78.0, "y": 38.0, "group": "defence"},
+                    {"id": "504", "name": "Right Back", "x": 78.0, "y": 62.0, "group": "defence"},
+                ]},
+            ],
+        }
+        snapshot = build_spatial_snapshot(
+            match, home, away, "CM", 10.2,
+            previous_snapshot=previous, ball_carrier_id="501",
+        )
+        cam_state = next(
+            player for player in snapshot["teams"][0]["players"]
+            if player["id"] == "502"
+        )
+        self.assertEqual(cam_state["movement"], "roaming_support")
+        self.assertLess(cam.stamina, 10.0)
 
 
 if __name__ == "__main__":
