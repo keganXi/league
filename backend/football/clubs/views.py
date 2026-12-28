@@ -1124,6 +1124,10 @@ class PlayMatchAPI(APIView):
                     _record_match_performances(
                         fixture_qs, post_match_stats.stats.home, post_match_stats.stats.away
                     )
+                    try:
+                        advance_champions_league(fixture_qs)
+                    except Exception:
+                        logger.exception("Champions League progression failed for fixture %s", fixture_qs.pk)
 
                     # home attackers shots
                     [
