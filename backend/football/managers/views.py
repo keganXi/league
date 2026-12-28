@@ -1160,6 +1160,7 @@ class CareerDashboardDataAPI(APIView):
         )
         team_stats, player_stats = {}, {}
         fixture_team_passes = {}
+        team_fixture_ids = {}
         performance_rows = PlayerMatchPerformance.objects.filter(
             fixture__in=competition_fixtures
         ).select_related("player", "club").order_by("player__full_name")
@@ -1179,6 +1180,7 @@ class CareerDashboardDataAPI(APIView):
             })
             fixture_passes = fixture_team_passes.setdefault(performance.fixture_id, {})
             fixture_passes[performance.club_id] = fixture_passes.get(performance.club_id, 0) + int(performance.passes or 0)
+            team_fixture_ids.setdefault(performance.club_id, set()).add(performance.fixture_id)
             for field in metric_fields:
                 value = float(getattr(performance, field) or 0)
                 team[field] += value
@@ -1187,16 +1189,24 @@ class CareerDashboardDataAPI(APIView):
                 team["appearances"] += 1
                 player["appearances"] += 1
 
-        def finish_competition_row(row):
+        def finish_competition_row(row, appearance_count):
             row["pass_accuracy"] = round(row["passes_complete"] / row["passes"] * 100, 1) if row["passes"] else 0.0
             row["cross_accuracy"] = round(row["crosses_complete"] / row["crosses"] * 100, 1) if row["crosses"] else 0.0
             row["dribble_accuracy"] = round(row["dribbles_complete"] / row["dribbles"] * 100, 1) if row["dribbles"] else 0.0
-            row["xg"], row["xa"] = round(row["xg"], 2), round(row["xa"], 2)
+            # xG and xA are per-appearance averages; counting stats remain cumulative.
+            row["xg"] = round(row["xg"] / appearance_count, 2) if appearance_count else 0.0
+            row["xa"] = round(row["xa"] / appearance_count, 2) if appearance_count else 0.0
             row["minutes_played"] = round(row["minutes_played"], 1)
             return row
 
-        team_rows = [finish_competition_row(row) for row in team_stats.values()]
-        player_rows = [finish_competition_row(row) for row in player_stats.values()]
+        team_rows = [
+            finish_competition_row(row, len(team_fixture_ids.get(row["club_id"], set())))
+            for row in team_stats.values()
+        ]
+        player_rows = [
+            finish_competition_row(row, row["appearances"])
+            for row in player_stats.values()
+        ]
         possession_totals = {}
         for fixture_passes in fixture_team_passes.values():
             match_total = sum(fixture_passes.values())
