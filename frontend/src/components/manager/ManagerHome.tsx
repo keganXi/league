@@ -499,7 +499,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       <h3 className="mt-1 text-sm font-semibold">League table</h3>
                     </div>
                     <div className="flex items-center gap-3">
-                      {(leagueData?.league || "").toLowerCase().includes("premier") || (leagueData?.league || "").toLowerCase().includes("la liga") || (leagueData?.league || "").toLowerCase().includes("bundesliga") ? <span className="flex items-center gap-1.5 text-[9px] text-blue-200/75"><span className="h-2 w-2 rounded-sm bg-blue-400/70" /> Top 5 · Champions League</span> : null}
+                      {(leagueData?.league || "").toLowerCase().includes("premier") || (leagueData?.league || "").toLowerCase().includes("la liga") || (leagueData?.league || "").toLowerCase().includes("bundesliga") ? <span className="flex items-center gap-1.5 text-[9px] text-blue-200/75"><span className="h-2 w-2 rounded-sm bg-blue-400/70" /> Top 5 · Champions League</span> : (leagueData?.league || "").toLowerCase().includes("uefa champions") ? <span className="flex items-center gap-1.5 text-[9px] text-emerald-200/75"><span className="h-2 w-2 rounded-sm bg-emerald-400/70" /> Top 8 · Quarter-finals</span> : null}
                       <span className="text-[10px] text-white/35">{leagueData?.league || career.club_name}</span>
                     </div>
                   </div>
@@ -516,9 +516,11 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                             const isChampionship = leagueKey.includes("championship");
                             const isLaLiga = leagueKey.includes("la liga") || leagueKey.includes("laliga");
                             const isBundesliga = leagueKey.includes("bundesliga");
+                            const isUCL = leagueKey.includes("uefa champions");
                             const position = Number(row.position);
                             const isWinner = position === 1;
                             const isChampionsLeaguePlace = (isPremierLeague || isLaLiga || isBundesliga) && position <= 5;
+                            const isUCLQuarterFinalPlace = isUCL && position <= 8;
                             const isAutomaticPromotion = isChampionship && position <= 2;
                             const isPlayoffPlace = isChampionship && position >= 3 && position <= 8;
                             const isRelegationPlace = (isPremierLeague || isChampionship || isLaLiga) && position >= (leagueData?.table.length ?? 0) - 2;
@@ -526,12 +528,14 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                               ? "bg-rose-400/[0.075]"
                               : isChampionsLeaguePlace
                                 ? "bg-blue-400/[0.14]"
-                                : isAutomaticPromotion
+                                : isUCLQuarterFinalPlace
+                                  ? "bg-emerald-400/[0.11]"
+                                  : isAutomaticPromotion
                                   ? "bg-emerald-400/[0.09]"
                                   : isPlayoffPlace
                                     ? "bg-amber-300/[0.055]"
                                     : "";
-                            const boundary = isWinner || (isChampionship && position === 8) || (isChampionsLeaguePlace && position === 5)
+                            const boundary = isWinner || (isChampionship && position === 8) || (isChampionsLeaguePlace && position === 5) || (isUCLQuarterFinalPlace && position === 8)
                               ? "border-b-2 border-dotted border-white/35"
                               : "";
                             const currentClub = row.club_id === career.club_id;
