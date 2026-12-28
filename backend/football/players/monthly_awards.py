@@ -1,4 +1,4 @@
-"""Calendar-month player and manager awards for the three supported career leagues."""
+"""Calendar-month player and manager awards for the supported career leagues."""
 from datetime import date, timedelta
 
 from django.db import transaction
