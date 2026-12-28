@@ -121,6 +121,7 @@ const MatchStatisticsDropdown: React.FC<{ match: MatchType | undefined }> = ({ m
         { label: "Possession", home: `${homePossession}%`, away: `${100 - homePossession}%` },
         { label: "Expected goals", home: Number(home.xg || 0).toFixed(2), away: Number(away.xg || 0).toFixed(2) },
         { label: "Expected assists", home: Number(home.xa || 0).toFixed(2), away: Number(away.xa || 0).toFixed(2) },
+        { label: "Assists", home: home.assists?.length || 0, away: away.assists?.length || 0 },
         { label: "Shots", home: Number(home.shots || 0), away: Number(away.shots || 0) },
         { label: "Shots on target", home: total(home, "shots_on_target_stat"), away: total(away, "shots_on_target_stat") },
         { label: "Passes", home: Number(home.passes?.total || 0), away: Number(away.passes?.total || 0) },
