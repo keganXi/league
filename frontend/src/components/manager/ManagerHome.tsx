@@ -41,6 +41,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [leagueLoading, setLeagueLoading] = useState(true);
   const [leagueError, setLeagueError] = useState("");
   const [selectedLeague, setSelectedLeague] = useState("");
+  const [selectedStatsCompetition, setSelectedStatsCompetition] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "league" | "scouting" | "shortlist" | "inbox" | "trophies">("overview");
   const [inboxUnread, setInboxUnread] = useState(0);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -93,16 +94,17 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     let active = true;
     setLeagueLoading(true);
     setLeagueError("");
-    fetchCareerDashboardData(career.career_id, selectedLeague || undefined)
+    fetchCareerDashboardData(career.career_id, selectedLeague || undefined, selectedStatsCompetition || undefined)
       .then((data) => {
         if (!active) return;
         setLeagueData(data);
         if (!selectedLeague && data.league) setSelectedLeague(data.league);
+        if (!selectedStatsCompetition && data.selected_competition) setSelectedStatsCompetition(data.selected_competition);
       })
       .catch((error: Error) => { if (active) setLeagueError(error.message); })
       .finally(() => { if (active) setLeagueLoading(false); });
     return () => { active = false; };
-  }, [career.career_id, selectedLeague]);
+  }, [career.career_id, selectedLeague, selectedStatsCompetition]);
 
   useEffect(() => {
     let active = true;
@@ -625,18 +627,52 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   </section>
                 )}
                 <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101917]">
-                  <div className="border-b border-white/[0.07] px-5 py-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Player rankings</p>
-                    <h3 className="mt-1 text-sm font-semibold">Season performance</h3>
-                  </div>
-                  {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading player rankings…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : (
-                    <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-4">
-                      <LeagueLeaderboard title="Top goalscorers" metric="goals" players={leagueData?.leaderboards.top_scorers || []} />
-                      <LeagueLeaderboard title="Top assists" metric="assists" players={leagueData?.leaderboards.top_assists || []} />
-                      <LeagueLeaderboard title="Best form" metric="form" players={leagueData?.leaderboards.best_form || []} />
-                      <LeagueLeaderboard title="Midfield form" metric="form" players={leagueData?.leaderboards.midfield_form || []} />
+                  <div className="flex flex-col gap-3 border-b border-white/[0.07] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Competition analytics</p>
+                      <h3 className="mt-1 text-sm font-semibold">Team &amp; player statistics</h3>
+                      <p className="mt-1 text-[10px] text-white/35">Season-to-date totals from completed matches in the selected competition.</p>
                     </div>
-                  )}
+                    <label className="flex items-center gap-2 text-[10px] text-white/45">
+                      <span className="shrink-0">Competition</span>
+                      <select value={selectedStatsCompetition || leagueData?.selected_competition || ""} onChange={(event) => setSelectedStatsCompetition(event.target.value)} className="min-w-[190px] rounded-lg border border-white/10 bg-[#17241e] px-3 py-2 text-xs text-white outline-none focus:border-emerald-300/50">
+                        {(leagueData?.competition_options || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading competition statistics…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : leagueData?.competition_stats ? (
+                    <div className="space-y-5 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-white/85">{leagueData.competition_stats.name}</p>
+                        <span className="rounded-full border border-white/[0.08] px-2.5 py-1 text-[10px] text-white/40">{leagueData.competition_stats.played_fixtures} completed matches</span>
+                      </div>
+                      <div>
+                        <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/45">Team rankings</p>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                          {[
+                            ["Goals", "goals", "G"], ["Expected goals", "xg", "xG"],
+                            ["Assists", "assists", "A"], ["Possession", "possession", "%"],
+                            ["Pass accuracy", "pass_accuracy", "%"], ["Chances created", "chance_creation", ""],
+                            ["Tackles", "tackles", ""], ["Interceptions", "interceptions", ""],
+                            ["Progressive passes", "progressive_passes", ""], ["Saves", "saves", ""],
+                          ].map(([label, metric, suffix]) => <CompetitionRanking key={metric} title={label} rows={leagueData.competition_stats.team_leaderboards[metric] || []} metric={metric} suffix={suffix} kind="team" />)}
+                        </div>
+                      </div>
+                      <div className="border-t border-white/[0.07] pt-5">
+                        <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/45">Player rankings</p>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                          {[
+                            ["Goals", "goals", "G"], ["Assists", "assists", "A"],
+                            ["Expected goals", "xg", "xG"], ["Expected assists", "xa", "xA"],
+                            ["Shots on target", "shots_on_target", ""], ["Pass accuracy", "pass_accuracy", "%"],
+                            ["Chances created", "chance_creation", ""], ["Progressive passes", "progressive_passes", ""],
+                            ["Progressive carries", "progressive_carries", ""], ["Tackles", "tackles", ""],
+                            ["Interceptions", "interceptions", ""], ["Saves", "saves", ""],
+                          ].map(([label, metric, suffix]) => <CompetitionRanking key={metric} title={label} rows={leagueData.competition_stats.player_leaderboards[metric] || []} metric={metric} suffix={suffix} kind="player" />)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : <p className="px-5 py-6 text-xs text-white/40">No statistics are available for this competition yet.</p>}
                 </section>
               </div>
             </div>
@@ -741,6 +777,36 @@ const LeagueLeaderboard: React.FC<{
         </div>
       ))}
     </div> : <p className="py-4 text-[11px] text-white/35">No player data available yet.</p>}
+  </div>
+);
+
+const CompetitionRanking: React.FC<{
+  title: string;
+  rows: CareerDashboardData["competition_stats"]["teams"];
+  metric: string;
+  suffix: string;
+  kind: "team" | "player";
+}> = ({ title, rows, metric, suffix, kind }) => (
+  <div className="min-w-0 rounded-xl border border-white/[0.07] bg-black/15 p-3">
+    <h4 className="mb-3 text-xs font-semibold text-white/85">{title}</h4>
+    {rows.length ? <div className="space-y-2.5">
+      {rows.slice(0, 5).map((row, index) => {
+        const name = kind === "team" ? row.club : row.name;
+        const image = kind === "team" ? row.club_image : row.image;
+        const value = Number(row[metric] || 0);
+        return <div key={kind === "team" ? row.club_id : row.player_id} className="flex min-w-0 items-center gap-2">
+          <span className="w-4 shrink-0 text-[10px] tabular-nums text-white/30">{index + 1}</span>
+          <div className={kind === "team" ? "h-7 w-7 shrink-0 rounded-md bg-white/[0.04] p-1" : "h-7 w-7 shrink-0 overflow-hidden rounded-full bg-white/[0.06]"}>
+            {image ? <img src={image.startsWith("http") ? image : serverUrl + image} alt="" className="h-full w-full object-contain" /> : null}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-medium text-white/85">{name}</p>
+            {kind === "player" && <p className="truncate text-[10px] text-white/35">{row.club} · {row.position}</p>}
+          </div>
+          <strong className="shrink-0 text-xs tabular-nums text-emerald-200">{Number.isInteger(value) ? value : value.toFixed(1)}<span className="ml-1 text-[9px] font-normal text-white/35">{suffix}</span></strong>
+        </div>;
+      })}
+    </div> : <p className="py-4 text-[11px] text-white/35">No statistics recorded yet.</p>}
   </div>
 );
 
