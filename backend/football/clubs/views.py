@@ -112,7 +112,9 @@ def _process_completed_preseason_market_round(season_start, gameweek):
 
 
 def _process_completed_market_round(season_start, league, gameweek):
-    """Run every gameweek-driven transfer and loan market after a league round."""
+    """Run every gameweek-driven transfer and loan market after a domestic league round."""
+    if league == LeagueChoices.UCL:
+        return
     processors = (
         ("Transfer instalments", lambda _season, _league, gameweek: process_due_transfer_instalments(season_start) if int(gameweek) == 1 else 0),
         ("AI transfer market", process_ai_transfer_market),
