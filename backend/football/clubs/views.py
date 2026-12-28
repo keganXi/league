@@ -412,6 +412,7 @@ class ClubsAPI(APIView):
             )
             for trophy in club_data["league_trophies"]:
                 trophy["trophy_name"] = {
+                    LeagueChoices.UCL: "Champions League",
                     LeagueChoices.PREMIER_LEAGUE: "Premier League",
                     LeagueChoices.LA_LIGA: "La Liga",
                     LeagueChoices.CHAMPIONSHIP: "Championship",
