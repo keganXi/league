@@ -585,3 +585,10 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Spatial movement now consumes stamina in proportion to distance and movement intensity, with fitness reducing the cost. Sub-tick precision is retained so small costs accumulate instead of disappearing through per-tick rounding.
 - Added spatial tests for lateral roaming, the default CAM movement instruction and off-ball movement fatigue.
 - Validation status: source and test changes were pushed, but Django tests have not been run in this environment.
+
+### AI academy promotion age guard
+
+- Fixed AI squad-depth recruitment selecting academy prospects using `age__gte=16`. The academy model stores `age` as a birth year, so that filter incorrectly admitted U15 players and caused `promote_academy_prospect()` to raise a `ValueError` during calendar market processing.
+- AI recruitment now filters for birth years at or before `season_start - 16`, allowing U16-U18 prospects only. U15 prospects remain in the academy.
+- Commit: `e38f935462401fc86f2f08064fdf9438f7c70492`.
+- Validation: source was updated on the working branch; the Django test suite and a live AI market/calendar simulation have not been run.
