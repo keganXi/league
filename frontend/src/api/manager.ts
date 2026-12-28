@@ -880,6 +880,7 @@ export const updateCareerInbox = async (careerId: number, action: "mark_read" | 
 export interface CareerAcademyProspect {
   id: number;
   name: string;
+  image: string;
   age: number;
   birth_year: number;
   position: string;
