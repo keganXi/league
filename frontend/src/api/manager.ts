@@ -309,6 +309,49 @@ export interface CareerLeagueLeaderboards {
   midfield_form: CareerLeaguePlayer[];
 }
 
+export interface CompetitionStatRow {
+  [key: string]: string | number | undefined;
+  player_id?: number;
+  club_id?: number;
+  name?: string;
+  club?: string;
+  image?: string;
+  club_image?: string;
+  position?: string;
+  goals: number;
+  assists: number;
+  xg: number;
+  xa: number;
+  shots: number;
+  shots_on_target: number;
+  passes: number;
+  passes_complete: number;
+  pass_accuracy: number;
+  chance_creation: number;
+  tackles: number;
+  interceptions: number;
+  saves: number;
+  progressive_passes: number;
+  progressive_carries: number;
+  dribbles_complete: number;
+  appearances: number;
+  possession?: number;
+}
+
+export interface CareerCompetitionOption {
+  value: string;
+  label: string;
+  kind: "league" | "cup";
+}
+
+export interface CareerCompetitionStats {
+  name: string;
+  played_fixtures: number;
+  teams: CompetitionStatRow[];
+  team_leaderboards: Record<string, CompetitionStatRow[]>;
+  player_leaderboards: Record<string, CompetitionStatRow[]>;
+}
+
 export interface CareerDashboardData {
   league: string;
   career_league: string;
@@ -324,11 +367,15 @@ export interface CareerDashboardData {
   recent_results: CareerDashboardFixture[];
   career_recent_results: CareerDashboardFixture[];
   leaderboards: CareerLeagueLeaderboards;
+  competition_options: CareerCompetitionOption[];
+  selected_competition: string;
+  competition_stats: CareerCompetitionStats;
 }
 
-export const fetchCareerDashboardData = async (careerId: number, league?: string): Promise<CareerDashboardData> => {
+export const fetchCareerDashboardData = async (careerId: number, league?: string, competition?: string): Promise<CareerDashboardData> => {
   const leagueParam = league ? `&league=${encodeURIComponent(league)}` : "";
-  const res = await fetch(apiUrl.concat(`managers/career/dashboard-data/?career_id=${careerId}${leagueParam}`));
+  const competitionParam = competition ? `&competition=${encodeURIComponent(competition)}` : "";
+  const res = await fetch(apiUrl.concat(`managers/career/dashboard-data/?career_id=${careerId}${leagueParam}${competitionParam}`));
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to load league information.");
   return data as CareerDashboardData;
