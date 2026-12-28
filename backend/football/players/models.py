@@ -473,7 +473,7 @@ class Player(models.Model):
         # Post-match recovery is capped against the effective 10.0 maximum.
         rating_cap = max(0.0, 10.0 - float(self.stamina.improved or 0.0))
         self.stamina.rating = min(
-            rating_cap, max(0.0, float(self.stamina.rating or 0.0)) + 1.5
+            rating_cap, max(0.0, float(self.stamina.rating or 0.0)) + 0.8
         )
         self.stamina.save()
 
