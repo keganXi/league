@@ -113,7 +113,7 @@ class Squad(BaseModel):
 
 class Stats(BaseModel):
     model_config = ConfigDict(extra="allow")
-    name: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices]
+    name: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices, BundesligaChoices]
     squad: Squad
     passes: TotalAndCompletion
     crosses: TotalAndCompletion
