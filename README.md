@@ -492,11 +492,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 
 - Added a schedule test covering the 15-team, 60-fixture, eight-opponent and 4-home/4-away invariants.
 - Source files were re-fetched after edits, but the Django test suite and frontend build have **not** been run in this session.
-- Model choice changes for Bundesliga Player of the Month and Champions League/Bundesliga league trophies may require generated Django migrations before local database migration.
+- Added migration `clubs/0011_alter_leaguetrophy_league_choices.py` for Champions League/Bundesliga trophy choices and `players/0023_alter_playerawards_title.py` for the Bundesliga Player of the Month choice.
 
 ### Next steps
 
-- Run `python manage.py makemigrations` for the affected apps, review the generated migration files, then run migrations.
+- Run `python manage.py makemigrations --check` to confirm migration state, then run `python manage.py migrate`.
 - Run the backend tests and frontend build.
 - Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
 - Check live cross-league transfer and loan negotiations in a running career.
