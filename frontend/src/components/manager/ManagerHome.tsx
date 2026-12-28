@@ -650,7 +650,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/45">Team rankings</p>
                         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                           {[
-                            ["Goals", "goals", "G"], ["Average xG per match", "xg", "xG"],
+                            ["Goals", "goals", "G"], ["Average xG per match", "xg", "xG"], ["Average xA per match", "xa", "xA"],
                             ["Assists", "assists", "A"], ["Possession", "possession", "%"],
                             ["Passes", "passes", ""], ["Pass accuracy", "pass_accuracy", "%"],
                             ["Shots", "shots", ""], ["Chances created", "chance_creation", ""],
