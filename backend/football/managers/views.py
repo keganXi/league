@@ -807,8 +807,14 @@ class ManagerMovesAPI(APIView):
                 "created_at": event.created_at,
             })
 
+        player_award_leagues = {
+            PremierLeagueAwardChoices.PTOM: LeagueChoices.PREMIER_LEAGUE,
+            PremierLeagueAwardChoices.CHAMPIONSHIP_PTOM: LeagueChoices.CHAMPIONSHIP,
+            PremierLeagueAwardChoices.LA_LIGA_PTOM: LeagueChoices.LA_LIGA,
+            PremierLeagueAwardChoices.BUNDESLIGA_PTOM: LeagueChoices.BUNDESLIGA,
+        }
         player_awards = PlayerAwards.objects.filter(
-            title=PremierLeagueAwardChoices.PTOM,
+            title__in=player_award_leagues.keys(),
         ).order_by("-real_date")[:36]
         for award in player_awards:
             player = Player.objects.filter(awards=award).first()
@@ -831,7 +837,7 @@ class ManagerMovesAPI(APIView):
                 "player_image": player.image.url if player.image else "",
                 "club": club_name,
                 "club_image": club.image.url if club and club.image else "",
-                "league": club.league if club else LeagueChoices.PREMIER_LEAGUE,
+                "league": player_award_leagues.get(award.title, club.league if club else ""),
                 "goals": snapshot.get("goals", 0),
                 "assists": snapshot.get("assists", 0),
                 "average_rating": snapshot.get("rating"),
