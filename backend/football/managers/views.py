@@ -114,18 +114,17 @@ class CreateManagerAPI(APIView):
 
 
 def eligible_clubs_for(manager):
-    """Only clubs in the English Championship or supported English tiers are offered."""
+    """Return career-start clubs from the existing Championship pool and Bundesliga."""
     candidates = list(Club.objects.filter(
-        country="England",
-        league=LeagueChoices.CHAMPIONSHIP,
-    ).order_by("influence", "name"))
+        league__in=(LeagueChoices.CHAMPIONSHIP, LeagueChoices.BUNDESLIGA),
+    ).order_by("league", "influence", "name"))
     manager_influence = manager.influence.overall() if manager.influence else 2.5
     values = [float(club.influence or 0) for club in candidates]
     if not values:
         return []
     lowest, highest = min(values), max(values)
-    # Treat manager influence as a 0–10 reputation score and compare it
-    # against the range of club influence in the current English pool.
+    # Preserve the existing 0–10 manager-influence eligibility scale while
+    # applying it across the expanded career club pool.
     threshold = lowest + ((highest - lowest) * max(0.0, min(10.0, manager_influence)) / 10)
     return [club for club in candidates if float(club.influence or 0) <= threshold]
 
