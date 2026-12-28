@@ -288,7 +288,11 @@ class CareerCalendarAPI(APIView):
         else:
             next_month = month_start.replace(month=month_start.month + 1)
         fixtures = SeasonFixture.objects.filter(
-            start=CareerCalendarAPI._season_start_for_date(month_start),
+        season_start = CareerCalendarAPI._season_start_for_date(month_start)
+        world_date = FootballWorldCalendar.objects.get_or_create(
+            pk=1, defaults={"current_date": date(season_start, 7, 1)}
+        )[0].current_date
+            start=season_start,
             scheduled_date__gte=month_start,
             scheduled_date__lt=next_month,
         ).select_related("home", "away", "watch_token", "cup").order_by(
@@ -299,7 +303,7 @@ class CareerCalendarAPI(APIView):
             "type": "fixture",
             "date": fixture.scheduled_date.isoformat(),
             "title": f"{fixture.home.name} vs {fixture.away.name}",
-            "subtitle": fixture.cup.name if fixture.cup_id else f"{fixture.league} · GW {fixture.gw}",
+            "subtitle": fixture.cup.name if fixture.cup_id else (f"{fixture.league} · {fixture.cup_round}" if fixture.cup_round else f"{fixture.league} · GW {fixture.gw}"),
             "league": career.club.league if fixture.cup_id else fixture.league,
             "is_cup": bool(fixture.cup_id),
             "is_pre_season_cup": fixture.league == LeagueChoices.PRE_SEASON_CUP,
@@ -307,6 +311,7 @@ class CareerCalendarAPI(APIView):
             "played": fixture.played,
             "is_career_match": fixture.home_id == career.club_id or fixture.away_id == career.club_id,
             "watch_token": fixture.watch_token.token if fixture.watch_token_id and fixture.watch_token else "",
+            "can_prepare": bool(fixture.scheduled_date and fixture.scheduled_date <= world_date),
             "home": fixture.home.name,
             "away": fixture.away.name,
             "home_image": fixture.home.image.url if fixture.home.image else "",
