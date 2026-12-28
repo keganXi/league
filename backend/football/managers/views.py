@@ -232,6 +232,8 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            from clubs.champions_league import ensure_champions_league
+            ensure_champions_league(season_year()["start"], season_year()["end"])
             from managers.financial_fair_play import initialise_financial_season
             initialise_financial_season(season_year()["start"])
             ensure_world_academies()
