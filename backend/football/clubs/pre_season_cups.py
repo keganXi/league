@@ -181,15 +181,41 @@ def _english_cup_date(cup, round_name):
     return date(cup.season_start + (1 if month < 7 else 0), month, day)
 
 
-def _available_english_cup_date(cup, round_name, clubs):
-    """Move a cup tie off an existing league/cup date for either club."""
-    match_date = _english_cup_date(cup, round_name)
-    club_ids = [club.pk for club in clubs]
-    while SeasonFixture.objects.filter(
-        start=cup.season_start, scheduled_date=match_date,
-    ).filter(Q(home_id__in=club_ids) | Q(away_id__in=club_ids)).exists():
-        match_date += timedelta(days=1)
-    return match_date
+def _available_english_cup_dates(cup, round_name, matchups):
+    """Place a whole round on one Tuesday/Wednesday pair without club conflicts."""
+    configured_date = _english_cup_date(cup, round_name)
+    weekday = configured_date.weekday()
+    if weekday in (1, 2):
+        tuesday = configured_date - timedelta(days=weekday - 1)
+    else:
+        tuesday = configured_date + timedelta(days=(1 - weekday) % 7)
+
+    # Keep every tie in the round on the same two dates. If any tie cannot
+    # use either day, move the entire round to the next Tuesday/Wednesday pair.
+    while True:
+        candidates = (tuesday, tuesday + timedelta(days=1))
+        available_by_match = []
+        for home, away in matchups:
+            club_ids = (home.pk, away.pk)
+            available = []
+            for candidate in candidates:
+                conflict = SeasonFixture.objects.filter(
+                    start=cup.season_start, scheduled_date=candidate,
+                ).filter(Q(home_id__in=club_ids) | Q(away_id__in=club_ids)).exists()
+                if not conflict:
+                    available.append(candidate)
+            available_by_match.append(available)
+        if all(available_by_match):
+            break
+        tuesday += timedelta(days=7)
+
+    day_load = {candidates[0]: 0, candidates[1]: 0}
+    scheduled_dates = []
+    for available in available_by_match:
+        chosen = min(available, key=lambda day: (day_load[day], day.weekday()))
+        day_load[chosen] += 1
+        scheduled_dates.append(chosen)
+    return scheduled_dates
 
 
 def _create_english_cup_round(cup, round_name, entrants, gameweek):
@@ -200,10 +226,13 @@ def _create_english_cup_round(cup, round_name, entrants, gameweek):
             f"expected an even number of entrants, got {len(entrants)}."
         )
     random.shuffle(entrants)
+    matchups = [
+        (entrants[index], entrants[index + 1])
+        for index in range(0, len(entrants), 2)
+    ]
+    scheduled_dates = _available_english_cup_dates(cup, round_name, matchups)
     fixtures = []
-    for index in range(0, len(entrants), 2):
-        home, away = entrants[index], entrants[index + 1]
-        match_date = _available_english_cup_date(cup, round_name, (home, away))
+    for (home, away), match_date in zip(matchups, scheduled_dates):
         token = WatchToken.objects.create(token=watch_token())
         fixtures.append(SeasonFixture(
             watch_token=token, start=cup.season_start, end=cup.season_end,
@@ -282,7 +311,9 @@ def advance_english_cup(cup):
                 gw=next_index + 1, league=fixture.away.league,
                 home=fixture.away, away=fixture.home, cup=cup,
                 cup_round=next_round,
-                scheduled_date=_available_english_cup_date(cup, next_round, (fixture.away, fixture.home)),
+                scheduled_date=_available_english_cup_dates(
+                    cup, next_round, [(fixture.away, fixture.home)]
+                )[0],
             ))
         SeasonFixture.objects.bulk_create(second_legs)
         return cup
