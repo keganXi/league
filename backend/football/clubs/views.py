@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken, FootballWorldCalendar
 from clubs.trophies import award_league_title_if_complete
+from clubs.champions_league import advance_champions_league
 from clubs.pre_season_cups import advance_pre_season_cup
 from clubs.live_match_cache import get_live_match, set_live_match, clear_live_match
 from players.monthly_awards import record_monthly_fixture
