@@ -22,6 +22,7 @@ class LeagueTrophySerializer(serializers.ModelSerializer):
         return {
             "Premier League": "Premier League",
             "La Liga": "La Liga",
+            "Bundesliga": "Bundesliga",
             "English Championship League": "Championship",
         }.get(obj.league, obj.league)
 
