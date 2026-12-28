@@ -1159,6 +1159,7 @@ class CareerDashboardDataAPI(APIView):
             "saves", "minutes_played",
         )
         team_stats, player_stats = {}, {}
+        fixture_team_passes = {}
         performance_rows = PlayerMatchPerformance.objects.filter(
             fixture__in=competition_fixtures
         ).select_related("player", "club").order_by("player__full_name")
@@ -1176,6 +1177,8 @@ class CareerDashboardDataAPI(APIView):
                 "position": performance.player.position,
                 **{field: 0.0 for field in metric_fields}, "appearances": 0,
             })
+            fixture_passes = fixture_team_passes.setdefault(performance.fixture_id, {})
+            fixture_passes[performance.club_id] = fixture_passes.get(performance.club_id, 0) + int(performance.passes or 0)
             for field in metric_fields:
                 value = float(getattr(performance, field) or 0)
                 team[field] += value
@@ -1194,9 +1197,18 @@ class CareerDashboardDataAPI(APIView):
 
         team_rows = [finish_competition_row(row) for row in team_stats.values()]
         player_rows = [finish_competition_row(row) for row in player_stats.values()]
-        total_passes = sum(row["passes"] for row in team_rows)
+        possession_totals = {}
+        for fixture_passes in fixture_team_passes.values():
+            match_total = sum(fixture_passes.values())
+            if not match_total:
+                continue
+            for club_id, passes in fixture_passes.items():
+                entry = possession_totals.setdefault(club_id, [0.0, 0])
+                entry[0] += passes / match_total * 100
+                entry[1] += 1
         for row in team_rows:
-            row["possession"] = round(row["passes"] / total_passes * 100, 1) if total_passes else 0.0
+            possession_total = possession_totals.get(row["club_id"], [0.0, 0])
+            row["possession"] = round(possession_total[0] / possession_total[1], 1) if possession_total[1] else 0.0
         team_rows.sort(key=lambda row: (row["goals"], row["xg"], row["club"]), reverse=True)
         player_leaderboards, team_leaderboards = {}, {}
         for metric in ("goals", "assists", "xg", "xa", "shots", "shots_on_target", "pass_accuracy",
