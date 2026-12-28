@@ -509,6 +509,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
 - Check live cross-league transfer and loan negotiations in a running career.
 
+### Player of the Month coverage across career leagues
+
+- The career dashboard's player-award history includes Player of the Month records for the Premier League, Championship, La Liga and Bundesliga, matching the four leagues supported by the monthly award processor.
+- The league shown on each award-history item is taken from the award's title, so it remains tied to the competition in which the award was won even if the player's club changes later.
+
 ### Academy prospect portraits
 
 - The backend academy API includes an `image` URL for every prospect, built from Django's configured static URL.
