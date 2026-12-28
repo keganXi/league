@@ -1,4 +1,5 @@
 import statistics
+from django.conf import settings
 from datetime import date, timedelta
 from django.shortcuts import render
 from rest_framework import generics, status
@@ -709,6 +710,8 @@ class CareerAcademyAPI(APIView):
             return Response({"message": "Career not found."}, status=status.HTTP_404_NOT_FOUND)
         prospects = ensure_club_academy(career.club)
         season_start = season_year()["start"]
+        portrait_path = f"{settings.STATIC_URL.rstrip('/')}/players/images/pre_gen_faces/pre-gen.png"
+        portrait_url = request.build_absolute_uri(portrait_path)
         return Response({
             "club": career.club.name,
             "club_id": career.club_id,
@@ -716,6 +719,7 @@ class CareerAcademyAPI(APIView):
             "prospects": [{
                 "id": prospect.id,
                 "name": prospect.full_name,
+                "image": portrait_url,
                 "age": season_start - int(prospect.age),
                 "birth_year": int(prospect.age),
                 "position": prospect.position,
