@@ -451,6 +451,58 @@ def _dynamic_drop_deeper_target(entry, carrier, ball_point, direction, teammates
 
 
 
+
+
+
+def _roaming_cam_target(entry, ball_point, direction, teammates, opponents, tactical_profile):
+    """Choose a CAM receiving pocket across channels, between the lines or beyond."""
+    player = entry["player"]
+    vision = max(0.0, min(10.0, float(getattr(player, "vision", 5.0) or 0.0)))
+    positioning = max(0.0, min(10.0, float(getattr(player, "positioning", 5.0) or 0.0)))
+    passing = max(0.0, min(10.0, float(getattr(player, "passing", 5.0) or 0.0)))
+    dribbling = max(0.0, min(10.0, float(getattr(player, "dribbling", 5.0) or 0.0)))
+    shooting = max(0.0, min(10.0, float(getattr(player, "shooting", 5.0) or 0.0)))
+    speed = max(0.0, min(10.0, float(getattr(player, "speed", 5.0) or 0.0)))
+    intelligence = (vision * 0.30) + (positioning * 0.30) + (passing * 0.20) + (dribbling * 0.10) + (shooting * 0.10)
+    ball_progress = ball_point[0] if direction > 0 else 100.0 - ball_point[0]
+    previous_y = entry["previous"][1]
+    opponent_points = [(float(p["x"]), float(p["y"])) for p in opponents]
+    teammate_points = [
+        teammate["previous"] for teammate in teammates
+        if teammate["id"] != entry["id"]
+    ]
+    best_target, best_score = entry["anchor"], float("-inf")
+    for forward_offset in (-5.0, 4.0, 12.0, 20.0):
+        for lane in (22.0, 36.0, 50.0, 64.0, 78.0):
+            target = clamp_point((ball_point[0] + (direction * forward_offset), lane))
+            opponent_gap = min((distance(target, point) for point in opponent_points), default=18.0)
+            teammate_gap = min((distance(target, point) for point in teammate_points), default=20.0)
+            ball_gap = distance(target, ball_point)
+            if teammate_gap < 5.5:
+                continue
+            # Prefer a usable pocket rather than simply the furthest open point.
+            space_score = min(opponent_gap, 18.0) * 0.34
+            separation_score = min(teammate_gap, 18.0) * 0.16
+            distance_score = max(0.0, 13.0 - abs(ball_gap - 13.0)) * 0.20
+            forward_score = forward_offset * (0.035 + shooting * 0.0025 + positioning * 0.0015)
+            lateral_score = min(abs(lane - 50.0), 28.0) * (0.035 + dribbling * 0.003)
+            if ball_progress < 42.0:
+                # During build-up, vision and passing favour a deeper, accessible outlet.
+                forward_score -= max(0.0, forward_offset - 8.0) * 0.10
+                lateral_score *= 0.85
+            elif ball_progress > 72.0:
+                # Near the box, strong attacking instincts favour arriving beyond midfield.
+                forward_score += max(0.0, forward_offset) * (0.035 + shooting * 0.004)
+            # Do not keep choosing the opposite side if the current lane is already useful.
+            side_change = abs(lane - previous_y)
+            continuity = max(0.0, 12.0 - side_change) * 0.035
+            score = space_score + separation_score + distance_score + forward_score + lateral_score + continuity
+            score += intelligence * 0.035 + speed * max(0.0, forward_offset) * 0.0015
+            if score > best_score:
+                best_target, best_score = target, score
+    return best_target
+
+
 def _off_ball_support_target(entry, ball_point, direction, teammates, opponents, attacking_profile, reserved_targets=None):
     """Find a useful nearby coordinate for an off-ball player to support possession."""
     anchor = entry["anchor"]
@@ -681,9 +733,15 @@ def build_spatial_snapshot(
                     )
 
                 movement_instruction = (
-                    player_instruction.get("attacking_movement", "balanced")
+                    player_instruction.get(
+                        "attacking_movement",
+                        "roam" if player_position in ("CAM", "LAM", "RAM") else "balanced",
+                    )
                     if isinstance(player_instruction, dict)
-                    else getattr(player_instruction, "attacking_movement", "balanced")
+                    else getattr(
+                        player_instruction, "attacking_movement",
+                        "roam" if player_position in ("CAM", "LAM", "RAM") else "balanced",
+                    )
                 )
                 defensive_duty = (
                     player_instruction.get("defensive_duty", "balanced")
@@ -1039,7 +1097,17 @@ def build_spatial_snapshot(
                     opponent_players, attacking_profile,
                     _manager_risk_appetite(squad, manager),
                 )
-                if (
+                roaming_cam = (
+                    entry["position"] in ("CAM", "LAM", "RAM")
+                    and entry.get("movement_instruction") == "roam"
+                )
+                if roaming_cam and not possession_just_won and not dropping_deeper:
+                    target = _roaming_cam_target(
+                        entry, ball_point, direction, player_entries,
+                        opponent_players, attacking_profile,
+                    )
+                    run_target = None
+                elif (
                     wide_midfielder_run and not possession_just_won
                     and not dropping_deeper
                     and entry.get("movement_instruction") != "drop_deeper"
@@ -1059,7 +1127,13 @@ def build_spatial_snapshot(
                 current_point = move_towards(previous_point, target, movement_step)
                 if not dropping_deeper and not run_target and not possession_just_won:
                     reserved_support_targets.append(target)
-                movement = ("drop_deeper_support" if dropping_deeper else "run_in_behind" if run_target and not possession_just_won else "support_run" if entry["group"] != "defence" else "build_up_support")
+                movement = (
+                    "drop_deeper_support" if dropping_deeper
+                    else "roaming_support" if roaming_cam and not possession_just_won
+                    else "run_in_behind" if run_target and not possession_just_won
+                    else "support_run" if entry["group"] != "defence"
+                    else "build_up_support"
+                )
             elif not in_possession and possession_just_lost and profile.get("after_possession_lost", "regroup") == "regroup":
                 current_point = move_towards(previous_point, anchor, 2.2)
                 movement = "regroup"
@@ -1150,6 +1224,16 @@ def build_spatial_snapshot(
                 0.0,
                 min(10.0, float(getattr(entry["player"], "stamina", 10.0) or 0.0)),
             )
+            movement_distance = distance(previous_point, current_point) if entry["had_previous"] else 0.0
+            if movement_distance >= 0.25 and entry["had_previous"]:
+                fitness = max(1.0, float(getattr(entry["player"], "fitness", 5.0) or 5.0))
+                movement_intensity = 1.55 if movement in (
+                    "roaming_support", "run_in_behind", "press", "carry_to_space",
+                    "drop_deeper_support",
+                ) else 1.0
+                movement_cost = movement_distance * 0.0009 * movement_intensity * (6.0 / fitness)
+                stamina = max(0.0, stamina - movement_cost)
+                entry["player"].__dict__["stamina"] = round(stamina, 2)
             players.append({
                 "id": entry["id"],
                 "name": entry["name"],
@@ -1454,9 +1538,18 @@ def spatial_receiver_role(squad, passer, preferred_role, timeline, through_ball=
                 progress_score -= min(5.0, abs(forward_progress) * 0.12)
             openness_score = min(nearest_opponent, 20.0) * (0.24 + awareness * 0.012 + vision * 0.008)
             run_bonus = 2.5 if entry.get("movement") in ("run_in_behind", "support_run") else 0.0
-            preferred_bonus = 0.35 if str(getattr(getattr(teammate, "match_position", ""), "value", getattr(teammate, "match_position", ""))).upper() == preferred else 0.0
+            teammate_position = str(getattr(getattr(teammate, "match_position", ""), "value", getattr(teammate, "match_position", ""))).upper()
+            roaming_bonus = 0.0
+            if teammate_position in ("CAM", "LAM", "RAM"):
+                roaming_bonus = 1.0 + (
+                    max(0.0, min(10.0, float(getattr(teammate, "vision", 5.0) or 0.0))) * 0.08
+                    + max(0.0, min(10.0, float(getattr(teammate, "positioning", 5.0) or 0.0))) * 0.06
+                )
+                if entry.get("movement") in ("roaming_support", "drop_deeper_support", "run_in_behind"):
+                    roaming_bonus += 0.8
+            preferred_bonus = 0.35 if teammate_position == preferred else 0.0
             score = (
-                progress_score + openness_score + run_bonus + preferred_bonus
+                progress_score + openness_score + run_bonus + roaming_bonus + preferred_bonus
                 + min(corridor_clearance, 12.0) * 0.22
                 - (separation * distance_weight)
                 - lane_penalty - pressure_penalty
