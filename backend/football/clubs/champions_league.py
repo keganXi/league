@@ -183,6 +183,15 @@ def _next_tuesday(value):
     return value + timedelta(days=(1 - value.weekday()) % 7)
 
 
+def _spread_matchday_dates(matchday, tuesday):
+    """Split a UCL matchday across Tuesday and Wednesday."""
+    tuesday_count = (len(matchday) + 1) // 2
+    return [
+        (home_id, away_id, tuesday if index < tuesday_count else tuesday + timedelta(days=1))
+        for index, (home_id, away_id) in enumerate(matchday)
+    ]
+
+
 def _create_fixture(season_start, season_end, gameweek, home, away, scheduled_date, stage):
     token = WatchToken.objects.create(token=watch_token())
     return SeasonFixture.objects.create(
@@ -255,8 +264,8 @@ def ensure_champions_league(season_start, season_end):
 
     by_id = {club.pk: club for club in qualifiers}
     for gameweek, matchday in enumerate(oriented_rounds, start=1):
-        scheduled_date = first_matchday + timedelta(days=(gameweek - 1) * 14)
-        for home_id, away_id in matchday:
+        tuesday = first_matchday + timedelta(days=(gameweek - 1) * 14)
+        for home_id, away_id, scheduled_date in _spread_matchday_dates(matchday, tuesday):
             _create_fixture(
                 season_start,
                 season_end,
