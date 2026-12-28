@@ -94,13 +94,20 @@ const MatchStatisticsDropdown: React.FC<{ match: MatchType | undefined }> = ({ m
 
     const home = match.stats.home;
     const away = match.stats.away;
-    const playerRows = (team: typeof home) => [
-        ...team.squad.goalkeeper,
-        ...team.squad.defence,
-        ...team.squad.midfield,
-        ...team.squad.attack,
-        ...team.squad.subs,
-    ];
+    const playerRows = (team: typeof home) => {
+        const seen = new Set<number>();
+        return [
+            ...team.squad.goalkeeper,
+            ...team.squad.defence,
+            ...team.squad.midfield,
+            ...team.squad.attack,
+            ...team.squad.subs,
+        ].filter((player) => {
+            if (seen.has(player.id)) return false;
+            seen.add(player.id);
+            return true;
+        });
+    };
     const total = (team: typeof home, field: string) => playerRows(team).reduce(
         (sum, player) => sum + Number((player as any)[field] || 0),
         0,
