@@ -575,3 +575,13 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - After a successful reset, the dashboard displays the regenerated record counts and returns the user to the start screen.
 - Commits: `2f0bd3d1bbc22ae9fa493289b90b27ad6fc7e05b` (API client) and `ac1c2434207bf250cace741aed9ce83ce32c3725` (dashboard action).
 - Validation status: GitHub files were re-fetched after editing. Frontend build and backend tests have not been run.
+
+
+### Roaming attacking midfielders and movement fatigue
+
+- CAM, LAM and RAM players default to the `roam` attacking-movement instruction unless an individual tactical instruction explicitly overrides it.
+- While in possession, roaming attacking midfielders evaluate open pockets across both half-spaces and wide channels, as well as deeper support and advanced positions. Their vision, positioning, passing, dribbling, shooting and speed influence the quality and direction of their movement.
+- Roaming CAMs receive a modest additional priority as passing options, strengthened by their movement intent and vision/positioning attributes.
+- Spatial movement now consumes stamina in proportion to distance and movement intensity, with fitness reducing the cost. Sub-tick precision is retained so small costs accumulate instead of disappearing through per-tick rounding.
+- Added spatial tests for lateral roaming, the default CAM movement instruction and off-ball movement fatigue.
+- Validation status: source and test changes were pushed, but Django tests have not been run in this environment.
