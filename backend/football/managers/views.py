@@ -1123,6 +1123,95 @@ class CareerDashboardDataAPI(APIView):
             reverse=True,
         )[:10]
 
+        # Competition-wide match statistics are separate from the league table selector.
+        competition_options = [
+            {"value": f"league:{name}", "label": name, "kind": "league"}
+            for name in available_leagues
+        ]
+        career_cups = PreSeasonCup.objects.filter(
+            season_start=season_start, participants=club, fixtures__isnull=False,
+        ).distinct().order_by("name")
+        competition_options.extend(
+            {"value": f"cup:{cup.pk}", "label": cup.name, "kind": "cup"}
+            for cup in career_cups
+        )
+        selected_competition = request.query_params.get("competition", f"league:{club.league}")
+        option_values = {item["value"] for item in competition_options}
+        if selected_competition not in option_values:
+            selected_competition = f"league:{club.league}"
+
+        if selected_competition.startswith("cup:"):
+            competition_id = int(selected_competition.split(":", 1)[1])
+            competition_fixtures = SeasonFixture.objects.filter(start=season_start, cup_id=competition_id, played=True)
+            competition_name = career_cups.get(pk=competition_id).name
+        else:
+            competition_league = selected_competition.split(":", 1)[1]
+            competition_fixtures = SeasonFixture.objects.filter(
+                start=season_start, league=competition_league, cup__isnull=True, played=True,
+            )
+            competition_name = competition_league
+
+        metric_fields = (
+            "goals", "assists", "shots", "shots_on_target", "xg", "xa", "dribbles",
+            "dribbles_complete", "progressive_carries", "progressive_passes",
+            "interceptions", "tackles", "crosses", "crosses_complete", "passes",
+            "passes_complete", "chance_creation", "chance_creation_complete",
+            "saves", "minutes_played",
+        )
+        team_stats, player_stats = {}, {}
+        performance_rows = PlayerMatchPerformance.objects.filter(
+            fixture__in=competition_fixtures
+        ).select_related("player", "club").order_by("player__full_name")
+        for performance in performance_rows:
+            team = team_stats.setdefault(performance.club_id, {
+                "club_id": performance.club_id, "club": performance.club.name,
+                "club_image": performance.club.image.url if performance.club.image else "",
+                **{field: 0.0 for field in metric_fields}, "appearances": 0,
+            })
+            player = player_stats.setdefault(performance.player_id, {
+                "player_id": performance.player_id, "name": performance.player.full_name,
+                "image": performance.player.image.url if performance.player.image else "",
+                "club": performance.club.name,
+                "club_image": performance.club.image.url if performance.club.image else "",
+                "position": performance.player.position,
+                **{field: 0.0 for field in metric_fields}, "appearances": 0,
+            })
+            for field in metric_fields:
+                value = float(getattr(performance, field) or 0)
+                team[field] += value
+                player[field] += value
+            if performance.appeared:
+                team["appearances"] += 1
+                player["appearances"] += 1
+
+        def finish_competition_row(row):
+            row["pass_accuracy"] = round(row["passes_complete"] / row["passes"] * 100, 1) if row["passes"] else 0.0
+            row["cross_accuracy"] = round(row["crosses_complete"] / row["crosses"] * 100, 1) if row["crosses"] else 0.0
+            row["dribble_accuracy"] = round(row["dribbles_complete"] / row["dribbles"] * 100, 1) if row["dribbles"] else 0.0
+            row["xg"], row["xa"] = round(row["xg"], 2), round(row["xa"], 2)
+            row["minutes_played"] = round(row["minutes_played"], 1)
+            return row
+
+        team_rows = [finish_competition_row(row) for row in team_stats.values()]
+        player_rows = [finish_competition_row(row) for row in player_stats.values()]
+        total_passes = sum(row["passes"] for row in team_rows)
+        for row in team_rows:
+            row["possession"] = round(row["passes"] / total_passes * 100, 1) if total_passes else 0.0
+        team_rows.sort(key=lambda row: (row["goals"], row["xg"], row["club"]), reverse=True)
+        player_leaderboards, team_leaderboards = {}, {}
+        for metric in ("goals", "assists", "xg", "xa", "shots", "shots_on_target", "pass_accuracy",
+                       "chance_creation", "tackles", "interceptions", "saves", "progressive_passes",
+                       "progressive_carries", "dribbles_complete"):
+            player_leaderboards[metric] = sorted(
+                (row for row in player_rows if row[metric] > 0),
+                key=lambda row: (row[metric], row["appearances"], row["name"]), reverse=True,
+            )[:10]
+        for metric in ("goals", "xg", "assists", "possession", "pass_accuracy", "chance_creation",
+                       "tackles", "interceptions", "saves", "progressive_passes", "progressive_carries"):
+            team_leaderboards[metric] = sorted(
+                (row for row in team_rows if row[metric] > 0),
+                key=lambda row: (row[metric], row["club"]), reverse=True,
+            )[:10]
         return Response({
             "league": selected_league,
             "career_league": club.league,
@@ -1142,6 +1231,15 @@ class CareerDashboardDataAPI(APIView):
                 "top_assists": top_assists,
                 "best_form": best_form,
                 "midfield_form": midfield_form,
+            },
+            "competition_options": competition_options,
+            "selected_competition": selected_competition,
+            "competition_stats": {
+                "name": competition_name,
+                "played_fixtures": competition_fixtures.count(),
+                "teams": team_rows,
+                "team_leaderboards": team_leaderboards,
+                "player_leaderboards": player_leaderboards,
             },
         }, status=status.HTTP_200_OK)
 
