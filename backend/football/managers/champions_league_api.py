@@ -26,16 +26,24 @@ class CareerChampionsLeagueAPI(APIView):
             )
 
         season = season_year()
-        season_start = season["start"]
-        season_end = season["end"]
         try:
-            ensure_champions_league(season_start, season_end)
+            ensure_champions_league(season["start"], season["end"])
         except (ValueError, RuntimeError) as error:
             return Response(
                 {"message": str(error)},
                 status=status.HTTP_409_CONFLICT,
             )
 
+        latest_ucl_fixture = SeasonFixture.objects.filter(
+            league=LeagueChoices.UCL
+        ).order_by("-end").first()
+        if latest_ucl_fixture is None:
+            return Response(
+                {"message": "Champions League fixtures have not been generated."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        season_start = latest_ucl_fixture.start
+        season_end = latest_ucl_fixture.end
         standings, phase_complete = champions_league_standings(season_start)
         fixtures = SeasonFixture.objects.filter(
             start=season_start,
