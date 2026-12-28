@@ -511,8 +511,9 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 
 ### Academy prospect portraits
 
-- Youth academy cards display the pre-generated portrait at `players/static/players/images/pre_gen_faces/pre-gen.png` instead of the previous generic silhouette.
-- The portrait is served through Django static files and loaded lazily by the academy screen. Academy prospect records remain unchanged; no image field or database migration is required.
+- The backend academy API includes an `image` URL for every prospect, built from Django's configured static URL.
+- The frontend renders the returned `prospect.image` value; it does not hardcode the backend host or portrait path.
+- Django serves the shared pre-generated portrait at `/static/players/images/pre_gen_faces/pre-gen.png`. Academy prospect records remain unchanged, so no image field or database migration is required.
 
 ### Competition xG and xA averages
 
