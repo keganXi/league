@@ -231,6 +231,23 @@ def ensure_champions_league(season_start, season_end):
         }.values())
 
     _ensure_domestic_fixtures(season_start)
+    latest_domestic_fixture = SeasonFixture.objects.filter(
+        league=LeagueChoices.PREMIER_LEAGUE
+    ).order_by("-end").first()
+    if latest_domestic_fixture:
+        season_start = latest_domestic_fixture.start
+        season_end = latest_domestic_fixture.end
+
+    existing = SeasonFixture.objects.filter(
+        start=season_start, league=LeagueChoices.UCL
+    )
+    if existing.exists():
+        return list({
+            club.pk: club
+            for fixture in existing.select_related("home", "away")
+            for club in (fixture.home, fixture.away)
+        }.values())
+
     qualifiers = _select_qualifiers(season_start)
     rounds = _build_rounds(qualifiers, season_start)
     oriented_rounds = _orient_rounds(rounds)
