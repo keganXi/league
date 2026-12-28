@@ -930,7 +930,7 @@ class CareerDashboardDataAPI(APIView):
         season_start = season_year()["start"]
         available_leagues = list(
             SeasonFixture.objects.filter(start=season_start)
-            .exclude(league__in=["Friendly", LeagueChoices.PRE_SEASON_CUP])
+            .exclude(league__in=["Friendly", LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL])
             .values_list("league", flat=True)
             .distinct()
             .order_by("league")
