@@ -696,6 +696,7 @@ class SeasonFixture(SeasonTimeStamp):
 
 
 class LeagueTrophyChoices(models.TextChoices):
+    UCL = "UEFA Champions League"
     PREMIER_LEAGUE = "Premier League"
     LA_LIGA = "La Liga"
     BUNDESLIGA = "Bundesliga"
