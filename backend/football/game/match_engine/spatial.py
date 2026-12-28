@@ -1231,9 +1231,11 @@ def build_spatial_snapshot(
                     "roaming_support", "run_in_behind", "press", "carry_to_space",
                     "drop_deeper_support",
                 ) else 1.0
-                movement_cost = movement_distance * 0.0009 * movement_intensity * (6.0 / fitness)
+                movement_cost = movement_distance * 0.0012 * movement_intensity * (6.0 / fitness)
                 stamina = max(0.0, stamina - movement_cost)
-                entry["player"].__dict__["stamina"] = round(stamina, 2)
+                # Keep precision between spatial ticks; rounding every small
+                # movement cost would erase it before it accumulates.
+                entry["player"].__dict__["stamina"] = stamina
             players.append({
                 "id": entry["id"],
                 "name": entry["name"],
