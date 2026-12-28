@@ -14,7 +14,7 @@ from players.models import (
 )
 from pydantic import BaseModel, ConfigDict
 
-from clubs.models import ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
+from clubs.models import BundesligaChoices, ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
 
 from .utils import _init_context_var
 
