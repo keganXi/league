@@ -1115,6 +1115,7 @@ class PlayMatchAPI(APIView):
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
                         LeagueChoices.LA_LIGA: 38,
+                        LeagueChoices.BUNDESLIGA: 34,
                         LeagueChoices.CHAMPIONSHIP: 46,
                     }.get(fixture_qs.league):
                         award_league_title_if_complete(
@@ -1488,6 +1489,7 @@ class PlayMatchAPI(APIView):
             if fixture_qs.gw == {
                 LeagueChoices.PREMIER_LEAGUE: 38,
                 LeagueChoices.LA_LIGA: 38,
+                LeagueChoices.BUNDESLIGA: 34,
                 LeagueChoices.CHAMPIONSHIP: 46,
             }.get(fixture_qs.league):
                 award_league_title_if_complete(
