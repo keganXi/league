@@ -113,6 +113,7 @@ const buildAnalysis = (match: Match, home: Stats, away: Stats, homeScore: number
 };
 
 const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) => {
+    const [activeTab, setActiveTab] = React.useState<"report" | "stats">("report");
     const home = match.stats.home;
     const away = match.stats.away;
     const homeScore = match.scoreboard?.home_score ?? 0;
@@ -164,6 +165,12 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                     </div>
                 </header>
 
+                <nav className="flex gap-2 border-b border-white/10 px-5 pt-4 md:px-7" aria-label="Post-match sections">
+                    <button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")} className={"rounded-t-lg border-b-2 px-4 py-2 text-xs font-semibold transition " + (activeTab === "report" ? "border-emerald-300 text-emerald-200" : "border-transparent text-slate-400 hover:text-white")}>Report</button>
+                    <button type="button" role="tab" aria-selected={activeTab === "stats"} onClick={() => setActiveTab("stats")} className={"rounded-t-lg border-b-2 px-4 py-2 text-xs font-semibold transition " + (activeTab === "stats" ? "border-emerald-300 text-emerald-200" : "border-transparent text-slate-400 hover:text-white")}>Stats</button>
+                </nav>
+
+                {activeTab === "report" ? (
                 <div className="grid gap-6 p-5 md:grid-cols-[0.9fr_1.1fr] md:p-7">
                     <div className="space-y-5">
                         <div className="rounded-xl border border-amber-300/20 bg-gradient-to-br from-amber-300/10 to-transparent p-4">
@@ -261,6 +268,72 @@ const MatchReport: React.FC<Props> = ({ match, homeImage, awayImage, onClose }) 
                         </div>
                     </div>
                 </div>
+                ) : (
+                    <div className="p-5 md:p-7">
+                        <div className="mb-4">
+                            <h3 className="text-sm font-bold text-white">Full-time match statistics</h3>
+                            <p className="mt-1 text-xs text-slate-400">Team comparison across the completed match.</p>
+                        </div>
+                        {(() => {
+                            const playerRows = (team: Stats) => {
+                                const players = [
+                                    ...(team.squad.goalkeeper || []),
+                                    ...(team.squad.defence || []),
+                                    ...(team.squad.midfield || []),
+                                    ...(team.squad.attack || []),
+                                    ...(team.squad.subs || []),
+                                ];
+                                return players.filter((player, index) =>
+                                    players.findIndex(candidate => candidate.id === player.id) === index
+                                );
+                            };
+                            const total = (team: Stats, field: string) => playerRows(team).reduce(
+                                (sum, player) => sum + Number((player as any)[field] || 0), 0
+                            );
+                            const passTotal = Number(home.passes?.total || 0) + Number(away.passes?.total || 0);
+                            const homePossession = passTotal ? Math.round(Number(home.passes?.total || 0) / passTotal * 100) : 50;
+                            const accuracy = (attempts: number, completed: number) =>
+                                attempts ? String(Math.round(completed / attempts * 100)) + "%" : "0%";
+                            const rows = [
+                                { label: "Possession", home: String(homePossession) + "%", away: String(100 - homePossession) + "%" },
+                                { label: "Expected goals (xG)", home: Number(home.xg || 0).toFixed(2), away: Number(away.xg || 0).toFixed(2) },
+                                { label: "Expected assists (xA)", home: Number(home.xa || 0).toFixed(2), away: Number(away.xa || 0).toFixed(2) },
+                                { label: "Assists", home: home.assists?.length || 0, away: away.assists?.length || 0 },
+                                { label: "Shots", home: Number(home.shots || 0), away: Number(away.shots || 0) },
+                                { label: "Shots on target", home: total(home, "shots_on_target_stat"), away: total(away, "shots_on_target_stat") },
+                                { label: "Passes", home: Number(home.passes?.total || 0), away: Number(away.passes?.total || 0) },
+                                { label: "Pass accuracy", home: accuracy(Number(home.passes?.total || 0), Number(home.passes?.completion || 0)), away: accuracy(Number(away.passes?.total || 0), Number(away.passes?.completion || 0)) },
+                                { label: "Crosses", home: Number(home.crosses?.total || 0), away: Number(away.crosses?.total || 0) },
+                                { label: "Cross accuracy", home: accuracy(Number(home.crosses?.total || 0), Number(home.crosses?.completion || 0)), away: accuracy(Number(away.crosses?.total || 0), Number(away.crosses?.completion || 0)) },
+                                { label: "Chances created", home: Number(home.chance_creation?.total || 0), away: Number(away.chance_creation?.total || 0) },
+                                { label: "Corners", home: Number(home.corners || 0), away: Number(away.corners || 0) },
+                                { label: "Corners against", home: Number(home.corners_against || 0), away: Number(away.corners_against || 0) },
+                                { label: "Saves", home: total(home, "saves_stat"), away: total(away, "saves_stat") },
+                                { label: "Tackles", home: total(home, "tackles_stat"), away: total(away, "tackles_stat") },
+                                { label: "Interceptions", home: total(home, "interceptions_stat"), away: total(away, "interceptions_stat") },
+                                { label: "Progressive passes", home: total(home, "progressive_passes_stat"), away: total(away, "progressive_passes_stat") },
+                                { label: "Progressive carries", home: total(home, "progressive_carries_stat"), away: total(away, "progressive_carries_stat") },
+                                { label: "Successful dribbles", home: total(home, "dribble_completion"), away: total(away, "dribble_completion") },
+                            ];
+                            return (
+                                <div className="overflow-hidden rounded-xl border border-white/10">
+                                    <div className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-x-3 bg-white/[0.04] px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:grid-cols-[minmax(0,1fr)_110px_110px]">
+                                        <span>Statistic</span><span className="truncate text-right normal-case tracking-normal text-white/75">{home.name}</span><span className="truncate text-right normal-case tracking-normal text-white/75">{away.name}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-x-3 px-4 text-xs sm:grid-cols-[minmax(0,1fr)_110px_110px]">
+                                        {rows.map(row => (
+                                            <React.Fragment key={row.label}>
+                                                <span className="border-t border-white/[0.06] py-3 text-slate-400">{row.label}</span>
+                                                <span className="border-t border-white/[0.06] py-3 text-right font-semibold tabular-nums text-white">{row.home}</span>
+                                                <span className="border-t border-white/[0.06] py-3 text-right font-semibold tabular-nums text-white">{row.away}</span>
+                                            </React.Fragment>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </div>
+                )}
             </section>
         </div>
     );
