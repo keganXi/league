@@ -481,7 +481,7 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Quarter-finals and semi-finals are two-legged ties. Quarter-final legs are scheduled in February; semi-final legs in May; the single-match final is scheduled for late May.
 - Aggregate ties level after both legs are resolved by the better league-phase seed. This is a deterministic fallback rather than a penalty shootout.
 - Match completion advances the knockout rounds and records the winner/manager in the existing league-trophy honours system.
-- Added a career Champions League API, dashboard standings panel, and calendar/next-fixture integration. The Competition Centre `Select league` dropdown includes UEFA Champions League when the season has UCL fixtures; choosing it loads the shared 15-club league-phase table, with the top eight highlighted for direct quarter-final qualification. UCL remains excluded from domestic league calculations and transfer-hub filters.
+- Added a career Champions League API and calendar/next-fixture integration. The career overview shows a compact European campaign summary and upcoming European fixtures, not the full league-phase table. The Competition Centre `Select league` dropdown includes UEFA Champions League when the season has UCL fixtures; choosing it loads the shared 15-club league-phase table, with the top eight highlighted for direct quarter-final qualification. UCL remains excluded from domestic league calculations and transfer-hub filters.
 
 ### Career match statistics
 
