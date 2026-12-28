@@ -4,7 +4,7 @@ Touchline is a football management and match-simulation project. It combines a D
 
 This README is both the project guide and the development handover. It records the architecture, the important rules that are easy to miss, the features visible in the current branch, and the latest work completed.
 
-> **Working branch:** `feature/game-mode-and-manager-setup`  
+> **Working branch:** `feature/full-spatial-match-engine`  
 > **Default branch:** `prod`  
 > **Repository:** https://github.com/keganXi/league
 
@@ -93,7 +93,7 @@ The following features are represented in the current branch. Some areas have de
 ### Simulator
 
 - Game-mode selection: simulator or manager career.
-- League tables and club overview screens.
+- League tables and club overview screens, including Champions League qualification markers for the Premier League, La Liga and Bundesliga.
 - Fixture creation, fixture lists, gameweek fixtures and results.
 - Exhibition matches.
 - Match simulation and the ability to skip simulation.
@@ -109,7 +109,7 @@ The following features are represented in the current branch. Some areas have de
 
 - Manager profile creation, including optional profile image.
 - Manager attributes: man management, game management, player development, tactical awareness, recruitment and influence.
-- Club selection based on manager influence.
+- Club selection based on manager influence, with Championship and Bundesliga career clubs.
 - Career creation and saved-career listing/deletion.
 - Career dashboard with league position, fixtures, results and leaderboards.
 - Squad screen with player attributes, traits, alternate positions, morale and fitness.
@@ -366,7 +366,7 @@ Commands visible in the current codebase include:
 - `player_data` — load/create player data.
 - `manager_data` — load/create manager data.
 - `create_exhibition` — create an exhibition match.
-- `create_fixtures_data` — create fixture data.
+- `create_fixtures_data` — create fixture data for the Premier League, Championship, La Liga and Bundesliga.
 - `objective` — generate/update season objectives.
 - `play_all` — run the configured match simulation batch.
 - `clear_news` — clear generated news.
@@ -412,7 +412,7 @@ npm run build
 
 ## Latest implementation handover
 
-**Branch:** `feature/game-mode-and-manager-setup`
+**Branch:** `feature/full-spatial-match-engine`
 
 ### Work already completed before the market-value update
 
@@ -457,9 +457,53 @@ npm run build
 
 ---
 
+## Current branch handover — Bundesliga and Champions League integration
+
+**Working branch:** `feature/full-spatial-match-engine`
+
+### Bundesliga career integration
+
+The seeded Bundesliga dataset contains exactly 18 active clubs.
+
+- Added Bundesliga to initial fixture seeding and the in-game create-all-fixtures endpoint. The latter validates the 18-club competition size.
+- The double round-robin scheduler generates 34 gameweeks and 306 domestic fixtures.
+- Added Bundesliga to career club eligibility alongside the existing Championship pool.
+- Added Bundesliga to the match/player Pydantic schemas so Bundesliga club and player names validate during match simulation.
+- Added Bundesliga league-title honours, Player of the Month and Manager of the Month processing, and the 34-gameweek match-importance scale.
+- Exposed Bundesliga in the fixture browser and marked positions 1–5 as Champions League places in both simulator and career league tables.
+- AI transfer and loan market processing is invoked for Bundesliga rounds; the existing global listing/buyer logic supports cross-league activity.
+
+### Champions League career integration
+
+- Starting a career creates one shared Champions League season with five entrants each from the Premier League, La Liga and Bundesliga. Selection weighs squad strength, league objective rank and club influence/reputation.
+- The league phase has 15 clubs, 60 fixtures, eight different opponents per club, and a balanced four home/four away schedule. Nine matchdays are used because the 15-team field is odd.
+- The top eight qualify directly for the quarter-finals; there is no playoff round.
+- Quarter-finals and semi-finals are two-legged ties. Quarter-final legs are scheduled in February; semi-final legs in May; the single-match final is scheduled for late May.
+- Aggregate ties level after both legs are resolved by the better league-phase seed. This is a deterministic fallback rather than a penalty shootout.
+- Match completion advances the knockout rounds and records the winner/manager in the existing league-trophy honours system.
+- Added a career Champions League API, dashboard standings panel, and calendar/next-fixture integration. UCL is kept out of domestic league and transfer-hub selectors.
+
+### Career match statistics
+
+- Added a collapsible match-statistics panel to the shared match-watch route, so it is available in both career and standalone simulator matches.
+- It reuses the existing match payload and displays possession (the same pass-share calculation used by MatchReport), xG, xA, shots, shots on target, passing/crossing accuracy, chances created, corners, saves, tackles, interceptions, progressive passes/carries and successful dribbles.
+
+### Validation status
+
+- Added a schedule test covering the 15-team, 60-fixture, eight-opponent and 4-home/4-away invariants.
+- Source files were re-fetched after edits, but the Django test suite and frontend build have **not** been run in this session.
+- Added migration `clubs/0011_alter_leaguetrophy_league_choices.py` for Champions League/Bundesliga trophy choices and `players/0023_alter_playerawards_title.py` for the Bundesliga Player of the Month choice.
+
+### Next steps
+
+- Run `python manage.py makemigrations --check` to confirm migration state, then run `python manage.py migrate`.
+- Run the backend tests and frontend build.
+- Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
+- Check live cross-league transfer and loan negotiations in a running career.
+
 ## Working agreements for future changes
 
-- Work on `feature/game-mode-and-manager-setup` unless the user explicitly chooses another branch.
+- Work on `feature/full-spatial-match-engine` unless the user explicitly chooses another branch.
 - Inspect the current branch version of every relevant file before making changes.
 - Prefer reusing existing domain logic over introducing duplicate calculations.
 - Treat the backend as the source of truth; keep TypeScript API interfaces aligned with backend response shapes.

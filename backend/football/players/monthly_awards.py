@@ -1,4 +1,4 @@
-"""Calendar-month player and manager awards for the three supported career leagues."""
+"""Calendar-month player and manager awards for the supported career leagues."""
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -15,11 +15,13 @@ SUPPORTED_AWARD_LEAGUES = (
     LeagueChoices.PREMIER_LEAGUE,
     LeagueChoices.CHAMPIONSHIP,
     LeagueChoices.LA_LIGA,
+    LeagueChoices.BUNDESLIGA,
 )
 PLAYER_AWARD_TITLES = {
     LeagueChoices.PREMIER_LEAGUE: PremierLeagueAwardChoices.PTOM,
     LeagueChoices.CHAMPIONSHIP: PremierLeagueAwardChoices.CHAMPIONSHIP_PTOM,
     LeagueChoices.LA_LIGA: PremierLeagueAwardChoices.LA_LIGA_PTOM,
+    LeagueChoices.BUNDESLIGA: PremierLeagueAwardChoices.BUNDESLIGA_PTOM,
 }
 
 

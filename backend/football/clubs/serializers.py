@@ -20,8 +20,10 @@ class LeagueTrophySerializer(serializers.ModelSerializer):
 
     def get_trophy_name(self, obj):
         return {
+            "UEFA Champions League": "Champions League",
             "Premier League": "Premier League",
             "La Liga": "La Liga",
+            "Bundesliga": "Bundesliga",
             "English Championship League": "Championship",
         }.get(obj.league, obj.league)
 

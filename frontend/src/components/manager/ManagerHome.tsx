@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerDashboardData, fetchCareerNextFixture, fetchCareerInbox, fetchCareerCalendar, resetFootballWorld } from "../../api/manager";
+import { CareerChampionsLeagueData, CareerDashboardData, CareerNextFixture, CareerStart, CreatedManager, ResetWorldResult, fetchCareerChampionsLeague, fetchCareerDashboardData, fetchCareerNextFixture, fetchCareerInbox, fetchCareerCalendar, resetFootballWorld } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 import ManagerScouting from "./ManagerScouting";
 import ManagerShortlist from "./ManagerShortlist";
@@ -32,6 +32,9 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
   const [nextFixture, setNextFixture] = useState<CareerNextFixture | null>(null);
   const [careerDate, setCareerDate] = useState<string | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<Awaited<ReturnType<typeof fetchCareerCalendar>>["events"]>([]);
+  const [championsLeague, setChampionsLeague] = useState<CareerChampionsLeagueData | null>(null);
+  const [championsLeagueLoading, setChampionsLeagueLoading] = useState(true);
+  const [championsLeagueError, setChampionsLeagueError] = useState("");
   const [fixtureLoading, setFixtureLoading] = useState(true);
   const [fixtureError, setFixtureError] = useState("");
   const [leagueData, setLeagueData] = useState<CareerDashboardData | null>(null);
@@ -65,6 +68,15 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
     fetchCareerCalendar(career.career_id)
       .then((calendar) => { if (active) { setCareerDate(calendar.current_date); setCalendarEvents(calendar.events); } })
       .catch((error: Error) => console.error("Unable to load the current career date:", error));
+    return () => { active = false; };
+  }, [career.career_id]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCareerChampionsLeague(career.career_id)
+      .then((data) => { if (active) setChampionsLeague(data); })
+      .catch((error: Error) => { if (active) setChampionsLeagueError(error.message); })
+      .finally(() => { if (active) setChampionsLeagueLoading(false); });
     return () => { active = false; };
   }, [career.career_id]);
 
@@ -303,7 +315,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">Matchday</p>
                     <h3 className="mt-1 text-sm font-semibold">Your next fixture</h3>
                   </div>
-                  {nextFixture && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/55">{nextFixture.cup_name ? `${nextFixture.cup_name} · ${nextFixture.cup_round}` : `${nextFixture.league} · GW ${nextFixture.gw}`}</span>}
+                  {nextFixture && <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] text-white/55">{nextFixture.cup_name ? `${nextFixture.cup_name} · ${nextFixture.cup_round}` : nextFixture.league === "UEFA Champions League" && nextFixture.cup_round ? `${nextFixture.league} · ${nextFixture.cup_round}` : `${nextFixture.league} · GW ${nextFixture.gw}`}</span>}
                 </div>
                 {fixtureLoading ? (
                   <p className="px-5 py-6 text-xs text-white/40">Checking the fixture list…</p>
@@ -359,6 +371,72 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                   </div>
                 </section>
               )}
+
+              <section className="mt-6 overflow-hidden rounded-2xl border border-sky-300/15 bg-[#101917]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-200/70">Europe</p>
+                    <h3 className="mt-1 text-sm font-semibold">Champions League</h3>
+                  </div>
+                  {championsLeague && <span className="rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-3 py-1.5 text-[10px] text-sky-100">{championsLeague.current_stage}</span>}
+                </div>
+                {championsLeagueLoading ? (
+                  <p className="px-5 py-5 text-xs text-white/40">Loading European standings…</p>
+                ) : championsLeagueError ? (
+                  <p className="px-5 py-5 text-xs text-rose-300">{championsLeagueError}</p>
+                ) : championsLeague ? (
+                  <div className="grid gap-5 p-5 xl:grid-cols-[minmax(0,1fr)_250px]">
+                    <div className="min-w-0">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-white/80">League-phase table</p>
+                        <p className="text-[10px] text-white/40">{championsLeague.league_phase_complete ? "Top eight qualified for the quarter-finals" : "Top eight qualify when the league phase is complete"}</p>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[520px] text-left text-xs">
+                          <thead className="text-[9px] uppercase tracking-wider text-white/35">
+                            <tr>
+                              <th className="px-2 py-2">#</th><th className="px-2 py-2">Club</th><th className="px-2 py-2 text-center">P</th><th className="px-2 py-2 text-center">GD</th><th className="px-2 py-2 text-center">Pts</th><th className="px-2 py-2 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {championsLeague.standings.map((row) => (
+                              <tr key={row.club_id} className={`border-t border-white/[0.05] ${row.club_id === career.club_id ? "bg-emerald-300/[0.08]" : row.position <= 8 ? "bg-sky-300/[0.035]" : ""}`}>
+                                <td className="px-2 py-2.5 tabular-nums text-white/45">{row.position}</td>
+                                <td className="px-2 py-2.5 font-medium text-white/85">{row.club}{row.club_id === career.club_id ? " · You" : ""}</td>
+                                <td className="px-2 py-2.5 text-center tabular-nums text-white/55">{row.played}</td>
+                                <td className="px-2 py-2.5 text-center tabular-nums text-white/55">{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
+                                <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-white">{row.points}</td>
+                                <td className="px-2 py-2.5 text-right text-[9px] font-semibold uppercase tracking-wide">{row.qualified ? <span className="text-emerald-200">Quarter-final</span> : row.position <= 8 ? <span className="text-sky-200/70">Top 8</span> : <span className="text-white/25">—</span>}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                    <aside className="rounded-xl border border-white/[0.07] bg-black/15 p-4">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-sky-200/65">Your European campaign</p>
+                      {championsLeague.career_club_position ? (
+                        <>
+                          <p className="mt-3 text-3xl font-semibold tabular-nums">#{championsLeague.career_club_position}</p>
+                          <p className="mt-1 text-xs text-white/45">Current league-phase position</p>
+                          <p className="mt-4 text-xs leading-5 text-white/55">{championsLeague.league_phase_complete ? (championsLeague.career_club_position <= 8 ? "Your club has qualified directly for the quarter-finals." : "Your club has finished outside the top eight.") : championsLeague.career_club_position <= 8 ? "Your club is currently in a qualifying position." : "Your club needs to move into the top eight to qualify."}</p>
+                          {championsLeague.fixtures.filter((fixture) => fixture.is_career_match && !fixture.played).slice(0, 2).map((fixture) => (
+                            <div key={fixture.id} className="mt-4 border-t border-white/[0.07] pt-3">
+                              <p className="text-[9px] uppercase tracking-wider text-white/35">Next European fixture</p>
+                              <p className="mt-1 text-xs font-semibold text-white/85">{fixture.home} vs {fixture.away}</p>
+                              <p className="mt-1 text-[10px] text-white/40">{new Date(fixture.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {fixture.stage}</p>
+                            </div>
+                          ))}
+                        </>
+                      ) : (
+                        <p className="mt-3 text-xs leading-5 text-white/50">Your club is not among this season’s 15 selected Champions League entrants.</p>
+                      )}
+                    </aside>
+                  </div>
+                ) : (
+                  <p className="px-5 py-5 text-xs text-white/40">Champions League information is not available yet.</p>
+                )}
+              </section>
 
               <div className="mt-8">
                 <div className="flex items-end justify-between gap-4">
@@ -420,7 +498,10 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/65">League</p>
                       <h3 className="mt-1 text-sm font-semibold">League table</h3>
                     </div>
-                    <span className="text-[10px] text-white/35">{leagueData?.league || career.club_name}</span>
+                    <div className="flex items-center gap-3">
+                      {(leagueData?.league || "").toLowerCase().includes("premier") || (leagueData?.league || "").toLowerCase().includes("la liga") || (leagueData?.league || "").toLowerCase().includes("bundesliga") ? <span className="flex items-center gap-1.5 text-[9px] text-blue-200/75"><span className="h-2 w-2 rounded-sm bg-blue-400/70" /> Top 5 · Champions League</span> : null}
+                      <span className="text-[10px] text-white/35">{leagueData?.league || career.club_name}</span>
+                    </div>
                   </div>
                   {leagueLoading ? <p className="px-5 py-6 text-xs text-white/40">Loading standings…</p> : leagueError ? <p className="px-5 py-6 text-xs text-rose-300">{leagueError}</p> : (
                     <div className="max-h-[440px] overflow-y-auto">
@@ -434,9 +515,10 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                             const isPremierLeague = leagueKey.includes("premier");
                             const isChampionship = leagueKey.includes("championship");
                             const isLaLiga = leagueKey.includes("la liga") || leagueKey.includes("laliga");
+                            const isBundesliga = leagueKey.includes("bundesliga");
                             const position = Number(row.position);
                             const isWinner = position === 1;
-                            const isChampionsLeaguePlace = isPremierLeague && position === 5;
+                            const isChampionsLeaguePlace = (isPremierLeague || isLaLiga || isBundesliga) && position <= 5;
                             const isAutomaticPromotion = isChampionship && position <= 2;
                             const isPlayoffPlace = isChampionship && position >= 3 && position <= 8;
                             const isRelegationPlace = (isPremierLeague || isChampionship || isLaLiga) && position >= (leagueData?.table.length ?? 0) - 2;
@@ -449,7 +531,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                                   : isPlayoffPlace
                                     ? "bg-amber-300/[0.055]"
                                     : "";
-                            const boundary = isWinner || (isChampionship && position === 8)
+                            const boundary = isWinner || (isChampionship && position === 8) || (isChampionsLeaguePlace && position === 5)
                               ? "border-b-2 border-dotted border-white/35"
                               : "";
                             const currentClub = row.club_id === career.club_id;

@@ -114,18 +114,17 @@ class CreateManagerAPI(APIView):
 
 
 def eligible_clubs_for(manager):
-    """Only clubs in the English Championship or supported English tiers are offered."""
+    """Return career-start clubs from the existing Championship pool and Bundesliga."""
     candidates = list(Club.objects.filter(
-        country="England",
-        league=LeagueChoices.CHAMPIONSHIP,
-    ).order_by("influence", "name"))
+        league__in=(LeagueChoices.CHAMPIONSHIP, LeagueChoices.BUNDESLIGA),
+    ).order_by("league", "influence", "name"))
     manager_influence = manager.influence.overall() if manager.influence else 2.5
     values = [float(club.influence or 0) for club in candidates]
     if not values:
         return []
     lowest, highest = min(values), max(values)
-    # Treat manager influence as a 0–10 reputation score and compare it
-    # against the range of club influence in the current English pool.
+    # Preserve the existing 0–10 manager-influence eligibility scale while
+    # applying it across the expanded career club pool.
     threshold = lowest + ((highest - lowest) * max(0.0, min(10.0, manager_influence)) / 10)
     return [club for club in candidates if float(club.influence or 0) <= threshold]
 
@@ -233,6 +232,8 @@ class StartCareerAPI(APIView):
             manager.club = club
             manager.save(update_fields=("club", "slug"))
             career = ManagerCareer.objects.create(manager=manager, club=club)
+            from clubs.champions_league import ensure_champions_league
+            ensure_champions_league(season_year()["start"], season_year()["end"])
             from managers.financial_fair_play import initialise_financial_season
             initialise_financial_season(season_year()["start"])
             ensure_world_academies()
@@ -286,8 +287,12 @@ class CareerCalendarAPI(APIView):
             next_month = month_start.replace(year=month_start.year + 1, month=1)
         else:
             next_month = month_start.replace(month=month_start.month + 1)
+        season_start = CareerCalendarAPI._season_start_for_date(month_start)
+        world_date = FootballWorldCalendar.objects.get_or_create(
+            pk=1, defaults={"current_date": date(season_start, 7, 1)}
+        )[0].current_date
         fixtures = SeasonFixture.objects.filter(
-            start=CareerCalendarAPI._season_start_for_date(month_start),
+            start=season_start,
             scheduled_date__gte=month_start,
             scheduled_date__lt=next_month,
         ).select_related("home", "away", "watch_token", "cup").order_by(
@@ -298,7 +303,7 @@ class CareerCalendarAPI(APIView):
             "type": "fixture",
             "date": fixture.scheduled_date.isoformat(),
             "title": f"{fixture.home.name} vs {fixture.away.name}",
-            "subtitle": fixture.cup.name if fixture.cup_id else f"{fixture.league} · GW {fixture.gw}",
+            "subtitle": fixture.cup.name if fixture.cup_id else (f"{fixture.league} · {fixture.cup_round}" if fixture.cup_round else f"{fixture.league} · GW {fixture.gw}"),
             "league": career.club.league if fixture.cup_id else fixture.league,
             "is_cup": bool(fixture.cup_id),
             "is_pre_season_cup": fixture.league == LeagueChoices.PRE_SEASON_CUP,
@@ -306,6 +311,7 @@ class CareerCalendarAPI(APIView):
             "played": fixture.played,
             "is_career_match": fixture.home_id == career.club_id or fixture.away_id == career.club_id,
             "watch_token": fixture.watch_token.token if fixture.watch_token_id and fixture.watch_token else "",
+            "can_prepare": bool(fixture.scheduled_date and fixture.scheduled_date <= world_date),
             "home": fixture.home.name,
             "away": fixture.away.name,
             "home_image": fixture.home.image.url if fixture.home.image else "",
@@ -929,7 +935,7 @@ class CareerDashboardDataAPI(APIView):
         season_start = season_year()["start"]
         available_leagues = list(
             SeasonFixture.objects.filter(start=season_start)
-            .exclude(league__in=["Friendly", LeagueChoices.PRE_SEASON_CUP])
+            .exclude(league__in=["Friendly", LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL])
             .values_list("league", flat=True)
             .distinct()
             .order_by("league")
@@ -3055,7 +3061,7 @@ class CareerTransferHubAPI(APIView):
         season_start = season_year()["start"]
         available_leagues = list(
             SeasonFixture.objects.filter(start=season_start)
-            .exclude(league="Friendly")
+            .exclude(league__in=["Friendly", LeagueChoices.PRE_SEASON_CUP, LeagueChoices.UCL])
             .values_list("league", flat=True)
             .distinct()
             .order_by("league")

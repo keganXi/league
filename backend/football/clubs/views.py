@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 # models
 from clubs.models import Club, LeagueChoices, SeasonFixture, WatchToken, FootballWorldCalendar
 from clubs.trophies import award_league_title_if_complete
+from clubs.champions_league import advance_champions_league
 from clubs.pre_season_cups import advance_pre_season_cup
 from clubs.live_match_cache import get_live_match, set_live_match, clear_live_match
 from players.monthly_awards import record_monthly_fixture
@@ -111,7 +112,9 @@ def _process_completed_preseason_market_round(season_start, gameweek):
 
 
 def _process_completed_market_round(season_start, league, gameweek):
-    """Run every gameweek-driven transfer and loan market after a league round."""
+    """Run every gameweek-driven transfer and loan market after a domestic league round."""
+    if league == LeagueChoices.UCL:
+        return
     processors = (
         ("Transfer instalments", lambda _season, _league, gameweek: process_due_transfer_instalments(season_start) if int(gameweek) == 1 else 0),
         ("AI transfer market", process_ai_transfer_market),
@@ -241,7 +244,7 @@ def fixture_importance(fixture):
         return 0.1
     if fixture.league == LeagueChoices.UCL:
         return 0.8
-    max_gameweeks = 46 if fixture.league == LeagueChoices.CHAMPIONSHIP else 38
+    max_gameweeks = 46 if fixture.league == LeagueChoices.CHAMPIONSHIP else 34 if fixture.league == LeagueChoices.BUNDESLIGA else 38
     progress = min(1.0, max(0.0, float(fixture.gw) / max_gameweeks))
     if progress >= 0.8:
         return 0.9
@@ -412,6 +415,7 @@ class ClubsAPI(APIView):
             )
             for trophy in club_data["league_trophies"]:
                 trophy["trophy_name"] = {
+                    LeagueChoices.UCL: "Champions League",
                     LeagueChoices.PREMIER_LEAGUE: "Premier League",
                     LeagueChoices.LA_LIGA: "La Liga",
                     LeagueChoices.CHAMPIONSHIP: "Championship",
@@ -630,15 +634,25 @@ class CreateAllFixturesAPI(APIView):
         premier_league = Club.objects.filter(league=LeagueChoices.PREMIER_LEAGUE)
         championship = Club.objects.filter(league=LeagueChoices.CHAMPIONSHIP)
         la_liga = Club.objects.filter(league=LeagueChoices.LA_LIGA)
+        bundesliga = Club.objects.filter(league=LeagueChoices.BUNDESLIGA)
         if not self.model_class.objects.filter(played=False).exists():
+            bundesliga_count = bundesliga.count()
+            if bundesliga_count != 18:
+                return Response(
+                    {"message": f"Bundesliga fixture generation requires exactly 18 active clubs; found {bundesliga_count}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             CreateFixtures(premier_league).create()
             CreateFixtures(championship).create(league=LeagueChoices.CHAMPIONSHIP)
             CreateFixtures(la_liga).create(league=LeagueChoices.LA_LIGA)
+            if bundesliga.count() >= 2:
+                CreateFixtures(bundesliga).create(league=LeagueChoices.BUNDESLIGA)
             qs = self.model_class.objects.filter(
                 league__in=[
                     LeagueChoices.PREMIER_LEAGUE,
                     LeagueChoices.CHAMPIONSHIP,
                     LeagueChoices.LA_LIGA,
+                    LeagueChoices.BUNDESLIGA,
                 ]
             ).annotate(home_image=F("home__image"), away_image=F("away__image"))
             serializer = self.serializer_class(qs, many=True)
@@ -1103,6 +1117,7 @@ class PlayMatchAPI(APIView):
                     if fixture_qs.gw == {
                         LeagueChoices.PREMIER_LEAGUE: 38,
                         LeagueChoices.LA_LIGA: 38,
+                        LeagueChoices.BUNDESLIGA: 34,
                         LeagueChoices.CHAMPIONSHIP: 46,
                     }.get(fixture_qs.league):
                         award_league_title_if_complete(
@@ -1112,6 +1127,10 @@ class PlayMatchAPI(APIView):
                     _record_match_performances(
                         fixture_qs, post_match_stats.stats.home, post_match_stats.stats.away
                     )
+                    try:
+                        advance_champions_league(fixture_qs)
+                    except Exception:
+                        logger.exception("Champions League progression failed for fixture %s", fixture_qs.pk)
 
                     # home attackers shots
                     [
@@ -1472,6 +1491,7 @@ class PlayMatchAPI(APIView):
             if fixture_qs.gw == {
                 LeagueChoices.PREMIER_LEAGUE: 38,
                 LeagueChoices.LA_LIGA: 38,
+                LeagueChoices.BUNDESLIGA: 34,
                 LeagueChoices.CHAMPIONSHIP: 46,
             }.get(fixture_qs.league):
                 award_league_title_if_complete(
@@ -1481,6 +1501,10 @@ class PlayMatchAPI(APIView):
             _record_match_performances(
                 fixture_qs, post_match_stats.stats.home, post_match_stats.stats.away
             )
+            try:
+                advance_champions_league(fixture_qs)
+            except Exception:
+                logger.exception("Champions League progression failed for fixture %s", fixture_qs.pk)
 
             # home attackers shots
             [
