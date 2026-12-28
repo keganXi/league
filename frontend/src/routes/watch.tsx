@@ -129,6 +129,7 @@ const MatchStatisticsDropdown: React.FC<{ match: MatchType | undefined }> = ({ m
         { label: "Cross accuracy", home: accuracy(Number(home.crosses?.total || 0), Number(home.crosses?.completion || 0)), away: accuracy(Number(away.crosses?.total || 0), Number(away.crosses?.completion || 0)) },
         { label: "Chances created", home: Number(home.chance_creation?.total || 0), away: Number(away.chance_creation?.total || 0) },
         { label: "Corners", home: Number(home.corners || 0), away: Number(away.corners || 0) },
+        { label: "Corners against", home: Number(home.corners_against || 0), away: Number(away.corners_against || 0) },
         { label: "Saves", home: total(home, "saves_stat"), away: total(away, "saves_stat") },
         { label: "Tackles", home: total(home, "tackles_stat"), away: total(away, "tackles_stat") },
         { label: "Interceptions", home: total(home, "interceptions_stat"), away: total(away, "interceptions_stat") },
