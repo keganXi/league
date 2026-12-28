@@ -9,6 +9,7 @@ from clubs.models import Club, LeagueChoices, LeagueTrophy, SeasonFixture
 LEAGUE_SEASON_GAMEWEEKS = {
     LeagueChoices.PREMIER_LEAGUE: 38,
     LeagueChoices.LA_LIGA: 38,
+    LeagueChoices.BUNDESLIGA: 34,
     LeagueChoices.CHAMPIONSHIP: 46,
 }
 
