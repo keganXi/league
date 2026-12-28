@@ -476,7 +476,7 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 ### Champions League career integration
 
 - Starting a career creates one shared Champions League season with five entrants each from the Premier League, La Liga and Bundesliga. Selection weighs squad strength, league objective rank and club influence/reputation.
-- The league phase has 15 clubs, 60 fixtures, eight different opponents per club, and a balanced four home/four away schedule. Nine matchdays are used because the 15-team field is odd.
+- The league phase has 15 clubs, 60 fixtures, eight different opponents per club, and a balanced four home/four away schedule. Nine matchdays are used because the 15-team field is odd. Each matchday is split across Tuesday and Wednesday (four fixtures Tuesday/three Wednesday for the eight seven-game rounds; two/two for the final four-game round).
 - The top eight qualify directly for the quarter-finals; there is no playoff round.
 - Quarter-finals and semi-finals are two-legged ties. Quarter-final legs are scheduled in February; semi-final legs in May; the single-match final is scheduled for late May.
 - Aggregate ties level after both legs are resolved by the better league-phase seed. This is a deterministic fallback rather than a penalty shootout.
