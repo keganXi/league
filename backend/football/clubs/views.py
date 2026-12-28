@@ -630,15 +630,19 @@ class CreateAllFixturesAPI(APIView):
         premier_league = Club.objects.filter(league=LeagueChoices.PREMIER_LEAGUE)
         championship = Club.objects.filter(league=LeagueChoices.CHAMPIONSHIP)
         la_liga = Club.objects.filter(league=LeagueChoices.LA_LIGA)
+        bundesliga = Club.objects.filter(league=LeagueChoices.BUNDESLIGA)
         if not self.model_class.objects.filter(played=False).exists():
             CreateFixtures(premier_league).create()
             CreateFixtures(championship).create(league=LeagueChoices.CHAMPIONSHIP)
             CreateFixtures(la_liga).create(league=LeagueChoices.LA_LIGA)
+            if bundesliga.count() >= 2:
+                CreateFixtures(bundesliga).create(league=LeagueChoices.BUNDESLIGA)
             qs = self.model_class.objects.filter(
                 league__in=[
                     LeagueChoices.PREMIER_LEAGUE,
                     LeagueChoices.CHAMPIONSHIP,
                     LeagueChoices.LA_LIGA,
+                    LeagueChoices.BUNDESLIGA,
                 ]
             ).annotate(home_image=F("home__image"), away_image=F("away__image"))
             serializer = self.serializer_class(qs, many=True)
