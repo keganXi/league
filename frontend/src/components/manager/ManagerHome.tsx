@@ -652,7 +652,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                           {[
                             ["Goals", "goals", "G"], ["Expected goals", "xg", "xG"],
                             ["Assists", "assists", "A"], ["Possession", "possession", "%"],
-                            ["Pass accuracy", "pass_accuracy", "%"], ["Chances created", "chance_creation", ""],
+                            ["Passes", "passes", ""], ["Pass accuracy", "pass_accuracy", "%"],
+                            ["Shots", "shots", ""], ["Chances created", "chance_creation", ""],
                             ["Tackles", "tackles", ""], ["Interceptions", "interceptions", ""],
                             ["Progressive passes", "progressive_passes", ""], ["Saves", "saves", ""],
                           ].map(([label, metric, suffix]) => <CompetitionRanking key={metric} title={label} rows={leagueData.competition_stats.team_leaderboards[metric] || []} metric={metric} suffix={suffix} kind="team" />)}
@@ -664,7 +665,8 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                           {[
                             ["Goals", "goals", "G"], ["Assists", "assists", "A"],
                             ["Expected goals", "xg", "xG"], ["Expected assists", "xa", "xA"],
-                            ["Shots on target", "shots_on_target", ""], ["Pass accuracy", "pass_accuracy", "%"],
+                            ["Shots", "shots", ""], ["Shots on target", "shots_on_target", ""],
+                            ["Passes", "passes", ""], ["Pass accuracy", "pass_accuracy", "%"],
                             ["Chances created", "chance_creation", ""], ["Progressive passes", "progressive_passes", ""],
                             ["Progressive carries", "progressive_carries", ""], ["Tackles", "tackles", ""],
                             ["Interceptions", "interceptions", ""], ["Saves", "saves", ""],
