@@ -23,6 +23,7 @@ from managers.market_performance import load_market_snapshot
 from managers.loan_rules import player_is_on_loan, active_loan_player_ids
 from managers.transfer_installments import upfront_transfer_payment, create_permanent_transfer
 from clubs.pre_season_cups import ensure_pre_season_cup_draws, activate_pre_season_cup, ensure_english_cup_competitions
+from clubs.champions_league import champions_league_standings
 from managers.squad_planning import (
     can_release_player, career_formation, formation_requirements,
     manager_formations, player_roles, role_depths, available_squad_players,
@@ -940,6 +941,8 @@ class CareerDashboardDataAPI(APIView):
             .distinct()
             .order_by("league")
         )
+        if SeasonFixture.objects.filter(start=season_start, league=LeagueChoices.UCL).exists():
+            available_leagues.append(LeagueChoices.UCL)
         if club.league not in available_leagues:
             available_leagues.insert(0, club.league)
 
@@ -947,58 +950,70 @@ class CareerDashboardDataAPI(APIView):
         if selected_league not in available_leagues:
             return Response({"message": "That league is not available in this season."}, status=status.HTTP_400_BAD_REQUEST)
 
-        played_fixtures = SeasonFixture.objects.filter(
-            league=selected_league, start=season_start, played=True, cup__isnull=True
-        ).select_related("home", "away")
+        if selected_league == LeagueChoices.UCL:
+            ucl_rows, _phase_complete = champions_league_standings(season_start)
+            table = [
+                {
+                    **row,
+                    "gp": row["played"],
+                    "loses": row["losses"],
+                    "pts": row["points"],
+                }
+                for row in ucl_rows
+            ]
+        else:
+            played_fixtures = SeasonFixture.objects.filter(
+                league=selected_league, start=season_start, played=True, cup__isnull=True
+            ).select_related("home", "away")
 
-        standings = {}
-        for league_club in Club.objects.filter(league=selected_league).order_by("name"):
-            standings[league_club.id] = {
-                "club_id": league_club.id,
-                "club": league_club.name,
-                "image": league_club.image.url if league_club.image else "",
-                "gp": 0, "wins": 0, "draws": 0, "loses": 0,
-                "gf": 0, "ga": 0, "gd": 0, "pts": 0,
-            }
+            standings = {}
+            for league_club in Club.objects.filter(league=selected_league).order_by("name"):
+                standings[league_club.id] = {
+                    "club_id": league_club.id,
+                    "club": league_club.name,
+                    "image": league_club.image.url if league_club.image else "",
+                    "gp": 0, "wins": 0, "draws": 0, "loses": 0,
+                    "gf": 0, "ga": 0, "gd": 0, "pts": 0,
+                }
 
-        for fixture in played_fixtures:
-            home = standings.get(fixture.home_id)
-            away = standings.get(fixture.away_id)
-            if home is None or away is None:
-                continue
-            home["gp"] += 1
-            away["gp"] += 1
-            home["gf"] += fixture.home_score
-            home["ga"] += fixture.away_score
-            away["gf"] += fixture.away_score
-            away["ga"] += fixture.home_score
-            if fixture.home_score > fixture.away_score:
-                home["wins"] += 1
-                away["loses"] += 1
-                home["pts"] += 3
-            elif fixture.home_score < fixture.away_score:
-                away["wins"] += 1
-                home["loses"] += 1
-                away["pts"] += 3
-            else:
-                home["draws"] += 1
-                away["draws"] += 1
-                home["pts"] += 1
-                away["pts"] += 1
+            for fixture in played_fixtures:
+                home = standings.get(fixture.home_id)
+                away = standings.get(fixture.away_id)
+                if home is None or away is None:
+                    continue
+                home["gp"] += 1
+                away["gp"] += 1
+                home["gf"] += fixture.home_score
+                home["ga"] += fixture.away_score
+                away["gf"] += fixture.away_score
+                away["ga"] += fixture.home_score
+                if fixture.home_score > fixture.away_score:
+                    home["wins"] += 1
+                    away["loses"] += 1
+                    home["pts"] += 3
+                elif fixture.home_score < fixture.away_score:
+                    away["wins"] += 1
+                    home["loses"] += 1
+                    away["pts"] += 3
+                else:
+                    home["draws"] += 1
+                    away["draws"] += 1
+                    home["pts"] += 1
+                    away["pts"] += 1
 
-        from managers.models import ClubFinancialSeason
-        previous_sanctions = dict(ClubFinancialSeason.objects.filter(
-            club_id__in=standings.keys(), season_start=season_start - 1
-        ).values_list("club_id", "points_deduction"))
-        table = list(standings.values())
-        for row in table:
-            deduction = int(previous_sanctions.get(row["club_id"], 0) or 0)
-            row["points_deduction"] = deduction
-            row["pts"] -= deduction
-            row["gd"] = row["gf"] - row["ga"]
-        table.sort(key=lambda row: (row["pts"], row["gd"], row["gf"], row["club"]), reverse=True)
-        for index, row in enumerate(table, start=1):
-            row["position"] = index
+            from managers.models import ClubFinancialSeason
+            previous_sanctions = dict(ClubFinancialSeason.objects.filter(
+                club_id__in=standings.keys(), season_start=season_start - 1
+            ).values_list("club_id", "points_deduction"))
+            table = list(standings.values())
+            for row in table:
+                deduction = int(previous_sanctions.get(row["club_id"], 0) or 0)
+                row["points_deduction"] = deduction
+                row["pts"] -= deduction
+                row["gd"] = row["gf"] - row["ga"]
+            table.sort(key=lambda row: (row["pts"], row["gd"], row["gf"], row["club"]), reverse=True)
+            for index, row in enumerate(table, start=1):
+                row["position"] = index
 
         # Domestic cup fixtures share the club's league value, so exclude
         # linked cup competitions explicitly from all league schedule data.
