@@ -88,92 +88,6 @@ const Scoreboard: React.FC<{club : Fixture | undefined, scoreboard: scoreboardTy
 
 
 
-const MatchStatisticsDropdown: React.FC<{ match: MatchType | undefined }> = ({ match }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    if (!match) return null;
-
-    const home = match.stats.home;
-    const away = match.stats.away;
-    const playerRows = (team: typeof home) => {
-        const seen = new Set<number>();
-        return [
-            ...team.squad.goalkeeper,
-            ...team.squad.defence,
-            ...team.squad.midfield,
-            ...team.squad.attack,
-            ...team.squad.subs,
-        ].filter((player) => {
-            if (seen.has(player.id)) return false;
-            seen.add(player.id);
-            return true;
-        });
-    };
-    const total = (team: typeof home, field: string) => playerRows(team).reduce(
-        (sum, player) => sum + Number((player as any)[field] || 0),
-        0,
-    );
-    const passTotal = Number(home.passes?.total || 0) + Number(away.passes?.total || 0);
-    const homePossession = passTotal ? Math.round(Number(home.passes?.total || 0) / passTotal * 100) : 50;
-    const accuracy = (totalAttempts: number, completed: number) => totalAttempts
-        ? `${Math.round(completed / totalAttempts * 100)}%`
-        : "0%";
-    const statRows = [
-        { label: "Possession", home: `${homePossession}%`, away: `${100 - homePossession}%` },
-        { label: "Expected goals", home: Number(home.xg || 0).toFixed(2), away: Number(away.xg || 0).toFixed(2) },
-        { label: "Expected assists", home: Number(home.xa || 0).toFixed(2), away: Number(away.xa || 0).toFixed(2) },
-        { label: "Assists", home: home.assists?.length || 0, away: away.assists?.length || 0 },
-        { label: "Shots", home: Number(home.shots || 0), away: Number(away.shots || 0) },
-        { label: "Shots on target", home: total(home, "shots_on_target_stat"), away: total(away, "shots_on_target_stat") },
-        { label: "Passes", home: Number(home.passes?.total || 0), away: Number(away.passes?.total || 0) },
-        { label: "Pass accuracy", home: accuracy(Number(home.passes?.total || 0), Number(home.passes?.completion || 0)), away: accuracy(Number(away.passes?.total || 0), Number(away.passes?.completion || 0)) },
-        { label: "Crosses", home: Number(home.crosses?.total || 0), away: Number(away.crosses?.total || 0) },
-        { label: "Cross accuracy", home: accuracy(Number(home.crosses?.total || 0), Number(home.crosses?.completion || 0)), away: accuracy(Number(away.crosses?.total || 0), Number(away.crosses?.completion || 0)) },
-        { label: "Chances created", home: Number(home.chance_creation?.total || 0), away: Number(away.chance_creation?.total || 0) },
-        { label: "Corners", home: Number(home.corners || 0), away: Number(away.corners || 0) },
-        { label: "Corners against", home: Number(home.corners_against || 0), away: Number(away.corners_against || 0) },
-        { label: "Saves", home: total(home, "saves_stat"), away: total(away, "saves_stat") },
-        { label: "Tackles", home: total(home, "tackles_stat"), away: total(away, "tackles_stat") },
-        { label: "Interceptions", home: total(home, "interceptions_stat"), away: total(away, "interceptions_stat") },
-        { label: "Progressive passes", home: total(home, "progressive_passes_stat"), away: total(away, "progressive_passes_stat") },
-        { label: "Progressive carries", home: total(home, "progressive_carries_stat"), away: total(away, "progressive_carries_stat") },
-        { label: "Successful dribbles", home: total(home, "dribble_completion"), away: total(away, "dribble_completion") },
-    ];
-
-    return (
-        <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-white/10 bg-[#101917]/95 text-white">
-            <button
-                type="button"
-                onClick={() => setIsOpen(current => !current)}
-                aria-expanded={isOpen}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]"
-            >
-                <span>
-                    <span className="block text-xs font-semibold">Match statistics</span>
-                    <span className="mt-1 block text-[10px] text-white/40">Team performance · xG, shooting, passing and more</span>
-                </span>
-                <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] text-white/65">{isOpen ? "Hide −" : "Show +"}</span>
-            </button>
-            {isOpen && (
-                <div className="border-t border-white/10 px-4 py-3">
-                    <div className="grid grid-cols-[minmax(0,1fr)_72px_72px] gap-x-3 text-xs">
-                        <div className="pb-2 text-[10px] font-semibold uppercase tracking-wider text-white/35">Statistic</div>
-                        <div className="pb-2 text-right text-[10px] font-semibold text-white/65">{home.name}</div>
-                        <div className="pb-2 text-right text-[10px] font-semibold text-white/65">{away.name}</div>
-                        {statRows.map((row) => (
-                            <React.Fragment key={row.label}>
-                                <div className="border-t border-white/[0.06] py-2 text-white/55">{row.label}</div>
-                                <div className="border-t border-white/[0.06] py-2 text-right font-semibold tabular-nums text-white/90">{row.home}</div>
-                                <div className="border-t border-white/[0.06] py-2 text-right font-semibold tabular-nums text-white/90">{row.away}</div>
-                            </React.Fragment>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </section>
-    );
-};
-
-
 const ManagerMatchPreview: React.FC<{
     match: MatchType;
     isLive?: boolean;
@@ -793,7 +707,6 @@ const Watch: React.FC = () => {
                     {/* Scoreboard */}
                     <Scoreboard club={store.fixture.at(0)} scoreboard={scoreboardState}/>
 
-                    {minuteState > 0 && <MatchStatisticsDropdown match={store.match.at(0)} />}
 
                     <Timeline match={store.match.at(0)} minute={minuteState} timeline={timelineState}/>
 
