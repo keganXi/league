@@ -241,7 +241,7 @@ def fixture_importance(fixture):
         return 0.1
     if fixture.league == LeagueChoices.UCL:
         return 0.8
-    max_gameweeks = 46 if fixture.league == LeagueChoices.CHAMPIONSHIP else 38
+    max_gameweeks = 46 if fixture.league == LeagueChoices.CHAMPIONSHIP else 34 if fixture.league == LeagueChoices.BUNDESLIGA else 38
     progress = min(1.0, max(0.0, float(fixture.gw) / max_gameweeks))
     if progress >= 0.8:
         return 0.9
