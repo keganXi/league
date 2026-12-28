@@ -94,7 +94,7 @@ const ManagerAcademy: React.FC<Props> = ({ careerId, onBack }) => {
               <div className="flex items-start gap-3">
                 <div className="flex h-[76px] w-[76px] shrink-0 items-end justify-center overflow-hidden rounded-xl border border-emerald-200/[0.10] bg-gradient-to-b from-[#1b3029] to-[#101917]">
                   <img
-                    src="http://localhost:8000/static/players/images/pre_gen_faces/pre-gen.png"
+                    src={prospect.image}
                     alt={`${prospect.name} academy portrait`}
                     loading="lazy"
                     className="h-full w-full object-cover object-center"
