@@ -83,6 +83,19 @@ const LeagueTable: React.FC<{ league: string | undefined }> = (props) => {
           position = "bg-gradient-to-r from-blue-500";
         }
         break;
+      case LeagueChoices.PREMIER_LEAGUE:
+      case LeagueChoices.LA_LIGA:
+      case LeagueChoices.BUNDESLIGA:
+        if (idx < 5) {
+          position = "bg-sky-500/10 border-l-2 border-sky-400/70";
+        }
+        if (idx === 4) {
+          position += " border-b-2 border-sky-400";
+        }
+        if (idx === 0) {
+          position = "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 border-l-2 border-sky-400";
+        }
+        break;
       default:
         if (idx === 4 || idx === 16) {
           position = "border-b";
