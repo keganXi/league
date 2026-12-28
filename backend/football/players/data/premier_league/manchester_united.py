@@ -461,7 +461,7 @@ PLAYERS = [
         "form": 6.9,
         "value": 12000000,
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE
-    }
+    },
     {
         "full_name": "Hannibal Mejbri",
         "image": _path.joinpath("hannibal.webp"),
