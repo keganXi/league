@@ -650,7 +650,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/45">Team rankings</p>
                         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                           {[
-                            ["Goals", "goals", "G"], ["Expected goals", "xg", "xG"],
+                            ["Goals", "goals", "G"], ["Average xG per match", "xg", "xG"],
                             ["Assists", "assists", "A"], ["Possession", "possession", "%"],
                             ["Passes", "passes", ""], ["Pass accuracy", "pass_accuracy", "%"],
                             ["Shots", "shots", ""], ["Chances created", "chance_creation", ""],
@@ -664,7 +664,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             ["Goals", "goals", "G"], ["Assists", "assists", "A"],
-                            ["Expected goals", "xg", "xG"], ["Expected assists", "xa", "xA"],
+                            ["Average xG per match", "xg", "xG"], ["Average xA per appearance", "xa", "xA"],
                             ["Shots", "shots", ""], ["Shots on target", "shots_on_target", ""],
                             ["Passes", "passes", ""], ["Pass accuracy", "pass_accuracy", "%"],
                             ["Chances created", "chance_creation", ""], ["Progressive passes", "progressive_passes", ""],
