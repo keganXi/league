@@ -592,3 +592,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - AI recruitment now filters for birth years at or before `season_start - 16`, allowing U16-U18 prospects only. U15 prospects remain in the academy.
 - Commit: `e38f935462401fc86f2f08064fdf9438f7c70492`.
 - Validation: source was updated on the working branch; the Django test suite and a live AI market/calendar simulation have not been run.
+
+### Post-match statistics tab
+
+- Removed the expandable Match statistics panel from the live watch screen so the pitch, scoreboard and commentary remain the focus during play.
+- Moved its full team comparison into a dedicated **Stats** tab in the full-time Match report, alongside the existing Report tab. It is only available after the match is completed.
+- Preserved possession, xG, xA, assists, shots, shots on target, passes and accuracy, crosses and accuracy, chances created, corners, saves, tackles, interceptions, progressive passes/carries and successful dribbles.
+- Commits: `9740816b3f54085643d6152dd5f218ab5966c747` (remove live panel), `000790bd26b529ac00eabddb2c3554891142c633` (add post-match Stats tab).
+- Validation: changed files were re-fetched and checked for the expected component references. The frontend production build and tests have not been run.
