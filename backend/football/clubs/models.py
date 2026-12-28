@@ -529,7 +529,7 @@ class Club(models.Model):
     def form(self):
         ts = SeasonFixture.objects.all().order_by("-end")[0]
         home_qs = (
-            SeasonFixture.objects.filter(home=self, played=True, end=ts.end, cup__isnull=True)
+            SeasonFixture.objects.filter(home=self, played=True, end=ts.end, league=self.league, cup__isnull=True)
             .annotate(
                 form=Case(
                     When(home_score__gt=F("away_score"), then=Value("W")),
@@ -540,7 +540,7 @@ class Club(models.Model):
             .order_by("-gw")
         )
         away_qs = (
-            SeasonFixture.objects.filter(away=self, played=True, end=ts.end, cup__isnull=True)
+            SeasonFixture.objects.filter(away=self, played=True, end=ts.end, league=self.league, cup__isnull=True)
             .annotate(
                 form=Case(
                     When(away_score__gt=F("home_score"), then=Value("W")),
@@ -564,8 +564,8 @@ class Club(models.Model):
 
     def table(self):
         ts = SeasonFixture.objects.all().order_by("-end")[0]
-        home = SeasonFixture.objects.filter(home=self, played=True, end=ts.end, cup__isnull=True)
-        away = SeasonFixture.objects.filter(away=self, played=True, end=ts.end, cup__isnull=True)
+        home = SeasonFixture.objects.filter(home=self, played=True, end=ts.end, league=self.league, cup__isnull=True)
+        away = SeasonFixture.objects.filter(away=self, played=True, end=ts.end, league=self.league, cup__isnull=True)
 
         # Calculate points for home games
         home_pts = (
