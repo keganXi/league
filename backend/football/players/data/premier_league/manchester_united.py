@@ -433,134 +433,35 @@ PLAYERS = [
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
     },
     {
-        "full_name": "Facundo Pellistri",
-        "image": _path.joinpath("pelistri.webp"),
-        "age": 2001,
-        "height": 175,
-        "strong_foot": FootChoices.RIGHT,
-        "morale": MoraleChoices.GOOD,
-        "club": None,
-        "position": PositionChoices.RW,
-        "alt_position": [],
-        "squad_status": SquadStatusChoices.ROTATIONAL,
-        # Goal Keeping
-        "gk": 4.0,
-        # Passing
-        "passing": 7.2,
-        # Vision
-        "vision": 7.1,
-        # Postioning
-        "positioning": 7.5,
-        # Dribbling
-        "dribbling": 8.2,
-        # Shooting
-        "shooting": 7.2,
-        # Finshing.
-        "finishing": 6.9,
-        # Interceptions
-        "interceptions": 5.4,
-        # Tackling
-        "tackling": 4.5,
-        # Sprint Speed
-        "speed": 8.3,
-        # Crossing
-        "crossing": 7.8,
-        # Physicality
-        "physicality": 6.7,
-        # Fitness
-        "fitness": 7.5,
-        "traits": [],
-        "form": 6.0,
-        # Market
-        "value": 6000000,
-        "transfer_status": TransferStatusChoices.FREE_AGENT,
-    },
-    {
-        "full_name": "Anthony Martial",
-        "image": _path.joinpath("martial.webp"),
-        "age": 1995,
-        "height": 181,
-        "strong_foot": FootChoices.RIGHT,
-        "morale": MoraleChoices.CONTENT,
-        "club": None,
-        "position": PositionChoices.ST,
-        "alt_position": [PositionChoices.LW, PositionChoices.RW],
-        "squad_status": SquadStatusChoices.SQUAD,
-        # Goal Keeping
-        "gk": 4.0,
-        # Passing
-        "passing": 7.5,
-        # Vision
-        "vision": 7.0,
-        # Postioning
-        "positioning": 7.7,
-        # Dribbling
-        "dribbling": 8.5,
-        # Shooting
-        "shooting": 8.1,
-        # Finshing.
-        "finishing": 8.4,
-        # Interceptions
-        "interceptions": 5.4,
-        # Tackling
-        "tackling": 4.5,
-        # Sprint Speed
-        "speed": 8.3,
-        # Crossing
-        "crossing": 7.2,
-        # Physicality
-        "physicality": 6.8,
-        # Fitness
-        "fitness": 7.8,
-        "traits": [],
-        "form": 6.0,
-        # Market
-        "value": 15000000,
-        "transfer_status": TransferStatusChoices.FREE_AGENT,
-    },
-    {
-        "full_name": "Antony",
-        "image": _path.joinpath("antony.webp"),
-        "age": 2000,
-        "height": 172,
+        "full_name": "Ayden Heaven",
+        "image": _path.joinpath("ayden_heaven.webp"),
+        "age": 2006,
+        "height": 189,
         "strong_foot": FootChoices.LEFT,
-        "morale": MoraleChoices.VERY_HAPPY,
-        "club": None,
-        "position": PositionChoices.RW,
-        "alt_position": [PositionChoices.LW],
-        "squad_status": SquadStatusChoices.SQUAD,
-        # Goal Keeping
-        "gk": 4.0,
-        # Passing
-        "passing": 7.8,
-        # Vision
+        "morale": MoraleChoices.GOOD,
+        "club": Clubs.MAN_UTD,  # Assign as needed (currently Manchester United)
+        "position": PositionChoices.CB,
+        "alt_position": [PositionChoices.LB],
+        "xg": 0.03,
+        "squad_status": SquadStatusChoices.ROTATIONAL,
+        "gk": 1.5,
+        "passing": 7.6,
         "vision": 7.3,
-        # Postioning
-        "positioning": 8.0,
-        # Dribbling
-        "dribbling": 8.5,
-        # Shooting
-        "shooting": 7.5,
-        # Finshing.
-        "finishing": 7.3,
-        # Interceptions
-        "interceptions": 5.9,
-        # Tackling
-        "tackling": 6.7,
-        # Sprint Speed
-        "speed": 8.0,
-        # Crossing
-        "crossing": 7.5,
-        # Physicality
-        "physicality": 6.9,
-        # Fitness
-        "fitness": 7.5,
+        "positioning": 7.3,
+        "dribbling": 7.3,
+        "shooting": 4.2,
+        "finishing": 3.8,
+        "interceptions": 7.7,
+        "tackling": 7.6,
+        "speed": 7.7,
+        "crossing": 5.5,
+        "physicality": 7.3,
+        "fitness": 7.4,
         "traits": [],
-        "form": 6.0,
-        # Market
-        "value": 5000000,
-        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
-    },
+        "form": 6.9,
+        "value": 12000000,
+        "transfer_status": TransferStatusChoices.NOT_FOR_SALE
+    }
     {
         "full_name": "Hannibal Mejbri",
         "image": _path.joinpath("hannibal.webp"),
