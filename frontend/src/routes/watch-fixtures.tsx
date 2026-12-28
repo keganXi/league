@@ -18,6 +18,7 @@ const WATCHABLE_LEAGUES = [
     LeagueChoices.PREMIER_LEAGUE,
     LeagueChoices.CHAMPIONSHIP,
     LeagueChoices.LA_LIGA,
+    LeagueChoices.BUNDESLIGA,
 ];
 
 const WatchFixtures: React.FC = () => {
