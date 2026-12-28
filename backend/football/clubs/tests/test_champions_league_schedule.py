@@ -1,6 +1,8 @@
 from collections import Counter
 from types import SimpleNamespace
 
+from datetime import date, timedelta
+
 from django.test import SimpleTestCase
 
 from clubs.champions_league import (
@@ -8,6 +10,7 @@ from clubs.champions_league import (
     LEAGUE_PHASE_MATCHES_PER_CLUB,
     _build_rounds,
     _orient_rounds,
+    _spread_matchday_dates,
 )
 
 
@@ -52,3 +55,16 @@ class ChampionsLeagueScheduleTests(SimpleTestCase):
         for club in clubs:
             self.assertEqual(home_counts[club.pk], 4)
             self.assertEqual(away_counts[club.pk], 4)
+
+    def test_matchdays_are_split_between_tuesday_and_wednesday(self):
+        tuesday = date(2026, 9, 1)
+        seven_fixtures = [(index, index + 100) for index in range(7)]
+        four_fixtures = [(index, index + 100) for index in range(4)]
+
+        seven_dates = [scheduled for _home, _away, scheduled in _spread_matchday_dates(seven_fixtures, tuesday)]
+        four_dates = [scheduled for _home, _away, scheduled in _spread_matchday_dates(four_fixtures, tuesday)]
+
+        self.assertEqual(seven_dates.count(tuesday), 4)
+        self.assertEqual(seven_dates.count(tuesday + timedelta(days=1)), 3)
+        self.assertEqual(four_dates.count(tuesday), 2)
+        self.assertEqual(four_dates.count(tuesday + timedelta(days=1)), 2)
