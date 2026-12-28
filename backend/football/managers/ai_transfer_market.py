@@ -344,8 +344,14 @@ def _buy_for_ai_clubs(clubs, season_start, gameweek, window_bounds):
                     if need_type != "depth" or missing_count <= 0:
                         continue
                     ensure_club_academy(buyer)
+                    # AcademyProspect.age stores the player's birth year,
+                    # not their current age. Only include players who are at
+                    # least 16 in this season (U16-U18); U15s must stay in
+                    # the academy.
+                    minimum_birth_year = season_start - 16
                     prospect = AcademyProspect.objects.filter(
-                        club=buyer, position=position, age__gte=16
+                        club=buyer, position=position,
+                        age__lte=minimum_birth_year,
                     ).order_by("-overall", "age").first()
                     if not prospect or prospect.overall < max(5.5, backup_rating):
                         continue
