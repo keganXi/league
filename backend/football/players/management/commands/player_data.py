@@ -31,7 +31,24 @@ from players.data.championship import (
     west_brom,
 )
 from players.data.bundesliga import (
-    bayern, leipzig, leverkusen, dortmund, freiburg, hoffenheim, koln, hamburger
+    bayern,
+    leipzig,
+    leverkusen,
+    dortmund,
+    freiburg,
+    hoffenheim,
+    koln,
+    hamburger,
+    schalke,
+    stuttgart,
+    augsburg,
+    frankfurt,
+    berlin,
+    elversberg,
+    gladbach,
+    bremen,
+    paderborn,
+    mainz
 )
 from players.data.free_agents import players
 from players.data.la_liga import (
@@ -114,6 +131,8 @@ ALL_PLAYERS_DATA = [
     burnley.PLAYERS,
     sheffield_united.PLAYERS,
     players.PLAYERS,
+    gladbach.PLAYERS,
+    bremen.PLAYERS
 ]
 
 CHAMPIONSHIP_PLAYERS_DATA = [
@@ -174,7 +193,15 @@ BUNDESLIGA_PLAYERS_DATA = [
     freiburg.PLAYERS,
     hoffenheim.PLAYERS,
     koln.PLAYERS,
-    hamburger.PLAYERS
+    hamburger.PLAYERS,
+    schalke.PLAYERS,
+    stuttgart.PLAYERS,
+    augsburg.PLAYERS,
+    frankfurt.PLAYERS,
+    berlin.PLAYERS,
+    elversberg.PLAYERS,
+    paderborn.PLAYERS,
+    mainz.PLAYERS
 ]
 
 class Command(BaseCommand):
