@@ -632,6 +632,12 @@ class CreateAllFixturesAPI(APIView):
         la_liga = Club.objects.filter(league=LeagueChoices.LA_LIGA)
         bundesliga = Club.objects.filter(league=LeagueChoices.BUNDESLIGA)
         if not self.model_class.objects.filter(played=False).exists():
+            bundesliga_count = bundesliga.count()
+            if bundesliga_count != 18:
+                return Response(
+                    {"message": f"Bundesliga fixture generation requires exactly 18 active clubs; found {bundesliga_count}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             CreateFixtures(premier_league).create()
             CreateFixtures(championship).create(league=LeagueChoices.CHAMPIONSHIP)
             CreateFixtures(la_liga).create(league=LeagueChoices.LA_LIGA)
