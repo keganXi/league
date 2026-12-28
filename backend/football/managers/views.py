@@ -287,11 +287,11 @@ class CareerCalendarAPI(APIView):
             next_month = month_start.replace(year=month_start.year + 1, month=1)
         else:
             next_month = month_start.replace(month=month_start.month + 1)
-        fixtures = SeasonFixture.objects.filter(
         season_start = CareerCalendarAPI._season_start_for_date(month_start)
         world_date = FootballWorldCalendar.objects.get_or_create(
             pk=1, defaults={"current_date": date(season_start, 7, 1)}
         )[0].current_date
+        fixtures = SeasonFixture.objects.filter(
             start=season_start,
             scheduled_date__gte=month_start,
             scheduled_date__lt=next_month,
