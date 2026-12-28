@@ -485,6 +485,7 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Added a career Champions League API and calendar/next-fixture integration. The career overview shows a compact European campaign summary and upcoming European fixtures, not the full league-phase table. The calendar has an independent `Champions League` filter so UCL fixture dates can be toggled on/off alongside domestic leagues and cup fixtures. The Competition Centre `Select league` dropdown includes UEFA Champions League when the season has UCL fixtures; choosing it loads the shared 15-club league-phase table, with the top eight highlighted for direct quarter-final qualification. UCL remains excluded from domestic league calculations and transfer-hub filters.
 
 ### Career competition statistics
+- xG and xA are averages rather than cumulative totals: player values are divided by appearances, and team values by matches played. Goals, assists and other counting statistics remain cumulative.
 
 - Added a competition analytics panel to Career Dashboard → League & fixtures, separate from the single-match statistics shown in live watch.
 - The competition dropdown includes the manager's league, the Champions League when available, and cup competitions in which the career club participates (including the FA Cup, Carabao Cup and selected pre-season cups).
@@ -507,6 +508,13 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Run the backend tests and frontend build.
 - Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
 - Check live cross-league transfer and loan negotiations in a running career.
+
+### Competition xG and xA averages
+
+- Competition player xG and xA rankings now show per-appearance averages, dividing each player's competition totals by their appearances.
+- Team xG and xA rankings show per-match averages, dividing each team's totals by the number of competition fixtures represented in its match-performance records.
+- Goals, assists, shots and other counting metrics remain cumulative totals.
+- Dashboard labels explicitly identify xG as an average per match and xA as an average per appearance.
 
 ## Working agreements for future changes
 
