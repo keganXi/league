@@ -457,28 +457,49 @@ npm run build
 
 ---
 
-## Current branch handover — Bundesliga integration
+## Current branch handover — Bundesliga and Champions League integration
 
 **Working branch:** `feature/full-spatial-match-engine`
 
-The current work adds Bundesliga as a fully scheduled career-world league. The seeded club dataset contains exactly 18 active Bundesliga clubs.
+### Bundesliga career integration
 
-Completed in this branch:
-- Added Bundesliga to both initial fixture seeding and the in-game create-all-fixtures endpoint. The endpoint validates that exactly 18 active Bundesliga clubs exist before generating the season.
-- The double round-robin scheduler therefore creates 34 gameweeks and 306 Bundesliga fixtures.
-- Added Bundesliga to career club eligibility while retaining the existing Championship career pool.
-- Added Bundesliga league-title award support and the 34-gameweek fixture-importance scale.
-- Added Bundesliga Player of the Month and Manager of the Month processing.
-- Exposed Bundesliga in the fixture browser.
-- Highlighted positions 1–5 as Champions League qualification places in the Premier League, La Liga and Bundesliga tables.
+The seeded Bundesliga dataset contains exactly 18 active clubs.
 
-Validation note: these changes were inspected after writing through the GitHub connector, but the Django test suite and frontend build have not been run in this session. The model choice additions may require a generated Django migration before applying them to a local database.
+- Added Bundesliga to initial fixture seeding and the in-game create-all-fixtures endpoint. The latter validates the 18-club competition size.
+- The double round-robin scheduler generates 34 gameweeks and 306 domestic fixtures.
+- Added Bundesliga to career club eligibility alongside the existing Championship pool.
+- Added Bundesliga to the match/player Pydantic schemas so Bundesliga club and player names validate during match simulation.
+- Added Bundesliga league-title honours, Player of the Month and Manager of the Month processing, and the 34-gameweek match-importance scale.
+- Exposed Bundesliga in the fixture browser and marked positions 1–5 as Champions League places in both simulator and career league tables.
+- AI transfer and loan market processing is invoked for Bundesliga rounds; the existing global listing/buyer logic supports cross-league activity.
 
-Next work:
-- Complete Champions League qualification selection, league-phase schedule/table, knockout progression and honours.
-- Add the agreed Champions League events to the career calendar and dashboard.
-- Reuse the existing match statistics payload and surface its dropdown in career-mode match viewing.
-- Verify cross-league transfers and loans in a running local career, then run backend tests and the frontend build.
+### Champions League career integration
+
+- Starting a career creates one shared Champions League season with five entrants each from the Premier League, La Liga and Bundesliga. Selection weighs squad strength, league objective rank and club influence/reputation.
+- The league phase has 15 clubs, 60 fixtures, eight different opponents per club, and a balanced four home/four away schedule. Nine matchdays are used because the 15-team field is odd.
+- The top eight qualify directly for the quarter-finals; there is no playoff round.
+- Quarter-finals and semi-finals are two-legged ties. Quarter-final legs are scheduled in February; semi-final legs in May; the single-match final is scheduled for late May.
+- Aggregate ties level after both legs are resolved by the better league-phase seed. This is a deterministic fallback rather than a penalty shootout.
+- Match completion advances the knockout rounds and records the winner/manager in the existing league-trophy honours system.
+- Added a career Champions League API, dashboard standings panel, and calendar/next-fixture integration. UCL is kept out of domestic league and transfer-hub selectors.
+
+### Career match statistics
+
+- Added a collapsible match-statistics panel to the shared match-watch route, so it is available in both career and standalone simulator matches.
+- It reuses the existing match payload and displays possession (the same pass-share calculation used by MatchReport), xG, xA, shots, shots on target, passing/crossing accuracy, chances created, corners, saves, tackles, interceptions, progressive passes/carries and successful dribbles.
+
+### Validation status
+
+- Added a schedule test covering the 15-team, 60-fixture, eight-opponent and 4-home/4-away invariants.
+- Source files were re-fetched after edits, but the Django test suite and frontend build have **not** been run in this session.
+- Model choice changes for Bundesliga Player of the Month and Champions League/Bundesliga league trophies may require generated Django migrations before local database migration.
+
+### Next steps
+
+- Run `python manage.py makemigrations` for the affected apps, review the generated migration files, then run migrations.
+- Run the backend tests and frontend build.
+- Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
+- Check live cross-league transfer and loan negotiations in a running career.
 
 ## Working agreements for future changes
 
