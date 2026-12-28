@@ -912,6 +912,56 @@ export const fetchCareerCalendar = async (careerId: number, month?: string): Pro
   return data as CareerCalendarData;
 };
 
+export interface CareerChampionsLeagueStanding {
+  club_id: number;
+  club: string;
+  image: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  points: number;
+  position: number;
+  qualified: boolean;
+}
+
+export interface CareerChampionsLeagueFixture {
+  id: number;
+  date: string;
+  gameweek: number;
+  stage: string;
+  home: string;
+  away: string;
+  home_image: string;
+  away_image: string;
+  home_score: number;
+  away_score: number;
+  played: boolean;
+  watch_token: string;
+  is_career_match: boolean;
+}
+
+export interface CareerChampionsLeagueData {
+  competition: string;
+  season_start: number;
+  season_end: number;
+  current_stage: string;
+  league_phase_complete: boolean;
+  career_club_position: number | null;
+  standings: CareerChampionsLeagueStanding[];
+  fixtures: CareerChampionsLeagueFixture[];
+}
+
+export const fetchCareerChampionsLeague = async (careerId: number): Promise<CareerChampionsLeagueData> => {
+  const res = await fetch(apiUrl.concat(`managers/career/champions-league/?career_id=${careerId}`));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to load Champions League information.");
+  return data as CareerChampionsLeagueData;
+};
+
 export const advanceCareerCalendar = async (careerId: number): Promise<CareerCalendarData> => {
   const res = await fetch(apiUrl.concat("managers/career/calendar/"), {
     method: "POST",
