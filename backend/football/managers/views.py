@@ -1218,7 +1218,7 @@ class CareerDashboardDataAPI(APIView):
                 (row for row in player_rows if row[metric] > 0),
                 key=lambda row: (row[metric], row["appearances"], row["name"]), reverse=True,
             )[:10]
-        for metric in ("goals", "xg", "assists", "possession", "pass_accuracy", "chance_creation",
+        for metric in ("goals", "xg", "assists", "possession", "passes", "pass_accuracy", "shots", "chance_creation",
                        "tackles", "interceptions", "saves", "progressive_passes", "progressive_carries"):
             team_leaderboards[metric] = sorted(
                 (row for row in team_rows if row[metric] > 0),
