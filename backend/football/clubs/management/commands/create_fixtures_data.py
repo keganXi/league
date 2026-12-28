@@ -19,6 +19,7 @@ class Command(BaseCommand):
         CreateFixtures().create()  # Premier League
         CreateFixtures().create(LeagueChoices.CHAMPIONSHIP)
         CreateFixtures().create(LeagueChoices.LA_LIGA)
+        CreateFixtures().create(LeagueChoices.BUNDESLIGA)
 
         self.stdout.write(
             self.style.SUCCESS("Successfully created fixtures for all leagues with seeded player data!")
