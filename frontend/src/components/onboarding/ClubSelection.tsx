@@ -118,7 +118,7 @@ const ClubSelection: React.FC<ClubSelectionProps> = ({ manager, onBack, onComple
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-8">
             <p className="font-medium text-white">No clubs are ready to offer you a job yet.</p>
             <p className="mt-2 text-sm leading-6 text-white/45">{emptyMessage || "Your influence is below the current opportunities in the supported English leagues."}</p>
-            <p className="mt-3 text-xs text-white/30">The current database includes the Championship; lower English divisions can be added when their club data is introduced.</p>
+            <p className="mt-3 text-xs text-white/30">The current database includes the Championship and Bundesliga.</p>
           </div>
         ) : (
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
