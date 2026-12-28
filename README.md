@@ -509,6 +509,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Validate a fresh career locally: Bundesliga has 18 clubs/306 fixtures; all three UCL entrant pools have five clubs; the league phase has 60 fixtures; knockout progression and trophy recording work; career match statistics render correctly.
 - Check live cross-league transfer and loan negotiations in a running career.
 
+### Academy prospect portraits
+
+- Youth academy cards display the pre-generated portrait at `players/static/players/images/pre_gen_faces/pre-gen.png` instead of the previous generic silhouette.
+- The portrait is served through Django static files and loaded lazily by the academy screen. Academy prospect records remain unchanged; no image field or database migration is required.
+
 ### Competition xG and xA averages
 
 - Competition player xG and xA rankings now show per-appearance averages, dividing each player's competition totals by their appearances.
