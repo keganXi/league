@@ -181,15 +181,31 @@ def _english_cup_date(cup, round_name):
     return date(cup.season_start + (1 if month < 7 else 0), month, day)
 
 
-def _available_english_cup_date(cup, round_name, clubs):
-    """Move a cup tie off an existing league/cup date for either club."""
-    match_date = _english_cup_date(cup, round_name)
+def _available_english_cup_date(cup, round_name, clubs, day_load=None):
+    """Choose Tuesday or Wednesday without colliding with either club's fixtures."""
+    configured_date = _english_cup_date(cup, round_name)
+    weekday = configured_date.weekday()
+    if weekday in (1, 2):
+        tuesday = configured_date - timedelta(days=weekday - 1)
+    else:
+        tuesday = configured_date + timedelta(days=(1 - weekday) % 7)
     club_ids = [club.pk for club in clubs]
-    while SeasonFixture.objects.filter(
-        start=cup.season_start, scheduled_date=match_date,
-    ).filter(Q(home_id__in=club_ids) | Q(away_id__in=club_ids)).exists():
-        match_date += timedelta(days=1)
-    return match_date
+    day_load = day_load if day_load is not None else {}
+
+    # If both days are blocked for a club, move the pair to the next week.
+    while True:
+        candidates = (tuesday, tuesday + timedelta(days=1))
+        available = []
+        for candidate in candidates:
+            conflict = SeasonFixture.objects.filter(
+                start=cup.season_start, scheduled_date=candidate,
+            ).filter(Q(home_id__in=club_ids) | Q(away_id__in=club_ids)).exists()
+            if not conflict:
+                available.append(candidate)
+        if available:
+            # Balance the round across Tuesday and Wednesday where possible.
+            return min(available, key=lambda day: (day_load.get(day, 0), day.weekday()))
+        tuesday += timedelta(days=7)
 
 
 def _create_english_cup_round(cup, round_name, entrants, gameweek):
@@ -201,9 +217,13 @@ def _create_english_cup_round(cup, round_name, entrants, gameweek):
         )
     random.shuffle(entrants)
     fixtures = []
+    day_load = {}
     for index in range(0, len(entrants), 2):
         home, away = entrants[index], entrants[index + 1]
-        match_date = _available_english_cup_date(cup, round_name, (home, away))
+        match_date = _available_english_cup_date(
+            cup, round_name, (home, away), day_load=day_load
+        )
+        day_load[match_date] = day_load.get(match_date, 0) + 1
         token = WatchToken.objects.create(token=watch_token())
         fixtures.append(SeasonFixture(
             watch_token=token, start=cup.season_start, end=cup.season_end,
