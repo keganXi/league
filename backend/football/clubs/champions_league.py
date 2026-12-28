@@ -347,6 +347,35 @@ def _knockout_winner(fixture, seed_positions):
     return winner
 
 
+def _knockout_tie_winners(fixtures, seed_positions):
+    """Resolve two-legged ties by aggregate score, using league-phase seed on a tie."""
+    tie_count = len(fixtures) // 2
+    winners = []
+    for index in range(tie_count):
+        first_leg = fixtures[index]
+        second_leg = fixtures[index + tie_count]
+        team_a = first_leg.home
+        team_b = first_leg.away
+        aggregate_a = first_leg.home_score + second_leg.away_score
+        aggregate_b = first_leg.away_score + second_leg.home_score
+        if aggregate_a > aggregate_b:
+            winner = team_a
+        elif aggregate_b > aggregate_a:
+            winner = team_b
+        else:
+            winner = (
+                team_a
+                if seed_positions.get(team_a.pk, 99) <= seed_positions.get(team_b.pk, 99)
+                else team_b
+            )
+        for leg in (first_leg, second_leg):
+            if leg.cup_winner_id != winner.pk:
+                leg.cup_winner = winner
+                leg.save(update_fields=("cup_winner",))
+        winners.append(winner)
+    return winners
+
+
 def _create_quarter_finals(season_start, season_end, rows):
     qualifiers = [row for row in rows if row["position"] <= 8]
     by_id = {row["club_id"]: Club.objects.get(pk=row["club_id"]) for row in qualifiers}
@@ -356,31 +385,46 @@ def _create_quarter_finals(season_start, season_end, rows):
         (qualifiers[2], qualifiers[5]),
         (qualifiers[3], qualifiers[4]),
     ]
-    match_date = _next_tuesday(date(season_end, 2, 9))
+    first_leg = _next_tuesday(date(season_end, 2, 9))
+    second_leg = first_leg + timedelta(days=7)
     for home_row, away_row in pairs:
+        home = by_id[home_row["club_id"]]
+        away = by_id[away_row["club_id"]]
         _create_fixture(
-            season_start, season_end, 10,
-            by_id[home_row["club_id"]], by_id[away_row["club_id"]],
-            match_date, "Quarter-finals",
+            season_start, season_end, 10, home, away,
+            first_leg, "Quarter-finals",
+        )
+    for home_row, away_row in pairs:
+        home = by_id[away_row["club_id"]]
+        away = by_id[home_row["club_id"]]
+        _create_fixture(
+            season_start, season_end, 11, home, away,
+            second_leg, "Quarter-finals",
         )
 
 
 def _create_semi_finals(season_start, season_end, quarter_finals, seed_positions):
-    winners = [_knockout_winner(fixture, seed_positions) for fixture in quarter_finals]
+    winners = _knockout_tie_winners(quarter_finals, seed_positions)
     pairs = ((winners[0], winners[3]), (winners[1], winners[2]))
-    match_date = _next_tuesday(date(season_end, 5, 4))
+    first_leg = _next_tuesday(date(season_end, 5, 4))
+    second_leg = first_leg + timedelta(days=7)
     for home, away in pairs:
         _create_fixture(
-            season_start, season_end, 11,
-            home, away, match_date, "Semi-finals",
+            season_start, season_end, 12,
+            home, away, first_leg, "Semi-finals",
+        )
+    for home, away in pairs:
+        _create_fixture(
+            season_start, season_end, 13,
+            away, home, second_leg, "Semi-finals",
         )
 
 
 def _create_final(season_start, season_end, semi_finals, seed_positions):
-    winners = [_knockout_winner(fixture, seed_positions) for fixture in semi_finals]
+    winners = _knockout_tie_winners(semi_finals, seed_positions)
     match_date = _next_tuesday(date(season_end, 5, 25))
     _create_fixture(
-        season_start, season_end, 12,
+        season_start, season_end, 14,
         winners[0], winners[1], match_date, "Final",
     )
 
@@ -399,24 +443,24 @@ def advance_champions_league(fixture):
     quarter_finals = list(
         SeasonFixture.objects.filter(
             start=season_start, league=LeagueChoices.UCL, cup_round="Quarter-finals"
-        ).select_related("home", "away").order_by("id")
+        ).select_related("home", "away").order_by("gw", "id")
     )
     if not quarter_finals:
         _create_quarter_finals(season_start, season_end, rows)
         return
-    if len(quarter_finals) != 4 or any(not item.played for item in quarter_finals):
+    if len(quarter_finals) != 8 or any(not item.played for item in quarter_finals):
         return
 
     seed_positions = _seed_positions(season_start)
     semi_finals = list(
         SeasonFixture.objects.filter(
             start=season_start, league=LeagueChoices.UCL, cup_round="Semi-finals"
-        ).select_related("home", "away").order_by("id")
+        ).select_related("home", "away").order_by("gw", "id")
     )
     if not semi_finals:
         _create_semi_finals(season_start, season_end, quarter_finals, seed_positions)
         return
-    if len(semi_finals) != 2 or any(not item.played for item in semi_finals):
+    if len(semi_finals) != 4 or any(not item.played for item in semi_finals):
         return
 
     final = SeasonFixture.objects.filter(
