@@ -4,6 +4,7 @@ import random
 from datetime import date, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.db.models import Avg
 
 from clubs.models import (
@@ -183,13 +184,49 @@ def _next_tuesday(value):
     return value + timedelta(days=(1 - value.weekday()) % 7)
 
 
-def _spread_matchday_dates(matchday, tuesday):
-    """Split a UCL matchday across Tuesday and Wednesday."""
-    tuesday_count = (len(matchday) + 1) // 2
-    return [
-        (home_id, away_id, tuesday if index < tuesday_count else tuesday + timedelta(days=1))
-        for index, (home_id, away_id) in enumerate(matchday)
-    ]
+def _spread_matchday_dates(matchday, tuesday, season_start):
+    """Split a UCL matchday across Tuesday and Wednesday without club clashes.
+
+    A club may have domestic league or cup fixtures on either candidate date.
+    If any tie conflicts, move the entire UCL matchday to the next Tuesday /
+    Wednesday pair so all clubs in the round retain a consistent matchweek.
+    """
+    while True:
+        candidates = (tuesday, tuesday + timedelta(days=1))
+        club_ids = {
+            club_id
+            for home_id, away_id in matchday
+            for club_id in (home_id, away_id)
+        }
+        conflicts = SeasonFixture.objects.filter(
+            start=season_start,
+            scheduled_date__in=candidates,
+        ).filter(
+            # Any existing fixture involving a UCL participant blocks that day.
+            Q(home_id__in=club_ids)
+            | __import__("django.db.models", fromlist=["Q"]).Q(away_id__in=club_ids)
+        ).exists()
+        if not conflicts:
+            break
+        tuesday += timedelta(days=7)
+
+    day_load = {candidates[0]: 0, candidates[1]: 0}
+    scheduled = []
+    for home_id, away_id in matchday:
+        available = [
+            day for day in candidates
+            if not SeasonFixture.objects.filter(
+                start=season_start,
+                scheduled_date=day,
+            ).filter(
+                __import__("django.db.models", fromlist=["Q"]).Q(home_id__in=(home_id, away_id))
+                | __import__("django.db.models", fromlist=["Q"]).Q(away_id__in=(home_id, away_id))
+            ).exists()
+        ]
+        chosen = min(available, key=lambda day: (day_load[day], day.weekday()))
+        day_load[chosen] += 1
+        scheduled.append((home_id, away_id, chosen))
+    return scheduled
 
 
 def _create_fixture(season_start, season_end, gameweek, home, away, scheduled_date, stage):
@@ -265,7 +302,7 @@ def ensure_champions_league(season_start, season_end):
     by_id = {club.pk: club for club in qualifiers}
     for gameweek, matchday in enumerate(oriented_rounds, start=1):
         tuesday = first_matchday + timedelta(days=(gameweek - 1) * 14)
-        for home_id, away_id, scheduled_date in _spread_matchday_dates(matchday, tuesday):
+        for home_id, away_id, scheduled_date in _spread_matchday_dates(matchday, tuesday, season_start):
             _create_fixture(
                 season_start,
                 season_end,
