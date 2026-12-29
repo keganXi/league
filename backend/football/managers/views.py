@@ -1223,7 +1223,6 @@ class CareerDashboardDataAPI(APIView):
             minutes = row["minutes_played"]
             ninety_minutes = minutes / 90.0 if minutes else 0.0
             row["shots_per_90"] = round(row["shots"] / ninety_minutes, 2) if ninety_minutes else 0.0
-            row["progressive_carries_per_90"] = round(row["progressive_carries"] / ninety_minutes, 2) if ninety_minutes else 0.0
             row["defensive_contributions"] = row["tackles"] + row["interceptions"]
         possession_totals = {}
         for fixture_passes in fixture_team_passes.values():
@@ -1240,7 +1239,7 @@ class CareerDashboardDataAPI(APIView):
         team_rows.sort(key=lambda row: (row["goals"], row["xg"], row["club"]), reverse=True)
         player_leaderboards, team_leaderboards = {}, {}
         for metric in ("goals", "assists", "xg", "xa", "shots_per_90", "pass_accuracy",
-                       "chance_creation", "saves", "progressive_passes", "progressive_carries_per_90",
+                       "chance_creation", "saves", "progressive_passes", "progressive_carries",
                        "defensive_contributions", "dribbles_complete"):
             player_leaderboards[metric] = sorted(
                 (row for row in player_rows if row[metric] > 0),
