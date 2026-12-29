@@ -31,6 +31,7 @@ def _generated_name(club, existing_names=None):
         )
     return generate_academy_name(club.country, existing_names=existing_names)
 
+
 def _new_prospect(club, slot, position, age, season_start=None, existing_names=None):
     # Most intakes sit between 5.5 and 6.9; 7.0+ prospects have a 1-in-20 chance.
     overall = round(random.uniform(7.0, 7.5), 1) if random.random() < 0.05 else round(random.uniform(5.5, 6.9), 1)
