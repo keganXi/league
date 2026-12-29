@@ -2968,9 +2968,14 @@ def _academy_position_suggestions(player, attributes, position_counts):
     suggestions = []
     for family, weights in ACADEMY_POSITION_PROFILES.items():
         codes = ACADEMY_POSITION_CODES[family]
-        if family == current_family or any(code in current_alternates for code in codes):
+        if family == current_family:
             continue
-        target = preferred.get(family, codes[0])
+        # Existing alternate positions remain eligible for a primary-position
+        # change once the player has completed the same 12-game retraining path.
+        target = next(
+            (code for code in codes if code in current_alternates),
+            preferred.get(family, codes[0]),
+        )
         score = sum(float(attributes.get(name, 0.0) or 0.0) * weight for name, weight in weights.items())
         if score < 5.0:
             continue
