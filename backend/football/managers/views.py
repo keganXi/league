@@ -3086,7 +3086,7 @@ class CareerSquadAPI(APIView):
                     _academy_position_suggestions(
                         player, attributes, position_training.get(player.id, {}),
                         round(float(player_overalls.get(player.id) or 0), 1),
-                    ) if player.age <= 21 else []
+                    ) if player_age <= 21 else []
                 ),
                 "season_stats": season_stats,
             })
@@ -3109,7 +3109,8 @@ class CareerSquadAPI(APIView):
         try:
             with transaction.atomic():
                 player = Player.objects.select_for_update().get(pk=player_id, club=career.club)
-                if player.age > 21:
+                player_age = _age(player, season_year()["start"])
+                if player_age > 21:
                     return Response({"message": "Position retraining is available to players aged 21 or younger."}, status=status.HTTP_400_BAD_REQUEST)
                 if target_position == player.position:
                     return Response({"message": "This is already the player's primary position."}, status=status.HTTP_400_BAD_REQUEST)
