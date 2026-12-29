@@ -177,8 +177,19 @@ def _fits_role(player, role):
 
 
 def _development_selection_score(player, manager, match_importance, opponent_strength, team_strength, role=None):
+    role_code = str(getattr(role, "value", role) or "").upper()
+    role_rating_positions = {
+        "RCB": PositionChoices.CB, "LCB": PositionChoices.CB, "CB": PositionChoices.CB,
+        "LB": PositionChoices.LB, "LWB": PositionChoices.LB,
+        "RB": PositionChoices.RB, "RWB": PositionChoices.RB,
+        "LCDM": PositionChoices.CDM, "RCDM": PositionChoices.CDM, "CDM": PositionChoices.CDM,
+        "LCM": PositionChoices.CM, "RCM": PositionChoices.CM, "CM": PositionChoices.CM,
+        "LAM": PositionChoices.CAM, "RAM": PositionChoices.CAM, "CAM": PositionChoices.CAM,
+        "LS": PositionChoices.ST, "RS": PositionChoices.ST, "ST": PositionChoices.ST,
+    }
+    rating_position = role_rating_positions.get(role_code, role or player.position)
     base = overall(
-        position=player.position, shooting=player.shooting, finishing=player.finishing,
+        position=rating_position, shooting=player.shooting, finishing=player.finishing,
         positioning=player.positioning, dribbling=player.dribbling, vision=player.vision,
         crossing=player.crossing, speed=player.speed, physicality=player.physicality,
         passing=player.passing, interceptions=player.interceptions,
