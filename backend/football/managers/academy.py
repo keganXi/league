@@ -39,6 +39,9 @@ def _new_prospect(club, slot, position, age, season_start=None, existing_names=N
         name: round(max(1.0, min(10.0, overall + random.uniform(-1.1, 1.1))), 1)
         for name in ATTRIBUTE_NAMES
     }
+    # Store the portrait palette with the prospect so it is only used if
+    # the player is promoted. This is visual metadata, not a player rating.
+    attributes["face_region"] = random.choice(("african", "european"))
     # Core position attributes are centred on the generated overall, so
     # the game's position-specific calculation never exceeds the 7.5 cap.
     core_attributes = {
@@ -198,6 +201,15 @@ def promote_academy_prospect(club, prospect_id):
             transfer_status=TransferStatusChoices.NOT_FOR_SALE,
             potential=prospect.potential,
             **ratings,
+        )
+        # Create a small local low-poly portrait only when the prospect joins
+        # the senior squad. Pillow is already a project dependency; no AI
+        # model, GPU, network request or match-time work is involved.
+        from players.portraits import save_academy_player_portrait
+
+        save_academy_player_portrait(
+            player,
+            face_region=attrs.get("face_region"),
         )
         slot, position = prospect.slot, prospect.position
         prospect.delete()
