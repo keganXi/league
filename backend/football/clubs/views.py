@@ -1054,6 +1054,7 @@ class PlayMatchAPI(APIView):
                         scheduled_date=fixture_qs.scheduled_date,
                     ).filter(
                         league__in=(
+                            LeagueChoices.UCL,
                             LeagueChoices.PREMIER_LEAGUE,
                             LeagueChoices.CHAMPIONSHIP,
                             LeagueChoices.LA_LIGA,
