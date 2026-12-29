@@ -2953,7 +2953,7 @@ ACADEMY_POSITION_CODES = {
 }
 
 
-def _academy_position_suggestions(player, attributes, position_counts):
+def _academy_position_suggestions(player, attributes, position_counts, current_overall):
     """Rank genuinely different roles using the graduate's current attribute profile."""
     preferred = {
         "Right": {"FB": "RB", "CM": "RCM", "AM": "RAM", "WIDE": "RW", "ST": "RS"},
@@ -2988,6 +2988,10 @@ def _academy_position_suggestions(player, attributes, position_counts):
             round(_role_overall(player, projected_role), 1)
             if projected_role else None
         )
+        # Only recommend retraining when the player's projected rating in the
+        # new role is at least as strong as their current primary-position OVR.
+        if projected_overall is None or projected_overall < current_overall:
+            continue
         suggestions.append({
             "position": target,
             "score": round(score, 1),
@@ -3080,7 +3084,8 @@ class CareerSquadAPI(APIView):
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
                 "position_change_suggestions": (
                     _academy_position_suggestions(
-                        player, attributes, position_training.get(player.id, {})
+                        player, attributes, position_training.get(player.id, {}),
+                        round(float(player_overalls.get(player.id) or 0), 1),
                     ) if player.age <= 21 else []
                 ),
                 "season_stats": season_stats,
@@ -3108,6 +3113,19 @@ class CareerSquadAPI(APIView):
                     return Response({"message": "Position retraining is available to players aged 21 or younger."}, status=status.HTTP_400_BAD_REQUEST)
                 if target_position == player.position:
                     return Response({"message": "This is already the player's primary position."}, status=status.HTTP_400_BAD_REQUEST)
+                current_overall = Player.objects.filter(pk=player.pk).overall().values_list("overall", flat=True).first()
+                projected_role = next(
+                    (role for role, role_codes in POSITION_GROUPS.items() if target_position in role_codes),
+                    None,
+                )
+                projected_overall = (
+                    round(_role_overall(player, projected_role), 1)
+                    if projected_role else None
+                )
+                if current_overall is None or projected_overall is None or projected_overall < float(current_overall):
+                    return Response({
+                        "message": "The player's projected overall in that position must be at least their current overall."
+                    }, status=status.HTTP_400_BAD_REQUEST)
                 season_start = season_year()["start"]
                 appearances = PlayerMatchPerformance.objects.filter(
                     player=player,
