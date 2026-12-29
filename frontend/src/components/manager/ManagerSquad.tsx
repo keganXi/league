@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerSaleOffer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan } from "../../api/manager";
+import { CareerPlayer, CareerStart, CareerPlayerSales, CareerSalePlayer, CareerSaleOffer, CareerLoanMarket, fetchCareerSquad, fetchCareerPlayerSales, manageCareerPlayerSale, fetchCareerLoans, manageCareerLoan, changeCareerPlayerPosition } from "../../api/manager";
 import { serverUrl } from "../../utils/utils";
 
 interface Props { career: CareerStart; onBack: () => void; initialPanel?: "squad" | "transfers"; }
@@ -35,6 +35,9 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
   const [loanPlayingTime, setLoanPlayingTime] = useState("regular");
   const [loanWageContribution, setLoanWageContribution] = useState("50");
   const [loanRecallTerms, setLoanRecallTerms] = useState("immediate");
+  const [positionBusy, setPositionBusy] = useState(false);
+  const [positionMessage, setPositionMessage] = useState("");
+  const [positionError, setPositionError] = useState("");
   const [loanTermEdits, setLoanTermEdits] = useState<Record<number, {duration_gameweeks:number;playing_time:string;wage_contribution_percent:number;recall_terms:string;loan_fee:number}>>({});
 
   useEffect(() => {
@@ -197,7 +200,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
           <div className="mt-5 grid gap-2 sm:grid-cols-2 2xl:grid-cols-2">
             {visible.map((player) => <button key={player.id} type="button" onClick={() => { setSelected(player); setAskingPrice(String(salePlayer(player.id)?.value || 0)); }} className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-emerald-300/25 hover:bg-white/[0.05]">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">{imageUrl(player.image) ? <img src={imageUrl(player.image)} alt="" className="h-full w-full object-cover" /> : <span className="text-lg text-white/35">{player.name.slice(0,1)}</span>}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{player.name}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · {player.age} years · {player.squad_status}</p><p className="mt-1 text-[10px] text-emerald-200/80">Market value · {formatMoney(salePlayer(player.id)?.market_value ?? player.market_value ?? 0)}</p><div className="mt-2 flex flex-wrap gap-1">{player.traits.slice(0,2).map((trait) => <span key={trait} className="rounded bg-emerald-300/[0.08] px-1.5 py-0.5 text-[9px] text-emerald-100/75">{trait}</span>)}</div></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{player.name}</p><p className="mt-1 text-[10px] text-white/40">{player.position} · {player.age} years · {player.squad_status}</p><p className="mt-1 text-[9px] text-white/35">Alt positions: {player.alternate_positions.length ? player.alternate_positions.join(", ") : "—"}</p><p className="mt-1 text-[10px] text-emerald-200/80">Market value · {formatMoney(salePlayer(player.id)?.market_value ?? player.market_value ?? 0)}</p><div className="mt-2 flex flex-wrap gap-1">{player.traits.slice(0,2).map((trait) => <span key={trait} className="rounded bg-emerald-300/[0.08] px-1.5 py-0.5 text-[9px] text-emerald-100/75">{trait}</span>)}</div></div>
               <div className="text-right"><p className="text-xl font-semibold text-emerald-200">{player.overall.toFixed(1)}</p><p className="mt-1 text-[9px] text-white/30">OVERALL</p></div>
             </button>)}
           </div>}
@@ -321,7 +324,35 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
 
         {selected && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}>
           <section role="dialog" aria-modal="true" aria-label={`${selected.name} player profile`} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#101917] p-5 shadow-2xl sm:p-7">
-            <div className="flex items-start justify-between gap-4"><div className="flex items-center gap-4"><div className="h-20 w-20 overflow-hidden rounded-xl bg-white/10">{imageUrl(selected.image) && <img src={imageUrl(selected.image)} alt="" className="h-full w-full object-cover" />}</div><div><p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/65">{selected.position} · Age {selected.age}</p><h2 className="mt-1 text-2xl font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-white/40">{selected.squad_status} · {selected.morale}</p></div></div><button type="button" onClick={() => setSelected(null)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/55 hover:text-white">Close</button></div>
+            <div className="flex items-start justify-between gap-4"><div className="flex items-center gap-4"><div className="h-20 w-20 overflow-hidden rounded-xl bg-white/10">{imageUrl(selected.image) && <img src={imageUrl(selected.image)} alt="" className="h-full w-full object-cover" />}</div><div><p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/65">{selected.position} · Age {selected.age}</p><h2 className="mt-1 text-2xl font-semibold">{selected.name}</h2><p className="mt-1 text-xs text-white/40">{selected.squad_status} · {selected.morale}</p><p className="mt-1 text-[10px] text-white/40">Alternate positions: {selected.alternate_positions.length ? selected.alternate_positions.join(", ") : "None"}</p></div></div><button type="button" onClick={() => setSelected(null)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/55 hover:text-white">Close</button></div>
+            {selected.is_academy_graduate && <div className="mt-5 rounded-xl border border-emerald-200/15 bg-emerald-200/[0.035] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><p className="text-xs font-semibold">Position development</p><p className="mt-1 text-[10px] text-white/45">Attribute-based role suggestions. A player must appear in a suggested position 12 times in the current season before you can make it their primary position.</p></div>
+                <span className="rounded-md bg-emerald-200/[0.08] px-2 py-1 text-[9px] text-emerald-100/75">Academy graduate</span>
+              </div>
+              {positionMessage && <p role="status" className="mt-3 text-[10px] text-emerald-200">{positionMessage}</p>}
+              {positionError && <p role="alert" className="mt-3 text-[10px] text-rose-200">{positionError}</p>}
+              {selected.position_change_suggestions.length ? <div className="mt-3 space-y-2">
+                {selected.position_change_suggestions.map((suggestion) => <div key={suggestion.position} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-black/15 px-3 py-2.5">
+                  <div><p className="text-xs font-semibold text-white/85">{suggestion.position} <span className="ml-2 text-[10px] font-normal text-emerald-200/70">Attribute fit {suggestion.score.toFixed(1)}/10</span></p><p className="mt-1 text-[10px] text-white/40">{suggestion.appearances}/{suggestion.required_appearances} appearances this season</p></div>
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.min(100, suggestion.appearances / suggestion.required_appearances * 100)}%` }} /></div>
+                    <button type="button" disabled={!suggestion.eligible || positionBusy} onClick={async () => {
+                      setPositionBusy(true); setPositionError(""); setPositionMessage("");
+                      try {
+                        const result = await changeCareerPlayerPosition(career.career_id, selected.id, suggestion.position);
+                        const refreshed = await fetchCareerSquad(career.career_id);
+                        setPlayers(refreshed);
+                        setSelected(refreshed.find((player) => player.id === selected.id) || null);
+                        setPositionMessage(result.message);
+                      } catch (reason) {
+                        setPositionError(reason instanceof Error ? reason.message : "Unable to change this player's position.");
+                      } finally { setPositionBusy(false); }
+                    }} className="rounded-lg border border-emerald-200/20 px-3 py-2 text-[10px] font-semibold text-emerald-100 disabled:cursor-not-allowed disabled:opacity-30">{positionBusy ? "Saving…" : suggestion.eligible ? "Change position" : "12 games required"}</button>
+                  </div>
+                </div>)}
+              </div> : <p className="mt-3 text-[10px] text-white/40">No strong alternative positions are currently suggested by this player's attributes.</p>}
+            </div>}
             {(() => {
               const listedPlayer = salePlayer(selected.id);
               const isListed = listedPlayer?.transfer_status === "Transfer Listed";
