@@ -1026,6 +1026,7 @@ class PlayMatchAPI(APIView):
                             LeagueChoices.PREMIER_LEAGUE,
                             LeagueChoices.CHAMPIONSHIP,
                             LeagueChoices.LA_LIGA,
+                            LeagueChoices.BUNDESLIGA,
                         )
                     )
                     if exclude_club_id:
