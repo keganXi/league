@@ -2953,12 +2953,32 @@ ACADEMY_POSITION_CODES = {
 }
 
 
+def _position_family_codes(position):
+    """Return every deployed role that belongs to a canonical position."""
+    return next(
+        (codes for codes in ACADEMY_POSITION_CODES.values() if position in codes),
+        [position],
+    )
+
+
+def _position_family_appearances(position_counts, target_position):
+    """Count appearances across sided variants of the same canonical role."""
+    return sum(
+        int(position_counts.get(code, 0))
+        for code in _position_family_codes(target_position)
+    )
+
+
 def _academy_position_suggestions(player, attributes, position_counts, current_overall):
-    """Rank genuinely different roles using the graduate's current attribute profile."""
+    """Rank canonical positions using the player's current attribute profile."""
     preferred = {
-        "Right": {"FB": "RB", "CM": "RCM", "AM": "RAM", "WIDE": "RW", "ST": "RS"},
-        "Left": {"FB": "LB", "CM": "LCM", "AM": "LAM", "WIDE": "LW", "ST": "LS"},
+        "Right": {"FB": "RB", "CM": "CM", "AM": "CAM", "WIDE": "RW", "ST": "ST"},
+        "Left": {"FB": "LB", "CM": "CM", "AM": "CAM", "WIDE": "LW", "ST": "ST"},
     }.get(player.strong_foot, {})
+    canonical = {
+        "GK": "GK", "CB": "CB", "DM": "CDM", "CM": "CM",
+        "AM": "CAM", "ST": "ST",
+    }
     current_family = next(
         (family for family, codes in ACADEMY_POSITION_CODES.items() if player.position in codes),
         None,
@@ -2972,14 +2992,16 @@ def _academy_position_suggestions(player, attributes, position_counts, current_o
             continue
         # Existing alternate positions remain eligible for a primary-position
         # change once the player has completed the same 12-game retraining path.
-        target = next(
-            (code for code in codes if code in current_alternates),
-            preferred.get(family, codes[0]),
-        )
+        # Present the umbrella/base position for roles with sided variants:
+        # ST rather than LS/RS, CDM rather than RCDM/LCDM, etc.
+        target = canonical.get(family)
+        if family in ("FB", "WIDE"):
+            existing = next((code for code in codes if code in current_alternates), None)
+            target = existing if existing in ("RB", "LB", "RW", "LW") else preferred.get(family, codes[0])
         score = sum(float(attributes.get(name, 0.0) or 0.0) * weight for name, weight in weights.items())
         if score < 5.0:
             continue
-        appearances = int(position_counts.get(target, 0))
+        appearances = _position_family_appearances(position_counts, target)
         projected_role = next(
             (role for role, role_codes in POSITION_GROUPS.items() if target in role_codes),
             None,
@@ -3128,10 +3150,11 @@ class CareerSquadAPI(APIView):
                         "message": "The player's projected overall in that position must be at least their current overall."
                     }, status=status.HTTP_400_BAD_REQUEST)
                 season_start = season_year()["start"]
+                training_positions = _position_family_codes(target_position)
                 appearances = PlayerMatchPerformance.objects.filter(
                     player=player,
                     start=season_start,
-                    match_position=target_position,
+                    match_position__in=training_positions,
                     appeared=True,
                 ).count()
                 if appearances < 12:
