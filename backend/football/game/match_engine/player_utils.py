@@ -19,15 +19,56 @@ def fatigue_penalty(stamina):
     return _fatigue_penalty_for_stamina(stamina)
 
 
-def effective_attribute(player, attribute):
-    """Read an attribute with temporary fatigue applied; never mutate its base value."""
+# Roles that are positionally equivalent in the match engine. This keeps a
+# centre-back in an LCB/RCB slot, for example, from being treated as out of
+# position merely because the formation uses a sided role code.
+_ROLE_POSITION_COMPATIBILITY = {
+    "RCB": {"RCB", "CB"}, "LCB": {"LCB", "CB"},
+    "CB": {"CB", "LCB", "RCB"},
+    "LB": {"LB", "LWB"}, "RB": {"RB", "RWB"},
+    "LWB": {"LWB", "LB"}, "RWB": {"RWB", "RB"},
+    "LCM": {"LCM", "CM", "CAM"}, "RCM": {"RCM", "CM", "CDM"},
+    "CM": {"CM", "LCM", "RCM", "CAM", "CDM"},
+    "CAM": {"CAM", "LAM", "RAM", "CM"},
+    "LCDM": {"LCDM", "CDM", "CM", "CB"},
+    "RCDM": {"RCDM", "CDM", "CM", "CB"},
+    "LAM": {"LAM", "CAM", "LW", "LM"}, "RAM": {"RAM", "CAM", "RW", "RM"},
+    "LM": {"LM", "LW", "CM"}, "RM": {"RM", "RW", "CM"},
+    "LW": {"LW", "LM", "CAM"}, "RW": {"RW", "RM", "CAM"},
+    "ST": {"ST", "LS", "RS", "LW", "RW", "CAM"},
+    "LS": {"LS", "ST", "LW", "CAM"}, "RS": {"RS", "ST", "RW", "CAM"},
+    "GK": {"GK"},
+}
+
+
+def position_penalty(player, position=None):
+    """Return the temporary out-of-position deduction for the assigned role."""
+    assigned = position or getattr(player, "match_position", "")
+    assigned = str(getattr(assigned, "value", assigned) or "").upper()
+    if not assigned:
+        return 0.0
+    natural = str(getattr(getattr(player, "position", ""), "value", getattr(player, "position", "")) or "").upper()
+    alternates = getattr(player, "alt_position", []) or []
+    eligible = {natural}
+    eligible.update(
+        str(getattr(item, "value", item) or "").upper()
+        for item in alternates
+    )
+    compatible = _ROLE_POSITION_COMPATIBILITY.get(assigned, {assigned})
+    return 0.3 if not eligible.intersection(compatible) else 0.0
+
+
+def effective_attribute(player, attribute, position=None):
+    """Read an attribute with temporary fatigue and positional penalties; never mutate base values."""
     try:
         value = float(getattr(player, attribute, 0.0) or 0.0)
     except (TypeError, ValueError):
         return 0.0
     if attribute in {"stamina", "fitness"}:
         return value
-    return max(0.0, min(10.0, value - fatigue_penalty(getattr(player, "stamina", 10.0))))
+    deduction = fatigue_penalty(getattr(player, "stamina", 10.0))
+    deduction += position_penalty(player, position)
+    return max(0.0, min(10.0, value - deduction))
 
 
 _ACTION_INTENSITY = {
