@@ -310,8 +310,36 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
             </div>}
           </div>}
           {loans?.active_loans.length ? <div className="mt-5 border-t border-white/[0.06] pt-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Currently out on loan</p>
-            <div className="mt-2 flex flex-col gap-2">{loans.active_loans.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] px-3 py-2"><span className="text-[10px] text-white/60">{item.player_name} → {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek} · {formatMoney(item.loan_fee || 0)} one-off fee · {item.recall_terms === "immediate" ? "Immediate recall" : item.recall_terms === "window" ? "Window-only recall" : "No recall clause"}</span><button type="button" disabled={loanBusy || !item.can_recall} onClick={() => handleLoanAction("recall", { listing_id: item.id })} className="rounded-lg border border-amber-200/20 px-3 py-1.5 text-[10px] text-amber-100/80 disabled:cursor-not-allowed disabled:opacity-30">{item.can_recall ? "Recall player" : item.recall_terms === "none" ? "No recall clause" : "Recall in transfer window"}</button></div>)}</div>
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Loan performance tracking</p><p className="mt-1 text-[10px] text-white/35">Playing time and development are measured against each agreement.</p></div>
+              <span className="text-[10px] tabular-nums text-white/35">{loans.active_loans.length} active loan{loans.active_loans.length === 1 ? "" : "s"}</span>
+            </div>
+            <div className="mt-3 flex flex-col gap-3">{loans.active_loans.map((item) => {
+              const tracking = item.tracking;
+              const statusLabel = tracking?.playing_time_status === "on_track" ? "On track" : tracking?.playing_time_status === "slightly_behind" ? "Slightly behind" : tracking?.playing_time_status === "below_expectation" ? "Below expectation" : "Awaiting matches";
+              const statusTone = tracking?.playing_time_status === "on_track" ? "text-emerald-200 bg-emerald-300/10" : tracking?.playing_time_status === "below_expectation" ? "text-rose-200 bg-rose-300/10" : "text-amber-100 bg-amber-200/10";
+              return <div key={item.id} className="rounded-xl border border-white/[0.08] bg-black/15 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><p className="text-xs font-semibold">{item.player_name}</p><p className="mt-1 text-[10px] text-white/40">At {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek} · {item.playing_time} expectation</p></div>
+                  <span className={`rounded-md px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider ${statusTone}`}>{statusLabel}</span>
+                </div>
+                {tracking && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div><p className="text-[9px] uppercase tracking-wider text-white/30">Appearances / starts</p><p className="mt-1 text-sm font-semibold tabular-nums">{tracking.appearances} / {tracking.starts}</p></div>
+                  <div><p className="text-[9px] uppercase tracking-wider text-white/30">Minutes played</p><p className="mt-1 text-sm font-semibold tabular-nums">{tracking.minutes_played.toLocaleString("en-GB")}</p></div>
+                  <div><p className="text-[9px] uppercase tracking-wider text-white/30">Average rating</p><p className="mt-1 text-sm font-semibold tabular-nums">{tracking.average_rating == null ? "—" : tracking.average_rating.toFixed(2)}</p></div>
+                  <div><p className="text-[9px] uppercase tracking-wider text-white/30">Development</p><p className={`mt-1 text-sm font-semibold tabular-nums ${tracking.development_change > 0 ? "text-emerald-200" : tracking.development_change < 0 ? "text-rose-200" : "text-white"}`}>{tracking.development_change > 0 ? "+" : ""}{tracking.development_change.toFixed(1)} OVR</p><p className="mt-0.5 text-[9px] text-white/30">{tracking.overall_at_start.toFixed(1)} → {tracking.current_overall.toFixed(1)}</p></div>
+                </div>}
+                {tracking && <div className="mt-3">
+                  <div className="mb-1 flex items-center justify-between text-[9px] text-white/40"><span>Playing time delivered</span><span className="tabular-nums">{tracking.actual_minutes_percent.toFixed(1)}% / {tracking.expected_minutes_percent.toFixed(0)}% expected</span></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"><div className="h-full rounded-full bg-sky-200" style={{ width: `${Math.min(100, tracking.actual_minutes_percent / tracking.expected_minutes_percent * 100)}%` }} /></div>
+                  <p className="mt-1 text-[9px] text-white/30">Based on {tracking.matches_played_by_club} completed matches for the borrowing club.</p>
+                </div>}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  <span className="text-[9px] text-white/35">{formatMoney(item.loan_fee || 0)} one-off fee · {item.recall_terms === "immediate" ? "Immediate recall" : item.recall_terms === "window" ? "Window-only recall" : "No recall clause"}</span>
+                  <button type="button" disabled={loanBusy || !item.can_recall} onClick={() => handleLoanAction("recall", { listing_id: item.id })} className="rounded-lg border border-amber-200/20 px-3 py-1.5 text-[10px] text-amber-100/80 disabled:cursor-not-allowed disabled:opacity-30">{item.can_recall ? "Recall player" : item.recall_terms === "none" ? "No recall clause" : "Recall in transfer window"}</button>
+                </div>
+              </div>;
+            })}</div>
           </div> : null}
         </section>
 
