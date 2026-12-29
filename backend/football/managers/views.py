@@ -3025,6 +3025,16 @@ def _academy_position_suggestions(player, attributes, position_counts, current_o
     return sorted(suggestions, key=lambda item: (-item["score"], item["position"]))[:3]
 
 
+def _career_season_start():
+    """Resolve the active season from the simulated football-world calendar."""
+    world_date = FootballWorldCalendar.objects.filter(pk=1).values_list(
+        "current_date", flat=True
+    ).first()
+    if world_date:
+        return world_date.year if world_date.month >= 7 else world_date.year - 1
+    return season_year()["start"]
+
+
 class CareerSquadAPI(APIView):
     """Return the selected career club's current squad and player attributes."""
     def get(self, request):
@@ -3051,7 +3061,7 @@ class CareerSquadAPI(APIView):
             .prefetch_related("traits", "alt_position", "career_stats", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
             .order_by("position", "full_name")
         )
-        season_start = season_year()["start"]
+        season_start = _career_season_start()
         position_training = {}
         player_ids = [player.id for player in players]
         for row in PlayerMatchPerformance.objects.filter(
@@ -3069,9 +3079,9 @@ class CareerSquadAPI(APIView):
                 attributes[name] = round(float(rating.overall()), 1) if rating else 0.0
             recent_forms = [item.form for item in player.form.all()]
             form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
-            player_age = _age(player, season_year()["start"])
+            player_age = _age(player, season_start)
             current_season_stats = next(
-                (item for item in player.career_stats.all() if item.start == season_year()["start"]),
+                (item for item in player.career_stats.all() if item.start == season_start),
                 None,
             )
             season_stats = {
@@ -3131,7 +3141,7 @@ class CareerSquadAPI(APIView):
         try:
             with transaction.atomic():
                 player = Player.objects.select_for_update().get(pk=player_id, club=career.club)
-                player_age = _age(player, season_year()["start"])
+                player_age = _age(player, season_start)
                 if player_age > 21:
                     return Response({"message": "Position retraining is available to players aged 21 or younger."}, status=status.HTTP_400_BAD_REQUEST)
                 if target_position == player.position:
@@ -3149,7 +3159,7 @@ class CareerSquadAPI(APIView):
                     return Response({
                         "message": "The player's projected overall in that position must be at least their current overall."
                     }, status=status.HTTP_400_BAD_REQUEST)
-                season_start = season_year()["start"]
+                season_start = _career_season_start()
                 training_positions = _position_family_codes(target_position)
                 appearances = PlayerMatchPerformance.objects.filter(
                     player=player,
