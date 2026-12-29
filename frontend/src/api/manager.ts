@@ -206,7 +206,7 @@ export const deleteCareerSave = async (careerId: number): Promise<void> => {
 };
 
 export const fetchCareerSquad = async (careerId: number): Promise<CareerPlayer[]> => {
-  const res = await fetch(apiUrl.concat(`managers/career/squad/?career_id=${careerId}`));
+  const res = await fetch(apiUrl.concat(`managers/career/squad/?career_id=${careerId}`), { cache: "no-store" });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to load the squad.");
   return data.players as CareerPlayer[];
