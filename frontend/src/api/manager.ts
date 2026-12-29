@@ -331,7 +331,6 @@ export interface CompetitionStatRow {
   tackles: number;
   interceptions: number;
   shots_per_90: number;
-  progressive_carries: number;
   defensive_contributions: number;
   saves: number;
   progressive_passes: number;
