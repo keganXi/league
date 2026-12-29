@@ -79,6 +79,23 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
     };
   }, [career.career_id]);
 
+  // Opening a player's profile also pulls the latest match appearances, which
+  // covers in-app navigation that does not trigger a browser focus event.
+  useEffect(() => {
+    if (!selected) return;
+    let active = true;
+    fetchCareerSquad(career.career_id).then((data) => {
+      if (!active) return;
+      setPlayers(data);
+      setSelected((current) => current && current.id === selected.id
+        ? data.find((player) => player.id === selected.id) || current
+        : current);
+    }).catch(() => {
+      // Keep the existing profile data if this refresh fails.
+    });
+    return () => { active = false; };
+  }, [career.career_id, selected?.id]);
+
   useEffect(() => {
     let active = true;
     fetchCareerPlayerSales(career.career_id)
