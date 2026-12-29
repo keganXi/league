@@ -38,7 +38,11 @@ def _make_name(faker):
         first_name = faker.first_name_male()
     except (AttributeError, NotImplementedError):
         first_name = faker.first_name()
-    return f"{first_name.strip()} {faker.last_name().strip()}".strip()
+    try:
+        last_name = faker.last_name_male()
+    except (AttributeError, NotImplementedError):
+        last_name = faker.last_name()
+    return f"{first_name.strip()} {last_name.strip()}".strip()
 
 def generate_academy_name(country, existing_names=None):
     """Generate a localised full name not already used by this club."""
