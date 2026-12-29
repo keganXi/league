@@ -866,48 +866,7 @@ PLAYERS = [
         "value": 15000000,
         "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
     },
-    {
-        "full_name": "Michael Olise",
-        "image": _path.joinpath("michael_olise.webp"),
-        "age": 2001,
-        "height": 184,
-        "strong_foot": FootChoices.LEFT,
-        "morale": MoraleChoices.VERY_HAPPY,
-        "club": Clubs.CRYSTAL_PALACE,
-        "position": PositionChoices.RW,
-        "alt_position": [PositionChoices.CAM, PositionChoices.RM],
-        "xg": 0,
-        "squad_status": SquadStatusChoices.STAR,
-        # Goal Keeping
-        "gk": 4.0,
-        # Passing
-        "passing": 8.6,
-        # Vision
-        "vision": 8.5,
-        # Postioning
-        "positioning": 8.8,
-        # Dribbling
-        "dribbling": 8.9,
-        # Shooting
-        "shooting": 8.6,
-        # Finshing.
-        "finishing": 8.0,
-        # Interceptions
-        "interceptions": 6.9,
-        # Tackling
-        "tackling": 6.9,
-        # Sprint Speed
-        "speed": 8.1,
-        # Crossing
-        "crossing": 8.5,
-        # Physicality
-        "physicality": 7.1,
-        "traits": [TraitChoices.CREATIVE_MACHINE],
-        "form": 6.0,
-        # Market
-        "value": 50000000,
-        "transfer_status": TransferStatusChoices.NOT_FOR_SALE,
-    },
+
     # {
     #     "full_name": "Malcolm Ebiowei",
     #     "image": _path.joinpath("malcolm_ebiowei.webp"),
