@@ -2496,8 +2496,9 @@ class CareerLoanMarketAPI(APIView):
                         pk=agreement.player_id
                     ).overall().first() or {}
                     current_overall = round(float(overall_row.get("overall") or 0), 1)
-                    development_change = round(
-                        current_overall - float(agreement.overall_at_start or 0), 1
+                    development_change = (
+                        round(current_overall - float(agreement.overall_at_start), 1)
+                        if agreement.overall_at_start > 0 else None
                     )
                     active_loans.append({
                         **row,
