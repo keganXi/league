@@ -227,7 +227,9 @@ def _record_match_performances(fixture, home_stats, away_stats):
                 "match_rating": float(getattr(match_player, "form_stat", 0.0) or 0.0),
                 "goals": goals,
                 "assists": assists,
-                "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
+                # A populated match_position means the player was in the starting XI or entered as a substitute.
+                # Do not rely on minutes_played alone: that stat is not consistently populated for starters.
+                "appeared": bool(match_position) or float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
                 "match_position": str(match_position or ""),
             }
             for field, source in stat_fields.items():
