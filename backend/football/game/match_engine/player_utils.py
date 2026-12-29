@@ -80,7 +80,7 @@ def apply_match_position(player, assigned_position):
     deduction = position_penalty(player, assigned)
     for name in MATCH_SKILL_ATTRIBUTES:
         data[name] = max(0.0, min(10.0, float(baseline.get(name, 0.0)) - deduction))
-    data["_match_position_penalty_applied"] = True
+    data["match_position_penalty_applied"] = True
     return deduction
 
 
@@ -96,7 +96,7 @@ def effective_attribute(player, attribute, position=None):
     # On-pitch match copies already have the positional adjustment applied to
     # every skill attribute, so don't deduct it a second time. Bench players
     # are evaluated against the role being considered until they enter.
-    if not getattr(player, "_match_position_penalty_applied", False):
+    if not getattr(player, "match_position_penalty_applied", False):
         deduction += position_penalty(player, position)
     return max(0.0, min(10.0, value - deduction))
 
