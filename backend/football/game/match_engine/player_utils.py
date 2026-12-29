@@ -58,6 +58,32 @@ def position_penalty(player, position=None):
     return 0.3 if not eligible.intersection(compatible) else 0.0
 
 
+MATCH_SKILL_ATTRIBUTES = (
+    "gk", "control", "passing", "vision", "positioning", "dribbling",
+    "shooting", "finishing", "heading", "interceptions", "tackling",
+    "speed", "crossing", "physicality",
+)
+
+
+def apply_match_position(player, assigned_position):
+    """Apply the one-match positional deduction to this match-only player copy."""
+    data = player.__dict__
+    baseline = data.setdefault(
+        "match_base_attributes",
+        {
+            name: float(getattr(player, name, 0.0) or 0.0)
+            for name in MATCH_SKILL_ATTRIBUTES
+        },
+    )
+    assigned = str(getattr(assigned_position, "value", assigned_position) or "")
+    data["match_position"] = assigned
+    deduction = position_penalty(player, assigned)
+    for name in MATCH_SKILL_ATTRIBUTES:
+        data[name] = max(0.0, min(10.0, float(baseline.get(name, 0.0)) - deduction))
+    data["_match_position_penalty_applied"] = True
+    return deduction
+
+
 def effective_attribute(player, attribute, position=None):
     """Read an attribute with temporary fatigue and positional penalties; never mutate base values."""
     try:
@@ -67,7 +93,11 @@ def effective_attribute(player, attribute, position=None):
     if attribute in {"stamina", "fitness"}:
         return value
     deduction = fatigue_penalty(getattr(player, "stamina", 10.0))
-    deduction += position_penalty(player, position)
+    # On-pitch match copies already have the positional adjustment applied to
+    # every skill attribute, so don't deduct it a second time. Bench players
+    # are evaluated against the role being considered until they enter.
+    if not getattr(player, "_match_position_penalty_applied", False):
+        deduction += position_penalty(player, position)
     return max(0.0, min(10.0, value - deduction))
 
 
