@@ -1,5 +1,5 @@
 from game.schema.match_schema import Match, Squad, Timeline
-from game.match_engine.player_utils import effective_attribute
+from game.match_engine.player_utils import apply_match_position, effective_attribute
 from game.match_engine.spatial import role_coordinates
 from game.schema.tactical_schema import PlayerTacticalInstructions
 
@@ -168,7 +168,7 @@ class ManagerDecisionEngine:
                 None,
             )
             if player:
-                player.match_position = current_change["from_position"]
+                apply_match_position(player, current_change["from_position"])
                 description = (
                     f"{manager.get('full_name', 'The manager')} restores "
                     f"{player.full_name} from the advanced role to "
@@ -214,7 +214,7 @@ class ManagerDecisionEngine:
             ),
         )
         old_position = player.match_position
-        player.match_position = "CAM"
+        apply_match_position(player, "CAM")
         squad.__dict__["_manager_role_change"] = {
             "player": player.full_name,
             "from_position": old_position,
@@ -573,7 +573,7 @@ class ManagerDecisionEngine:
                 group = player.__dict__.get("manager_base_group")
                 position = player.__dict__.get("manager_base_position")
                 if group in restored:
-                    player.match_position = position
+                    apply_match_position(player, position)
                     restored[group].append(player)
 
             if all(restored.values()):
