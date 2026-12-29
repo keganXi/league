@@ -1217,6 +1217,15 @@ class CareerDashboardDataAPI(APIView):
             finish_competition_row(row, row["appearances"])
             for row in player_stats.values()
         ]
+        # Player volume metrics are normalized by actual minutes played so
+        # substitutes and players with different appearances are comparable.
+        for row in player_rows:
+            minutes = row["minutes_played"]
+            ninety_minutes = minutes / 90.0 if minutes else 0.0
+            row["shots_per_90"] = round(row["shots"] / ninety_minutes, 2) if ninety_minutes else 0.0
+            row["progressive_carries_per_90"] = round(row["progressive_carries"] / ninety_minutes, 2) if ninety_minutes else 0.0
+            defensive_actions = row["tackles"] + row["interceptions"]
+            row["defensive_contributions_per_90"] = round(defensive_actions / ninety_minutes, 2) if ninety_minutes else 0.0
         possession_totals = {}
         for fixture_passes in fixture_team_passes.values():
             match_total = sum(fixture_passes.values())
@@ -1231,9 +1240,9 @@ class CareerDashboardDataAPI(APIView):
             row["possession"] = round(possession_total[0] / possession_total[1], 1) if possession_total[1] else 0.0
         team_rows.sort(key=lambda row: (row["goals"], row["xg"], row["club"]), reverse=True)
         player_leaderboards, team_leaderboards = {}, {}
-        for metric in ("goals", "assists", "xg", "xa", "shots", "shots_on_target", "pass_accuracy",
-                       "chance_creation", "tackles", "interceptions", "saves", "progressive_passes",
-                       "progressive_carries", "dribbles_complete"):
+        for metric in ("goals", "assists", "xg", "xa", "shots_per_90", "pass_accuracy",
+                       "chance_creation", "saves", "progressive_passes", "progressive_carries_per_90",
+                       "defensive_contributions_per_90", "dribbles_complete"):
             player_leaderboards[metric] = sorted(
                 (row for row in player_rows if row[metric] > 0),
                 key=lambda row: (row[metric], row["appearances"], row["name"]), reverse=True,
