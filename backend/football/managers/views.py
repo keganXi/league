@@ -2859,7 +2859,6 @@ class CareerLoanMarketAPI(APIView):
                 start=season_year()["start"], league=career.club.league
             ).aggregate(max_gw=Max("gw"))["max_gw"] or current_gw
             end_gw = min(current_gw + offer.duration_gameweeks - 1, max_gameweek)
-            overall_row = Player.objects.filter(pk=player.pk).overall().first() or {}
             agreement = CareerLoanAgreement.objects.create(
                 listing=listing,
                 offer=offer,
@@ -2873,7 +2872,6 @@ class CareerLoanMarketAPI(APIView):
                 wage_contribution_percent=offer.wage_contribution_percent,
                 recall_terms=offer.recall_terms,
                 loan_fee=agreed_fee,
-                overall_at_start=float(overall_row.get("overall") or 0),
             )
             from managers.loan_management import _remove_player_from_parent_tactics
             _remove_player_from_parent_tactics(career, player.id)
