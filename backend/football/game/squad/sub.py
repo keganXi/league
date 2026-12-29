@@ -5,7 +5,7 @@ from typing import List
 # schema
 from game.schema.match_schema import Match, PlayerMatchStats, Squad, SubChanges, Timeline
 from game.match_engine.manager_decisions import ManagerDecisionEngine
-from game.match_engine.player_utils import effective_attribute
+from game.match_engine.player_utils import apply_match_position, effective_attribute
 
 
 @dataclass
@@ -50,12 +50,12 @@ class Sub:
         )
         player_on.__dict__.update({
             "fatigue_last_minute": round(cls.min, 1),
-            "match_position": players[off_idx].match_position,
             "manager_pressing_bonus": getattr(players[off_idx], "manager_pressing_bonus", 0.0),
             "manager_line_risk": getattr(players[off_idx], "manager_line_risk", 0.0),
             "manager_base_group": getattr(players[off_idx], "manager_base_group", None),
             "manager_base_position": getattr(players[off_idx], "manager_base_position", players[off_idx].match_position),
         })
+        apply_match_position(player_on, players[off_idx].match_position)
         players[off_idx] = player_on
 
         bench_idx = next(
