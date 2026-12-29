@@ -126,7 +126,7 @@ class Sub:
             attributes = role_groups["FULLBACK"]
         else:
             attributes = role_groups["GK"] if role == "GK" else role_groups["CM"]
-        return sum(effective_attribute(player, attribute) for attribute in attributes) / len(attributes)
+        return sum(effective_attribute(player, attribute, position=role) for attribute in attributes) / len(attributes)
 
     def _replacement_score(cls, player, role, manager=None, match_importance=0.5):
         role_fit = cls._role_attribute_score(player, role)
