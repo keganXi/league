@@ -320,7 +320,7 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
               const statusTone = tracking?.playing_time_status === "on_track" ? "text-emerald-200 bg-emerald-300/10" : tracking?.playing_time_status === "below_expectation" ? "text-rose-200 bg-rose-300/10" : "text-amber-100 bg-amber-200/10";
               return <div key={item.id} className="rounded-xl border border-white/[0.08] bg-black/15 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><p className="text-xs font-semibold">{item.player_name}</p><p className="mt-1 text-[10px] text-white/40">At {item.borrower_club} · GW {item.start_gameweek}–{item.end_gameweek} · {item.playing_time} expectation</p></div>
+                  <div><p className="text-xs font-semibold">{item.player_name}</p><p className="mt-1 text-[10px] text-white/40">{item.loan_direction === "incoming" ? `Borrowed by ${item.borrower_club}` : `Loaned to ${item.borrower_club}`} · GW {item.start_gameweek}–{item.end_gameweek} · {item.playing_time} expectation</p></div>
                   <span className={`rounded-md px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider ${statusTone}`}>{statusLabel}</span>
                 </div>
                 {tracking && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
