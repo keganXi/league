@@ -2980,9 +2980,18 @@ def _academy_position_suggestions(player, attributes, position_counts):
         if score < 5.0:
             continue
         appearances = int(position_counts.get(target, 0))
+        projected_role = next(
+            (role for role, role_codes in POSITION_GROUPS.items() if target in role_codes),
+            None,
+        )
+        projected_overall = (
+            round(_role_overall(player, projected_role), 1)
+            if projected_role else None
+        )
         suggestions.append({
             "position": target,
             "score": round(score, 1),
+            "projected_overall": projected_overall,
             "appearances": appearances,
             "required_appearances": 12,
             "eligible": appearances >= 12,
