@@ -82,23 +82,33 @@ class Command(BaseCommand):
         # Capture player-owned records that are not automatically removed when
         # the Player row is deleted. Only remove them if no other player uses them.
         attribute_ids = {
-            field.attname: getattr(player, field.attname)
+            getattr(player, field.attname)
             for field in Player._meta.concrete_fields
             if field.is_relation
             and field.many_to_one
             and field.remote_field.model is AttributeRating
             and getattr(player, field.attname) is not None
         }
+        attribute_fields = [
+            field
+            for field in Player._meta.concrete_fields
+            if field.is_relation
+            and field.many_to_one
+            and field.remote_field.model is AttributeRating
+        ]
         form_ids = list(player.form.values_list("id", flat=True))
 
         try:
             with transaction.atomic():
                 player.delete()
 
-                for field_name, attribute_id in attribute_ids.items():
-                    still_used = Player.objects.filter(
-                        **{field_name: attribute_id}
-                    ).exists()
+                for attribute_id in attribute_ids:
+                    still_used = any(
+                        Player.objects.filter(
+                            **{field.name: attribute_id}
+                        ).exists()
+                        for field in attribute_fields
+                    )
                     if not still_used:
                         AttributeRating.objects.filter(pk=attribute_id).delete()
 
