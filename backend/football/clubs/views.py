@@ -233,7 +233,7 @@ def _record_match_performances(fixture, home_stats, away_stats):
             for field, source in stat_fields.items():
                 value = getattr(match_player, source, 0) or 0
                 defaults[field] = float(value) if field in ("xg", "xa", "minutes_played") else int(value)
-            _, created = PlayerMatchPerformance.objects.get_or_create(
+            _, created = PlayerMatchPerformance.objects.update_or_create(
                 fixture=fixture,
                 player_id=match_player.id,
                 defaults=defaults,
