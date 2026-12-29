@@ -432,6 +432,19 @@ export interface CareerLoanListing {
   agreement_status?: string;
   loan_fee?: number;
   can_recall?: boolean;
+  tracking?: {
+    matches_played_by_club: number;
+    appearances: number;
+    starts: number;
+    minutes_played: number;
+    average_rating: number | null;
+    actual_minutes_percent: number;
+    expected_minutes_percent: number;
+    playing_time_status: "awaiting_matches" | "below_expectation" | "slightly_behind" | "on_track";
+    overall_at_start: number;
+    current_overall: number;
+    development_change: number;
+  };
 }
 
 export interface CareerLoanMarket {
