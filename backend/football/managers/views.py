@@ -3067,7 +3067,6 @@ class CareerSquadAPI(APIView):
         for row in PlayerMatchPerformance.objects.filter(
             player_id__in=player_ids,
             start=season_start,
-            appeared=True,
             match_position__gt="",
         ).values("player_id", "match_position").annotate(total=Count("id")):
             position_training.setdefault(row["player_id"], {})[row["match_position"]] = row["total"]
@@ -3165,7 +3164,6 @@ class CareerSquadAPI(APIView):
                     player=player,
                     start=season_start,
                     match_position__in=training_positions,
-                    appeared=True,
                 ).count()
                 if appearances < 12:
                     return Response({
