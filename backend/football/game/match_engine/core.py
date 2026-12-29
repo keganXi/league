@@ -1220,7 +1220,7 @@ def _match_engine_step(
                         timeline=TIMELINE,
                     )
 
-            player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
+            player_a = search_by_position([*mid_a, *att_a], BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = _spatial_opponent(team_b, mid_b, player_a, TIMELINE, PositionChoices.CDM)  # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
@@ -1349,7 +1349,7 @@ def _match_engine_step(
                         timeline=TIMELINE,
                     )
 
-            player_a = search_by_position(mid_a, BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
+            player_a = search_by_position([*mid_a, *att_a], BALL_TO, target_player_id=TARGET_PLAYER_ID)  # get player_a by position.
             player_b = _spatial_opponent(team_b, mid_b, player_a, TIMELINE, BALL_TO) # get player_b by position.
             decision = player_decision(player_a.match_position, player_a.traits, getattr(team_a, "tactical_instruction", "balanced"), getattr(team_a, "tactical_strength", 1.0), getattr(getattr(team_a, "tactics", None), "in_possession", None), getattr(getattr(team_a, "tactics", None), "transitions", None), POSSESSION_JUST_WON, player_role=_player_tactical_role(team_a, player_a), shot_opportunity=_shot_opportunity_score(TIMELINE, player_a), carry_opportunity=spatial_carry_opportunity(TIMELINE, player_a), shooting_attribute=effective_attribute(player_a, "shooting"), dribbling_attribute=effective_attribute(player_a, "dribbling"), passing_attribute=effective_attribute(player_a, "passing"), speed_attribute=effective_attribute(player_a, "speed"), vision_attribute=effective_attribute(player_a, "vision"))
             TIMELINE.__dict__["_spatial_last_action"] = {
