@@ -217,6 +217,8 @@ def _record_match_performances(fixture, home_stats, away_stats):
         for match_player in _match_squad_players(stats):
             goals = int(getattr(match_player, "goals_stat", 0) or 0)
             assists = int(getattr(match_player, "assists_stat", 0) or 0)
+            match_position = getattr(match_player, "match_position", "") or ""
+            match_position = getattr(match_position, "value", match_position)
             defaults = {
                 "club": club,
                 "start": fixture.start,
@@ -226,7 +228,7 @@ def _record_match_performances(fixture, home_stats, away_stats):
                 "goals": goals,
                 "assists": assists,
                 "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
-                "match_position": str(getattr(match_player, "match_position", "") or ""),
+                "match_position": str(match_position or ""),
             }
             for field, source in stat_fields.items():
                 value = getattr(match_player, source, 0) or 0
