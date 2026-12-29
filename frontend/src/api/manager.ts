@@ -170,7 +170,6 @@ export interface CareerPlayer {
   attributes: Record<string, number>;
   traits: string[];
   alternate_positions: string[];
-  is_academy_graduate: boolean;
   position_change_suggestions: {
     position: string;
     score: number;
