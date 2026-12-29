@@ -12,7 +12,7 @@ from players.models import (
     TraitChoices,
     TransferStatusChoices,
 )
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from clubs.models import BundesligaChoices, ChampionshipChoices, LaLigaChoices, PremierLeagueChoices
 
@@ -31,7 +31,7 @@ class Player(BaseModel):
     club: Union[PremierLeagueChoices, ChampionshipChoices, LaLigaChoices, BundesligaChoices]
     awards: List
     position: PositionChoices
-    alt_position: List[PositionChoices] or List
+    alt_position: List[PositionChoices]
     xg: float
     squad_status: SquadStatusChoices
 
@@ -58,6 +58,17 @@ class Player(BaseModel):
     # Market
     value: int
     transfer_status: TransferStatusChoices
+
+    @field_validator("alt_position", mode="before")
+    @classmethod
+    def normalize_alt_positions(cls, value):
+        # A single position code (e.g. "LB") must be treated as one
+        # alternate position, not as an iterable of its characters.
+        if value is None or value == "":
+            return []
+        if isinstance(value, str):
+            return [value]
+        return list(value)
 
     def __new__(cls, *args, **kwargs):
         # for k, v in kwargs.items():
