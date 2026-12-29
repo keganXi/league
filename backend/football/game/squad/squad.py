@@ -254,11 +254,10 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
                 if _player_key(player) not in used
                 and player.position != PositionChoices.GK
             ]
-            role_fit = [player for player in available if _fits_role(player, role)]
-            # Compare every available natural/alternate-position option for
-            # this slot, rather than blindly retaining the first positional
-            # pool pick. Only fall back to out-of-position players if needed.
-            options = role_fit or available
+            # Compare the whole available squad. Natural and listed
+            # alternate roles receive no deduction; other roles compete with
+            # the explicit 0.3 match-only penalty in the selection score.
+            options = available
             selected = max(
                 options,
                 key=lambda player: _development_selection_score(
@@ -321,7 +320,8 @@ def _formation_fit_score(formation, players, manager, match_importance, opponent
     for role in requirements[formation]:
         options = [
             player for player in players
-            if _player_key(player) not in used and _fits_role(player, role)
+            if _player_key(player) not in used
+            and player.position != PositionChoices.GK
         ]
         if not options:
             scores.append(2.5)
