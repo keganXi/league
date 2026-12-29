@@ -427,6 +427,8 @@ export interface CareerLoanListing {
   status: "listed" | "loaned" | "completed" | "withdrawn";
   offers: { id: number; borrower_club: string; status: string; created_at: string }[];
   borrower_club?: string;
+  parent_club?: string;
+  loan_direction?: "incoming" | "outgoing";
   start_gameweek?: number;
   end_gameweek?: number;
   agreement_status?: string;
