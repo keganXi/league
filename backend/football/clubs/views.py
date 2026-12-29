@@ -60,6 +60,17 @@ from utilities.utils import season_year, start_season_year, watch_token
 logger = logging.getLogger(__name__)
 
 
+def _build_player_match_stats(player):
+    """Normalize player fields before constructing the match-engine schema."""
+    player_data = player.as_dict()
+    alt_positions = player_data.get("alt_position")
+    if isinstance(alt_positions, str):
+        player_data["alt_position"] = [alt_positions] if alt_positions else []
+    elif alt_positions is None:
+        player_data["alt_position"] = []
+    return PlayerMatchStats(**player_data, strict=False)
+
+
 def career_fixture_availability_error(career, fixture):
     """Prevent a career manager from preparing a future or out-of-order fixture."""
     current_season = season_year()
@@ -1065,7 +1076,7 @@ class PlayMatchAPI(APIView):
                     home_squad = {
                         "team": squad(
                             [
-                                PlayerMatchStats(**x_item.as_dict(), strict=False)
+                                _build_player_match_stats(x_item)
                                 for x_item in home_players
                             ],
                             str(home_manager.formation),
@@ -1081,7 +1092,7 @@ class PlayMatchAPI(APIView):
                     away_squad = {
                         "team": squad(
                             [
-                                PlayerMatchStats(**x_item.as_dict(), strict=False)
+                                _build_player_match_stats(x_item)
                                 for x_item in away_players
                             ],
                             str(away_manager.formation),
