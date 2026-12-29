@@ -54,6 +54,31 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
     return () => { active = false; };
   }, [career.career_id]);
 
+  // Match results can be completed while this screen remains mounted. Refresh
+  // squad development counters whenever the manager returns to the app.
+  useEffect(() => {
+    let active = true;
+    const refreshSquad = () => {
+      if (document.visibilityState !== "visible") return;
+      fetchCareerSquad(career.career_id).then((data) => {
+        if (!active) return;
+        setPlayers(data);
+        setSelected((current) => current
+          ? data.find((player) => player.id === current.id) || current
+          : current);
+      }).catch(() => {
+        // Keep the last successful squad snapshot if a background refresh fails.
+      });
+    };
+    window.addEventListener("focus", refreshSquad);
+    document.addEventListener("visibilitychange", refreshSquad);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshSquad);
+      document.removeEventListener("visibilitychange", refreshSquad);
+    };
+  }, [career.career_id]);
+
   useEffect(() => {
     let active = true;
     fetchCareerPlayerSales(career.career_id)
