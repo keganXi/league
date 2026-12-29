@@ -445,7 +445,7 @@ export interface CareerLoanListing {
     playing_time_status: "awaiting_matches" | "below_expectation" | "slightly_behind" | "on_track";
     overall_at_start: number;
     current_overall: number;
-    development_change: number;
+    development_change: number | null;
   };
 }
 
