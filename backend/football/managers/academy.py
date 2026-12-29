@@ -253,7 +253,6 @@ def promote_academy_prospect(club, prospect_id):
             morale=MoraleChoices.CONTENT,
             club=club,
             position=prospect.position,
-            is_academy_graduate=True,
             squad_status=SquadStatusChoices.SPORADIC,
             value=max(10000, int((prospect.overall ** 3) * 10000)),
             transfer_status=TransferStatusChoices.NOT_FOR_SALE,
