@@ -523,7 +523,6 @@ class CareerLoanAgreement(models.Model):
     wage_contribution_percent = models.PositiveSmallIntegerField(default=50)
     recall_terms = models.CharField(max_length=12, choices=CareerLoanListing.RECALL_CHOICES)
     loan_fee = models.PositiveBigIntegerField(default=0)
-    overall_at_start = models.FloatField(default=0.0)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="active")
     created_at = models.DateTimeField(auto_now_add=True)
 
