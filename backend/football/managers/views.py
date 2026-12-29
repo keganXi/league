@@ -14,7 +14,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup, Footb
 from news.models import News
 import re
 from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun, AcademyProspect
-from players.models import AttributeRating, Player, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
+from players.models import AttributeRating, Player, Position, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
@@ -2928,6 +2928,63 @@ career_loan_market_api = CareerLoanMarketAPI.as_view()
 career_player_sales_api = CareerPlayerSalesAPI.as_view()
 
 
+
+
+ACADEMY_POSITION_PROFILES = {
+    "GK": {"gk": 1.0},
+    "CB": {"heading": 0.20, "interceptions": 0.20, "tackling": 0.20, "positioning": 0.20, "physicality": 0.20},
+    "FB": {"speed": 0.20, "stamina": 0.20, "crossing": 0.20, "tackling": 0.20, "positioning": 0.20},
+    "DM": {"interceptions": 0.20, "tackling": 0.20, "passing": 0.20, "positioning": 0.20, "stamina": 0.20},
+    "CM": {"passing": 0.25, "control": 0.20, "vision": 0.20, "stamina": 0.20, "dribbling": 0.15},
+    "AM": {"vision": 0.25, "control": 0.20, "passing": 0.20, "dribbling": 0.20, "shooting": 0.15},
+    "WIDE": {"speed": 0.25, "dribbling": 0.25, "crossing": 0.20, "finishing": 0.15, "control": 0.15},
+    "ST": {"shooting": 0.25, "finishing": 0.25, "positioning": 0.20, "heading": 0.15, "speed": 0.15},
+}
+
+ACADEMY_POSITION_CODES = {
+    "GK": ["GK"],
+    "CB": ["CB", "RCB", "LCB"],
+    "FB": ["RB", "LB", "RWB", "LWB"],
+    "DM": ["CDM", "RCDM", "LCDM"],
+    "CM": ["CM", "RCM", "LCM"],
+    "AM": ["CAM", "RAM", "LAM"],
+    "WIDE": ["RW", "LW", "RM", "LM"],
+    "ST": ["ST", "RS", "LS"],
+}
+
+
+def _academy_position_suggestions(player, attributes, position_counts):
+    """Rank genuinely different roles using the graduate's current attribute profile."""
+    preferred = {
+        "Right": {"FB": "RB", "CM": "RCM", "AM": "RAM", "WIDE": "RW", "ST": "RS"},
+        "Left": {"FB": "LB", "CM": "LCM", "AM": "LAM", "WIDE": "LW", "ST": "LS"},
+    }.get(player.strong_foot, {})
+    current_family = next(
+        (family for family, codes in ACADEMY_POSITION_CODES.items() if player.position in codes),
+        None,
+    )
+    current_alternates = set(player.alt_position.values_list("title", flat=True))
+    current_alternates.add(player.position)
+    suggestions = []
+    for family, weights in ACADEMY_POSITION_PROFILES.items():
+        codes = ACADEMY_POSITION_CODES[family]
+        if family == current_family or any(code in current_alternates for code in codes):
+            continue
+        target = preferred.get(family, codes[0])
+        score = sum(float(attributes.get(name, 0.0) or 0.0) * weight for name, weight in weights.items())
+        if score < 5.0:
+            continue
+        appearances = int(position_counts.get(target, 0))
+        suggestions.append({
+            "position": target,
+            "score": round(score, 1),
+            "appearances": appearances,
+            "required_appearances": 12,
+            "eligible": appearances >= 12,
+        })
+    return sorted(suggestions, key=lambda item: (-item["score"], item["position"]))[:3]
+
+
 class CareerSquadAPI(APIView):
     """Return the selected career club's current squad and player attributes."""
     def get(self, request):
@@ -2954,6 +3011,16 @@ class CareerSquadAPI(APIView):
             .prefetch_related("traits", "alt_position", "career_stats", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
             .order_by("position", "full_name")
         )
+        season_start = season_year()["start"]
+        position_training = {}
+        player_ids = [player.id for player in players]
+        for row in PlayerMatchPerformance.objects.filter(
+            player_id__in=player_ids,
+            start=season_start,
+            appeared=True,
+            match_position__gt="",
+        ).values("player_id", "match_position").annotate(total=Count("id")):
+            position_training.setdefault(row["player_id"], {})[row["match_position"]] = row["total"]
         squad = []
         for player in players:
             attributes = {}
@@ -2997,12 +3064,62 @@ class CareerSquadAPI(APIView):
                 "attributes": attributes,
                 "traits": list(player.traits.values_list("title", flat=True)),
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
+                "is_academy_graduate": player.is_academy_graduate,
+                "position_change_suggestions": (
+                    _academy_position_suggestions(
+                        player, attributes, position_training.get(player.id, {})
+                    ) if player.is_academy_graduate else []
+                ),
                 "season_stats": season_stats,
             })
         return Response({
             "career_id": career.id,
             "club_name": career.club.name,
             "players": squad,
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        career_id = request.data.get("career_id")
+        player_id = request.data.get("player_id")
+        target_position = str(request.data.get("position", "")).upper().strip()
+        try:
+            career = ManagerCareer.objects.select_related("club").get(pk=career_id)
+        except (ManagerCareer.DoesNotExist, TypeError, ValueError):
+            return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
+        if target_position not in PositionChoices.values:
+            return Response({"message": "Choose a valid playing position."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                player = Player.objects.select_for_update().get(pk=player_id, club=career.club)
+                if not player.is_academy_graduate:
+                    return Response({"message": "Position retraining is available for academy graduates only."}, status=status.HTTP_400_BAD_REQUEST)
+                if target_position == player.position:
+                    return Response({"message": "This is already the player's primary position."}, status=status.HTTP_400_BAD_REQUEST)
+                season_start = season_year()["start"]
+                appearances = PlayerMatchPerformance.objects.filter(
+                    player=player,
+                    start=season_start,
+                    match_position=target_position,
+                    appeared=True,
+                ).count()
+                if appearances < 12:
+                    return Response({
+                        "message": f"{player.full_name} needs 12 appearances at {target_position} this season ({appearances}/12)."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                previous_position, _ = Position.objects.get_or_create(title=player.position)
+                player.alt_position.add(previous_position)
+                target_alt = Position.objects.filter(title=target_position).first()
+                if target_alt:
+                    player.alt_position.remove(target_alt)
+                player.position = target_position
+                player.save(update_fields=["position"])
+        except Player.DoesNotExist:
+            return Response({"message": "Player not found in this club's squad."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({
+            "message": f"{player.full_name}'s primary position is now {target_position}. {previous_position.title} has been retained as an alternate position.",
+            "player_id": player.id,
+            "position": player.position,
+            "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
         }, status=status.HTTP_200_OK)
 
 
