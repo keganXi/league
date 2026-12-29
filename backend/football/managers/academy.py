@@ -4,6 +4,7 @@ from django.db import transaction
 
 from clubs.models import Club
 from managers.models import AcademyProspect
+from managers.data.academy_names import generate_academy_name
 from utilities.utils import season_year
 
 from players.models import (
@@ -21,12 +22,13 @@ ATTRIBUTE_NAMES = (
     "shooting", "finishing", "heading", "interceptions", "tackling",
     "speed", "fitness", "stamina", "crossing", "physicality",
 )
-from managers.data.academy_names import generate_academy_name
 
 
 def _generated_name(club, existing_names=None):
     if existing_names is None:
-        existing_names = AcademyProspect.objects.filter(club=club).values_list("full_name", flat=True)
+        existing_names = AcademyProspect.objects.filter(club=club).values_list(
+            "full_name", flat=True
+        )
     return generate_academy_name(club.country, existing_names=existing_names)
 
 def _new_prospect(club, slot, position, age, season_start=None, existing_names=None):
