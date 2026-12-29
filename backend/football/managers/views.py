@@ -573,6 +573,7 @@ class CareerCalendarAPI(APIView):
             played=False,
             watch_token__isnull=False,
             league__in=(
+                LeagueChoices.UCL,
                 LeagueChoices.PREMIER_LEAGUE,
                 LeagueChoices.CHAMPIONSHIP,
                 LeagueChoices.LA_LIGA,
@@ -640,6 +641,7 @@ class CareerCalendarAPI(APIView):
             played=False,
             watch_token__isnull=False,
             league__in=(
+                LeagueChoices.UCL,
                 LeagueChoices.PREMIER_LEAGUE,
                 LeagueChoices.CHAMPIONSHIP,
                 LeagueChoices.LA_LIGA,
