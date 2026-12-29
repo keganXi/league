@@ -62,13 +62,22 @@ class Player(BaseModel):
     @field_validator("alt_position", mode="before")
     @classmethod
     def normalize_alt_positions(cls, value):
-        # A single position code (e.g. "LB") must be treated as one
-        # alternate position, not as an iterable of its characters.
+        # Accept both a single code ("LB") and legacy character lists (["L", "B"]).
+        valid_positions = {choice.value for choice in PositionChoices}
         if value is None or value == "":
             return []
         if isinstance(value, str):
-            return [value]
-        return list(value)
+            return [value] if value in valid_positions else []
+        values = list(value)
+        if values and all(isinstance(item, str) and len(item) == 1 for item in values):
+            joined = "".join(values)
+            if joined in valid_positions:
+                return [joined]
+        normalized = [
+            item.value if hasattr(item, "value") else item
+            for item in values
+        ]
+        return [item for item in normalized if item in valid_positions]
 
     def __new__(cls, *args, **kwargs):
         # for k, v in kwargs.items():
