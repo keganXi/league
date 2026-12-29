@@ -173,6 +173,7 @@ export interface CareerPlayer {
   position_change_suggestions: {
     position: string;
     score: number;
+    projected_overall: number | null;
     appearances: number;
     required_appearances: number;
     eligible: boolean;
