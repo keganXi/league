@@ -176,7 +176,7 @@ def _fits_role(player, role):
     return bool(positions.intersection(eligible))
 
 
-def _development_selection_score(player, manager, match_importance, opponent_strength, team_strength):
+def _development_selection_score(player, manager, match_importance, opponent_strength, team_strength, role=None):
     base = overall(
         position=player.position, shooting=player.shooting, finishing=player.finishing,
         positioning=player.positioning, dribbling=player.dribbling, vision=player.vision,
@@ -201,7 +201,8 @@ def _development_selection_score(player, manager, match_importance, opponent_str
     development_bonus = (development / 10.0) * (0.35 + (0.65 * (1.0 - importance))) * youth_factor * 1.1
     form = float(getattr(player, "form_stat", 6.5))
     stamina = float(getattr(player, "stamina", 5.0))
-    return base + (form * 0.06) + (stamina * 0.05) + development_bonus
+    positional_penalty = 0.3 if role is not None and not _fits_role(player, role) else 0.0
+    return base + (form * 0.06) + (stamina * 0.05) + development_bonus - positional_penalty
 
 
 def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
@@ -228,7 +229,7 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
         return max(
             available,
             key=lambda player: _development_selection_score(
-                player, manager, match_importance, opponent_strength, team_strength
+                player, manager, match_importance, opponent_strength, team_strength, role
             ),
         )
 
@@ -248,13 +249,22 @@ def _finalize_unique_squad(att_xi, mid_xi, def_xi, gk_xi, subs, roster,
     for group in (def_xi, mid_xi, att_xi):
         for slot in group:
             role = slot["match_position"]
-            selected = next(
-                (player for player in slot.get("players", [])
-                 if _player_key(player) not in used),
-                None,
-            )
-            if selected is None:
-                selected = best_candidate(role)
+            available = [
+                player for player in candidates
+                if _player_key(player) not in used
+                and player.position != PositionChoices.GK
+            ]
+            role_fit = [player for player in available if _fits_role(player, role)]
+            # Compare every available natural/alternate-position option for
+            # this slot, rather than blindly retaining the first positional
+            # pool pick. Only fall back to out-of-position players if needed.
+            options = role_fit or available
+            selected = max(
+                options,
+                key=lambda player: _development_selection_score(
+                    player, manager, match_importance, opponent_strength, team_strength, role
+                ),
+            ) if options else None
             slot["players"] = [selected] if selected is not None else []
             if selected is not None:
                 used.add(_player_key(selected))
@@ -319,12 +329,12 @@ def _formation_fit_score(formation, players, manager, match_importance, opponent
         selected = max(
             options,
             key=lambda player: _development_selection_score(
-                player, manager, match_importance, opponent_strength, team_strength
+                player, manager, match_importance, opponent_strength, team_strength, role
             ),
         )
         used.add(_player_key(selected))
         scores.append(_development_selection_score(
-            selected, manager, match_importance, opponent_strength, team_strength
+            selected, manager, match_importance, opponent_strength, team_strength, role
         ))
     return sum(scores) / len(scores)
 
