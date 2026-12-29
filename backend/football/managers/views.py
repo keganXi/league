@@ -1199,7 +1199,7 @@ class CareerDashboardDataAPI(APIView):
                 team["appearances"] += 1
                 player["appearances"] += 1
 
-        def finish_competition_row(row, appearance_count):
+        def finish_competition_row(row):
             row["pass_accuracy"] = round(row["passes_complete"] / row["passes"] * 100, 1) if row["passes"] else 0.0
             row["cross_accuracy"] = round(row["crosses_complete"] / row["crosses"] * 100, 1) if row["crosses"] else 0.0
             row["dribble_accuracy"] = round(row["dribbles_complete"] / row["dribbles"] * 100, 1) if row["dribbles"] else 0.0
@@ -1207,7 +1207,7 @@ class CareerDashboardDataAPI(APIView):
             return row
 
         team_rows = [
-            finish_competition_row(row, len(team_fixture_ids.get(row["club_id"], set())))
+            finish_competition_row(row)
             for row in team_stats.values()
         ]
         # Team xG/xA remain averages per completed team match.
@@ -1216,7 +1216,7 @@ class CareerDashboardDataAPI(APIView):
             row["xg"] = round(row["xg"] / match_count, 2) if match_count else 0.0
             row["xa"] = round(row["xa"] / match_count, 2) if match_count else 0.0
         player_rows = [
-            finish_competition_row(row, row["appearances"])
+            finish_competition_row(row)
             for row in player_stats.values()
         ]
         # Shot accuracy is shots on target as a percentage of total shots.
