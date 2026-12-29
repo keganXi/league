@@ -61,13 +61,33 @@ logger = logging.getLogger(__name__)
 
 
 def _build_player_match_stats(player):
-    """Normalize player fields before constructing the match-engine schema."""
+    """Normalize alternate-position data before constructing match schemas."""
     player_data = player.as_dict()
     alt_positions = player_data.get("alt_position")
-    if isinstance(alt_positions, str):
-        player_data["alt_position"] = [alt_positions] if alt_positions else []
-    elif alt_positions is None:
-        player_data["alt_position"] = []
+
+    valid_positions = {choice.value for choice in PositionChoices}
+    if alt_positions is None or alt_positions == "":
+        normalized_positions = []
+    elif isinstance(alt_positions, str):
+        normalized_positions = [alt_positions] if alt_positions in valid_positions else []
+    else:
+        normalized_positions = list(alt_positions)
+        # Some legacy values were serialized as a character list (e.g. ["L", "B"]).
+        # Reassemble only when the joined value is a valid position code.
+        if normalized_positions and all(
+            isinstance(value, str) and len(value) == 1
+            for value in normalized_positions
+        ):
+            joined_position = "".join(normalized_positions)
+            if joined_position in valid_positions:
+                normalized_positions = [joined_position]
+        normalized_positions = [
+            value.value if hasattr(value, "value") else value
+            for value in normalized_positions
+            if (value.value if hasattr(value, "value") else value) in valid_positions
+        ]
+
+    player_data["alt_position"] = normalized_positions
     return PlayerMatchStats(**player_data, strict=False)
 
 
@@ -923,8 +943,8 @@ class FixtureLineupAPI(APIView):
 
             home_players = season_fixture.home.player_club.all()
             away_players = season_fixture.away.player_club.all()
-            home_roster = [PlayerMatchStats(**item.as_dict(), strict=False) for item in home_players]
-            away_roster = [PlayerMatchStats(**item.as_dict(), strict=False) for item in away_players]
+            home_roster = [_build_player_match_stats(item) for item in home_players]
+            away_roster = [_build_player_match_stats(item) for item in away_players]
 
             home_manager = season_fixture.home.manager_club.first()
             away_manager = season_fixture.away.manager_club.first()
