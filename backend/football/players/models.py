@@ -804,7 +804,6 @@ class PlayerMatchPerformance(SeasonTimeStamp):
     chance_creation_complete = models.PositiveIntegerField(default=0)
     saves = models.PositiveIntegerField(default=0)
     minutes_played = models.FloatField(default=0.0)
-    started = models.BooleanField(default=False)
     appeared = models.BooleanField(default=True)
 
     class Meta:
