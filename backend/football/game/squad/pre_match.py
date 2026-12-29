@@ -2,6 +2,7 @@
 from game.schema.match_schema import Match, PlayerMatchStats
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_analysis import build_match_analysis
+from game.match_engine.player_utils import apply_match_position
 from game.match_engine.pre_match_strategy import configure_pre_match_tactics
 from game.schema.tactical_schema import PlayerTacticalInstructions
 
@@ -257,6 +258,15 @@ def pre_match(home: PreMatchDataType, away: PreMatchDataType):
     }
 
     match = Match(**data)
+    # Apply positional deductions to the match-only copies before any manager
+    # assessment or tactical decision reads their attributes. Bench players
+    # receive the same treatment when they are assigned a role on substitution.
+    for stats in (match.stats.home, match.stats.away):
+        for group in ("goalkeeper", "defence", "midfield", "attack"):
+            for player in getattr(stats.squad, group, []):
+                if player.match_position:
+                    apply_match_position(player, player.match_position)
+
     # Managers assess the opponent before selecting their tactical approach.
     home_assessment = configure_pre_match_tactics(match.stats.home.squad, match.stats.away.squad)
     away_assessment = configure_pre_match_tactics(match.stats.away.squad, match.stats.home.squad)
