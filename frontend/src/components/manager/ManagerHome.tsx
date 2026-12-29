@@ -667,7 +667,7 @@ const ManagerHome: React.FC<ManagerHomeProps> = ({ manager, career, onExit, onOp
                             ["Average xG per appearance", "xg", "xG"], ["Average xA per appearance", "xa", "xA"],
                             ["Shots per 90", "shots_per_90", ""], ["Pass accuracy", "pass_accuracy", "%"],
                             ["Chances created", "chance_creation", ""], ["Progressive passes", "progressive_passes", ""],
-                            ["Progressive carries per 90", "progressive_carries_per_90", ""],
+                            ["Progressive carries", "progressive_carries", ""],
                             ["Defensive contributions", "defensive_contributions", ""],
                             ["Saves", "saves", ""],
                           ].map(([label, metric, suffix]) => <CompetitionRanking key={metric} title={label} rows={leagueData.competition_stats.player_leaderboards[metric] || []} metric={metric} suffix={suffix} kind="player" />)}
