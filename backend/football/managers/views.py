@@ -3138,6 +3138,7 @@ class CareerSquadAPI(APIView):
             return Response({"message": "Career save not found."}, status=status.HTTP_404_NOT_FOUND)
         if target_position not in PositionChoices.values:
             return Response({"message": "Choose a valid playing position."}, status=status.HTTP_400_BAD_REQUEST)
+        season_start = _career_season_start()
         try:
             with transaction.atomic():
                 player = Player.objects.select_for_update().get(pk=player_id, club=career.club)
@@ -3159,7 +3160,6 @@ class CareerSquadAPI(APIView):
                     return Response({
                         "message": "The player's projected overall in that position must be at least their current overall."
                     }, status=status.HTTP_400_BAD_REQUEST)
-                season_start = _career_season_start()
                 training_positions = _position_family_codes(target_position)
                 appearances = PlayerMatchPerformance.objects.filter(
                     player=player,
