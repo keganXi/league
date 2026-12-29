@@ -226,6 +226,7 @@ def _record_match_performances(fixture, home_stats, away_stats):
                 "goals": goals,
                 "assists": assists,
                 "appeared": float(getattr(match_player, "minutes_played", 0.0) or 0.0) > 0,
+                "match_position": str(getattr(match_player, "match_position", "") or getattr(match_player, "position", "") or ""),
             }
             for field, source in stat_fields.items():
                 value = getattr(match_player, source, 0) or 0
