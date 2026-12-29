@@ -542,11 +542,11 @@ class ManagerDecisionEngine:
                 ),
                 reverse=True,
             )
-            creator.match_position = "CAM"
-            pivots[0].match_position = "LCDM"
-            pivots[1].match_position = "RCDM"
-            left_winger.match_position = "LM"
-            right_winger.match_position = "RM"
+            apply_match_position(creator, "CAM")
+            apply_match_position(pivots[0], "LCDM")
+            apply_match_position(pivots[1], "RCDM")
+            apply_match_position(left_winger, "LM")
+            apply_match_position(right_winger, "RM")
             squad.attack[:] = [striker]
             squad.midfield[:] = [
                 pivots[0], creator, pivots[1], left_winger, right_winger
