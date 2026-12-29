@@ -13,30 +13,67 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
+            "club_name",
+            nargs="?",
+            help='Club name, e.g. "Manchester United".',
+        )
+        parser.add_argument(
+            "--club-id",
+            type=int,
+            help="Select a club by its database ID instead of its name.",
+        )
+        parser.add_argument(
             "--yes",
             action="store_true",
             help="Skip the final confirmation prompt.",
         )
 
     def handle(self, *args, **options):
-        clubs = list(Club.objects.order_by("name"))
-        if not clubs:
-            self.stdout.write(self.style.WARNING("No clubs found."))
-            return
+        if options["club_name"] and options["club_id"]:
+            raise CommandError("Use either a club name or --club-id, not both.")
 
-        self.stdout.write("\nAvailable clubs:")
-        for index, club in enumerate(clubs, start=1):
-            player_count = Player.objects.filter(club=club).count()
-            self.stdout.write(f"  {index}. {club.name} ({player_count} players)")
+        if options["club_id"] is not None:
+            try:
+                club = Club.objects.get(pk=options["club_id"])
+            except Club.DoesNotExist as exc:
+                raise CommandError(
+                    f"No club exists with ID {options['club_id']}."
+                ) from exc
+        elif options["club_name"]:
+            matching_clubs = Club.objects.filter(
+                name__iexact=options["club_name"]
+            )
+            if matching_clubs.count() == 0:
+                raise CommandError(
+                    f'No club found with the name "{options["club_name"]}".'
+                )
+            if matching_clubs.count() > 1:
+                raise CommandError(
+                    f'More than one club matches "{options["club_name"]}". '
+                    "Use --club-id to select the correct club."
+                )
+            club = matching_clubs.first()
+        else:
+            clubs = list(Club.objects.order_by("name"))
+            if not clubs:
+                self.stdout.write(self.style.WARNING("No clubs found."))
+                return
 
-        club_index = self._read_selection(
-            "Select a club number (0 to cancel): ", len(clubs)
-        )
-        if club_index == 0:
-            self.stdout.write(self.style.WARNING("Deletion cancelled."))
-            return
+            self.stdout.write("\nAvailable clubs:")
+            for index, listed_club in enumerate(clubs, start=1):
+                player_count = Player.objects.filter(club=listed_club).count()
+                self.stdout.write(
+                    f"  {index}. {listed_club.name} ({player_count} players)"
+                )
 
-        club = clubs[club_index - 1]
+            club_index = self._read_selection(
+                "Select a club number (0 to cancel): ", len(clubs)
+            )
+            if club_index == 0:
+                self.stdout.write(self.style.WARNING("Deletion cancelled."))
+                return
+
+            club = clubs[club_index - 1]
         players = list(
             Player.objects.filter(club=club).order_by("position", "full_name", "id")
         )
