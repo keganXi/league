@@ -576,6 +576,7 @@ class CareerCalendarAPI(APIView):
                 LeagueChoices.PREMIER_LEAGUE,
                 LeagueChoices.CHAMPIONSHIP,
                 LeagueChoices.LA_LIGA,
+                LeagueChoices.BUNDESLIGA,
             ),
         ).exclude(
             Q(home_id=career.club_id) | Q(away_id=career.club_id)
@@ -642,6 +643,7 @@ class CareerCalendarAPI(APIView):
                 LeagueChoices.PREMIER_LEAGUE,
                 LeagueChoices.CHAMPIONSHIP,
                 LeagueChoices.LA_LIGA,
+                LeagueChoices.BUNDESLIGA,
             ),
         ).exclude(
             Q(home_id=career.club_id) | Q(away_id=career.club_id)
