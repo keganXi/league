@@ -2452,6 +2452,53 @@ class CareerLoanMarketAPI(APIView):
             if listing.status == "loaned":
                 agreement = getattr(listing, "agreement", None)
                 if agreement:
+                    performance = PlayerMatchPerformance.objects.filter(
+                        player_id=agreement.player_id,
+                        club_id=agreement.borrower_club_id,
+                        start=agreement.season_start,
+                        fixture__played=True,
+                        fixture__scheduled_date__gte=agreement.created_at.date(),
+                    ).aggregate(
+                        appearances=Count("id", filter=Q(appeared=True)),
+                        starts=Count("id", filter=Q(appeared=True, started=True)),
+                        minutes=Sum("minutes_played"),
+                        average_rating=Avg("match_rating", filter=Q(appeared=True)),
+                    )
+                    team_matches = SeasonFixture.objects.filter(
+                        start=agreement.season_start,
+                        played=True,
+                        scheduled_date__gte=agreement.created_at.date(),
+                    ).filter(
+                        Q(home_id=agreement.borrower_club_id)
+                        | Q(away_id=agreement.borrower_club_id)
+                    ).count()
+                    minutes = round(float(performance["minutes"] or 0))
+                    available_minutes = team_matches * 90
+                    actual_minutes_percent = (
+                        round(minutes / available_minutes * 100, 1)
+                        if available_minutes else 0.0
+                    )
+                    expected_minutes_percent = {
+                        "prospect": 20.0,
+                        "squad": 35.0,
+                        "regular": 60.0,
+                        "important": 75.0,
+                    }.get(agreement.playing_time, 35.0)
+                    if team_matches == 0:
+                        playing_time_status = "awaiting_matches"
+                    elif actual_minutes_percent < expected_minutes_percent * 0.75:
+                        playing_time_status = "below_expectation"
+                    elif actual_minutes_percent < expected_minutes_percent * 0.9:
+                        playing_time_status = "slightly_behind"
+                    else:
+                        playing_time_status = "on_track"
+                    overall_row = Player.objects.filter(
+                        pk=agreement.player_id
+                    ).overall().first() or {}
+                    current_overall = round(float(overall_row.get("overall") or 0), 1)
+                    development_change = round(
+                        current_overall - float(agreement.overall_at_start or 0), 1
+                    )
                     active_loans.append({
                         **row,
                         "borrower_club": agreement.borrower_club.name,
@@ -2463,6 +2510,20 @@ class CareerLoanMarketAPI(APIView):
                             agreement.recall_terms == "immediate"
                             or (agreement.recall_terms == "window" and window_state["is_open"])
                         ),
+                        "tracking": {
+                            "matches_played_by_club": team_matches,
+                            "appearances": performance["appearances"] or 0,
+                            "starts": performance["starts"] or 0,
+                            "minutes_played": minutes,
+                            "average_rating": round(float(performance["average_rating"]), 2)
+                            if performance["average_rating"] is not None else None,
+                            "actual_minutes_percent": actual_minutes_percent,
+                            "expected_minutes_percent": expected_minutes_percent,
+                            "playing_time_status": playing_time_status,
+                            "overall_at_start": round(float(agreement.overall_at_start or 0), 1),
+                            "current_overall": current_overall,
+                            "development_change": development_change,
+                        },
                     })
 
         return {
@@ -2859,6 +2920,7 @@ class CareerLoanMarketAPI(APIView):
                 start=season_year()["start"], league=career.club.league
             ).aggregate(max_gw=Max("gw"))["max_gw"] or current_gw
             end_gw = min(current_gw + offer.duration_gameweeks - 1, max_gameweek)
+            overall_row = Player.objects.filter(pk=player.pk).overall().first() or {}
             agreement = CareerLoanAgreement.objects.create(
                 listing=listing,
                 offer=offer,
@@ -2872,6 +2934,7 @@ class CareerLoanMarketAPI(APIView):
                 wage_contribution_percent=offer.wage_contribution_percent,
                 recall_terms=offer.recall_terms,
                 loan_fee=agreed_fee,
+                overall_at_start=float(overall_row.get("overall") or 0),
             )
             from managers.loan_management import _remove_player_from_parent_tactics
             _remove_player_from_parent_tactics(career, player.id)
