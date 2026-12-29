@@ -204,7 +204,7 @@ def _spread_matchday_dates(matchday, tuesday, season_start):
         ).filter(
             # Any existing fixture involving a UCL participant blocks that day.
             Q(home_id__in=club_ids)
-            | __import__("django.db.models", fromlist=["Q"]).Q(away_id__in=club_ids)
+            | Q(away_id__in=club_ids)
         ).exists()
         if not conflicts:
             break
@@ -219,8 +219,8 @@ def _spread_matchday_dates(matchday, tuesday, season_start):
                 start=season_start,
                 scheduled_date=day,
             ).filter(
-                __import__("django.db.models", fromlist=["Q"]).Q(home_id__in=(home_id, away_id))
-                | __import__("django.db.models", fromlist=["Q"]).Q(away_id__in=(home_id, away_id))
+                Q(home_id__in=(home_id, away_id))
+                | Q(away_id__in=(home_id, away_id))
             ).exists()
         ]
         chosen = min(available, key=lambda day: (day_load[day], day.weekday()))
