@@ -330,7 +330,7 @@ export interface CompetitionStatRow {
   chance_creation: number;
   tackles: number;
   interceptions: number;
-  shots_per_90: number;
+  shot_accuracy: number;
   defensive_contributions: number;
   saves: number;
   progressive_passes: number;
