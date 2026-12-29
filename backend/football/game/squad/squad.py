@@ -8,6 +8,7 @@ from game.schema.match_schema import PlayerMatchStats
 # schema
 from game.schema.player_schema import Player
 from game.squad.overall import overall
+from game.match_engine.player_utils import position_penalty
 
 
 def _merge_sort(arr: list[PlayerMatchStats]):
@@ -212,7 +213,7 @@ def _development_selection_score(player, manager, match_importance, opponent_str
     development_bonus = (development / 10.0) * (0.35 + (0.65 * (1.0 - importance))) * youth_factor * 1.1
     form = float(getattr(player, "form_stat", 6.5))
     stamina = float(getattr(player, "stamina", 5.0))
-    positional_penalty = 0.3 if role is not None and not _fits_role(player, role) else 0.0
+    positional_penalty = position_penalty(player, role) if role is not None else 0.0
     return base + (form * 0.06) + (stamina * 0.05) + development_bonus - positional_penalty
 
 
