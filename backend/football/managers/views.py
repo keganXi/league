@@ -1203,9 +1203,6 @@ class CareerDashboardDataAPI(APIView):
             row["pass_accuracy"] = round(row["passes_complete"] / row["passes"] * 100, 1) if row["passes"] else 0.0
             row["cross_accuracy"] = round(row["crosses_complete"] / row["crosses"] * 100, 1) if row["crosses"] else 0.0
             row["dribble_accuracy"] = round(row["dribbles_complete"] / row["dribbles"] * 100, 1) if row["dribbles"] else 0.0
-            # xG and xA are per-appearance averages; counting stats remain cumulative.
-            row["xg"] = round(row["xg"] / appearance_count, 2) if appearance_count else 0.0
-            row["xa"] = round(row["xa"] / appearance_count, 2) if appearance_count else 0.0
             row["minutes_played"] = round(row["minutes_played"], 1)
             return row
 
@@ -1213,16 +1210,19 @@ class CareerDashboardDataAPI(APIView):
             finish_competition_row(row, len(team_fixture_ids.get(row["club_id"], set())))
             for row in team_stats.values()
         ]
+        # Team xG/xA remain averages per completed team match.
+        for row in team_rows:
+            match_count = len(team_fixture_ids.get(row["club_id"], set()))
+            row["xg"] = round(row["xg"] / match_count, 2) if match_count else 0.0
+            row["xa"] = round(row["xa"] / match_count, 2) if match_count else 0.0
         player_rows = [
             finish_competition_row(row, row["appearances"])
             for row in player_stats.values()
         ]
-        # Shots and progressive carries are normalized by actual minutes played.
-        # Defensive contributions are shown as the season total of tackles + interceptions.
+        # Shot accuracy is shots on target as a percentage of total shots.
+        # Defensive contributions are the season total of tackles + interceptions.
         for row in player_rows:
-            minutes = row["minutes_played"]
-            ninety_minutes = minutes / 90.0 if minutes else 0.0
-            row["shots_per_90"] = round(row["shots"] / ninety_minutes, 2) if ninety_minutes else 0.0
+            row["shot_accuracy"] = round(row["shots_on_target"] / row["shots"] * 100, 1) if row["shots"] else 0.0
             row["defensive_contributions"] = row["tackles"] + row["interceptions"]
         possession_totals = {}
         for fixture_passes in fixture_team_passes.values():
@@ -1238,7 +1238,7 @@ class CareerDashboardDataAPI(APIView):
             row["possession"] = round(possession_total[0] / possession_total[1], 1) if possession_total[1] else 0.0
         team_rows.sort(key=lambda row: (row["goals"], row["xg"], row["club"]), reverse=True)
         player_leaderboards, team_leaderboards = {}, {}
-        for metric in ("goals", "assists", "xg", "xa", "shots_per_90", "pass_accuracy",
+        for metric in ("goals", "assists", "shot_accuracy", "pass_accuracy",
                        "chance_creation", "saves", "progressive_passes", "progressive_carries",
                        "defensive_contributions", "dribbles_complete"):
             player_leaderboards[metric] = sorted(
