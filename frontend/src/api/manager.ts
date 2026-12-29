@@ -170,6 +170,14 @@ export interface CareerPlayer {
   attributes: Record<string, number>;
   traits: string[];
   alternate_positions: string[];
+  is_academy_graduate: boolean;
+  position_change_suggestions: {
+    position: string;
+    score: number;
+    appearances: number;
+    required_appearances: number;
+    eligible: boolean;
+  }[];
   season_stats: {
     appearances: number;
     goals: number;
@@ -202,6 +210,19 @@ export const fetchCareerSquad = async (careerId: number): Promise<CareerPlayer[]
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Unable to load the squad.");
   return data.players as CareerPlayer[];
+};
+
+export const changeCareerPlayerPosition = async (
+  careerId: number, playerId: number, position: string,
+): Promise<{ message: string; player_id: number; position: string; alternate_positions: string[] }> => {
+  const res = await fetch(apiUrl.concat("managers/career/squad/"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ career_id: careerId, player_id: playerId, position }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Unable to change this player's position.");
+  return data;
 };
 
 
