@@ -19,6 +19,7 @@ const parseDate = (value: string) => new Date(`${value}T12:00:00`);
 const LEAGUE_FILTERS = [
   { key: "Premier League", label: "Premier League", active: "border-sky-300/30 bg-sky-300/10 text-sky-100" },
   { key: "English Championship League", label: "Championship", active: "border-amber-300/30 bg-amber-300/10 text-amber-100" },
+  { key: "Bundesliga", label: "Bundesliga", active: "border-red-300/30 bg-red-300/10 text-red-100" },
   { key: "La Liga", label: "La Liga", active: "border-rose-300/30 bg-rose-300/10 text-rose-100" },
   { key: "UEFA Champions League", label: "Champions League", active: "border-blue-300/30 bg-blue-300/10 text-blue-100" },
 ] as const;
@@ -34,6 +35,7 @@ const ManagerCalendar: React.FC<ManagerCalendarProps> = ({ careerId, onBack, onO
   const [visibleLeagues, setVisibleLeagues] = useState<Record<string, boolean>>({
     "Premier League": true,
     "English Championship League": true,
+    "Bundesliga": true,
     "La Liga": true,
     "UEFA Champions League": true,
   });
