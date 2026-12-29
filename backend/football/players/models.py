@@ -180,6 +180,7 @@ class Player(models.Model):
     awards = models.ManyToManyField(to=PlayerAwards, blank=True)
     position = models.CharField(max_length=5, choices=PositionChoices.choices)
     alt_position = models.ManyToManyField(to=Position, blank=True)
+    is_academy_graduate = models.BooleanField(default=False)
     xg = models.FloatField(default=0.0)
     career_stats = models.ManyToManyField(to=PlayerSeasonStats, blank=True)
     squad_status = models.CharField(max_length=20, choices=SquadStatusChoices.choices)
@@ -804,6 +805,7 @@ class PlayerMatchPerformance(SeasonTimeStamp):
     chance_creation_complete = models.PositiveIntegerField(default=0)
     saves = models.PositiveIntegerField(default=0)
     minutes_played = models.FloatField(default=0.0)
+    match_position = models.CharField(max_length=5, choices=PositionChoices.choices, blank=True, default="")
     appeared = models.BooleanField(default=True)
 
     class Meta:
