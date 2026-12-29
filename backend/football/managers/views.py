@@ -2502,6 +2502,8 @@ class CareerLoanMarketAPI(APIView):
                     active_loans.append({
                         **row,
                         "borrower_club": agreement.borrower_club.name,
+                        "loan_direction": "outgoing" if agreement.parent_club_id == career.club_id else "incoming",
+                        "parent_club": agreement.parent_club.name,
                         "start_gameweek": agreement.start_gameweek,
                         "end_gameweek": agreement.end_gameweek,
                         "agreement_status": agreement.status,
