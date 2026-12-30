@@ -200,7 +200,14 @@ class PlayerUpdateAPI(APIView):
         ).exists():
             qs = self.queryset.annotate(
                 form_rating=Round(
-                    Avg("form__form", filter=Q(form__start=season_year()["start"])), 2
+                    Avg(
+                        "match_performances__match_rating",
+                        filter=Q(
+                            match_performances__start=season_year()["start"],
+                            match_performances__appeared=True,
+                        ),
+                    ),
+                    2,
                 )
             )
 
