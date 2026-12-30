@@ -26,6 +26,9 @@ class MatchForm:
 
     @classmethod
     def _adjust_form(cls, player, change):
+        # Slightly stronger positive form gains for every role except centre-backs.
+        if change > 0 and _position(player) not in cls.CENTRE_BACKS:
+            change *= 1.15
         cls._set_form(player, float(getattr(player, "form_stat", 6.8) or 0.0) + change)
 
     @classmethod
