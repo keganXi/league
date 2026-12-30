@@ -193,7 +193,7 @@ def _record_player_form(stats, fixture):
             continue
         player = Player.objects.filter(pk=player_id).first()
         if player is not None:
-            rating = float(getattr(match_player, "form_stat", 6.5) or 0.0)
+            rating = float(getattr(match_player, "form_stat", 6.8) or 0.0)
             player.form.create(
                 form=max(0.0, min(10.0, rating)),
                 gw=fixture.gw,
