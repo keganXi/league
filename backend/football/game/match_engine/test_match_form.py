@@ -61,13 +61,21 @@ class MatchFormRatingTests(unittest.TestCase):
     def test_goal_rewards_scorer_without_setting_an_artificial_nine(self):
         striker, goalkeeper = player("ST"), player("GK")
         MatchForm(striker, goalkeeper).scored()
-        self.assertAlmostEqual(striker.form_stat, 7.25, places=3)
+        self.assertAlmostEqual(striker.form_stat, 7.318, places=3)
         self.assertAlmostEqual(goalkeeper.form_stat, 6.68, places=3)
+
+
+    def test_positive_form_gains_are_boosted_for_non_centre_backs_only(self):
+        striker, centre_back = player("ST"), player("CB")
+        MatchForm(striker, player("GK")).scored()
+        MatchForm(centre_back, player("GK")).scored()
+        self.assertAlmostEqual(striker.form_stat, 7.318, places=3)
+        self.assertAlmostEqual(centre_back.form_stat, 7.25, places=3)
 
     def test_assist_is_rewarded_but_not_overweighted(self):
         creator = player("CAM")
         MatchForm(player("ST"), player("GK")).assist(creator)
-        self.assertAlmostEqual(creator.form_stat, 7.08, places=3)
+        self.assertAlmostEqual(creator.form_stat, 7.122, places=3)
 
     def test_shots_on_target_and_saves_reward_the_correct_roles(self):
         striker, goalkeeper = player("ST"), player("GK")
