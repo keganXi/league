@@ -125,7 +125,7 @@ class MatchForm:
 
     def saved(self):
         self._adjust_form(self.player_b, 0.07)
-        self._adjust_form(self.player_a, -0.025)
+        self._adjust_form(self.player_a, -0.010)
 
     def shot_on_target(self):
         position = _position(self.player_a)
