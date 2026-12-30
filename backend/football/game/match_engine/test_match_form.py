@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from game.match_engine.match_form import MatchForm
 
 
-def player(position, rating=6.5):
+def player(position, rating=6.8):
     return SimpleNamespace(position=position, match_position=position, form_stat=rating)
 
 
@@ -33,27 +33,27 @@ class MatchFormRatingTests(unittest.TestCase):
         form = MatchForm(centre_back, player("ST"))
         for _ in range(50):
             form.passed()
-        self.assertGreater(centre_back.form_stat, 6.5)
-        self.assertLess(centre_back.form_stat, 7.1)
+        self.assertGreater(centre_back.form_stat, 6.8)
+        self.assertLess(centre_back.form_stat, 7.3)
 
     def test_goal_rewards_scorer_without_setting_an_artificial_nine(self):
         striker, goalkeeper = player("ST"), player("GK")
         MatchForm(striker, goalkeeper).scored()
-        self.assertAlmostEqual(striker.form_stat, 6.95, places=3)
-        self.assertAlmostEqual(goalkeeper.form_stat, 6.38, places=3)
+        self.assertAlmostEqual(striker.form_stat, 7.25, places=3)
+        self.assertAlmostEqual(goalkeeper.form_stat, 6.68, places=3)
 
     def test_assist_is_rewarded_but_not_overweighted(self):
         creator = player("CAM")
         MatchForm(player("ST"), player("GK")).assist(creator)
-        self.assertAlmostEqual(creator.form_stat, 6.78, places=3)
+        self.assertAlmostEqual(creator.form_stat, 7.08, places=3)
 
     def test_shots_on_target_and_saves_reward_the_correct_roles(self):
         striker, goalkeeper = player("ST"), player("GK")
         form = MatchForm(striker, goalkeeper)
         form.shot_on_target()
         form.saved()
-        self.assertGreater(striker.form_stat, 6.5)
-        self.assertGreater(goalkeeper.form_stat, 6.5)
+        self.assertGreater(striker.form_stat, 6.8)
+        self.assertGreater(goalkeeper.form_stat, 6.8)
 
 
 if __name__ == "__main__":
