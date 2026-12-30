@@ -176,8 +176,8 @@ def _match_squad_players(stats):
     ]
 
 
-def _record_player_form(stats, gameweek):
-    """Store one form entry only for players who actually appeared in the fixture."""
+def _record_player_form(stats, fixture):
+    """Store one season-scoped form entry only for players who appeared."""
     seen = set()
     for match_player in _match_squad_players(stats):
         player_id = getattr(match_player, "id", None)
@@ -194,7 +194,12 @@ def _record_player_form(stats, gameweek):
         player = Player.objects.filter(pk=player_id).first()
         if player is not None:
             rating = float(getattr(match_player, "form_stat", 6.5) or 0.0)
-            player.form.create(form=max(0.0, min(10.0, rating)), gw=gameweek)
+            player.form.create(
+                form=max(0.0, min(10.0, rating)),
+                gw=fixture.gw,
+                start=fixture.start,
+                end=fixture.end,
+            )
 
 
 def _match_player_by_name(stats, full_name):
@@ -1361,8 +1366,8 @@ class PlayMatchAPI(APIView):
                     ]  # recovered players (away) stamina
 
                     # Only players who appeared should receive a match-form history entry.
-                    _record_player_form(post_match_stats.stats.home, fixture_qs.gw)
-                    _record_player_form(post_match_stats.stats.away, fixture_qs.gw)
+                    _record_player_form(post_match_stats.stats.home, fixture_qs)
+                    _record_player_form(post_match_stats.stats.away, fixture_qs)
 
                     # Process manager/job-security consequences only after every participant's
                     # post-match statistics have been attributed to their matchday club.
@@ -1683,8 +1688,8 @@ class PlayMatchAPI(APIView):
             ]  # recovered players (away) stamina
 
             # Only players who appeared should receive a match-form history entry.
-            _record_player_form(post_match_stats.stats.home, fixture_qs.gw)
-            _record_player_form(post_match_stats.stats.away, fixture_qs.gw)
+            _record_player_form(post_match_stats.stats.home, fixture_qs)
+            _record_player_form(post_match_stats.stats.away, fixture_qs)
 
         # A single match request can simulate the rest of its gameweek across
         # several leagues. Check every completed league round so each league
