@@ -26,7 +26,7 @@ class MatchForm:
 
     @classmethod
     def _adjust_form(cls, player, change):
-        cls._set_form(player, float(getattr(player, "form_stat", 6.5) or 0.0) + change)
+        cls._set_form(player, float(getattr(player, "form_stat", 6.8) or 0.0) + change)
 
     @classmethod
     def _pass_reward(cls, player):
