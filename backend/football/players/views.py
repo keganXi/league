@@ -198,7 +198,11 @@ class PlayerUpdateAPI(APIView):
         if SeasonFixture.objects.filter(
             played=True, gw__gte=38, start=season_year()["start"]
         ).exists():
-            qs = self.queryset.annotate(form_rating=Round(Avg(F("form__form")), 2))
+            qs = self.queryset.annotate(
+                form_rating=Round(
+                    Avg("form__form", filter=Q(form__start=season_year()["start"])), 2
+                )
+            )
 
             for item in qs:
                 if item.form_rating != None:
