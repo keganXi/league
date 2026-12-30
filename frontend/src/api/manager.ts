@@ -168,6 +168,7 @@ export interface CareerPlayer {
   fitness: number;
   form_rating: number;
   attributes: Record<string, number>;
+  baseline_attributes: Record<string, number>;
   traits: string[];
   alternate_positions: string[];
   position_change_suggestions: {
