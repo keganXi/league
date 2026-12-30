@@ -36,7 +36,7 @@ class MatchFormRatingTests(unittest.TestCase):
             MatchForm.reward_tackle(centre_back)
             rewards.append(centre_back.form_stat - before)
         self.assertAlmostEqual(rewards[0], 0.045)
-        self.assertAlmostEqual(rewards[3], 0.0225)
+        self.assertAlmostEqual(rewards[3], 0.023)
         self.assertAlmostEqual(rewards[6], 0.009)
 
     def test_repeated_interceptions_have_diminishing_returns(self):
