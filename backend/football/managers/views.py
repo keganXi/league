@@ -3066,13 +3066,21 @@ class CareerSquadAPI(APIView):
             row["id"]: row.get("overall")
             for row in career.club.player_club.all().overall()
         }
+        season_start = _career_season_start()
         players = (
             career.club.player_club.all()
             .select_related(*attribute_names)
-            .prefetch_related("traits", "alt_position", "career_stats", Prefetch("form", queryset=PlayerForm.objects.order_by("-gw")))
+            .prefetch_related(
+                "traits",
+                "alt_position",
+                "career_stats",
+                Prefetch(
+                    "form",
+                    queryset=PlayerForm.objects.filter(start=season_start).order_by("-gw"),
+                ),
+            )
             .order_by("position", "full_name")
         )
-        season_start = _career_season_start()
         position_training = {}
         player_ids = [player.id for player in players]
         for row in PlayerMatchPerformance.objects.filter(
@@ -3083,12 +3091,21 @@ class CareerSquadAPI(APIView):
             position_training.setdefault(row["player_id"], {})[row["match_position"]] = row["total"]
         squad = []
         for player in players:
+            baseline_attributes = {}
             attributes = {}
+            form_records = list(player.form.all())
+            form_modifier = player._form_attribute_impact(form_records[:5])
             for name in attribute_names:
                 rating = getattr(player, name, None)
-                attributes[name] = round(float(rating.overall()), 1) if rating else 0.0
-            recent_forms = [item.form for item in player.form.all()]
-            form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.5
+                baseline = round(float(rating.overall()), 2) if rating else 0.0
+                baseline_attributes[name] = baseline
+                # Goalkeeping remains unaffected, matching the existing form model.
+                effective = baseline
+                if name != "gk":
+                    effective = min(10.0, max(0.0, baseline + form_modifier))
+                attributes[name] = round(effective, 2)
+            recent_forms = [item.form for item in form_records]
+            form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.8
             player_age = _age(player, season_start)
             current_season_stats = next(
                 (item for item in player.career_stats.all() if item.start == season_start),
@@ -3122,6 +3139,7 @@ class CareerSquadAPI(APIView):
                 "fitness": attributes["fitness"],
                 "form_rating": form_rating,
                 "attributes": attributes,
+                "baseline_attributes": baseline_attributes,
                 "traits": list(player.traits.values_list("title", flat=True)),
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
                 "position_change_suggestions": (
