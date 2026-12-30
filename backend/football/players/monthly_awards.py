@@ -162,14 +162,14 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title, fixt
         assessment_gameweeks=gameweeks,
         contenders=[{
             "player_id": row["player_id"], "name": row["player__full_name"],
-            "club": row["club__name"], "rating": row["average_rating"],
+            "club": row["player__club__name"], "rating": row["average_rating"],
             "goals": row["goals"], "assists": row["assists"],
             "appearances": row["appearances"], "score": row["score"],
         } for row in eligible[:5]],
     )
     player.awards.add(award)
     runners_up = ", ".join(
-        f"{row['player__full_name']} ({row['club__name']})"
+        f"{row['player__full_name']} ({row['player__club__name']})"
         for row in eligible[1:5]
     )
     News.objects.create(
