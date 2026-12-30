@@ -176,6 +176,27 @@ def _match_squad_players(stats):
     ]
 
 
+def _record_player_form(stats, gameweek):
+    """Store one form entry only for players who actually appeared in the fixture."""
+    seen = set()
+    for match_player in _match_squad_players(stats):
+        player_id = getattr(match_player, "id", None)
+        if player_id is None or player_id in seen:
+            continue
+        seen.add(player_id)
+        match_position = getattr(match_player, "match_position", "") or ""
+        match_position = getattr(match_position, "value", match_position)
+        appeared = bool(match_position) or float(
+            getattr(match_player, "minutes_played", 0.0) or 0.0
+        ) > 0
+        if not appeared:
+            continue
+        player = Player.objects.filter(pk=player_id).first()
+        if player is not None:
+            rating = float(getattr(match_player, "form_stat", 6.5) or 0.0)
+            player.form.create(form=max(0.0, min(10.0, rating)), gw=gameweek)
+
+
 def _match_player_by_name(stats, full_name):
     """Resolve substitution names through match IDs, not a mutable club/name query."""
     match_player = next(
@@ -1339,59 +1360,9 @@ class PlayMatchAPI(APIView):
                         for item in fixture_qs.away.player_club.all()
                     ]  # recovered players (away) stamina
 
-                    # home form
-                    home_attack = post_match_stats.stats.home.squad.attack
-                    home_midfield = post_match_stats.stats.home.squad.midfield
-                    home_defence = post_match_stats.stats.home.squad.defence
-                    home_sub = post_match_stats.stats.home.squad.subs
-                    home_goalkeeper = post_match_stats.stats.home.squad.goalkeeper
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in home_attack
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in home_midfield
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in home_defence
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in home_goalkeeper
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in home_sub
-                    ]
-
-                    # away form
-                    away_attack = post_match_stats.stats.away.squad.attack
-                    away_midfield = post_match_stats.stats.away.squad.midfield
-                    away_defence = post_match_stats.stats.away.squad.defence
-                    away_sub = post_match_stats.stats.away.squad.subs
-                    away_goalkeeper = post_match_stats.stats.away.squad.goalkeeper
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in away_attack
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in away_midfield
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in away_defence
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in away_sub
-                    ]
-                    [
-                        Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                        for item in away_goalkeeper
-                    ]
+                    # Only players who appeared should receive a match-form history entry.
+                    _record_player_form(post_match_stats.stats.home, fixture_qs.gw)
+                    _record_player_form(post_match_stats.stats.away, fixture_qs.gw)
 
                     # Process manager/job-security consequences only after every participant's
                     # post-match statistics have been attributed to their matchday club.
@@ -1711,59 +1682,9 @@ class PlayMatchAPI(APIView):
                 item.recover_stamina() for item in fixture_qs.away.player_club.all()
             ]  # recovered players (away) stamina
 
-            # home form
-            home_attack = post_match_stats.stats.home.squad.attack
-            home_midfield = post_match_stats.stats.home.squad.midfield
-            home_defence = post_match_stats.stats.home.squad.defence
-            home_sub = post_match_stats.stats.home.squad.subs
-            home_goalkeeper = post_match_stats.stats.home.squad.goalkeeper
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in home_attack
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in home_midfield
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in home_defence
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in home_goalkeeper
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in home_sub
-            ]
-
-            # away form
-            away_attack = post_match_stats.stats.away.squad.attack
-            away_midfield = post_match_stats.stats.away.squad.midfield
-            away_defence = post_match_stats.stats.away.squad.defence
-            away_sub = post_match_stats.stats.away.squad.subs
-            away_goalkeeper = post_match_stats.stats.away.squad.goalkeeper
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat)
-                for item in away_attack
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in away_midfield
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in away_defence
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in away_sub
-            ]
-            [
-                Player.objects.get(pk=item.id).form.create(form=item.form_stat, gw=fixture_qs.gw)
-                for item in away_goalkeeper
-            ]
+            # Only players who appeared should receive a match-form history entry.
+            _record_player_form(post_match_stats.stats.home, fixture_qs.gw)
+            _record_player_form(post_match_stats.stats.away, fixture_qs.gw)
 
         # A single match request can simulate the rest of its gameweek across
         # several leagues. Check every completed league round so each league
