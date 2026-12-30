@@ -175,7 +175,7 @@ def _award_player_of_month(league, start, end, gw, gameweeks, month, title, fixt
     News.objects.create(
         title=f"{league} Player of the Month: {month} {start}/{end}",
         content=(
-            f"{player.full_name} of {winner['club__name']} wins {league} Player of the Month "
+            f"{player.full_name} of {winner['player__club__name']} wins {league} Player of the Month "
             f"with a {winner['average_rating']} average rating, {winner['goals']} goals and "
             f"{winner['assists']} assists. Leading contenders: {runners_up or 'none'}."
         ),
