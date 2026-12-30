@@ -677,6 +677,11 @@ def _match_engine_step(
                     passer.__dict__["pass_completion"] = int(
                         getattr(passer, "pass_completion", 0) or 0
                     ) + 1
+                    spatial_pass_form = MatchForm(passer, receiver)
+                    if event.get("pass_type") in ("through", "cross"):
+                        spatial_pass_form.key_pass()
+                    else:
+                        spatial_pass_form.passed()
                     history = list(TIMELINE.__dict__.get("_pass_history", []))
                     history.append({
                         "passer_id": str(passer.id),
