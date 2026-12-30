@@ -357,6 +357,7 @@ export interface CompetitionStatRow {
   progressive_passes: number;
   progressive_carries: number;
   dribbles_complete: number;
+  form_rating?: number;
   appearances: number;
   possession?: number;
 }
