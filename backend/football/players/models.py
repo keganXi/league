@@ -120,7 +120,7 @@ class PlayerForm(SeasonTimeStamp):
     gw = models.IntegerField(default=0)
 
     def save(self, *args, **kwargs):
-        self.form = min(10.0, float(self.form))
+        self.form = round(max(0.0, min(10.0, float(self.form))), 2)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -325,14 +325,15 @@ class Player(models.Model):
         # get the player's average form over 5 games.
         avg_form = statistics.mean([item.form for item in self.form.all().order_by("-gw")[:5]])
         equalizer = 0.0
-        if avg_form >= 8.8:
-            equalizer = 0.2
-        elif avg_form >= 8.5:
-            equalizer = 0.1
-        elif avg_form <= 6.5: # Decrease
-            equalizer = -0.2
+        # Only sustained, genuinely strong form should influence player attributes.
+        if avg_form >= 8.4:
+            equalizer = 0.15
+        elif avg_form >= 7.7:
+            equalizer = 0.08
         elif avg_form <= 6.0:
-            equalizer = -0.3
+            equalizer = -0.20
+        elif avg_form < 6.8:
+            equalizer = -0.10
 
         return equalizer + self._mip()
 
@@ -810,6 +811,10 @@ class PlayerMatchPerformance(SeasonTimeStamp):
     class Meta:
         constraints = [models.UniqueConstraint(fields=("fixture", "player"), name="uniq_player_fixture_performance")]
         ordering = ("-gw", "player__full_name")
+
+    def save(self, *args, **kwargs):
+        self.match_rating = round(max(0.0, min(10.0, float(self.match_rating or 0.0))), 2)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.player} | GW {self.gw} | {self.match_rating}"
