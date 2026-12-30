@@ -217,8 +217,9 @@ class PlayerUpdateAPI(APIView):
                     if rating < 6.8:
                         pass
 
-                    elif rating < 7.3 and item.dob() < 21:
-                        item.average_season()
+                    elif rating < 7.3:
+                        if item.dob() < 21:
+                            item.average_season()
 
                     elif rating < 7.7:
                         item.good_season()
