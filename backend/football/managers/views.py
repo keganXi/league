@@ -1191,6 +1191,7 @@ class CareerDashboardDataAPI(APIView):
                 "club_image": performance.club.image.url if performance.club.image else "",
                 "position": performance.player.position,
                 **{field: 0.0 for field in metric_fields}, "appearances": 0,
+                "form_rating_total": 0.0, "form_rating_count": 0,
             })
             fixture_passes = fixture_team_passes.setdefault(performance.fixture_id, {})
             fixture_passes[performance.club_id] = fixture_passes.get(performance.club_id, 0) + int(performance.passes or 0)
@@ -1202,6 +1203,9 @@ class CareerDashboardDataAPI(APIView):
             if performance.appeared:
                 team["appearances"] += 1
                 player["appearances"] += 1
+                if performance.match_rating is not None:
+                    player["form_rating_total"] += float(performance.match_rating)
+                    player["form_rating_count"] += 1
 
         def finish_competition_row(row):
             row["pass_accuracy"] = round(row["passes_complete"] / row["passes"] * 100, 1) if row["passes"] else 0.0
@@ -1228,6 +1232,10 @@ class CareerDashboardDataAPI(APIView):
         for row in player_rows:
             row["shot_accuracy"] = round(row["shots_on_target"] / row["shots"] * 100, 1) if row["shots"] else 0.0
             row["defensive_contributions"] = row["tackles"] + row["interceptions"]
+            row["form_rating"] = (
+                round(row["form_rating_total"] / row["form_rating_count"], 2)
+                if row["form_rating_count"] else 0.0
+            )
         possession_totals = {}
         for fixture_passes in fixture_team_passes.values():
             match_total = sum(fixture_passes.values())
@@ -1244,9 +1252,12 @@ class CareerDashboardDataAPI(APIView):
         player_leaderboards, team_leaderboards = {}, {}
         for metric in ("goals", "assists", "shot_accuracy", "pass_accuracy",
                        "chance_creation", "saves", "progressive_passes", "progressive_carries",
-                       "defensive_contributions", "dribbles_complete"):
+                       "defensive_contributions", "dribbles_complete", "form_rating"):
             player_leaderboards[metric] = sorted(
-                (row for row in player_rows if row[metric] > 0),
+                (
+                    row for row in player_rows
+                    if row[metric] > 0 and (metric != "form_rating" or row["appearances"] >= 3)
+                ),
                 key=lambda row: (row[metric], row["appearances"], row["name"]), reverse=True,
             )[:10]
         for metric in ("goals", "xg", "xa", "assists", "possession", "passes", "pass_accuracy", "shots", "chance_creation",
