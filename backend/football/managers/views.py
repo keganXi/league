@@ -3144,7 +3144,7 @@ class CareerSquadAPI(APIView):
                 "alternate_positions": list(player.alt_position.values_list("title", flat=True)),
                 "position_change_suggestions": (
                     _academy_position_suggestions(
-                        player, attributes, position_training.get(player.id, {}),
+                        player, baseline_attributes, position_training.get(player.id, {}),
                         round(float(player_overalls.get(player.id) or 0), 1),
                     ) if player_age <= 21 else []
                 ),
