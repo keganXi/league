@@ -319,23 +319,35 @@ class Player(models.Model):
 
         return random.choices(weights, weights=probabilities, k=1)[0]
 
-    def _form_impact(self):
-        if len(self.form.all()) == 0:
+    def _form_attribute_impact(self, forms=None):
+        """Return the form-only attribute modifier, excluding manager influence."""
+        if forms is None:
+            forms = list(self.form.all().order_by("-gw")[:5])
+        else:
+            forms = list(forms)[:5]
+        ratings = [
+            float(item.form if hasattr(item, "form") else item)
+            for item in forms
+        ]
+        if not ratings:
             return 0.0
-        # get the player's average form over 5 games.
-        avg_form = statistics.mean([item.form for item in self.form.all().order_by("-gw")[:5]])
-        equalizer = 0.0
-        # Only sustained, genuinely strong form should influence player attributes.
-        if avg_form >= 8.4:
-            equalizer = 0.15
-        elif avg_form >= 7.7:
-            equalizer = 0.08
-        elif avg_form <= 6.0:
-            equalizer = -0.20
-        elif avg_form < 6.8:
-            equalizer = -0.10
 
-        return equalizer + self._mip()
+        avg_form = statistics.mean(ratings)
+        if avg_form >= 8.4:
+            return 0.15
+        if avg_form >= 7.7:
+            return 0.08
+        if avg_form <= 6.0:
+            return -0.20
+        if avg_form < 6.8:
+            return -0.10
+        return 0.0
+
+    def _form_impact(self):
+        if not self.form.exists():
+            return 0.0
+        # Manager influence remains separate from the form-only modifier.
+        return self._form_attribute_impact() + self._mip()
 
     def as_dict(self):
         impact = self._form_impact()
