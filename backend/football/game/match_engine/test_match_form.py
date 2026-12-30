@@ -28,6 +28,28 @@ class MatchFormRatingTests(unittest.TestCase):
         MatchForm.reward_interception(winger)
         self.assertGreater(centre_back.form_stat, winger.form_stat)
 
+    def test_repeated_tackles_have_diminishing_returns(self):
+        centre_back = player("CB")
+        rewards = []
+        for _ in range(8):
+            before = centre_back.form_stat
+            MatchForm.reward_tackle(centre_back)
+            rewards.append(centre_back.form_stat - before)
+        self.assertAlmostEqual(rewards[0], 0.045)
+        self.assertAlmostEqual(rewards[3], 0.0225)
+        self.assertAlmostEqual(rewards[6], 0.009)
+
+    def test_repeated_interceptions_have_diminishing_returns(self):
+        centre_back = player("CB")
+        rewards = []
+        for _ in range(8):
+            before = centre_back.form_stat
+            MatchForm.reward_interception(centre_back)
+            rewards.append(centre_back.form_stat - before)
+        self.assertAlmostEqual(rewards[0], 0.05)
+        self.assertAlmostEqual(rewards[3], 0.025)
+        self.assertAlmostEqual(rewards[6], 0.01)
+
     def test_successful_passes_do_not_overinflate_form(self):
         centre_back = player("CB")
         form = MatchForm(centre_back, player("ST"))
