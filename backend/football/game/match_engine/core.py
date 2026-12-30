@@ -431,6 +431,7 @@ def _match_engine_step(
                 )
                 passer = _find_match_player(TIMELINE, intercepted_pass_from_id)
                 if passer is not None:
+                    MatchForm(player_a=passer, player_b=interceptor).intercepted()
                     if intercepted_pass_type == "cross":
                         passer.__dict__["cross_completion"] = max(
                             0, int(getattr(passer, "cross_completion", 0) or 0) - 1
