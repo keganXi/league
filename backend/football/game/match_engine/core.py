@@ -20,6 +20,7 @@ from game.match_engine.core_utils import (
 from game.match_engine.player_utils import PlayerAttributes, action_intensity, effective_attribute
 from game.match_engine.manager_decisions import ManagerDecisionEngine
 from game.match_engine.simulation import _EngineTransition, _run_engine_steps
+from game.match_engine.match_form import MatchForm
 from game.match_engine.spatial import (
     build_spatial_snapshot, spatial_receiver_role, consume_spatial_receiver_id,
     spatial_carry_opportunity,
@@ -523,6 +524,7 @@ def _match_engine_step(
                 tackler.__dict__["tackles_stat"] = (
                     int(getattr(tackler, "tackles_stat", 0) or 0) + 1
                 )
+                MatchForm.reward_tackle(tackler)
                 dispossessed = _find_match_player(
                     TIMELINE, tackle_event.get("dispossessed_player_id")
                 )
@@ -723,10 +725,14 @@ def _match_engine_step(
                 winner.__dict__["tackles_stat"] = (
                     int(getattr(winner, "tackles_stat", 0) or 0) + 1
                 )
+                MatchForm.reward_tackle(winner)
             elif event["type"] == "ball_interception":
                 winner.__dict__["interceptions_stat"] = (
                     int(getattr(winner, "interceptions_stat", 0) or 0) + 1
                 )
+                MatchForm.reward_interception(winner)
+            else:
+                MatchForm.reward_recovery(winner)
             TIMELINE.timeline.append(Timeline(
                 min=MINUTE,
                 commentary=(
