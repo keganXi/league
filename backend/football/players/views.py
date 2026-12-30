@@ -203,22 +203,22 @@ class PlayerUpdateAPI(APIView):
             for item in qs:
                 if item.form_rating != None:
                     rating = item.form_rating
-                    if rating <= 6.5:  # bad
+                    if rating < 6.8:
                         pass
 
-                    elif rating > 6.5 and rating < 7.0 and item.dob() < 21:  # average
+                    elif rating < 7.3 and item.dob() < 21:
                         item.average_season()
 
-                    elif rating > 7.0 and rating < 7.5:  # good
+                    elif rating < 7.7:
                         item.good_season()
 
-                    elif rating > 7.5 and rating < 7.9:  # very good
+                    elif rating < 8.2:
                         item.very_good_season()
 
-                    elif rating > 7.9 and rating < 8.5:  # excellent
+                    elif rating < 8.7:
                         item.excellent_season()
 
-                    elif rating > 8.5:  # world class
+                    else:
                         item.world_class_season()
 
             qs = (
