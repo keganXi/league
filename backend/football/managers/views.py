@@ -3075,8 +3075,12 @@ class CareerSquadAPI(APIView):
                 "alt_position",
                 "career_stats",
                 Prefetch(
-                    "form",
-                    queryset=PlayerForm.objects.filter(start=season_start).order_by("-gw"),
+                    "match_performances",
+                    queryset=PlayerMatchPerformance.objects.filter(
+                        start=season_start,
+                        appeared=True,
+                    ).order_by("-gw", "-id"),
+                    to_attr="current_season_performances",
                 ),
             )
             .order_by("position", "full_name")
@@ -3093,8 +3097,11 @@ class CareerSquadAPI(APIView):
         for player in players:
             baseline_attributes = {}
             attributes = {}
-            form_records = list(player.form.all())
-            form_modifier = player._form_attribute_impact(form_records[:5])
+            # Use the same completed, current-season match ratings as season
+            # development. PlayerForm is legacy history and may be absent or stale.
+            recent_performances = player.current_season_performances[:5]
+            recent_ratings = [item.match_rating for item in recent_performances]
+            form_modifier = player._form_attribute_impact(recent_ratings)
             for name in attribute_names:
                 rating = getattr(player, name, None)
                 baseline = round(float(rating.overall()), 2) if rating else 0.0
@@ -3104,8 +3111,10 @@ class CareerSquadAPI(APIView):
                 if name != "gk":
                     effective = min(10.0, max(0.0, baseline + form_modifier))
                 attributes[name] = round(effective, 2)
-            recent_forms = [item.form for item in form_records]
-            form_rating = round(sum(recent_forms) / len(recent_forms), 2) if recent_forms else 6.8
+            form_rating = (
+                round(sum(recent_ratings) / len(recent_ratings), 2)
+                if recent_ratings else 6.8
+            )
             player_age = _age(player, season_start)
             current_season_stats = next(
                 (item for item in player.career_stats.all() if item.start == season_start),
