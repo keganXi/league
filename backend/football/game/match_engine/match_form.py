@@ -54,37 +54,50 @@ class MatchForm:
             return 0.025
         return 0.015
 
+    @staticmethod
+    def _diminishing_defensive_reward(player, action, base_reward):
+        """Reward repeated defensive actions less as a player racks them up."""
+        counter_name = f"_match_form_{action}_count"
+        count = int(player.__dict__.get(counter_name, 0))
+        player.__dict__[counter_name] = count + 1
+
+        if count < 3:
+            multiplier = 1.0
+        elif count < 6:
+            multiplier = 0.5
+        else:
+            multiplier = 0.2
+        return base_reward * multiplier
+
     @classmethod
     def _interception_reward(cls, player):
         position = _position(player)
-        if position in cls.CENTRE_BACKS:
-            return 0.075
-        if position in cls.HOLDING_MIDS:
-            return 0.070
+        if position in cls.CENTRE_BACKS or position in cls.HOLDING_MIDS:
+            return 0.050
         if position in cls.FULLBACKS:
-            return 0.055
-        if position in cls.MIDFIELDERS:
             return 0.040
+        if position in cls.MIDFIELDERS:
+            return 0.035
         if position in cls.WIDE_ATTACKERS or position in cls.FORWARDS:
-            return 0.015
+            return 0.020
         return 0.025
 
     @classmethod
     def _tackle_reward(cls, player):
         position = _position(player)
         if position in cls.CENTRE_BACKS:
-            return 0.070
+            return 0.045
         if position in cls.HOLDING_MIDS:
-            return 0.060
+            return 0.050
         if position in cls.FULLBACKS:
-            return 0.055
+            return 0.040
         if position in cls.MIDFIELDERS:
             return 0.035
         if position in cls.WIDE_ATTACKERS:
-            return 0.020
+            return 0.025
         if position in cls.FORWARDS:
-            return 0.012
-        return 0.020
+            return 0.020
+        return 0.025
 
     @classmethod
     def _dribble_reward(cls, player):
@@ -140,12 +153,15 @@ class MatchForm:
 
     @classmethod
     def reward_tackle(cls, player):
-        cls._adjust_form(player, cls._tackle_reward(player))
+        reward = cls._diminishing_defensive_reward(player, "tackle", cls._tackle_reward(player))
+        cls._adjust_form(player, reward)
 
     @classmethod
     def reward_interception(cls, player):
-        cls._adjust_form(player, cls._interception_reward(player))
+        reward = cls._diminishing_defensive_reward(player, "interception", cls._interception_reward(player))
+        cls._adjust_form(player, reward)
 
     @classmethod
     def reward_recovery(cls, player):
-        cls._adjust_form(player, 0.015)
+        reward = cls._diminishing_defensive_reward(player, "recovery", 0.015)
+        cls._adjust_form(player, reward)
