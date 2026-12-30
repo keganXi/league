@@ -438,7 +438,33 @@ const ManagerSquad: React.FC<Props> = ({ career, onBack, initialPanel = "squad" 
               </div>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"><ProfileMetric label="Overall" value={selected.overall.toFixed(1)} /><ProfileMetric label="Fitness" value={selected.fitness.toFixed(1)} /><ProfileMetric label="Height" value={`${selected.height} cm`} /><ProfileMetric label="Market value" value={formatMoney(salePlayer(selected.id)?.market_value ?? selected.market_value ?? 0)} /></div>
-            <div className="mt-7"><h3 className="text-sm font-semibold">Player attributes</h3><div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">{Object.entries(selected.attributes).map(([key, value]) => <div key={key}><div className="mb-1.5 flex justify-between text-[11px]"><span className="text-white/55">{attrLabel(key)}</span><strong className="text-white/85">{value.toFixed(1)}</strong></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-300" style={{ width: `${Math.max(0,Math.min(100,value*10))}%` }} /></div></div>)}</div></div>
+            <div className="mt-7">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h3 className="text-sm font-semibold">Player attributes</h3>
+                <p className="text-[10px] text-white/35">Baseline · current · form change</p>
+              </div>
+              <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                {Object.entries(selected.attributes).map(([key, value]) => {
+                  const baseline = selected.baseline_attributes?.[key] ?? value;
+                  const change = Number((value - baseline).toFixed(2));
+                  const changed = Math.abs(change) >= 0.005;
+                  return <div key={key}>
+                    <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-white/55">{attrLabel(key)}</span>
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="text-[9px] text-white/35">Base {baseline.toFixed(2)}</span>
+                        {changed && <span className={change > 0 ? "text-green-400 font-semibold" : "text-red-400 font-semibold"}>{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(2)}</span>}
+                        <strong className={changed ? (change > 0 ? "text-green-300" : "text-red-300") : "text-white/85"}>{value.toFixed(2)}</strong>
+                      </div>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <div className={changed ? (change > 0 ? "h-full rounded-full bg-green-400" : "h-full rounded-full bg-red-400") : "h-full rounded-full bg-emerald-300"} style={{ width: Math.max(0, Math.min(100, value * 10)) + "%" }} />
+                    </div>
+                  </div>;
+                })}
+              </div>
+              <p className="mt-3 text-[10px] text-white/35">Form adjustments are temporary and separate from permanent attribute development.</p>
+            </div>
             <div className="mt-6 flex flex-wrap gap-2">{selected.traits.map((trait) => <span key={trait} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] text-emerald-100">{trait}</span>)}{selected.alternate_positions.map((position) => <span key={position} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-white/55">{position}</span>)}</div>
           </section>
         </div>}
