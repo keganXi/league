@@ -4,27 +4,56 @@ from types import SimpleNamespace
 from game.match_engine.match_form import MatchForm
 
 
-class MatchFormCapTests(unittest.TestCase):
-    def test_positive_form_change_is_capped_at_ten(self):
-        player = SimpleNamespace(form_stat=9.8)
+def player(position, rating=6.5):
+    return SimpleNamespace(position=position, match_position=position, form_stat=rating)
 
-        MatchForm._adjust_form(player, 0.7)
 
-        self.assertEqual(player.form_stat, 10.0)
+class MatchFormRatingTests(unittest.TestCase):
+    def test_rating_is_capped_at_ten_and_floored_at_zero(self):
+        target = player("CB", 9.95)
+        MatchForm._adjust_form(target, 1.0)
+        self.assertEqual(target.form_stat, 10.0)
+        MatchForm._adjust_form(target, -20.0)
+        self.assertEqual(target.form_stat, 0.0)
 
-    def test_form_at_ten_stays_at_ten_after_another_positive_change(self):
-        player = SimpleNamespace(form_stat=10.0)
+    def test_centre_back_gets_more_credit_for_tackles_than_striker(self):
+        centre_back, striker = player("CB"), player("ST")
+        MatchForm.reward_tackle(centre_back)
+        MatchForm.reward_tackle(striker)
+        self.assertGreater(centre_back.form_stat, striker.form_stat)
 
-        MatchForm._adjust_form(player, 0.4)
+    def test_centre_back_gets_more_credit_for_interceptions_than_winger(self):
+        centre_back, winger = player("CB"), player("LW")
+        MatchForm.reward_interception(centre_back)
+        MatchForm.reward_interception(winger)
+        self.assertGreater(centre_back.form_stat, winger.form_stat)
 
-        self.assertEqual(player.form_stat, 10.0)
+    def test_successful_passes_do_not_overinflate_form(self):
+        centre_back = player("CB")
+        form = MatchForm(centre_back, player("ST"))
+        for _ in range(50):
+            form.passed()
+        self.assertGreater(centre_back.form_stat, 6.5)
+        self.assertLess(centre_back.form_stat, 7.1)
 
-    def test_negative_form_change_still_reduces_form(self):
-        player = SimpleNamespace(form_stat=9.8)
+    def test_goal_rewards_scorer_without_setting_an_artificial_nine(self):
+        striker, goalkeeper = player("ST"), player("GK")
+        MatchForm(striker, goalkeeper).scored()
+        self.assertAlmostEqual(striker.form_stat, 6.95, places=3)
+        self.assertAlmostEqual(goalkeeper.form_stat, 6.38, places=3)
 
-        MatchForm._adjust_form(player, -0.2)
+    def test_assist_is_rewarded_but_not_overweighted(self):
+        creator = player("CAM")
+        MatchForm(player("ST"), player("GK")).assist(creator)
+        self.assertAlmostEqual(creator.form_stat, 6.78, places=3)
 
-        self.assertEqual(player.form_stat, 9.6)
+    def test_shots_on_target_and_saves_reward_the_correct_roles(self):
+        striker, goalkeeper = player("ST"), player("GK")
+        form = MatchForm(striker, goalkeeper)
+        form.shot_on_target()
+        form.saved()
+        self.assertGreater(striker.form_stat, 6.5)
+        self.assertGreater(goalkeeper.form_stat, 6.5)
 
 
 if __name__ == "__main__":
