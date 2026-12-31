@@ -627,6 +627,17 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - The simulator-wide `LeagueTableAPI` also previously called `Club.table()` separately for every club. That method issued repeated fixture aggregates/counts and season lookups per club. The API now loads the clubs once, streams the selected season's played league fixtures once, and calculates both sides' standings in one pass; points deductions are fetched in one grouped lookup. This removes the per-club query pattern without changing the table's points/goal-difference ordering.
 - Commit: `667bb9ac952029a7c6b20ce0dc0c0a01c0ec8adc`.
 
+
+
+### Dashboard league-table and fixture query optimisation
+
+- The manager dashboard's domestic league standings now use database-side grouped aggregates for home and away results instead of loading every played fixture into Python. The database calculates games played, wins, draws, losses, goals for/against and points; the API combines the two compact grouped result sets and retains the existing points-deduction and tie-break rules.
+- Fixture querysets now select only the fields displayed by the dashboard (fixture identifiers/gameweek/scores/status, club names and images, and watch token), while retaining the existing related-object joins. This avoids fetching unused columns from fixture, club and watch-token rows.
+- These changes use Django's ORM aggregation/projection, which compiles to SQL and remains compatible with the project's configured database. Raw handwritten SQL was not necessary for these two query paths.
+- Competition-wide player/team statistics are still calculated by the existing dashboard endpoint, and changing the statistics competition still triggers that endpoint. Separating that workload into its own endpoint remains a follow-up optimisation; this change does not claim to have removed that cost.
+- Commits: `7df5959138a36a51e7bd1349ac26a0ce638918d3` (SQL-side standings aggregation), `f33c717a9afdfb4d1b438d1371273abdcd84c26d` (fixture field projection).
+- Validation: source changes were re-fetched and inspected. Django tests, query-count checks, execution-time benchmarks and a frontend build have not been run. Compare dashboard response time and SQL query plans using representative career data before claiming a measured speed-up.
+
 ### Completed-match player performance popups
 
 - The manager matchday squad's player-name popup now receives an explicit completed-match flag from the full-time clock.
