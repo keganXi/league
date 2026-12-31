@@ -129,7 +129,8 @@ class MatchForm:
 
     def dribbling(self):
         self._adjust_form(self.player_a, self._dribble_reward(self.player_a))
-        self._adjust_form(self.player_b, -0.015)
+        # A successful dribble means the defender has been beaten; penalise the defender.
+        self._adjust_form(self.player_b, -0.025)
 
     def tackling(self):
         self.reward_tackle(self.player_b)
