@@ -1048,9 +1048,13 @@ class CareerDashboardDataAPI(APIView):
 
         # Domestic cup fixtures share the club's league value, so exclude
         # linked cup competitions explicitly from all league schedule data.
+        fixture_fields = (
+            "id", "gw", "watch_token__token", "home_id", "home__name", "home__image",
+            "away_id", "away__name", "away__image", "home_score", "away_score", "played",
+        )
         base_fixtures = SeasonFixture.objects.filter(
             league=selected_league, start=season_start, cup__isnull=True
-        ).select_related("home", "away", "watch_token")
+        ).select_related("home", "away", "watch_token").only(*fixture_fields)
         upcoming = list(base_fixtures.filter(played=False).order_by("gw", "id"))
         career_upcoming = [
             fixture for fixture in upcoming
@@ -1075,7 +1079,7 @@ class CareerDashboardDataAPI(APIView):
             played=True,
         ).filter(
             Q(home_id=club.id) | Q(away_id=club.id)
-        ).select_related("home", "away", "watch_token").order_by("-gw", "-id")[:5]
+        ).select_related("home", "away", "watch_token").only(*fixture_fields).order_by("-gw", "-id")[:5]
 
         def serialize_fixture(fixture):
             return {
