@@ -626,3 +626,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Validation: changed backend source was re-fetched and inspected. Django tests, query-count measurements and a frontend build have **not** been run. Benchmark before and after with representative career data before claiming a measured speed-up.
 - The simulator-wide `LeagueTableAPI` also previously called `Club.table()` separately for every club. That method issued repeated fixture aggregates/counts and season lookups per club. The API now loads the clubs once, streams the selected season's played league fixtures once, and calculates both sides' standings in one pass; points deductions are fetched in one grouped lookup. This removes the per-club query pattern without changing the table's points/goal-difference ordering.
 - Commit: `667bb9ac952029a7c6b20ce0dc0c0a01c0ec8adc`.
+
+### Completed-match player performance popups
+
+- The manager matchday squad's player-name popup now receives an explicit completed-match flag from the full-time clock.
+- Once full time is reached, the popup adds that player's actual match rating, minutes, goals, assists, shots, passes, tackles and interceptions. Goalkeepers also see their saves.
+- These figures use the per-player match statistics already populated by the match engine (`*_stat` fields); they are not confused with the player's underlying attribute ratings. Before full time, the popup retains its existing live/pre-match attribute view and does not show incomplete final statistics.
+- Commit: `1aa61e672a299a44f0fa20f8617fb986fb635b7e`.
+- Validation: source was re-fetched and checked. TypeScript build and manual completed-match verification have not been run.
