@@ -14,7 +14,7 @@ from clubs.models import Club, LeagueChoices, SeasonFixture, PreSeasonCup, Footb
 from news.models import News
 import re
 from managers.models import ManagerCareer, ManagerTacticsDraft, ManagerMonthlyAward, CareerInboxMessage, CareerTransferOffer, CareerTransferListing, CareerLoanListing, CareerLoanOffer, CareerLoanAgreement, AIClubTransferListing, AIClubLoanListing, AIClubLoanMarketRun, AcademyProspect
-from players.models import AttributeRating, Player, Position, PlayerForm, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
+from players.models import AttributeRating, Player, Position, PlayerForm, PlayerSeasonStats, PlayerAwards, PlayerMatchPerformance, PremierLeagueAwardChoices, PositionChoices, Transfer, TransferStatus, TransferStatusChoices, Shortlist
 from game.schema.tactical_schema import TacticalSettings, PlayerTacticalInstructions
 from players.style_badges import build_style_badges
 from players.scouting import POSITION_GROUPS, _age, _market_valuation, _role_overall
@@ -984,7 +984,7 @@ class CareerDashboardDataAPI(APIView):
         else:
             played_fixtures = SeasonFixture.objects.filter(
                 league=selected_league, start=season_start, played=True, cup__isnull=True
-            ).select_related("home", "away")
+            )
 
             standings = {}
             for league_club in Club.objects.filter(league=selected_league).order_by("name"):
@@ -1085,23 +1085,26 @@ class CareerDashboardDataAPI(APIView):
         players = (
             Player.objects.filter(club__league=selected_league)
             .select_related("club")
-            .prefetch_related("career_stats", "form")
-            .order_by("full_name")
+            .prefetch_related(
+                Prefetch(
+                    "career_stats",
+                    queryset=PlayerSeasonStats.objects.filter(start=season_start),
+                    to_attr="current_season_stats",
+                ),
+                Prefetch(
+                    "form",
+                    queryset=PlayerForm.objects.filter(start=season_start).order_by("-gw"),
+                    to_attr="current_season_form",
+                ),
+            )
         )
         player_rows = []
         for player in players:
-            season_stats = [
-                item for item in player.career_stats.all()
-                if item.start == season_start
-            ]
+            season_stats = player.current_season_stats
             goals = sum(item.goals for item in season_stats)
             assists = sum(item.assists for item in season_stats)
             appearances = sum(item.apps for item in season_stats)
-            current_forms = sorted(
-                (item for item in player.form.all() if item.start == season_start),
-                key=lambda item: item.gw,
-                reverse=True,
-            )[:5]
+            current_forms = player.current_season_form[:5]
             form_rating = (
                 round(sum(item.form for item in current_forms) / len(current_forms), 2)
                 if current_forms else None
@@ -1178,13 +1181,16 @@ class CareerDashboardDataAPI(APIView):
             "passes_complete", "chance_creation", "chance_creation_complete",
             "saves", "minutes_played",
         )
+        completed_fixture_ids = list(competition_fixtures.values_list("id", flat=True))
         team_stats, player_stats = {}, {}
         fixture_team_passes = {}
         team_fixture_ids = {}
         performance_rows = PlayerMatchPerformance.objects.filter(
-            fixture__in=competition_fixtures
-        ).select_related("player", "club").order_by("player__full_name")
-        for performance in performance_rows:
+            fixture_id__in=completed_fixture_ids
+        ).select_related("player", "club")
+        # Stream match records instead of retaining every related model instance
+        # in memory while building the competition aggregates.
+        for performance in performance_rows.iterator(chunk_size=500):
             team = team_stats.setdefault(performance.club_id, {
                 "club_id": performance.club_id, "club": performance.club.name,
                 "club_image": performance.club.image.url if performance.club.image else "",
@@ -1296,7 +1302,7 @@ class CareerDashboardDataAPI(APIView):
             "selected_competition": selected_competition,
             "competition_stats": {
                 "name": competition_name,
-                "played_fixtures": competition_fixtures.count(),
+                "played_fixtures": len(completed_fixture_ids),
                 "teams": team_rows,
                 "team_leaderboards": team_leaderboards,
                 "player_leaderboards": player_leaderboards,
