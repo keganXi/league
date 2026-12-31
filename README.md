@@ -645,3 +645,11 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - These figures use the per-player match statistics already populated by the match engine (`*_stat` fields); they are not confused with the player's underlying attribute ratings. Before full time, the popup retains its existing live/pre-match attribute view and does not show incomplete final statistics.
 - Commit: `1aa61e672a299a44f0fa20f8617fb986fb635b7e`.
 - Validation: source was re-fetched and checked. TypeScript build and manual completed-match verification have not been run.
+
+ 
+### Match form — defenders beaten by dribbles
+
+- A successful dribble awards the attacker their position-weighted dribbling form and deducts `0.025` form from the defender who was beaten (previously `0.015`). This makes the defensive failure visible in the defender's match form rather than penalising the attacker for the defender losing the duel.
+- A successful tackle continues to reward the defender and apply the existing `0.025` penalty to the attacker who loses possession.
+- Added a focused regression test covering a striker completing a dribble against a centre-back.
+- Validation: source and test changes were committed; the Django test suite has not been run in this session.
