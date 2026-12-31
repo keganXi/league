@@ -57,7 +57,12 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
     setLoading(true);
     fetchManagers(undefined, managerId)
       .then((result: ManagerHonours[]) => {
-        if (active) setManager(Array.isArray(result) ? result[0] || null : null);
+        if (active) {
+          const requestedManager = Array.isArray(result)
+            ? result.find((item) => Number(item.id) === managerId) || null
+            : null;
+          setManager(requestedManager);
+        }
       })
       .catch((err: Error) => { if (active) setError(err.message || "Unable to load your honours."); })
       .finally(() => { if (active) setLoading(false); });
