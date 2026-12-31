@@ -613,3 +613,14 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Manager of the Month records store `start` and `end` as the season's start/end years (for example, 2026/2027), while `month` stores the actual calendar month.
 - The trophy cabinet previously displayed `end` as though it were the award's calendar year. This made July–December awards appear one year too late (for example, September 2026 appeared as September 2027).
 - The cabinet now derives the calendar year from the month: July–December use the season start year; January–June use the season end year. Monthly honours are also sorted by their actual calendar month.
+
+### Career dashboard query-efficiency pass
+
+- The career dashboard previously prefetched every season's player career-stat and form records, then filtered historical records in Python for the active season.
+- The dashboard now prefetches only `PlayerSeasonStats` and `PlayerForm` records belonging to the active simulation season. The latest five current-season form records are read from that filtered prefetch.
+- The competition-statistics query now materializes the selected competition's completed fixture IDs once and reuses that list, rather than evaluating the fixture queryset again for the response count.
+- Competition performance rows are streamed in batches of 500 instead of retaining the full queryset's model instances in memory. The unnecessary database ordering was removed because the returned leaderboards apply their own explicit rankings.
+- Removed unused home/away joins from the played-fixture query used only to calculate league standings.
+- These changes preserve the existing response structure and statistical calculations; they reduce historical data loaded, unnecessary database work, and peak memory during competition-stat aggregation.
+- Commit: `22a912625ff77afc7a024dde5a4382da6524aa3f`.
+- Validation: changed backend source was re-fetched and inspected. Django tests, query-count measurements and a frontend build have **not** been run. Benchmark before and after with representative career data before claiming a measured speed-up.
