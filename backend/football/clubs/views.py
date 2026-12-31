@@ -369,30 +369,82 @@ class LeagueTableAPI(APIView):
 
     def get(self, request, format=None):
         league = request.GET.get("club_league", LeagueChoices.PREMIER_LEAGUE)
-        print(f"\n\n{league}\n\n")
-        clubs = self.model_class.objects.filter(league=league)
+        latest_fixture = SeasonFixture.objects.order_by("-end").only("start", "end").first()
+        clubs = list(
+            self.model_class.objects.filter(league=league)
+            .only("id", "name", "image")
+            .order_by("name")
+        )
+        if not clubs:
+            return Response([], status=status.HTTP_200_OK)
 
-        table_data = []
+        standings = {
+            club.id: {
+                "club": club.name,
+                "pts": 0,
+                "gp": 0,
+                "gf": 0,
+                "ga": 0,
+                "gd": 0,
+                "wins": 0,
+                "loses": 0,
+                "draws": 0,
+                "image": club.image,
+            }
+            for club in clubs
+        }
 
-        for club in clubs:
-            table = club.table()
-            table_data.append(
-                {
-                    "club": club.name,
-                    "pts": table["pts"],
-                    "gp": table["gp"],
-                    "gf": table["gf"],
-                    "ga": table["ga"],
-                    "gd": table["gd"],
-                    "wins": table["wins"],
-                    "loses": table["loses"],
-                    "draws": table["draws"],
-                    "image": club.image,
-                }
-            )
+        if latest_fixture is not None:
+            fixtures = SeasonFixture.objects.filter(
+                played=True,
+                end=latest_fixture.end,
+                league=league,
+                cup__isnull=True,
+            ).values("home_id", "away_id", "home_score", "away_score")
 
-        # Sort the table_data based on points in descending order
-        table_data = sorted(table_data, key=lambda x: (x["pts"], x["gd"]), reverse=True)
+            for fixture in fixtures.iterator(chunk_size=500):
+                home = standings.get(fixture["home_id"])
+                away = standings.get(fixture["away_id"])
+                if home is None or away is None:
+                    continue
+
+                home_score = int(fixture["home_score"] or 0)
+                away_score = int(fixture["away_score"] or 0)
+                home["gp"] += 1
+                away["gp"] += 1
+                home["gf"] += home_score
+                home["ga"] += away_score
+                away["gf"] += away_score
+                away["ga"] += home_score
+
+                if home_score > away_score:
+                    home["wins"] += 1
+                    away["loses"] += 1
+                    home["pts"] += 3
+                elif home_score < away_score:
+                    away["wins"] += 1
+                    home["loses"] += 1
+                    away["pts"] += 3
+                else:
+                    home["draws"] += 1
+                    away["draws"] += 1
+                    home["pts"] += 1
+                    away["pts"] += 1
+
+            if latest_fixture.start is not None:
+                from managers.models import ClubFinancialSeason
+                deductions = dict(ClubFinancialSeason.objects.filter(
+                    club_id__in=standings,
+                    season_start=int(latest_fixture.start) - 1,
+                ).values_list("club_id", "points_deduction"))
+                for club_id, deduction in deductions.items():
+                    standings[club_id]["pts"] -= int(deduction or 0)
+
+        table_data = list(standings.values())
+        for row in table_data:
+            row["gd"] = row["gf"] - row["ga"]
+
+        table_data.sort(key=lambda row: (row["pts"], row["gd"]), reverse=True)
         serializer = self.serializer_class(table_data, many=True).data
         return Response(serializer, status=status.HTTP_200_OK)
 
