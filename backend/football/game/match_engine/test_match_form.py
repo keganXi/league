@@ -58,6 +58,13 @@ class MatchFormRatingTests(unittest.TestCase):
         self.assertGreater(centre_back.form_stat, 6.8)
         self.assertLess(centre_back.form_stat, 7.3)
 
+    def test_beaten_defender_loses_form_when_attacker_completes_dribble(self):
+        attacker, centre_back = player("ST"), player("CB")
+        MatchForm(attacker, centre_back).dribbling()
+        self.assertLess(centre_back.form_stat, 6.8)
+        self.assertAlmostEqual(centre_back.form_stat, 6.775)
+        self.assertGreater(attacker.form_stat, 6.8)
+
     def test_goal_rewards_scorer_without_setting_an_artificial_nine(self):
         striker, goalkeeper = player("ST"), player("GK")
         MatchForm(striker, goalkeeper).scored()
