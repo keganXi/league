@@ -982,44 +982,55 @@ class CareerDashboardDataAPI(APIView):
                 for row in ucl_rows
             ]
         else:
-            played_fixtures = SeasonFixture.objects.filter(
-                league=selected_league, start=season_start, played=True, cup__isnull=True
-            )
+            from django.db.models import Count, Case, When, IntegerField, Sum, Value
 
-            standings = {}
-            for league_club in Club.objects.filter(league=selected_league).order_by("name"):
-                standings[league_club.id] = {
+            standings = {
+                league_club.id: {
                     "club_id": league_club.id,
                     "club": league_club.name,
                     "image": league_club.image.url if league_club.image else "",
                     "gp": 0, "wins": 0, "draws": 0, "loses": 0,
                     "gf": 0, "ga": 0, "gd": 0, "pts": 0,
                 }
+                for league_club in Club.objects.filter(league=selected_league).only("id", "name", "image").order_by("name")
+            }
 
-            for fixture in played_fixtures:
-                home = standings.get(fixture.home_id)
-                away = standings.get(fixture.away_id)
-                if home is None or away is None:
-                    continue
-                home["gp"] += 1
-                away["gp"] += 1
-                home["gf"] += fixture.home_score
-                home["ga"] += fixture.away_score
-                away["gf"] += fixture.away_score
-                away["ga"] += fixture.home_score
-                if fixture.home_score > fixture.away_score:
-                    home["wins"] += 1
-                    away["loses"] += 1
-                    home["pts"] += 3
-                elif fixture.home_score < fixture.away_score:
-                    away["wins"] += 1
-                    home["loses"] += 1
-                    away["pts"] += 3
-                else:
-                    home["draws"] += 1
-                    away["draws"] += 1
-                    home["pts"] += 1
-                    away["pts"] += 1
+            # Aggregate both sides in SQL instead of loading every played fixture
+            # into Python. Two compact grouped result sets cover the whole league.
+            played_fixtures = SeasonFixture.objects.filter(
+                league=selected_league, start=season_start, played=True, cup__isnull=True
+            )
+            home_rows = played_fixtures.values("home_id").annotate(
+                gp=Count("id"),
+                wins=Sum(Case(When(home_score__gt=F("away_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                draws=Sum(Case(When(home_score=F("away_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                loses=Sum(Case(When(home_score__lt=F("away_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                gf=Sum("home_score"), ga=Sum("away_score"),
+                pts=Sum(Case(
+                    When(home_score__gt=F("away_score"), then=Value(3)),
+                    When(home_score=F("away_score"), then=Value(1)),
+                    default=Value(0), output_field=IntegerField(),
+                )),
+            )
+            away_rows = played_fixtures.values("away_id").annotate(
+                gp=Count("id"),
+                wins=Sum(Case(When(away_score__gt=F("home_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                draws=Sum(Case(When(away_score=F("home_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                loses=Sum(Case(When(away_score__lt=F("home_score"), then=Value(1)), default=Value(0), output_field=IntegerField())),
+                gf=Sum("away_score"), ga=Sum("home_score"),
+                pts=Sum(Case(
+                    When(away_score__gt=F("home_score"), then=Value(3)),
+                    When(away_score=F("home_score"), then=Value(1)),
+                    default=Value(0), output_field=IntegerField(),
+                )),
+            )
+            for rows, id_key in ((home_rows, "home_id"), (away_rows, "away_id")):
+                for aggregate in rows:
+                    row = standings.get(aggregate[id_key])
+                    if row is None:
+                        continue
+                    for field in ("gp", "wins", "draws", "loses", "gf", "ga", "pts"):
+                        row[field] += aggregate[field] or 0
 
             from managers.models import ClubFinancialSeason
             previous_sanctions = dict(ClubFinancialSeason.objects.filter(
