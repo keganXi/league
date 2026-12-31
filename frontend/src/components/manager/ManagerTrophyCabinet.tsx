@@ -90,14 +90,20 @@ const ManagerTrophyCabinet: React.FC<Props> = ({ managerId, managerName }) => {
       season: item.season_start + "/" + String(item.season_end).slice(-2),
       sort: item.season_start,
     })),
-    ...awards.map((item) => ({
-      id: `award-${item.id}`,
-      type: "monthly" as const,
-      title: "Manager of the Month",
-      detail: item.club_name || item.league,
-      season: `${item.month} ${item.end}`,
-      sort: item.end,
-    })),
+    ...awards.map((item) => {
+      // Award start/end are season years (e.g. 2026/27), not the
+      // calendar year in which the named month took place.
+      const monthIndex = new Date(`${item.month} 1, 2000`).getMonth();
+      const awardYear = monthIndex >= 6 ? item.start : item.end;
+      return {
+        id: `award-${item.id}`,
+        type: "monthly" as const,
+        title: "Manager of the Month",
+        detail: item.club_name || item.league,
+        season: `${item.month} ${awardYear}`,
+        sort: awardYear * 12 + monthIndex,
+      };
+    }),
   ].sort((a, b) => b.sort - a.sort), [trophies, awards, cupHonours]);
 
   return (
