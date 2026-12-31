@@ -53,8 +53,14 @@ class ManagersAPI(generics.ListAPIView):
     def get_queryset(self):
         club_id = self.request.GET.get("club_id", None)
         manager_id = self.request.GET.get("manager_id", None)
-        if club_id != None or manager_id != None:
-            return Manager.objects.filter(Q(pk=manager_id) | Q(club__pk=club_id)).annotate(
+        if manager_id is not None:
+            queryset = Manager.objects.filter(pk=manager_id)
+        elif club_id is not None:
+            queryset = Manager.objects.filter(club__pk=club_id)
+        else:
+            return super().get_queryset()
+
+        return queryset.annotate(
                 man_management_overall=Round(F("man_management__rating") + F("man_management__improved"), 1),
                 game_management_overall=Round(F("game_management__rating") + F("game_management__improved"), 1),
                 player_development_overall=Round(F("player_development__rating") + F("player_development__improved"), 1),
