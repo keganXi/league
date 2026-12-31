@@ -1,5 +1,8 @@
 from django.test import SimpleTestCase
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from managers.views import ManagersAPI
 
 from managers.loan_finance import calculate_loan_fee
 
@@ -134,3 +137,29 @@ class LoanFeeCalculationTests(SimpleTestCase):
             overall=6.0,
         )
         self.assertLess(short_fee, season_fee)
+
+
+class ManagerHonoursLookupTests(SimpleTestCase):
+    def test_manager_id_filter_does_not_include_unassigned_managers(self):
+        queryset = MagicMock()
+        queryset.annotate.return_value = queryset
+        view = ManagersAPI()
+        view.request = SimpleNamespace(GET={"manager_id": "123"})
+
+        with patch("managers.views.Manager.objects.filter", return_value=queryset) as manager_filter:
+            result = view.get_queryset()
+
+        self.assertIs(result, queryset)
+        manager_filter.assert_called_once_with(pk="123")
+
+    def test_club_id_filter_is_used_when_no_manager_id_is_supplied(self):
+        queryset = MagicMock()
+        queryset.annotate.return_value = queryset
+        view = ManagersAPI()
+        view.request = SimpleNamespace(GET={"club_id": "45"})
+
+        with patch("managers.views.Manager.objects.filter", return_value=queryset) as manager_filter:
+            result = view.get_queryset()
+
+        self.assertIs(result, queryset)
+        manager_filter.assert_called_once_with(club__pk="45")
