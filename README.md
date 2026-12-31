@@ -607,3 +607,9 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - The trophy cabinet now explicitly selects the returned record whose ID matches the requested manager ID instead of blindly using the first result.
 - Added backend regression tests for manager-ID and club-ID filtering.
 - Validation: source files were re-fetched after editing. The Django test suite and frontend build have **not** been run in this session.
+
+### Monthly honours calendar-year display correction
+
+- Manager of the Month records store `start` and `end` as the season's start/end years (for example, 2026/2027), while `month` stores the actual calendar month.
+- The trophy cabinet previously displayed `end` as though it were the award's calendar year. This made July–December awards appear one year too late (for example, September 2026 appeared as September 2027).
+- The cabinet now derives the calendar year from the month: July–December use the season start year; January–June use the season end year. Monthly honours are also sorted by their actual calendar month.
