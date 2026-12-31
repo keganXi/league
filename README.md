@@ -624,3 +624,5 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - These changes preserve the existing response structure and statistical calculations; they reduce historical data loaded, unnecessary database work, and peak memory during competition-stat aggregation.
 - Commit: `22a912625ff77afc7a024dde5a4382da6524aa3f`.
 - Validation: changed backend source was re-fetched and inspected. Django tests, query-count measurements and a frontend build have **not** been run. Benchmark before and after with representative career data before claiming a measured speed-up.
+- The simulator-wide `LeagueTableAPI` also previously called `Club.table()` separately for every club. That method issued repeated fixture aggregates/counts and season lookups per club. The API now loads the clubs once, streams the selected season's played league fixtures once, and calculates both sides' standings in one pass; points deductions are fetched in one grouped lookup. This removes the per-club query pattern without changing the table's points/goal-difference ordering.
+- Commit: `667bb9ac952029a7c6b20ce0dc0c0a01c0ec8adc`.
