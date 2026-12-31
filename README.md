@@ -600,3 +600,10 @@ The seeded Bundesliga dataset contains exactly 18 active clubs.
 - Preserved possession, xG, xA, assists, shots, shots on target, passes and accuracy, crosses and accuracy, chances created, corners, saves, tackles, interceptions, progressive passes/carries and successful dribbles.
 - Commits: `9740816b3f54085643d6152dd5f218ab5966c747` (remove live panel), `000790bd26b529ac00eabddb2c3554891142c633` (add post-match Stats tab).
 - Validation: changed files were re-fetched and checked for the expected component references. The frontend production build and tests have not been run.
+
+### Manager honours lookup correction
+
+- Fixed the manager API's filtered queryset so manager-ID and club-ID filters are mutually exclusive. Previously, requesting a manager by ID also included every manager whose club was null, which could cause the trophy cabinet to select the wrong manager and display an empty or unrelated honours history.
+- The trophy cabinet now explicitly selects the returned record whose ID matches the requested manager ID instead of blindly using the first result.
+- Added backend regression tests for manager-ID and club-ID filtering.
+- Validation: source files were re-fetched after editing. The Django test suite and frontend build have **not** been run in this session.
