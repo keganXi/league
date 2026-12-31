@@ -92,12 +92,13 @@ const ManagerMatchPreview: React.FC<{
     match: MatchType;
     isLive?: boolean;
     isPaused?: boolean;
+    isComplete?: boolean;
     onAction?: (action: Record<string, unknown>) => Promise<void>;
     isActionLoading?: boolean;
     minute: number;
     actionNotice?: string;
     actionError?: string;
-}> = ({ match, isLive = false, isPaused = false, onAction, isActionLoading = false, minute, actionNotice = "", actionError = "" }) => {
+}> = ({ match, isLive = false, isPaused = false, isComplete = false, onAction, isActionLoading = false, minute, actionNotice = "", actionError = "" }) => {
     const [activeTab, setActiveTab] = useState<"tactics" | "manager" | "starting-xi">("starting-xi");
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [formation, setFormation] = useState("433");
@@ -372,7 +373,70 @@ const ManagerMatchPreview: React.FC<{
                                     </div>
                                 </div>
                             )}
-                                                        {selectedMatchPlayer && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelectedMatchPlayerId(null)}><section role="dialog" aria-modal="true" aria-label={selectedMatchPlayer.full_name + " match attributes"} onClick={event => event.stopPropagation()} className="max-h-[82vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#101a16] p-5 shadow-2xl"><div className="flex items-start justify-between"><div><h3 className="text-base font-semibold text-white">{selectedMatchPlayer.full_name}</h3><p className="mt-1 text-[10px] text-white/45">{selectedMatchPlayer.match_position} · {selectedMatchPlayer.position} · Match attributes</p></div><button type="button" onClick={() => setSelectedMatchPlayerId(null)} className="rounded-lg px-2 py-1 text-white/50 hover:bg-white/10">✕</button></div><div className="mt-4 grid grid-cols-2 gap-2"><div className={"rounded-xl border p-3 " + liveFormTone(liveForm(selectedMatchPlayer))}><p className="text-[9px] uppercase tracking-wider opacity-70">Recent form</p><p className="mt-1 text-xl font-semibold">{liveForm(selectedMatchPlayer).toFixed(1)} / 10</p></div><div className="rounded-xl border border-white/10 bg-white/[0.03] p-3"><p className="text-[9px] uppercase tracking-wider text-white/40">Current stamina</p><p className="mt-1 text-xl font-semibold text-white">{Number(selectedMatchPlayer.stamina).toFixed(1)}/10</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={"h-full rounded-full " + staminaTone(selectedMatchPlayer.stamina)} style={{ width: Math.max(0, Math.min(10, selectedMatchPlayer.stamina)) * 10 + "%" }} /></div></div></div><h4 className="mb-2 mt-4 text-[10px] font-semibold uppercase tracking-wider text-white/45">Match attributes</h4><div className="grid grid-cols-2 gap-2">{liveAttributeFields.map(field => <div key={field} className="flex items-center justify-between rounded-lg bg-white/[0.035] px-3 py-2"><span className="text-[10px] capitalize text-white/55">{field.replace(/_/g, " ")}</span><span className="text-xs font-semibold tabular-nums text-white/85">{Number((selectedMatchPlayer as any)[field] || 0).toFixed(1)}</span></div>)}</div><div className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-white/45"><span>Match rating: {Number(selectedMatchPlayer.form_stat || 0).toFixed(1)}</span><span>Morale: {selectedMatchPlayer.morale || "—"}</span></div></section></div>}
+                            {selectedMatchPlayer && (
+                                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelectedMatchPlayerId(null)}>
+                                    <section role="dialog" aria-modal="true" aria-label={selectedMatchPlayer.full_name + " match attributes"} onClick={event => event.stopPropagation()} className="max-h-[82vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#101a16] p-5 shadow-2xl">
+                                        <div className="flex items-start justify-between">
+                                            <div>
+                                                <h3 className="text-base font-semibold text-white">{selectedMatchPlayer.full_name}</h3>
+                                                <p className="mt-1 text-[10px] text-white/45">{selectedMatchPlayer.match_position} · {selectedMatchPlayer.position} · {isComplete ? "Match performance" : "Match attributes"}</p>
+                                            </div>
+                                            <button type="button" onClick={() => setSelectedMatchPlayerId(null)} className="rounded-lg px-2 py-1 text-white/50 hover:bg-white/10">✕</button>
+                                        </div>
+                                        <div className="mt-4 grid grid-cols-2 gap-2">
+                                            <div className={"rounded-xl border p-3 " + liveFormTone(liveForm(selectedMatchPlayer))}>
+                                                <p className="text-[9px] uppercase tracking-wider opacity-70">Recent form</p>
+                                                <p className="mt-1 text-xl font-semibold">{liveForm(selectedMatchPlayer).toFixed(1)} / 10</p>
+                                            </div>
+                                            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                                                <p className="text-[9px] uppercase tracking-wider text-white/40">Current stamina</p>
+                                                <p className="mt-1 text-xl font-semibold text-white">{Number(selectedMatchPlayer.stamina).toFixed(1)}/10</p>
+                                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                                    <div className={"h-full rounded-full " + staminaTone(selectedMatchPlayer.stamina)} style={{ width: Math.max(0, Math.min(10, selectedMatchPlayer.stamina)) * 10 + "%" }} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {isComplete && (
+                                            <>
+                                                <h4 className="mb-2 mt-4 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">Match performance</h4>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {[
+                                                        { label: "Match rating", value: Number(selectedMatchPlayer.form_stat || 0).toFixed(1) },
+                                                        { label: "Minutes played", value: Math.round(Number(selectedMatchPlayer.minutes_played || 0)) },
+                                                        { label: "Goals", value: selectedMatchPlayer.goals_stat || 0 },
+                                                        { label: "Assists", value: selectedMatchPlayer.assists_stat || 0 },
+                                                        { label: "Shots", value: selectedMatchPlayer.shots_stat || 0 },
+                                                        { label: "Passes", value: selectedMatchPlayer.passes_stat || 0 },
+                                                        { label: "Tackles", value: selectedMatchPlayer.tackles_stat || 0 },
+                                                        { label: "Interceptions", value: selectedMatchPlayer.interceptions_stat || 0 },
+                                                        ...(selectedMatchPlayer.match_position === "GK" || selectedMatchPlayer.position === "GK"
+                                                            ? [{ label: "Saves", value: selectedMatchPlayer.saves_stat || 0 }]
+                                                            : []),
+                                                    ].map(stat => (
+                                                        <div key={stat.label} className="flex items-center justify-between rounded-lg bg-emerald-300/[0.045] px-3 py-2">
+                                                            <span className="text-[10px] text-white/55">{stat.label}</span>
+                                                            <span className="text-xs font-semibold tabular-nums text-white/90">{stat.value}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </>
+                                        )}
+                                        <h4 className="mb-2 mt-4 text-[10px] font-semibold uppercase tracking-wider text-white/45">Match attributes</h4>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {liveAttributeFields.map(field => (
+                                                <div key={field} className="flex items-center justify-between rounded-lg bg-white/[0.035] px-3 py-2">
+                                                    <span className="text-[10px] capitalize text-white/55">{field.replace(/_/g, " ")}</span>
+                                                    <span className="text-xs font-semibold tabular-nums text-white/85">{Number((selectedMatchPlayer as any)[field] || 0).toFixed(1)}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-white/45">
+                                            {!isComplete && <span>Match rating: {Number(selectedMatchPlayer.form_stat || 0).toFixed(1)}</span>}
+                                            <span>Morale: {selectedMatchPlayer.morale || "—"}</span>
+                                        </div>
+                                    </section>
+                                </div>
+                            )}
                             {(actionNotice || actionError) && <div role={actionError ? "alert" : "status"} className={"mt-4 rounded-lg px-3 py-2 text-xs " + (actionError ? "bg-red-400/10 text-red-200" : "bg-emerald-300/10 text-emerald-100")}>{actionError || actionNotice}</div>}
                             {canManage && <p className="mt-3 text-[10px] leading-relaxed text-white/40">Changes are applied at the next safe simulation checkpoint, so an action already in progress is allowed to finish.</p>}
                         </div>
@@ -696,6 +760,7 @@ const Watch: React.FC = () => {
                             match={store.match.at(0)!}
                             isLive={minuteState > 0 && minuteState < fullTime && !!careerId}
                             isPaused={!playState && !isGeneratingMatch}
+                            isComplete={minuteState >= fullTime}
                             minute={minuteState}
                             onAction={onManagerAction}
                             isActionLoading={isManagerActionLoading}
